@@ -169,6 +169,17 @@ jobs:
             echo "Stripped com.unity.ai.inference from manifest for CI."
           fi
 
+      # USE_ONNX_RUNTIME compiles code against Microsoft.ML.OnnxRuntime.dll, which is
+      # an LFS pointer in this lfs:false checkout. Drop the define here only; the
+      # committed ProjectSettings (local/player builds) keep ONNX enabled.
+      - name: Disable ONNX define for source-only compile
+        run: |
+          sed -i -E '/^    Standalone: /s/;?USE_ONNX_RUNTIME//' ProjectSettings/ProjectSettings.asset
+          if grep -q 'USE_ONNX_RUNTIME' ProjectSettings/ProjectSettings.asset; then
+            echo "::error::USE_ONNX_RUNTIME is still defined in ProjectSettings.asset"
+            exit 1
+          fi
+
       - name: Run EditMode Tests
         id: editmode
         uses: game-ci/unity-test-runner@v4
@@ -228,6 +239,17 @@ jobs:
             sed -i '/"com.unity.ai.assistant"/d' Packages/manifest.json
           fi
 
+      # USE_ONNX_RUNTIME compiles code against Microsoft.ML.OnnxRuntime.dll, which is
+      # an LFS pointer in this lfs:false checkout. Drop the define here only; the
+      # committed ProjectSettings (local/player builds) keep ONNX enabled.
+      - name: Disable ONNX define for source-only compile
+        run: |
+          sed -i -E '/^    Standalone: /s/;?USE_ONNX_RUNTIME//' ProjectSettings/ProjectSettings.asset
+          if grep -q 'USE_ONNX_RUNTIME' ProjectSettings/ProjectSettings.asset; then
+            echo "::error::USE_ONNX_RUNTIME is still defined in ProjectSettings.asset"
+            exit 1
+          fi
+
       - name: Run PlayMode Tests
         uses: game-ci/unity-test-runner@v4
         env:
@@ -284,6 +306,17 @@ jobs:
             sed -i '/"com.unity.ai.assistant"/d' Packages/manifest.json
           fi
 
+      # USE_ONNX_RUNTIME compiles code against Microsoft.ML.OnnxRuntime.dll, which is
+      # an LFS pointer in this lfs:false checkout. Drop the define here only; the
+      # committed ProjectSettings (local/player builds) keep ONNX enabled.
+      - name: Disable ONNX define for source-only compile
+        run: |
+          sed -i -E '/^    Standalone: /s/;?USE_ONNX_RUNTIME//' ProjectSettings/ProjectSettings.asset
+          if grep -q 'USE_ONNX_RUNTIME' ProjectSettings/ProjectSettings.asset; then
+            echo "::error::USE_ONNX_RUNTIME is still defined in ProjectSettings.asset"
+            exit 1
+          fi
+
       - name: Build Linux64
         uses: game-ci/unity-builder@v4
         env:
@@ -294,6 +327,7 @@ jobs:
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
           targetPlatform: StandaloneLinux64
+          allowDirtyBuild: true  # the define step above edits ProjectSettings in the runner
           buildName: alcyone-ember-rpg
           buildsPath: build
 
