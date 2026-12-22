@@ -64,7 +64,7 @@ namespace EmberCrpg.Tests.EditMode.Composition
                     },
                     new[]
                     {
-                        new PlantGrowthRule(Season.None, true, false),
+                        new PlantGrowthRule(Season.None, true, true),
                     }),
             };
         }

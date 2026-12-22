@@ -55,7 +55,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         // every successful bind (both the id and the name overloads).
         private bool _suppressGlobalTopicFallback;
         private const ulong RegionSiteOffset = 100_000UL;
-        private const ulong SettlementSiteOffset = 200_000UL;
+        private const ulong SettlementSiteOffset = EmberCrpg.Domain.Overland.SettlementSites.SiteIdOffset;
         private const ulong GeneratedNpcActorOffset = 10_000UL;
 
         public DomainSimulationAdapter(WorldState world)
@@ -94,11 +94,34 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             }
         }
 
-        /// <summary>B25 W36-tail: DEPRECATED. Editor tooling (ForgeMenu) still reads the sim aggregate
-        /// directly; production Presentation MUST route through IWorldViewReadModel or a role interface.
-        /// The Obsolete marker draws the line without breaking the Editor asmdef.</summary>
-        [System.Obsolete("B25: use IWorldViewReadModel / role interfaces. Editor-only escape hatch.", false)]
+        /// <summary>B25: DEPRECATED, no caller left on main. Kept only until in-flight work that still
+        /// reads it is moved to IWorldViewReadModel or a role interface; then delete it.</summary>
+        [System.Obsolete("B25: use IWorldViewReadModel / role interfaces.", false)]
         public WorldState World => _world;
+
+        // B25: the Editor forge tool gets only what it needs: the immutable profile, a copy of the NPC
+        // seeds, and a write that can change nothing but portraits.
+        public EmberCrpg.Domain.Worldgen.WorldProfile ActiveWorldProfile => _world.WorldProfile;
+
+        public System.Collections.Generic.IReadOnlyList<EmberCrpg.Domain.Worldgen.NpcSeedRecord> SnapshotNpcSeeds() =>
+            _world.NpcSeeds != null
+                ? _world.NpcSeeds.ToArray()
+                : System.Array.Empty<EmberCrpg.Domain.Worldgen.NpcSeedRecord>();
+
+        /// <summary>Sets portrait asset paths on the NPC seeds with the given ids. Other fields and seeds stay as they are.</summary>
+        public void ApplyNpcPortraits(
+            System.Collections.Generic.IReadOnlyDictionary<EmberCrpg.Domain.Worldgen.NpcId, string> portraitPaths)
+        {
+            if (portraitPaths == null) throw new System.ArgumentNullException(nameof(portraitPaths));
+            if (_world.NpcSeeds == null) return;
+            for (int i = 0; i < _world.NpcSeeds.Count; i++)
+            {
+                var seed = _world.NpcSeeds[i];
+                if (seed == null || !portraitPaths.TryGetValue(seed.Id, out var path)) continue;
+                _world.NpcSeeds[i] = new EmberCrpg.Domain.Worldgen.NpcSeedRecord(
+                    seed.Id, seed.Home, seed.Faction, seed.Name, seed.BirthYear, seed.Role, path);
+            }
+        }
 
         private static bool HasActionLogFlag()
         {

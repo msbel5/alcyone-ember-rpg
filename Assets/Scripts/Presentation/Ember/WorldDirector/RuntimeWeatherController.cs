@@ -55,34 +55,15 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             FollowCamera();
         }
 
-        // Deterministic pick: hash(day, biome) into per-biome, per-season weights.
+        // B27: the pick itself lives in the Domain so the crop snow gate reads the same weather.
         private string Pick(int day)
         {
-            int season = ((Mathf.Max(1, day) - 1) / 90) % 4; // 0 spring · 1 summer · 2 autumn · 3 winter
-            uint h = (uint)(day * 2654435761) ^ ((uint)_biome * 97u);
-            h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
-            int roll = (int)(h % 100u);
-
-            switch (_biome)
+            switch (DailyWeather.Pick(day, _biome))
             {
-                case BiomeKind.Tundra:
-                case BiomeKind.Mountain:
-                    if (season == 3 || roll < 35) return "snow";
-                    if (roll < 55) return "fog";
-                    return "clear";
-                case BiomeKind.Swamp:
-                    if (roll < 40) return "fog";
-                    if (roll < 70) return "rain";
-                    return "clear";
-                case BiomeKind.Desert:
-                case BiomeKind.Ash:
-                    return roll < 12 ? "fog" : "clear";
-                default: // temperate family
-                    if (season == 3 && roll < 30) return "snow";
-                    if ((season == 0 || season == 2) && roll < 35) return "rain";
-                    if ((season == 0 || season == 2) && roll < 50) return "fog";
-                    if (season == 1 && roll < 15) return "rain";
-                    return "clear";
+                case DailyWeatherKind.Rain: return "rain";
+                case DailyWeatherKind.Fog: return "fog";
+                case DailyWeatherKind.Snow: return "snow";
+                default: return "clear";
             }
         }
 
@@ -95,7 +76,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 if (cli[i] == "--ember-weather") { kind = cli[i + 1]; break; }
 
             RuntimeWeatherMirror.Kind = kind;
-            int season = ((Mathf.Max(1, day) - 1) / 90) % 4;
+            int season = DailyWeather.SeasonIndex(day);
             Debug.Log($"[Weather] day={day} season={season} biome={_biome} → {kind}.");
 
             EnsurePool();

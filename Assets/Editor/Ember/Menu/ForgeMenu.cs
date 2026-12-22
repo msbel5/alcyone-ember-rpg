@@ -18,10 +18,10 @@ namespace EmberCrpg.Editor.Ember.Menu
         public static async void GenerateWorldAssets()
         {
             var adapter = EmberDomainAdapterLocator.Current as DomainSimulationAdapter;
-            var world = adapter?.World;
+            var profile = adapter?.ActiveWorldProfile;
             var generated = adapter?.GeneratedWorld;
-            IReadOnlyList<NpcSeedRecord> sourceNpcs = generated?.Npcs ?? world?.NpcSeeds;
-            if (world?.WorldProfile == null || sourceNpcs == null || sourceNpcs.Count == 0)
+            IReadOnlyList<NpcSeedRecord> sourceNpcs = generated?.Npcs ?? adapter?.SnapshotNpcSeeds();
+            if (profile == null || sourceNpcs == null || sourceNpcs.Count == 0)
             {
                 Debug.Log("WorldProfile{ missing } -> forge queue 0 NPC portraits -> no active generated world");
                 return;
@@ -35,22 +35,21 @@ namespace EmberCrpg.Editor.Ember.Menu
             int processed = 0;
             int cached = 0;
             var started = DateTime.UtcNow;
-            var npcSeeds = new List<NpcSeedRecord>(sourceNpcs.Count);
+            var portraitPaths = new Dictionary<NpcId, string>();
             foreach (var npc in sourceNpcs)
             {
-                var request = PromptComposers.NpcPortrait(npc, world.WorldProfile);
+                var request = PromptComposers.NpcPortrait(npc, profile);
                 var portraitAssetPath = PromptComposers.CacheKey(request);
                 if (cache.TryRead(request, out _))
                 {
                     cached++;
                     processed++;
-                    npcSeeds.Add(WithPortrait(npc, portraitAssetPath));
+                    portraitPaths[npc.Id] = portraitAssetPath;
                     continue;
                 }
 
                 if (!nativeAvailable)
                 {
-                    npcSeeds.Add(npc);
                     processed++;
                     continue;
                 }
@@ -60,21 +59,17 @@ namespace EmberCrpg.Editor.Ember.Menu
                 {
                     cache.Write(request, result);
                     cached++;
-                    npcSeeds.Add(WithPortrait(npc, portraitAssetPath));
-                }
-                else
-                {
-                    npcSeeds.Add(npc);
+                    portraitPaths[npc.Id] = portraitAssetPath;
                 }
                 processed++;
             }
 
-            world.NpcSeeds = npcSeeds;
+            adapter.ApplyNpcPortraits(portraitPaths);
             var elapsed = DateTime.UtcNow - started;
             Directory.CreateDirectory("docs/forge-samples");
-            var sample = npcSeeds.Count > 0 ? npcSeeds[0].Name : "none";
+            var sample = sourceNpcs[0].Name;
             var suffix = nativeAvailable ? string.Empty : " -> native_forge_unavailable";
-            Debug.Log($"WorldProfile{{ Style={world.WorldProfile.Style}, Seed={world.WorldProfile.Seed} }} -> forge queue {sourceNpcs.Count} NPC portraits -> Native ONNX processed {processed}/{sourceNpcs.Count} in {(int)elapsed.TotalMinutes}m{elapsed.Seconds:00}s -> cache populated {cached} entries -> sample portrait for NpcSeedRecord{{ Name='{sample}' }}: docs/forge-samples/sample.png{suffix}");
+            Debug.Log($"WorldProfile{{ Style={profile.Style}, Seed={profile.Seed} }} -> forge queue {sourceNpcs.Count} NPC portraits -> Native ONNX processed {processed}/{sourceNpcs.Count} in {(int)elapsed.TotalMinutes}m{elapsed.Seconds:00}s -> cache populated {cached} entries -> sample portrait for NpcSeedRecord{{ Name='{sample}' }}: docs/forge-samples/sample.png{suffix}");
         }
 
         private static IAssetForge BuildNativeForge(string modelRoot)
@@ -127,18 +122,6 @@ namespace EmberCrpg.Editor.Ember.Menu
                 && File.Exists(Path.Combine(basePath, "onnxruntime_providers_cuda.dll"))
                 && File.Exists(Path.Combine(basePath, "onnxruntime_providers_shared.dll"))
                 && File.Exists(Path.Combine(basePath, "onnxruntime_providers_tensorrt.dll"));
-        }
-
-        private static NpcSeedRecord WithPortrait(NpcSeedRecord npc, string portraitAssetPath)
-        {
-            return new NpcSeedRecord(
-                npc.Id,
-                npc.Home,
-                npc.Faction,
-                npc.Name,
-                npc.BirthYear,
-                npc.Role,
-                portraitAssetPath);
         }
 
         private sealed class NativeFailureForge : IAssetForge

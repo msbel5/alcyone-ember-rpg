@@ -40,6 +40,22 @@ namespace EmberCrpg.Tests.EditMode.Living
             return world;
         }
 
+        // B22: an attack outside every settlement used to be booked on the first site in the store.
+        [Test]
+        public void EventSite_PositionOutsideEverySite_IsTheNearestSite()
+        {
+            var world = World(); // site 1 covers (0,0)-(10,10)
+            world.Sites.Add(new SiteRecord(new SiteId(2), SiteKind.Settlement, "Far Town",
+                new GridPosition(100, 0), new GridPosition(110, 10)));
+
+            Assert.That(PredationSystem.FallbackSite(world, new GridPosition(5, 5)), Is.EqualTo(new SiteId(1)));
+            Assert.That(PredationSystem.FallbackSite(world, new GridPosition(105, 5)), Is.EqualTo(new SiteId(2)));
+            Assert.That(PredationSystem.FallbackSite(world, new GridPosition(20, 5)), Is.EqualTo(new SiteId(1)));
+            Assert.That(PredationSystem.FallbackSite(world, new GridPosition(90, 5)), Is.EqualTo(new SiteId(2)));
+            Assert.That(PredationSystem.FallbackSite(world, new GridPosition(55, 5)), Is.EqualTo(new SiteId(1)),
+                "a tie keeps the earliest site");
+        }
+
         [Test]
         public void WitnessTick_SameAttackerTwice_FilesExactlyOneReport()
         {

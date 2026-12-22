@@ -108,7 +108,22 @@ namespace EmberCrpg.Infrastructure.AiDm
             }
         }
 
-        public bool IsAvailable => _isInitialised || IsUsableModelFile(_modelPath);
+        /// <summary>True when this build contains the llama.cpp runtime (USE_LLAMASHARP). Editor builds do not.</summary>
+        public static bool IsRuntimeCompiledIn
+        {
+            get
+            {
+#if USE_LLAMASHARP
+                return true;
+#else
+                return false;
+#endif
+            }
+        }
+
+        // B13: a model file alone is not enough. Without the runtime in the build this client can only
+        // answer through its fallback, so callers must not treat native inference as available.
+        public bool IsAvailable => _isInitialised || (IsRuntimeCompiledIn && IsUsableModelFile(_modelPath));
 
         // The runtime LLM proof (docs/proofs) showed llama.cpp's AntiPrompt stops generation only AFTER
         // emitting the "User:" turn-marker, so a trailing "User:"/"<|im…"/"Memory:" can leak into the raw

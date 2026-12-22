@@ -2,6 +2,7 @@ using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Overland;
 using EmberCrpg.Simulation.Overland;
 using EmberCrpg.Simulation.WorldDirector;
+using EmberCrpg.Tests.EditMode.Overland;
 using NUnit.Framework;
 
 namespace EmberCrpg.Tests.EditMode.WorldDirector
@@ -13,7 +14,7 @@ namespace EmberCrpg.Tests.EditMode.WorldDirector
     /// </summary>
     public sealed class WorldGeoSamplerTests
     {
-        private static OverlandMap Map() => OverlandWorldgen.Generate(42u, OverlandParameters.Default);
+        private static OverlandMap Map() => FlatOverland.Generate(42u, OverlandParameters.Default);
 
         private static GridPosition HomeLandTile(OverlandMap map)
         {

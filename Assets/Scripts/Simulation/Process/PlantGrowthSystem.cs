@@ -22,13 +22,30 @@ namespace EmberCrpg.Simulation.Process
             Season season,
             bool isSnowing)
         {
+            return AdvanceOneDay(species, plants, eventLog, now, season, _ => isSnowing);
+        }
+
+        /// <summary>Advances one day with the snow state resolved per plant site.</summary>
+        public int AdvanceOneDay(
+            PlantSpeciesDef species,
+            ComponentStore<PlantComponent> plants,
+            WorldEventLog eventLog,
+            GameTime now,
+            Season season,
+            Func<SiteId, bool> isSnowingAt)
+        {
             if (species == null)
                 throw new ArgumentNullException(nameof(species));
             if (plants == null)
                 throw new ArgumentNullException(nameof(plants));
             if (eventLog == null)
                 throw new ArgumentNullException(nameof(eventLog));
-            if (!species.CanGrow(season, isSnowing))
+            if (isSnowingAt == null)
+                throw new ArgumentNullException(nameof(isSnowingAt));
+
+            var growsInClear = species.CanGrow(season, isSnowing: false);
+            var growsInSnow = species.CanGrow(season, isSnowing: true);
+            if (!growsInClear && !growsInSnow)
                 return 0;
 
             var stageAdvanceCount = 0;
@@ -36,6 +53,8 @@ namespace EmberCrpg.Simulation.Process
             {
                 var plant = row.Value;
                 if (!string.Equals(plant.SpeciesId, species.SpeciesId, StringComparison.Ordinal))
+                    continue;
+                if (growsInClear != growsInSnow && !(isSnowingAt(plant.SiteId) ? growsInSnow : growsInClear))
                     continue;
                 if (!species.TryGetStage(plant.StageId, out var currentStage))
                     throw new InvalidOperationException($"Plant {plant.Id} references unknown stage {plant.StageId} for species {species.SpeciesId}.");
