@@ -1,6 +1,7 @@
 using System.Linq;
 using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Core;
+using EmberCrpg.Domain.Overland;
 using EmberCrpg.Domain.Process;
 using EmberCrpg.Domain.Time;
 using EmberCrpg.Domain.World;
@@ -17,10 +18,11 @@ namespace EmberCrpg.Tests.EditMode.Composition
     /// <summary>
     /// B27 wound-close story test. The bug was in the composer wire, not in the domain gate:
     /// <c>DefaultTickSystems.PlantGrowthStep.Run</c> hardcoded <c>isSnowing: false</c>, so
-    /// species with <c>BlockedBySnow=true</c> kept advancing through winter. The fix collapses
-    /// snow-day to <c>season == Season.Winter</c>. These tests fail when the wire regresses:
-    /// (a) a BlockedBySnow=true crop stays frozen on a winter day, while
+    /// species with <c>BlockedBySnow=true</c> kept advancing through winter. The step now asks
+    /// <c>DailyWeather</c>, the same pick the sky renders. These tests fail when the wire regresses:
+    /// (a) a BlockedBySnow=true crop stays frozen on a snowy winter day, while
     /// (b) a winter-tolerant crop still ticks; and (c) both crops advance on a spring day.
+    /// Per-site biomes and the live wheat are covered by <c>CropSnowWeatherTests</c>.
     /// </summary>
     public sealed class PlantGrowthSnowGateWireTests
     {
@@ -34,14 +36,15 @@ namespace EmberCrpg.Tests.EditMode.Composition
             SeedTwoCrops(world);
             var step = ResolvePlantGrowthStep();
 
-            // DayOfYear = 280 falls inside Winter (271-360) in the canonical calendar.
-            var winter = new GameTime(279L * GameTime.MinutesPerDay);
+            // Day 281 falls inside Winter (271-360) and it snows in the temperate biomes that day.
+            var winter = new GameTime(280L * GameTime.MinutesPerDay);
+            Assume.That(DailyWeather.Pick(281, BiomeKind.Plains), Is.EqualTo(DailyWeatherKind.Snow));
             Assume.That(new SeasonCalendar(WinterCalendarDefs()).GetSeason(winter), Is.EqualTo(Season.Winter));
 
             step.Run(new TickContext(world, winter, 1));
 
             Assert.That(world.Plants.Get(new WorldComponentId(1)).DaysInStage, Is.EqualTo(0),
-                "BlockedBySnow=true crop must NOT tick on a winter day (B27 wire).");
+                "BlockedBySnow=true crop must NOT tick on a snowy winter day (B27 wire).");
             Assert.That(world.Plants.Get(new WorldComponentId(2)).DaysInStage, Is.EqualTo(1),
                 "BlockedBySnow=false crop must still tick on a winter day.");
         }

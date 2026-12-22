@@ -9,7 +9,7 @@ Dunya uretimi **iki katman**: (1) FOUNDATION — `WorldgenService.Generate(seed,
 
 Neden singleton onbellek: gezegen boru hatti (subdivision level 5, ~10,242 tile + plate simulasyonu) birkac saniye surer; karakter yaratim reveal'i onu **streamed** (observer'li) uretir, `SeedWorld` sonra ayni tohumla `Has(seed)` true bularak dogrudan onbellekten okur — cift-uretim yok, ayni tohum ayni GeneratedWorld (`PlanetWorldService.cs:25-27`).
 
-Neden `Generate(GeneratedWorld, ...)` overload'u zorunlu: `OverlandWorldgen.Generate(uint, ...)` (`OverlandWorldgen.cs:17-27`) `WorldgenService.Generate(FallbackSeed_if_zero, Default)` cagirir — **planet path'i degil, flat worldgen path'ini** vurur; ayni tohum icin ayri bir harita cikar. Tarihsel B28 notu current authority degildir; guncel durum `docs/recovery/CURRENT_STATE.md` altindadir. SeedWorld ve B02 cold-load rebuild yalniz `Generate(generated, parameters)` overload'unu kullanir.
+Tek giris `Generate(GeneratedWorld, ...)`: duz seed alan eski overload **planet path'i degil, flat worldgen path'ini** vuruyor ve ayni tohum icin ayri bir harita cikariyordu; kaldirildi, testler icin `FlatOverland` yardimcisi var. Tarihsel B28 notu current authority degildir; guncel durum `docs/recovery/CURRENT_STATE.md` altindadir. SeedWorld ve B02 cold-load rebuild yalniz `Generate(generated, parameters)` overload'unu kullanir.
 
 Overland tarafinda **maketleme kontrati**: `OverlandParameters.Width/Height` `world.Geography.Width/Height` ile birebir ayni olmali (`OverlandWorldgen.cs:52-59`); planet mapper 128x64 bir grid urettigi icin `SeedWorld` ve B02 rebuild yollari `overlandGeo = generated.Geography` uzerinden parametreleri turetir (`DomainSimulationAdapter.Worldgen.cs:78-86`, `DomainSimulationAdapter.Save.cs:65-70`).
 

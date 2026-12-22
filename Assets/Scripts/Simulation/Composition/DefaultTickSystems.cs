@@ -474,6 +474,24 @@ namespace EmberCrpg.Simulation.Composition
                     ? resolved
                     : Season.Spring;
 
+                // B27: same day + biome pick the sky renders. Sites off the overland map count as temperate,
+                // which is also the biome the scene director falls back to.
+                var worldDay = (int)(context.Stamp.TotalMinutes / GameTime.MinutesPerDay) + 1;
+                var snowBySite = new Dictionary<SiteId, bool>();
+                bool IsSnowingAt(SiteId siteId)
+                {
+                    if (!snowBySite.TryGetValue(siteId, out var snowing))
+                    {
+                        var biome = EmberCrpg.Domain.Overland.SettlementSites.TryGetBiome(world.Overland, siteId, out var siteBiome)
+                            ? siteBiome
+                            : EmberCrpg.Domain.Overland.BiomeKind.Plains;
+                        snowing = EmberCrpg.Domain.Overland.DailyWeather.Pick(worldDay, biome)
+                            == EmberCrpg.Domain.Overland.DailyWeatherKind.Snow;
+                        snowBySite.Add(siteId, snowing);
+                    }
+                    return snowing;
+                }
+
                 for (var i = 0; i < _plantSpecies.Count; i++)
                 {
                     _plantGrowth.AdvanceOneDay(
@@ -482,8 +500,7 @@ namespace EmberCrpg.Simulation.Composition
                         world.Events,
                         context.Stamp,
                         season,
-                        // B27 wound-close: coarse "growth pauses in winter" gate — see Slice 2 spec for a real weather roll.
-                        isSnowing: season == Season.Winter);
+                        IsSnowingAt);
                 }
             }
         }

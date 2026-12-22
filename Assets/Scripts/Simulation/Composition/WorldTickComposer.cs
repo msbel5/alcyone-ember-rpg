@@ -106,7 +106,7 @@ namespace EmberCrpg.Simulation.Composition
         // SOUL-01: the deterministic crop catalog the daily growth block advances. Mirrors the species
         // id ("wheat") seeded by DomainSimulationAdapter so worldgen-seeded crops actually grow. Stage
         // chain seed -> sprout -> ripe; each non-terminal stage advances after one game-day. Grows in
-        // every season (Season.None rule) and is not snow-blocked so growth is visible from day 1.
+        // every season (Season.None rule), but not on a day it snows at the plant's site (B27).
         private static IReadOnlyList<PlantSpeciesDef> BuildDefaultPlantSpecies()
         {
             var wheat = new PlantSpeciesDef(
@@ -121,7 +121,7 @@ namespace EmberCrpg.Simulation.Composition
                 },
                 new[]
                 {
-                    new PlantGrowthRule(Season.None, allowsGrowth: true, blockedBySnow: false),
+                    new PlantGrowthRule(Season.None, allowsGrowth: true, blockedBySnow: true),
                 });
 
             return new[] { wheat };

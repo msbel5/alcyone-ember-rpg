@@ -20,8 +20,8 @@ namespace EmberCrpg.Tests.EditMode.Overland
         public void Generate_SameSeed_ProducesIdenticalMap()
         {
             var parameters = OverlandParameters.Default;
-            var mapA = OverlandWorldgen.Generate(42u, parameters);
-            var mapB = OverlandWorldgen.Generate(42u, parameters);
+            var mapA = FlatOverland.Generate(42u, parameters);
+            var mapB = FlatOverland.Generate(42u, parameters);
 
             Assert.That(Snapshot(mapA), Is.EqualTo(Snapshot(mapB)));
         }
@@ -30,8 +30,8 @@ namespace EmberCrpg.Tests.EditMode.Overland
         public void Generate_SameSeed_ProducesIdenticalBiomeGrid()
         {
             var parameters = OverlandParameters.Default;
-            var mapA = OverlandWorldgen.Generate(4242u, parameters);
-            var mapB = OverlandWorldgen.Generate(4242u, parameters);
+            var mapA = FlatOverland.Generate(4242u, parameters);
+            var mapB = FlatOverland.Generate(4242u, parameters);
 
             Assert.That(BiomeSnapshot(mapA), Is.EqualTo(BiomeSnapshot(mapB)));
         }
@@ -120,7 +120,7 @@ namespace EmberCrpg.Tests.EditMode.Overland
         [Test]
         public void Generate_AssignsValidBiomes_AndSmoothsSingleTileIslands()
         {
-            var map = OverlandWorldgen.Generate(42u, OverlandParameters.Default);
+            var map = FlatOverland.Generate(42u, OverlandParameters.Default);
 
             for (int y = 0; y < map.Height; y++)
             {
@@ -186,7 +186,7 @@ namespace EmberCrpg.Tests.EditMode.Overland
         [Test]
         public void MapHelpers_ReturnSaneDistancesAndNearestSettlement()
         {
-            var map = OverlandWorldgen.Generate(42u, OverlandParameters.Default);
+            var map = FlatOverland.Generate(42u, OverlandParameters.Default);
             Assert.That(map.Settlements.Count, Is.GreaterThanOrEqualTo(2));
 
             var first = map.Settlements[0];

@@ -10,8 +10,8 @@ namespace EmberCrpg.Tests.EditMode.Overland
         [Test]
         public void Sample_SameSeed_ProducesIdenticalBytes()
         {
-            var mapA = OverlandWorldgen.Generate(42u, OverlandParameters.Default);
-            var mapB = OverlandWorldgen.Generate(42u, OverlandParameters.Default);
+            var mapA = FlatOverland.Generate(42u, OverlandParameters.Default);
+            var mapB = FlatOverland.Generate(42u, OverlandParameters.Default);
 
             var imageA = OverlandMapImageSampler.Sample(mapA, 64, 64);
             var imageB = OverlandMapImageSampler.Sample(mapB, 64, 64);
@@ -23,8 +23,8 @@ namespace EmberCrpg.Tests.EditMode.Overland
         [Test]
         public void Sample_DifferentSeed_ChangesBytes()
         {
-            var mapA = OverlandWorldgen.Generate(42u, OverlandParameters.Default);
-            var mapB = OverlandWorldgen.Generate(43u, OverlandParameters.Default);
+            var mapA = FlatOverland.Generate(42u, OverlandParameters.Default);
+            var mapB = FlatOverland.Generate(43u, OverlandParameters.Default);
 
             var imageA = OverlandMapImageSampler.Sample(mapA, 64, 64);
             var imageB = OverlandMapImageSampler.Sample(mapB, 64, 64);
@@ -69,7 +69,7 @@ namespace EmberCrpg.Tests.EditMode.Overland
         [Test]
         public void Sample_UpscaledImage_AddsGeographyReliefWithinTileProjection()
         {
-            var map = OverlandWorldgen.Generate(42u, OverlandParameters.Default);
+            var map = FlatOverland.Generate(42u, OverlandParameters.Default);
             var upscaled = OverlandMapImageSampler.Sample(map, map.Width * 4, map.Height * 4);
             bool foundReliefVariation = false;
 

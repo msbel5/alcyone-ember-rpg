@@ -45,7 +45,7 @@ namespace EmberCrpg.Presentation.Ember.Forge
                     break;
                 }
 
-            _nativeLlm = new NativeLlmClient(modelRoot, fallback: null);
+            _nativeLlm = new NativeLlmClient(modelRoot, BuildEditorFallback());
 
             var realForge = EmberForgeFactory.BuildForge(modelRoot, out _onnxForge, out _forgeInitFailure);
             _serializedForge = new SerializedAssetForge(realForge, new UnityResourceProbe());
@@ -73,6 +73,20 @@ namespace EmberCrpg.Presentation.Ember.Forge
             _serializedForge = null;
             _nativeLlm?.Dispose();
             _onnxForge?.Dispose();
+        }
+
+        // B13: the Editor compiles without USE_LLAMASHARP, so every local completion came back empty in
+        // Play Mode. There it answers through a local Ollama endpoint instead. Player builds stay native only.
+        private static LocalQwenClient BuildEditorFallback()
+        {
+#if UNITY_EDITOR && !USE_LLAMASHARP
+            var endpoint = System.Environment.GetEnvironmentVariable("EMBER_LOCAL_LLM_ENDPOINT");
+            if (string.IsNullOrWhiteSpace(endpoint))
+                endpoint = LocalQwenClient.DefaultOllamaGenerateEndpoint;
+            return new LocalQwenClient(new LlmClientConfig(LlmProviderKind.LocalQwen, endpoint, string.Empty, true));
+#else
+            return null;
+#endif
         }
 
         private string ResolveModelDirectory()

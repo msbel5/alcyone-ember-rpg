@@ -20,12 +20,31 @@ namespace EmberCrpg.Simulation.Living
         public const int HuntRadius = 6;
         public const int StrikeReach = CombatOperations.StrikeReach;
 
-        internal static SiteId FallbackSite(WorldState world, GridPosition position)
+        public static SiteId FallbackSite(WorldState world, GridPosition position)
         {
+            // B22: a kill on the road belongs to the NEAREST settlement, not to whichever site is first
+            // in the store. Strict '<' keeps the earliest site on a tie, so the pick is deterministic.
+            SiteRecord nearest = null;
+            var nearestDistance = int.MaxValue;
             if (world.Sites?.Records != null)
                 foreach (var site in world.Sites.Records)
-                    if (site != null && site.Contains(position)) return site.Id;
-            return FallbackSite(world);
+                {
+                    if (site == null) continue;
+                    if (site.Contains(position)) return site.Id;
+                    var distance = DistanceToBounds(site, position);
+                    if (distance >= nearestDistance) continue;
+                    nearest = site;
+                    nearestDistance = distance;
+                }
+            return nearest != null ? nearest.Id : FallbackSite(world);
+        }
+
+        // Chebyshev distance from a position to the edge of the site's bounds.
+        private static int DistanceToBounds(SiteRecord site, GridPosition position)
+        {
+            var dx = System.Math.Max(site.MinBound.X - position.X, position.X - site.MaxBound.X);
+            var dy = System.Math.Max(site.MinBound.Y - position.Y, position.Y - site.MaxBound.Y);
+            return System.Math.Max(0, System.Math.Max(dx, dy));
         }
 
         internal static SiteId FallbackSite(WorldState world)

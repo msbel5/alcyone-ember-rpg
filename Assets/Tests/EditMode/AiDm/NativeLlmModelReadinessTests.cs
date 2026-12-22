@@ -1,5 +1,11 @@
+using System.Collections.Generic;
 using System.IO;
+using System.Net;
+using System.Net.Http;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using EmberCrpg.Domain.AiDm;
 using EmberCrpg.Infrastructure.AiDm;
 using NUnit.Framework;
 
@@ -91,6 +97,38 @@ namespace EmberCrpg.Tests.EditMode.AiDm
             Assert.That(NativeLlmClient.IsUsableModelFile(null), Is.False);
             Assert.That(NativeLlmClient.IsUsableModelFile(string.Empty), Is.False);
         }
+
+#if !USE_LLAMASHARP
+        // B13: a valid model file used to report "available" in builds without the llama.cpp runtime, and
+        // every completion then came back empty.
+        [Test]
+        public void WithoutRuntime_UsableModelFile_IsNotAvailable()
+        {
+            var path = WriteFile("model.gguf", GgufBytes(NativeLlmClient.MinUsableModelBytes + 16));
+            using (var client = NativeLlmClient.FromModelFile(path, fallback: null))
+                Assert.That(client.IsAvailable, Is.False);
+        }
+
+        [Test]
+        public void WithoutRuntime_Complete_AnswersThroughTheFallback()
+        {
+            var fallback = new LocalQwenClient(
+                new LlmClientConfig(LlmProviderKind.LocalQwen, "http://localhost/test", string.Empty, true),
+                new HttpClient(new StubHandler()));
+            var request = new LlmRequest("p", "c", new List<ToolDescriptor>(), 16, 1UL);
+            using (var client = NativeLlmClient.FromModelFile(Path.Combine(_dir, "none.gguf"), fallback))
+                Assert.That(client.Complete(request).Text, Is.EqualTo("the smith nods"));
+        }
+
+        private sealed class StubHandler : HttpMessageHandler
+        {
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+                Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"response\":\"the smith nods\"}"),
+                });
+        }
+#endif
 
         // Defense-in-depth for the "User:" leak the runtime LLM proof surfaced.
         [Test]
