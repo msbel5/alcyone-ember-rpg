@@ -384,6 +384,20 @@ jobs:
             sed -i '/"com.unity.ai.inference"/d' Packages/manifest.json
           fi
 
+      # The Ember build menu compiles with USE_LLAMASHARP and USE_ONNX_RUNTIME, so the
+      # managed assemblies must be real files (about 4.5 MB). Native DLLs, models and art
+      # stay LFS pointers: this is still a compile proof, not a runtime-asset proof.
+      - name: Fetch managed plugin assemblies from LFS
+        run: |
+          dir=Assets/Plugins/x86_64
+          git lfs pull --include="$dir/LLamaSharp.dll,$dir/Microsoft.*.dll,$dir/System.*.dll,$dir/CommunityToolkit.*.dll" --exclude=""
+          for dll in "$dir"/LLamaSharp.dll "$dir"/Microsoft.*.dll "$dir"/System.*.dll "$dir"/CommunityToolkit.*.dll; do
+            if [ "$(head -c 2 "$dll")" != "MZ" ]; then
+              echo "::error::$dll is still an LFS pointer (LFS budget exceeded?)"
+              exit 1
+            fi
+          done
+
       - name: Build Windows64
         uses: game-ci/unity-builder@v4
         env:
