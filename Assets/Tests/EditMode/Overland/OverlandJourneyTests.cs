@@ -237,6 +237,20 @@ namespace EmberCrpg.Tests.EditMode.Overland
             TestContext.WriteLine($"{plan.Minutes / (double)Day:0.0} days, {plan.Boardings} ships, {fare} gold, {plan.Legs.Count(l => l.Kind == WayKind.Ship)} tiles at sea");
         }
 
+        [TestCase(300, 0, "near")]
+        [TestCase(-450, 450, "near")]
+        [TestCase(600, 0, "1 km east of")]
+        [TestCase(0, 1700, "2 km north of")]
+        [TestCase(-9000, -9000, "13 km south-west of")]
+        public void OpenLand_IsNearAPlace_OrSoFarFromIt(double east, double north, string way)
+        {
+            var adapter = Begin(out var world);
+            var delve = Place(world, world.MainQuest.FinalDelveId);
+            typeof(DomainSimulationAdapter).GetMethod("StandInOpenLand", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .Invoke(adapter, new object[] { new WorldSpot(delve.TilePosition.X, delve.TilePosition.Y, east, north) });
+            Assert.That(adapter.PlaceInWords, Is.EqualTo($"open land, {way} {delve.Name}"));
+        }
+
         /// <summary>ROAD-07: a ship that can no longer be paid is not boarded. The party stands on the quay with what it has.</summary>
         [Test]
         public void AnEmptyPurse_EndsTheWayAtTheQuay_UntilThereIsGold()

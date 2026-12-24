@@ -461,7 +461,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 string land = _world.Journey is { OnBoard: true } ? "on board" : "open land";
                 if (nearest == null) return land;
                 var (east, north) = new WorldSpot(nearest.TilePosition.X, nearest.TilePosition.Y).To(here, _world.Overland);
-                return $"{land}, {System.Math.Max(1, System.Math.Round(least / 1000d)):0} km {OverlandDirection((int)System.Math.Round(east / 1000d), -(int)System.Math.Round(north / 1000d))} of {nearest.Name}";
+                int right = (int)System.Math.Round(east / 1000d), up = (int)System.Math.Round(north / 1000d);
+                return right == 0 && up == 0 ? $"{land}, near {nearest.Name}"
+                    : $"{land}, {System.Math.Max(1, System.Math.Round(least / 1000d)):0} km {OverlandDirection(right, -up)} of {nearest.Name}";
             }
         }
 

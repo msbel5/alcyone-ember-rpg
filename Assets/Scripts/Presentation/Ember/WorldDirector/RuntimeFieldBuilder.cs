@@ -84,24 +84,37 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             {
                 _nextPoll = Time.time + 2f;
                 int stage = ExternalStage >= 0 ? ExternalStage : RuntimeFieldMirror.StageIndex;
-                if (stage != _shownStage)
-                {
-                    _shownStage = stage;
-                    _targetHeight = StageHeights[stage];
-                    var renderer = GetComponent<MeshRenderer>();
-                    if (renderer != null) renderer.sharedMaterial = RuntimeMaterialPalette.Solid(StageColors[stage]);
-                }
+                if (stage != _shownStage) Wear(stage);
             }
             // PLAYTEST FIX ("ekinler birden yok oluyor"): stalks GROW and WANE over seconds
             // instead of popping - the eye reads a harvest, not a glitch. (The walking harvester
             // that triggers it is roadmap M6.)
             if (_targetHeight > 0f && !Mathf.Approximately(transform.localScale.y, _targetHeight))
-            {
-                float h = Mathf.MoveTowards(transform.localScale.y, _targetHeight, Time.deltaTime * 0.18f);
-                transform.localScale = new Vector3(0.22f, h, 0.22f);
-                var pos = transform.localPosition;
-                transform.localPosition = new Vector3(pos.x, h / 2f, pos.z);
-            }
+                Reach(Mathf.MoveTowards(transform.localScale.y, _targetHeight, Time.deltaTime * 0.18f));
+        }
+
+        /// <summary>There from the first picture on as what it is. Left to the next Update, a player shows the engine's bare
+        /// cube until then: a metre wide and in its error magenta, which glows at night.</summary>
+        public void Appear(int stage)
+        {
+            ExternalStage = stage;
+            Wear(stage);
+            Reach(_targetHeight);
+        }
+
+        private void Wear(int stage)
+        {
+            _shownStage = stage;
+            _targetHeight = StageHeights[stage];
+            var renderer = GetComponent<MeshRenderer>();
+            if (renderer != null) renderer.sharedMaterial = RuntimeMaterialPalette.Solid(StageColors[stage]);
+        }
+
+        private void Reach(float height)
+        {
+            transform.localScale = new Vector3(0.22f, height, 0.22f);
+            var pos = transform.localPosition;
+            transform.localPosition = new Vector3(pos.x, height / 2f, pos.z);
         }
     }
 
@@ -261,8 +274,9 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             stalkGo.name = "CropStalk";
             Object.Destroy(stalkGo.GetComponent<Collider>());
             stalkGo.transform.SetParent(plot.transform, worldPositionStays: false);
-            stalkGo.transform.localPosition = new Vector3(0f, 0.1f, 0f);
-            return stalkGo.AddComponent<CropStalkView>();
+            var stalk = stalkGo.AddComponent<CropStalkView>();
+            stalk.Appear(cell.Stage);
+            return stalk;
         }
     }
 }

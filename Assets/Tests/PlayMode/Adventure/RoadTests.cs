@@ -288,6 +288,51 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Note($"{what}: at {Body.Spot}, the slowest picture on the way {longest * 1000f:0} ms");
         }
 
+        // In a player the engine draws whatever was given no material in its error magenta, and at night that glows. The Editor
+        // lends such a thing a grey one of its own, which is therefore just as wrong.
+        private static string Bare() => string.Join(", ", UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)
+            .Where(r => r.enabled && (r.sharedMaterial == null || r.sharedMaterial.shader.name == "Hidden/InternalErrorShader"
+                || r.sharedMaterial == UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline.defaultMaterial))
+            .GroupBy(r => r.name).Select(g => $"{g.Count()} x {g.Key}"));
+
+        /// <summary>OWN-07. Whatever comes into the scene has its colour in the first picture that shows it.</summary>
+        [UnityTest]
+        public IEnumerator NothingIsShown_BeforeItHasItsColour([Values("load", "arrival", "on foot")] string how)
+        {
+            yield return NewAdventure(8u, "crossroads", "mage", shortAdventure: false);
+            while (World.Time.Hour != 23) Game.WaitHours(1); // with the stars, the moon and the lamps
+            var next = Game.MinutesToPlaces(byLand: true).Where(way => way.Value > 0).OrderBy(way => way.Value)
+                .Select(way => World.Overland.Settlements.First(s => s.Id.Value == way.Key)).First(s => s.Kind != SettlementKind.Dungeon);
+            var before = Rig;
+            if (how == "load")
+            {
+                yield return Tap(Keys.f5Key);
+                Press(Keys.f9Key);
+                yield return null;
+                Release(Keys.f9Key);
+                yield return Until(() => Rig != before && Rig != null, "the load");
+            }
+            else if (how == "arrival")
+            {
+                yield return SetOutFor(next.Id.Value, true);
+                yield return Until(() => Rig != before && Rig != null && Game?.CurrentSettlementKey == next.Id.Value, "the arrival", 3000);
+            }
+            else
+            {
+                var middle = Game.MiddleOf(next.Id);
+                yield return SetDownAt(middle.Moved(-575d, 0d, World.Overland));
+                yield return WalkTowards(middle, () => Game.CurrentSettlementKey == next.Id.Value, "the village ahead");
+            }
+            int withCrops = 0;
+            for (int i = 0; i < 300 && withCrops < 5; i++) // the crops come up to two seconds after the houses
+            {
+                Assert.That(Bare(), Is.Empty, $"{how}, picture {i}");
+                if (UnityEngine.Object.FindFirstObjectByType<EmberCrpg.Presentation.Ember.WorldDirector.CropStalkView>() != null) withCrops++;
+                yield return null;
+            }
+            Assert.That(withCrops, Is.EqualTo(5), "without a field this proves nothing");
+        }
+
         private static int Places => UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Count(t => t.name == "Place");
         private static int Squares => UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Count(t => t.name == "PlazaFloor");
 
