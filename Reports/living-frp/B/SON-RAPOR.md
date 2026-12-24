@@ -4,6 +4,8 @@
 
 **Kanıt kodları:** D saf C# testi, E Unity EditMode, P Unity PlayMode, W yeni Windows oyuncusunda gerçek klavye ve fare, V aynı oyuncuda sanal klavye ve fare, L gerçek yerel model. Yollar `Reports/living-frp/B/` altındadır.
 
+> **Sahibin 24 Aralık denemesinden sonra:** NPC-01, NPC-02, LIFE-01 ve TOWN-02 yeniden açık. Aşağıdaki tablo o denemeden öncedir. Bulgular ve nedenleri: [CODEX-HANDOFF.md](../../../docs/living-frp/CODEX-HANDOFF.md).
+
 ## Kısa sonuç
 
 FRP-00–FRP-27 kod işi bitti. 87 kabul maddesinden 84'ü bu bilgisayarda geçti veya incelemenize hazır, 3'ü size bağlı: **NET-02** (gerçek çevrimiçi çağrı), **QA-03** (beş oyuncu), **SHIP-02** (haklar, ücretli dağıtım). Geçenlerden DM-04, ART-03 ve SHIP-01'in çevrimiçi yarısı da anahtarınızı bekliyor.

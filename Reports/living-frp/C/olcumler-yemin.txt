@@ -1,0 +1,18 @@
+ember-crpg-test, 1904x984, Null Device, Ultra, vsync 0, frame limit 30, W is key 
+BEGIN ZzProbe.D_Oath
+  slow frame: 2402 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+the sage offers: [no label] I will take the night watch. Teach me the oath. / [no label] Any news? / What can you tell me about life hereabouts? / What can you tell me about your allegiance? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+'tell me about oath' -> In the grim town where we met, Cinder Vey, I remember tales of her. She swore to protect the town and its people, though the circumstances of her oath are not fully clear. Her honor and bravery have been remembered through the years, even as the town's fortunes changed. [] taught False
+'tell me about oath' -> In the grim town where we met, Cinder Vey swore to protect those in need. It was a simple but powerful oath, binding her to the defense of her friends and allies. [] taught False
+'What is the oath?' -> In the grim town where we met, Cinder Vey swore to protect those in need. It was a simple and unwavering commitment to the people, to stand by their side no matter the cost. [] taught False
+'What do I have to do for the oath?' -> In the grim town where we met, Cinder Vey swore to protect those in need. It was a simple task that required courage and dedication. To fulfill her oath, one must stand by her side, listen to her stories, and ensure her safety. [] taught False
+'Teach me the oath.' -> The oath Cinder Vey swore was to protect the weak and vulnerable, ensuring they would not fall into the hands of the dark sorcerers who sought to exploit the townspeople. It was a simple promise, but one that became a guiding principle for her in her travels. [] taught False
+'I will take the oath.' -> In the grim town where we met, Cinder Vey swore to protect those in need. It was a simple duty, to ensure they would not be left without a friend or a protector. [] taught False
+the sage offers now: [no label] I will take the night watch. Teach me the oath. / [no label] Any news? / What can you tell me about life hereabouts? / What can you tell me about your allegiance? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+PASS ZzProbe.D_Oath in 28 s, 25 s of play
+  a page: 84 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 2402 ms
+  a page, a model at work: 606 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 82 ms
+  stand: 6 frames, half within 33,3 ms, 95 of 100 within 33,8 ms, slowest 34 ms
+  walk: 59 frames, half within 33,3 ms, 95 of 100 within 33,4 ms, slowest 88 ms
+  memory 353 MB, text by this computer, pictures by none yet
+ALL PASSED

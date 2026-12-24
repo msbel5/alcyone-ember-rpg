@@ -1,0 +1,129 @@
+== fresh town, noon 12:13, 20 shown, 32 houses
+Vhaimor Drama | None | friend False | sim -2,-4 OUT | home 15,-2 h24 | seen -2,1,0,00,-4,2 OUT off 0,26 | y 0,000..0,000 jumps 0 side 0,85 | by 
+Skodior Draere | None | friend False | sim -5,3 OUT | home 11,-11 h17 | seen -5,8,0,00,2,9 OUT off 0,77 | y 0,000..0,000 jumps 0 side 1,75 | by 
+Freanyast Skanu | None | friend True | sim 4,2 OUT | home 11,-13 h17 | seen 4,0,0,00,2,0 OUT off 0,00 | y 0,000..0,000 jumps 0 side 0,00 | by 
+Thiroust Creare | None | friend False | sim 8,-5 OUT | home -15,2 h8 | seen 7,8,0,00,-5,2 OUT off 0,31 | y 0,000..0,000 jumps 0 side 0,99 | by 
+Crothar Thyashear | None | friend False | sim 1,-7 OUT | home -5,-16 h16 | seen 0,7,0,00,-7,1 OUT off 0,30 | y 0,000..0,000 jumps 0 side 0,47 | by 
+Vheana Freshae | None | friend False | sim 10,9 OUT | home 13,8 h25 | seen 10,0,0,00,9,5 OUT off 0,46 | y 0,000..0,000 jumps 0 side 0,42 | by 
+Bramaist Gryadaer | None | friend False | sim -9,-2 OUT | home -15,3 h8 | seen -8,9,0,00,-1,8 OUT off 0,19 | y 0,000..0,000 jumps 0 side 0,82 | by 
+Freneash Fraerea | None | friend False | sim 3,16 h0 | home 1,15 h0 | seen 3,4,0,00,15,6 h0 off 0,61 | y 0,017..0,060 jumps 119 side 0,83 | by 
+Frionailm Dranae | None | friend False | sim -9,-10 OUT | home -14,-12 h9 | seen -9,0,0,00,-9,9 OUT off 0,13 | y 0,000..0,000 jumps 0 side 0,83 | by 
+Graeshion Briovou | None | friend False | sim -10,13 h1 | home -8,14 h1 | seen -9,6,0,00,12,4 h1 off 0,68 | y 0,017..0,060 jumps 119 side 1,38 | by 
+Dreaviolm Cramyst | None | friend False | sim -10,14 h1 | home -8,13 h1 | seen -8,4,0,00,15,8 OUT off 2,45 | y 0,000..0,000 jumps 0 side 0,00 | by WindowFrameBack,Wall
+Tholio Freamai | None | friend True | sim 3,2 OUT | home 2,25 h2 | seen 3,0,0,00,2,3 OUT off 0,34 | y 0,000..0,000 jumps 0 side 0,00 | by PlayerRig
+Frivin Thyadiost | None | friend False | sim 1,26 h2 | home -1,26 h2 | seen 2,1,0,00,28,7 OUT off 2,87 | y 0,000..0,000 jumps 0 side 0,00 | by Wall,WindowFrameBack
+Cryashe Croushea | None | friend False | sim 21,-34 OUT | home -5,-14 h16 | seen 21,5,0,00,-34,4 OUT off 0,69 | y 0,000..0,000 jumps 0 side 0,89 | by 
+Frirar Dryadyalm | None | friend False | sim 24,-34 OUT | home 14,10 h25 | seen 23,5,0,00,-33,4 OUT off 0,78 | y 0,000..0,000 jumps 0 side 0,51 | by 
+Fronulm Gryanaesh | None | friend False | sim 27,-34 OUT | home -12,-12 h9 | seen 27,3,0,00,-33,5 OUT off 0,60 | y 0,000..0,000 jumps 0 side 0,67 | by 
+Ash Rat | None | friend False | sim -340001,-340002 OUT | home -340001,-340002 OUT | seen -340001,0,0,00,-340002,0 OUT off 0,00 | y 0,000..0,000 jumps 0 side 0,00 | by 
+Sentinel Rook | StrikeQuarry | friend False | sim -340003,-340003 OUT | home -340003,-340003 OUT | seen -340003,6,0,00,-340002,8 OUT off 0,63 | y 0,000..0,000 jumps 0 side 0,25 | by 
+Sage Nera | None | friend False | sim -340007,-340000 OUT | home -340007,-340000 OUT | seen -340007,2,0,00,-339999,5 OUT off 0,55 | y 0,000..0,000 jumps 0 side 1,06 | by 
+Quartermaster Ivo | None | friend False | sim -340004,-340007 OUT | home -340004,-340007 OUT | seen -340004,2,0,00,-340006,4 OUT off 0,59 | y 0,000..0,000 jumps 0 side 1,25 | by 
+== fresh town, night 03:27, 20 shown, 32 houses
+Vhaimor Drama | Sleep | friend False | sim 15,-2 h24 | home 15,-2 h24 | seen 15,0,0,00,-2,0 h24 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by 
+Skodior Draere | Sleep | friend False | sim 11,-11 h17 | home 11,-11 h17 | seen 11,0,0,00,-11,0 h17 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by 
+Freanyast Skanu | None | friend True | sim 0,2 OUT | home 11,-13 h17 | seen 3,6,0,00,2,0 OUT off 3,59 | y 0,000..0,000 jumps 0 side 0,00 | by Tholio Freamai
+Thiroust Creare | Sleep | friend False | sim -15,2 h8 | home -15,2 h8 | seen -15,0,0,00,2,0 h8 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by 
+Crothar Thyashear | Sleep | friend False | sim -5,-16 h16 | home -5,-16 h16 | seen -5,0,0,00,-16,0 h16 off 0,00 | y 0,024..0,060 jumps 119 side 0,00 | by Crate,CrateLid
+Vheana Freshae | Sleep | friend False | sim 13,8 h25 | home 13,8 h25 | seen 13,0,0,02,8,0 h25 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by 
+Bramaist Gryadaer | Sleep | friend False | sim -15,3 h8 | home -15,3 h8 | seen -15,0,0,00,3,0 h8 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by 
+Freneash Fraerea | Sleep | friend False | sim 1,15 h0 | home 1,15 h0 | seen 1,0,0,02,15,0 h0 off 0,01 | y 0,021..0,060 jumps 119 side 0,00 | by Wall
+Frionailm Dranae | Sleep | friend False | sim -14,-12 h9 | home -14,-12 h9 | seen -14,0,0,00,-12,0 h9 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by Wall
+Graeshion Briovou | Sleep | friend False | sim -8,14 h1 | home -8,14 h1 | seen -8,0,0,00,14,0 h1 off 0,00 | y 0,022..0,060 jumps 119 side 0,00 | by CrateLid,Crate
+Dreaviolm Cramyst | Sleep | friend False | sim -8,13 h1 | home -8,13 h1 | seen -8,0,0,00,15,8 OUT off 2,82 | y 0,000..0,000 jumps 0 side 0,01 | by Wall
+Tholio Freamai | None | friend True | sim 3,2 OUT | home 2,25 h2 | seen 3,0,0,00,2,3 OUT off 0,34 | y 0,000..0,000 jumps 0 side 0,00 | by Freanyast Skanu,PlayerRig
+Frivin Thyadiost | Sleep | friend False | sim -1,26 h2 | home -1,26 h2 | seen 2,1,0,00,28,7 OUT off 4,06 | y 0,000..0,000 jumps 0 side 0,00 | by Wall,WindowFrameBack
+Cryashe Croushea | Sleep | friend False | sim -5,-14 h16 | home -5,-14 h16 | seen -5,0,0,00,-14,0 h16 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by 
+Frirar Dryadyalm | Sleep | friend False | sim 14,10 h25 | home 14,10 h25 | seen 14,0,0,02,10,0 h25 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by 
+Fronulm Gryanaesh | Sleep | friend False | sim -12,-12 h9 | home -12,-12 h9 | seen -12,0,0,00,-12,0 h9 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by Wall
+Ash Rat | None | friend False | sim -340001,-340002 OUT | home -340001,-340002 OUT | seen -340001,0,0,00,-340002,0 OUT off 0,00 | y 0,000..0,000 jumps 0 side 0,00 | by 
+Sentinel Rook | Sleep | friend False | sim -340003,-340003 OUT | home -340003,-340003 OUT | seen -340003,0,0,00,-340003,0 OUT off 0,00 | y 0,000..0,000 jumps 0 side 0,00 | by 
+Sage Nera | Sleep | friend False | sim -340007,-340000 OUT | home -340007,-340000 OUT | seen -340007,0,0,00,-340000,0 OUT off 0,00 | y 0,000..0,000 jumps 0 side 0,00 | by 
+Quartermaster Ivo | Sleep | friend False | sim -340004,-340007 OUT | home -340004,-340007 OUT | seen -340004,0,0,00,-340007,0 OUT off 0,00 | y 0,000..0,000 jumps 0 side 0,00 | by 
+== old save, noon 12:28, 20 shown, 19 houses
+Crile Skydu | None | friend False | sim -2,-4 OUT | home -27,-2 h14 | seen -1,7,0,00,-4,6 OUT off 0,69 | y 0,000..0,000 jumps 0 side 1,46 | by 
+Grilir Thyli | None | friend False | sim 1,-7 OUT | home -11,-12 h13 | seen 0,9,0,00,-6,6 OUT off 0,38 | y 0,000..0,000 jumps 0 side 0,43 | by 
+Drainior Bravyst | None | friend False | sim 8,-5 OUT | home 9,11 h4 | seen 8,5,0,00,-5,0 OUT off 0,53 | y 0,000..0,000 jumps 0 side 0,25 | by 
+Crothurd Vheshae | None | friend False | sim -5,3 OUT | home -5,15 h5 | seen -5,0,0,00,2,5 OUT off 0,52 | y 0,000..0,000 jumps 0 side 0,42 | by 
+Gronou Grynou | OnWatch | friend False | sim 9,7 OUT | home -5,16 h5 | seen 9,4,0,00,6,4 OUT off 0,74 | y 0,000..0,000 jumps 0 side 0,34 | by 
+Vholior Grashe | None | friend False | sim -9,-2 OUT | home 11,11 h4 | seen -8,5,0,00,-2,6 OUT off 0,80 | y 0,000..0,000 jumps 0 side 1,64 | by 
+Vhoumea Frulaird | None | friend False | sim 16,-5 h1 | home 15,-7 h1 | seen 16,3,0,02,-4,4 h1 off 0,68 | y 0,017..0,060 jumps 119 side 1,30 | by 
+Briomae Vhyshe | None | friend False | sim 7,-15 h0 | home 5,-14 h0 | seen 7,1,0,02,-15,6 h0 off 0,61 | y 0,017..0,060 jumps 119 side 0,81 | by 
+Fryreast Crouvyast | None | friend False | sim 16,-6 h1 | home 15,-4 h1 | seen 16,0,0,00,-5,3 h1 off 0,71 | y 0,017..0,060 jumps 119 side 1,38 | by 
+Gruvea Crouvio | None | friend False | sim -12,1 OUT | home -18,2 h12 | seen -12,1,0,00,0,3 OUT off 0,69 | y 0,000..0,000 jumps 0 side 1,54 | by 
+Skainun Thevyn | None | friend False | sim 11,18 OUT | home 12,25 h6 | seen 10,3,0,00,18,4 OUT off 0,78 | y 0,000..0,000 jumps 0 side 0,87 | by 
+Thyshion Braenaist | None | friend False | sim 20,-26 h2 | home 21,-25 h2 | seen 20,6,0,00,-25,5 h2 off 0,75 | y 0,017..0,060 jumps 119 side 1,79 | by Fraemoulm Crythea
+Fraemoulm Crythea | None | friend False | sim 20,-27 h2 | home 19,-28 h2 | seen 20,4,0,02,-26,4 h2 off 0,71 | y 0,010..0,060 jumps 76 side 1,34 | by Thyshion Braenaist
+Gryathiosh Crouniord | None | friend False | sim -25,-35 OUT | home 10,21 h6 | seen -25,2,0,00,-35,8 OUT off 0,79 | y 0,000..0,000 jumps 0 side 1,32 | by 
+Frerio Skyale | None | friend False | sim -28,-35 OUT | home -15,0 h12 | seen -28,1,0,00,-35,3 OUT off 0,37 | y 0,000..0,000 jumps 0 side 0,50 | by 
+Grymiord Droushya | None | friend False | sim -31,-35 OUT | home -11,-9 h13 | seen -30,9,0,00,-35,1 OUT off 0,18 | y 0,000..0,000 jumps 0 side 1,19 | by 
+Ash Rat | None | friend False | sim -420001,-340002 OUT | home -420001,-340002 OUT | seen -420001,0,0,00,-340002,0 OUT off 0,00 | y 0,000..0,000 jumps 0 side 0,00 | by 
+Sentinel Rook | StrikeQuarry | friend False | sim -420003,-340003 OUT | home -420003,-340003 OUT | seen -420003,3,0,00,-340002,7 OUT off 0,43 | y 0,000..0,000 jumps 0 side 1,56 | by 
+Sage Nera | None | friend False | sim -420007,-340000 OUT | home -420007,-340000 OUT | seen -420006,6,0,00,-340000,1 OUT off 0,46 | y 0,000..0,000 jumps 0 side 0,19 | by 
+Quartermaster Ivo | None | friend False | sim -420004,-340007 OUT | home -420004,-340007 OUT | seen -420004,0,0,00,-340007,8 OUT off 0,75 | y 0,000..0,000 jumps 0 side 1,25 | by 
+== old save, night 03:42, 20 shown, 19 houses
+Crile Skydu | Sleep | friend False | sim -27,-2 h14 | home -27,-2 h14 | seen -27,0,0,02,-2,0 h14 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by 
+Grilir Thyli | Sleep | friend False | sim -11,-12 h13 | home -11,-12 h13 | seen -11,0,0,02,-12,0 h13 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by 
+Drainior Bravyst | Sleep | friend False | sim 9,11 h4 | home 9,11 h4 | seen 9,0,0,02,11,0 h4 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by Wall
+Crothurd Vheshae | Sleep | friend False | sim -5,15 h5 | home -5,15 h5 | seen -5,0,0,02,15,0 h5 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by 
+Gronou Grynou | Sleep | friend False | sim -5,16 h5 | home -5,16 h5 | seen -5,0,0,02,16,0 h5 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by 
+Vholior Grashe | Sleep | friend False | sim 11,11 h4 | home 11,11 h4 | seen 11,1,0,00,9,9 OUT off 1,09 | y 0,000..0,000 jumps 0 side 0,00 | by Wall,AwningPost-1
+Vhoumea Frulaird | Sleep | friend False | sim 15,-7 h1 | home 15,-7 h1 | seen 15,0,0,00,-7,0 h1 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by 
+Briomae Vhyshe | Sleep | friend False | sim 5,-14 h0 | home 5,-14 h0 | seen 5,0,0,00,-14,0 h0 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by 
+Fryreast Crouvyast | Sleep | friend False | sim 15,-4 h1 | home 15,-4 h1 | seen 15,0,0,02,-4,0 h1 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by 
+Gruvea Crouvio | Sleep | friend False | sim -18,2 h12 | home -18,2 h12 | seen -18,0,0,02,2,0 h12 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by 
+Skainun Thevyn | Sleep | friend False | sim 12,25 h6 | home 12,25 h6 | seen 12,0,0,01,25,0 h6 off 0,02 | y 0,029..0,060 jumps 119 side 0,00 | by Wall
+Thyshion Braenaist | Sleep | friend False | sim 21,-25 h2 | home 21,-25 h2 | seen 21,0,0,02,-25,0 h2 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by 
+Fraemoulm Crythea | Sleep | friend False | sim 19,-28 h2 | home 19,-28 h2 | seen 19,0,0,00,-28,0 h2 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by 
+Gryathiosh Crouniord | Sleep | friend False | sim 10,21 h6 | home 10,21 h6 | seen 9,9,0,00,20,0 OUT off 1,06 | y 0,000..0,000 jumps 0 side 0,00 | by Wall,AwningPost1
+Frerio Skyale | Sleep | friend False | sim -15,0 h12 | home -15,0 h12 | seen -15,0,0,00,0,0 h12 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by Wall
+Grymiord Droushya | Sleep | friend False | sim -11,-9 h13 | home -11,-9 h13 | seen -11,0,0,02,-9,0 h13 off 0,00 | y 0,017..0,060 jumps 119 side 0,00 | by 
+Ash Rat | None | friend False | sim -420001,-340002 OUT | home -420001,-340002 OUT | seen -420001,0,0,00,-340002,0 OUT off 0,00 | y 0,000..0,000 jumps 0 side 0,00 | by 
+Sentinel Rook | Sleep | friend False | sim -420003,-340003 OUT | home -420003,-340003 OUT | seen -420003,0,0,00,-340003,0 OUT off 0,00 | y 0,000..0,000 jumps 0 side 0,00 | by 
+Sage Nera | Sleep | friend False | sim -420007,-340000 OUT | home -420007,-340000 OUT | seen -420007,0,0,00,-340000,0 OUT off 0,00 | y 0,000..0,000 jumps 0 side 0,00 | by 
+Quartermaster Ivo | Sleep | friend False | sim -420004,-340007 OUT | home -420004,-340007 OUT | seen -420004,0,0,00,-340007,0 OUT off 0,00 | y 0,000..0,000 jumps 0 side 0,00 | by 
+round 0: [no label] Any news? / What can you tell me about life hereabouts? / What can you tell me about your allegiance? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'life' -> It's a quiet enough life, until it isn't.
+round 1: [no label] Any news? / What can you tell me about your allegiance? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'faction' -> Loyalties are a private thing here — coin and kin both pull at a person.
+round 2: [no label] Any news? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'missing_three' -> Joss, Dorn and Tessa went below with the last caravan. Nobody has seen them since.
+round 3: [no label] Any news? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'old_tunnels' -> People stay away from Breathudihollow Ossuary. It lies one day west of here.
+round 4: [no label] Any news? / What can you tell me about life hereabouts? / What can you tell me about your allegiance? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'life' -> It's a quiet enough life, until it isn't.
+round 5: [no label] Any news? / What can you tell me about your allegiance? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'faction' -> Loyalties are a private thing here — coin and kin both pull at a person.
+round 6: [no label] Any news? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'missing_three' -> Joss, Dorn and Tessa went below with the last caravan. Nobody has seen them since.
+round 7: [no label] Any news? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'old_tunnels' -> People stay away from Breathudihollow Ossuary. It lies one day west of here.
+round 8: [no label] Any news? / What can you tell me about life hereabouts? / What can you tell me about your allegiance? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'life' -> It's a quiet enough life, until it isn't.
+round 9: [no label] Any news? / What can you tell me about your allegiance? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'faction' -> Loyalties are a private thing here — coin and kin both pull at a person.
+round 10: [no label] Any news? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'missing_three' -> Joss, Dorn and Tessa went below with the last caravan. Nobody has seen them since.
+round 11: [no label] Any news? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'old_tunnels' -> People stay away from Breathudihollow Ossuary. It lies one day west of here.
+round 12: [no label] Any news? / What can you tell me about life hereabouts? / What can you tell me about your allegiance? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'life' -> It's a quiet enough life, until it isn't.
+round 13: [no label] Any news? / What can you tell me about your allegiance? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'faction' -> Loyalties are a private thing here — coin and kin both pull at a person.
+round 14: [no label] Any news? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'missing_three' -> Joss, Dorn and Tessa went below with the last caravan. Nobody has seen them since.
+round 15: [no label] Any news? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'old_tunnels' -> People stay away from Breathudihollow Ossuary. It lies one day west of here.
+the guard at home: [no label] Any news? / What can you tell me about the watch? / What can you tell me about recent trouble? / What can you tell me about your allegiance? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+the sage offers: [no label] I will take the night watch. Teach me the oath. / [no label] Any news? / What can you tell me about life hereabouts? / What can you tell me about your allegiance? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+'tell me about oath' -> I do not know. I would only be guessing. [From the game's own notes, not the language model: it was not started.] taught False
+'tell me about oath' -> I do not know. I would only be guessing. [From the game's own notes, not the language model: it was not started.] taught False
+'What is the oath?' -> No one has told me anything about that. [From the game's own notes, not the language model: it was not started.] taught False
+'What do I have to do for the oath?' -> That is beyond me. [From the game's own notes, not the language model: it was not started.] taught False
+'Teach me the oath.' -> I will remember you said that. [From the game's own notes, not the language model: it was not started.] taught False
+'I will take the oath.' -> I will remember you said that. [From the game's own notes, not the language model: it was not started.] taught False
+the sage offers now: [no label] I will take the night watch. Teach me the oath. / [no label] Any news? / What can you tell me about life hereabouts? / What can you tell me about your allegiance? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+map 128x64, 103 places, from Brouraenoushbridge (122,33): nearest 1 days, middle 55, farthest 122
+straight line from here: 96 of 102 cross water, 49 cross mountains (geography known: True)
+to Vheasharistead: 40 km, on foot 2,5 h, running 1,5 h of real time
+put down there: ground at 9,8 under 'TerrainTile_-157_0', nearest house 40,0 km away, people shown 21, the game still says Brouraenoushbridge, tile (122,33)

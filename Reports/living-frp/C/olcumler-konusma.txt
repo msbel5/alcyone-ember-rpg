@@ -1,0 +1,41 @@
+ember-crpg-test, 1904x984, Null Device, Ultra, vsync 0, frame limit 30, W is key 
+BEGIN ZzProbe.C_Topics
+  slow frame: 11081 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+round 0: [no label] Any news? / What can you tell me about life hereabouts? / What can you tell me about your allegiance? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'life' -> Life in this grim town is quiet, save for the occasional rumble of the dark forces. The citizens live in fear, but there's a certain camaraderie among them. The town is small, and the residents are mostly kind, though some are wary of outsiders. I've met Cinder Vey, and she's quite the storyteller.
+round 1: [no label] Any news? / What can you tell me about your allegiance? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'faction' -> As a sage, my allegiance is to the people of this grim town and to the knowledge I seek to preserve. My loyalty is to those who trust me and to the wisdom that can guide us.
+round 2: [no label] Any news? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'missing_three' -> I am Skodior Draere, a sage in this grim town. I cannot divulge the details of the missing travelers, Joss, Dorn, and Tessa, as it pertains to matters best left to the investigation of the authorities. My expertise lies in the preservation of knowledge and wisdom, not in the pursuit of lost individuals.
+round 3: [no label] Any news? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'old_tunnels' -> The old tunnels are a secret known only to those who seek knowledge and adventure. They lead deep into the earth, where whispers of ancient lore and forgotten wonders await the brave.
+round 4: [no label] Any news? / What can you tell me about life hereabouts? / What can you tell me about your allegiance? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'life' -> It's a quiet enough life, until it isn't.
+round 5: [no label] Any news? / What can you tell me about your allegiance? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+  asked 'faction' -> Loyalties here are a private matter, but I value the trust and friendship of old friends. I can share that I am bound to the town and its people, sworn to protect it and its inhabitants.
+  slow frame: 944 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+the sage in the delve: [no label] Any news? / What can you tell me about the missing three? / [no label] old_tunnels / [no label] companion_leave: Part ways
+  asked it there -> I recall the dark, winding tunnels beneath the grim town. It was a place of secrets and shadows. []
+on the page: I | C | M | J | K | R · DM | ☰ SCREENS | 1. Any news? | 2. What can you tell me about the missing three? | 3. It is time we parted ways. | ASK | FAREWELL
+PASS ZzProbe.C_Topics in 45 s, 32 s of play
+  a page: 101 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 11081 ms
+  a page, a model at work: 757 frames, half within 33,3 ms, 95 of 100 within 34,0 ms, slowest 79 ms
+  stand: 16 frames, half within 33,3 ms, 95 of 100 within 943,6 ms, slowest 944 ms
+  walk: 95 frames, half within 33,3 ms, 95 of 100 within 34,1 ms, slowest 145 ms
+  memory 390 MB, text by this computer, pictures by none yet
+BEGIN ZzProbe.D_Oath
+  slow frame: 586 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+the sage offers: [no label] I will take the night watch. Teach me the oath. / [no label] Any news? / What can you tell me about life hereabouts? / What can you tell me about your allegiance? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+'tell me about oath' -> I do not know. I would only be guessing. [From the game's own notes, not the language model: it was not started.] taught False
+'tell me about oath' -> I do not know. I would only be guessing. [From the game's own notes, not the language model: it was not started.] taught False
+'What is the oath?' -> No one has told me anything about that. [From the game's own notes, not the language model: it was not started.] taught False
+'What do I have to do for the oath?' -> That is beyond me. [From the game's own notes, not the language model: it was not started.] taught False
+'Teach me the oath.' -> I will remember you said that. [From the game's own notes, not the language model: it was not started.] taught False
+'I will take the oath.' -> I will remember you said that. [From the game's own notes, not the language model: it was not started.] taught False
+the sage offers now: [no label] I will take the night watch. Teach me the oath. / [no label] Any news? / What can you tell me about life hereabouts? / What can you tell me about your allegiance? / What can you tell me about the missing three? / What can you tell me about the old tunnels? / [no label] companion_join: Travel with me
+PASS ZzProbe.D_Oath in 3 s, 2 s of play
+  a page: 9 frames, half within 33,3 ms, 95 of 100 within 585,7 ms, slowest 586 ms
+  stand: 4 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 33 ms
+  walk: 59 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 211 ms
+  memory 388 MB, text by the game's own notes, pictures by none yet
+ALL PASSED
