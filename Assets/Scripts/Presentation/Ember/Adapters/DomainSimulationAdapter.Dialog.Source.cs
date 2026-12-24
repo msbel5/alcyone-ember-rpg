@@ -92,7 +92,10 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 while (memory.Sum(line => line.Length) > 1000) memory.RemoveAt(memory.Count - 1);
                 if (memory.Count > 0) self += " What you remember, most certain first: " + string.Join(" ", memory);
             }
-            return $"You are {name}, {role} in a {StyleDescriptor()} town." + self
+            // Their town by its own name. When it was called by the style of the world, a small model took that for the name.
+            var home = actor == null ? default : ResolveNpcForActor(actor)?.Home ?? default;
+            string town = _world.Overland != null && _world.Overland.TryGetSettlement(home, out var place) ? place.Name : ResolveStartingSettlementName();
+            return $"You are {name}, {role}{(string.IsNullOrEmpty(town) ? string.Empty : " of " + town)}." + self
                 + " Answer the last speaker in one or two short sentences. Speak as yourself. Keep memories private unless relevant. If you do not know, say so. Do not invent quests, perform actions or announce dice results.";
         }
 

@@ -331,6 +331,10 @@ namespace EmberCrpg.Tests.EditMode.AiDm
                 Assert.That(prompt, Does.Not.Contain("winter_hunger").And.Not.Contain("schemaVersion").And.Not.Contain(":\\").And.Not.Contain(":/"));
                 Assert.That(prompt.IndexOf(Environment.UserName, StringComparison.OrdinalIgnoreCase) < 0, "the name of the computer's user");
             }
+            // Whoever is told of "a grim town" calls their own town that.
+            string town = world.Overland.Settlements.First(s => s.Id.Value == adapter.CurrentSettlementKey).Name;
+            var people = all.Where(prompt => prompt.StartsWith("You are ") && !prompt.StartsWith("You are the Dungeon Master")).ToList();
+            Assert.That(people, Is.Not.Empty.And.All.Match("^You are [^.]+ of " + town + @"\."));
             int longest = all.Max(prompt => prompt.Length);
             TestContext.WriteLine($"{sent.Count} requests, longest {longest} characters, save {save.Length} characters, most tokens asked back {sent.Max(r => r.MaxTokens)}");
             Assert.That(longest, Is.LessThan(EmberCrpg.Infrastructure.AiDm.OpenRouterSession.MaxPromptCharacters));
