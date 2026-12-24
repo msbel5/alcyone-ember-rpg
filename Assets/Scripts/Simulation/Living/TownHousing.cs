@@ -119,6 +119,12 @@ namespace EmberCrpg.Simulation.Living
             {
                 if (person == null || !person.Home.Equals(town) || person.Role == NpcRole.Outlaw || person.Role == NpcRole.Bandit
                     || !world.Actors.TryGet(Residents.BodyOf(person.Id), out var actor) || !actor.IsAlive) continue;
+                var day = actor.DayAnchor.Translate(-centre.X, -centre.Y);
+                if (plan.IsWall(day.X, day.Y)) // a wall takes a little more room than it did
+                {
+                    var free = plan.Free(day);
+                    actor.Rehome(actor.Home, centre.Translate(free.X, free.Y));
+                }
                 if (plan.BerthBeside(actor.Home.Translate(-centre.X, -centre.Y)) == null || !taken.Add(actor.Home)) without.Add(actor);
             }
             foreach (var actor in without)

@@ -12,10 +12,19 @@ namespace EmberCrpg.Presentation.Ember.Adapters
     public sealed partial class DomainSimulationAdapter : IQuestGuidanceSource, IQuestGuidanceTracker
     {
         private GridPosition? _questGuidancePlayerPosition;
+        private (float X, float Z)? _bodyMetres; // the same to the centimetre, from the middle of the place
+
+        /// <summary>Where the first-person body stands, in metres from the middle of the place.</summary>
+        public void StandAt(float x, float z)
+        {
+            UpdateQuestGuidancePlayerLocalPosition(new GridPosition((int)System.Math.Round(x), (int)System.Math.Round(z)));
+            _bodyMetres = (x, z);
+        }
 
         public void UpdateQuestGuidancePlayerLocalPosition(GridPosition localPosition)
         {
             var origin = BillboardOrigin();
+            _bodyMetres = (localPosition.X, localPosition.Y);
             _questGuidancePlayerPosition = new GridPosition(
                 origin.X + localPosition.X,
                 origin.Y + localPosition.Y);

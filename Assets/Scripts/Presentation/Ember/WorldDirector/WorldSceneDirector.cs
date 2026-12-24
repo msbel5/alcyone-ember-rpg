@@ -178,13 +178,17 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             // shop (trade counter). A glowing sign cube keys each from the street.
             var functionalWorld = new Vector3[3];
             int buildingCount = plan.Buildings.Count;
+            var houses = new GameObject[buildingCount];
             for (int i = 0; i < buildingCount; i++)
             {
-                var building = RuntimeBuildingBuilder.Build(root.transform, layout.Buildings[i]);
-                if (building == null || i >= 3) continue;
+                var building = RuntimeBuildingBuilder.Build(root.transform, plan, i,
+                    adapter == null ? (System.Func<float, float, float>)null : (x, z) => adapter.HeightAt(layout.Buildings[i].OriginX + x, layout.Buildings[i].OriginZ + z));
+                houses[i] = building;
+                if (i >= 3) continue;
                 functionalWorld[i] = building.transform.position;
                 AttachFunctionalRole(building, i);
             }
+            RuntimeHouseLights.Begin(root, houses);
             if (buildingCount >= 3)
             {
                 RuntimeInteriorInfo.Record(functionalWorld[0], functionalWorld[1], functionalWorld[2]);

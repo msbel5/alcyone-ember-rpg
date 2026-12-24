@@ -1,11 +1,11 @@
 using System.Collections.Generic;
+using EmberCrpg.Simulation.WorldDirector;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.WorldDirector
 {
     /// <summary>
-    /// Runtime-only building footprint used by generated NPC billboards to stay reachable until real interiors
-    /// and doors exist. It does not affect deterministic simulation placement.
+    /// The rooms of one house in the scene, the side room included. It does not affect deterministic simulation placement.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class BuildingAccessibilityVolume : MonoBehaviour
@@ -18,21 +18,24 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private void OnEnable() => Standing.Add(this);
         private void OnDisable() => Standing.Remove(this);
 
+        private BuildingPlacement _house;
         private float _halfX;
         private float _halfZ;
         private float _margin;
 
-        public void Configure(float sizeX, float sizeZ, float margin)
+        public void Configure(BuildingPlacement house, float margin)
         {
-            _halfX = Mathf.Max(0.1f, sizeX * 0.5f);
-            _halfZ = Mathf.Max(0.1f, sizeZ * 0.5f);
+            _house = house;
+            _halfX = Mathf.Max(0.1f, house.SizeX * 0.5f);
+            _halfZ = Mathf.Max(0.1f, house.SizeZ * 0.5f);
             _margin = Mathf.Max(0.1f, margin);
         }
 
-        public bool Contains(Vector3 worldPosition)
+        /// <summary>Within the walls: at least that far from the middle of each. Zero counts somebody in the doorway as well.</summary>
+        public bool Contains(Vector3 worldPosition, float clear = 0f)
         {
             var local = transform.InverseTransformPoint(worldPosition);
-            return Mathf.Abs(local.x) < _halfX && Mathf.Abs(local.z) < _halfZ;
+            return HouseShape.IsInside(_house, local.x, local.z, clear);
         }
 
         public bool TryPushOutside(Vector3 worldPosition, out Vector3 adjusted)

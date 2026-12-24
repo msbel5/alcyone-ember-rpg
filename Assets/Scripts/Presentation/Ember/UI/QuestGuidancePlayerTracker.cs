@@ -22,8 +22,8 @@ namespace EmberCrpg.Presentation.Ember.UI
                 return;
 
             var p = transform.position;
-            tracker.UpdateQuestGuidancePlayerLocalPosition(
-                new GridPosition(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.z)));
+            if (tracker is DomainSimulationAdapter adapter) adapter.StandAt(p.x, p.z);
+            else tracker.UpdateQuestGuidancePlayerLocalPosition(new GridPosition(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.z)));
         }
     }
 }

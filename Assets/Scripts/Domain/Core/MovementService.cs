@@ -172,6 +172,17 @@ namespace EmberCrpg.Domain.Core
             return AxialFallback(from, dx, dy, nav);
         }
 
+        /// <summary>The cell a body goes through on a diagonal step past a corner, or null where nothing stands on either
+        /// side. The rules count the step as one, only what is seen walking has shoulders.</summary>
+        public static GridPosition? CornerBetween(GridPosition from, GridPosition to, IWorldNavigability nav)
+        {
+            if (nav == null || from.X == to.X || from.Y == to.Y) return null;
+            var beside = new GridPosition(to.X, from.Y);
+            var ahead = new GridPosition(from.X, to.Y);
+            bool besideOpen = nav.IsWalkable(beside), aheadOpen = nav.IsWalkable(ahead);
+            return besideOpen == aheadOpen ? (GridPosition?)null : besideOpen ? beside : ahead;
+        }
+
         private static GridPosition AxialFallback(
             GridPosition from,
             int dx,

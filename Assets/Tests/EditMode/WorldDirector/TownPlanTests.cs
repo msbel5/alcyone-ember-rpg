@@ -177,13 +177,14 @@ namespace EmberCrpg.Tests.EditMode.WorldDirector
                         {
                             float halfX = (berth.AlongX ? Berth.Length : Berth.Width) / 2f, halfZ = (berth.AlongX ? Berth.Width : Berth.Length) / 2f;
                             float x = berth.X - house.OriginX, z = berth.Z - house.OriginZ;
-                            Assert.That(System.Math.Abs(x) + halfX, Is.LessThanOrEqualTo(house.SizeX / 2f - TownPlan.WallThickness / 2f), where);
-                            Assert.That(System.Math.Abs(z) + halfZ, Is.LessThanOrEqualTo(house.SizeZ / 2f - TownPlan.WallThickness / 2f), where);
+                            foreach (int hand in new[] { -1, 1 })
+                                foreach (int end in new[] { -1, 1 })
+                                    Assert.That(HouseShape.IsInside(house, x + hand * halfX, z + end * halfZ, TownPlan.WallThickness / 2f - 0.001f), Is.True, where + ": a bed in the wall");
                             Assert.That(reachable.Contains(berth.Beside), Is.True, where + ": nobody gets there");
                             Assert.That(plan.BerthBeside(berth.Beside), Is.SameAs(berth), where);
                             Assert.That(plan.HouseAt(berth.Beside.X, berth.Beside.Y), Is.EqualTo(i), where);
                             if (berth.IsBed) beds++;
-                            else foreach (var piece in TownPlan.Furniture(house))
+                            else foreach (var piece in plan.Things(i))
                                 Assert.That(System.Math.Abs(x - piece.X) >= halfX + piece.SizeX / 2f || System.Math.Abs(z - piece.Z) >= halfZ + piece.SizeZ / 2f, Is.True, where + ": a mat under the " + piece.Thing);
                             foreach (var other in berths)
                             {
@@ -260,6 +261,29 @@ namespace EmberCrpg.Tests.EditMode.WorldDirector
             TestContext.WriteLine($"{houses} houses, {pieces} pieces, {beds} beds");
             Assert.That(pieces, Is.GreaterThan(houses), "houses are furnished");
             Assert.That(beds, Is.GreaterThan(houses / 5));
+        }
+
+        /// <summary>Saves know a bed by its cell. The number was written down from the version before side rooms were open.</summary>
+        [Test]
+        public void BedsKeepTheirCells_FromOneVersionToTheNext()
+        {
+            uint sum = 2166136261u;
+            int beds = 0;
+            foreach (var kind in new[] { SettlementKind.City, SettlementKind.Town, SettlementKind.Village, SettlementKind.Hamlet, SettlementKind.Inn })
+                for (uint seed = 1; seed <= 6; seed++)
+                {
+                    var plan = Plan(kind, seed * 104729u);
+                    for (int i = 0; i < plan.Buildings.Count; i++)
+                        foreach (var berth in plan.Berths(i))
+                        {
+                            var house = plan.Buildings[i];
+                            if (HouseShape.IsInSideRoom(house, berth.X - house.OriginX, berth.Z - house.OriginZ, 0f)) continue;
+                            beds++;
+                            foreach (int number in new[] { berth.Beside.X, berth.Beside.Y, berth.IsBed ? 1 : 0, berth.AlongX ? 1 : 0 }) sum = unchecked((sum ^ (uint)number) * 16777619u);
+                        }
+                }
+            TestContext.WriteLine($"{beds} beds and mats, sum {sum}");
+            Assert.That((beds, sum), Is.EqualTo((2395, 1172249226u)));
         }
 
         [Test]

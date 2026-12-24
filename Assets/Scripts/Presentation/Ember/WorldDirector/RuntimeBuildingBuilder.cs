@@ -1,469 +1,153 @@
+using System;
 using EmberCrpg.Simulation.WorldDirector;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.WorldDirector
 {
     /// <summary>
-    /// Builds one building from a deterministic <see cref="BuildingPlacement"/> as a four-wall box shell of
-    /// runtime primitive cubes (no AssetDatabase). Walls are thin so the interior stays an open, enterable
-    /// volume for the Phase-2 interiors work; Phase 1 just needs a readable silhouette + collision.
+    /// Builds one house of a plan: the walls with the gaps <see cref="HouseShape"/> leaves in them, floors, roofs and
+    /// the silhouette that sets it off from its neighbours. Doors, windows and furniture are the business of
+    /// <see cref="RuntimeHouseFittings"/>.
     /// </summary>
     public static class RuntimeBuildingBuilder
     {
-        private const float WallThickness = TownPlan.WallThickness;
-        private const float DoorWidth = TownPlan.DoorWidth; // people walk through the same gap
-        private const float DoorHeight = 2.2f;
+        private const float Thick = TownPlan.WallThickness;
+        private const float PictureMetres = 2.4f; // of wall that one wall picture covers
+        private const float StepHeight = 0.25f; // a foot gets up 0.3
 
-        public static GameObject Build(Transform parent, BuildingPlacement placement)
+        /// <param name="groundAt">Height of the land under a spot of the town, seen from the middle of the house. Level when null.</param>
+        public static GameObject Build(Transform parent, TownPlan plan, int index, Func<float, float, float> groundAt = null)
         {
+            var house = plan.Buildings[index];
             var root = new GameObject("Building");
             root.transform.SetParent(parent, worldPositionStays: false);
-            root.transform.localPosition = new Vector3(placement.OriginX, 0f, placement.OriginZ);
-            root.AddComponent<BuildingAccessibilityVolume>().Configure(
-                placement.SizeX,
-                placement.SizeZ,
-                margin: 0.9f);
+            root.transform.localPosition = new Vector3(house.OriginX, 0f, house.OriginZ);
+            root.AddComponent<BuildingAccessibilityVolume>().Configure(house, margin: 0.9f);
 
-            // Use the generated wall texture when it exists; fall back to a flat wall colour otherwise.
-            var material = RuntimeMaterialPalette.Textured(
-                RuntimeMaterialPalette.WallTextureId(placement.MaterialIndex),
-                RuntimeMaterialPalette.WallColor(placement.MaterialIndex),
-                tiling: 2f);
-            float halfX = placement.SizeX / 2f;
-            float halfZ = placement.SizeZ / 2f;
-            float wallY = placement.Height / 2f;
+            var wall = RuntimeMaterialPalette.House(RuntimeMaterialPalette.WallTextureId(house.MaterialIndex),
+                RuntimeMaterialPalette.WallColor(house.MaterialIndex), 1f / PictureMetres);
+            var batch = new RuntimeBoxBatch();
+            var walls = HouseShape.Walls(house);
+            foreach (var piece in walls) AddWall(batch, piece, wall);
+            AddFloors(batch, house, groundAt, wall);
+            AddRoofs(batch, house, wall);
+            batch.Build(root.transform);
 
-            var entrance = ChooseEntranceSide(placement);
-
-            // W31 ('odalar arasinda kapi yok'): the silhouette roll is HOISTED above the walls so
-            // a winged house cuts a doorway through the shared wall AT BUILD TIME - the wing
-            // stops being a sealed decorative cube and becomes a reachable room.
-            float varPick = (placement.Variation % 100u) / 100f;
-            bool entranceOnXAxisVar = entrance == DoorSide.North || entrance == DoorSide.South;
-            // wing when: mid band, OR the storey band's footprint was too small (old fallthrough)
-            float wingSide = placement.WingSide;
-            bool hasWing = placement.WingSide != 0;
-            DoorSide wingDoor = hasWing
-                ? (entranceOnXAxisVar
-                    ? (wingSide > 0f ? DoorSide.East : DoorSide.West)
-                    : (wingSide > 0f ? DoorSide.North : DoorSide.South))
-                : entrance; // no wing: flag collapses to the entrance test below
-
-            // North + south walls span X; east + west walls span Z. The entrance is a full-height gap facing
-            // the settlement center so NPCs and the player can reach spawned actors before room interiors exist.
-            AddWallX(root.transform, halfZ, placement.SizeX, placement.Height, material,
-                entrance == DoorSide.North || (hasWing && wingDoor == DoorSide.North));
-            AddWallX(root.transform, -halfZ, placement.SizeX, placement.Height, material,
-                entrance == DoorSide.South || (hasWing && wingDoor == DoorSide.South));
-            AddWallZ(root.transform, halfX, placement.SizeZ, placement.Height, material,
-                entrance == DoorSide.East || (hasWing && wingDoor == DoorSide.East));
-            AddWallZ(root.transform, -halfX, placement.SizeZ, placement.Height, material,
-                entrance == DoorSide.West || (hasWing && wingDoor == DoorSide.West));
-
-            // LIVE BUG ('kapi yukarda gorunuyor, bazen girilmiyor'): the shell sits at the
-            // terrain height of its CENTRE, so on a slope the doorway bottom can hang up to
-            // ~1m above the outside ground - more than the controller's step. A three-tier
-            // doorstep bridges the drop (each riser under the 0.3m step limit).
-            AddDoorstep(root.transform, entrance, halfX, halfZ, material);
-            if (hasWing && wingDoor != entrance)
-                AddDoorstep(root.transform, wingDoor, halfX, halfZ, material);
-
-            // INTERIORS v1 (content phase): roof + wood floor + deterministic furniture + a warm hearth
-            // light, so stepping through the door enters a ROOM instead of a roofless pen. Everything is
-            // seeded from the placement coordinates — the same town always furnishes identically.
-            AddSlab(root.transform, "Roof", new Vector3(0f, placement.Height + 0.06f, 0f),
-                new Vector3(placement.SizeX + 0.5f, 0.12f, placement.SizeZ + 0.5f),
-                RuntimeMaterialPalette.Textured(RuntimeMaterialPalette.RoofTextureId(placement.MaterialIndex),
-                    new Color(0.55f, 0.48f, 0.40f), tiling: 1.5f));
-            // Ridge step: a second, smaller slab breaks the flat-box silhouette into a stepped
-            // roof — the cheapest read of "someone built this" the skyline can buy.
-            AddSlab(root.transform, "RoofRidge", new Vector3(0f, placement.Height + 0.42f, 0f),
-                new Vector3(placement.SizeX * 0.55f, 0.6f, placement.SizeZ * 0.55f),
-                RuntimeMaterialPalette.Textured(RuntimeMaterialPalette.RoofTextureId(placement.MaterialIndex),
-                    new Color(0.50f, 0.44f, 0.37f), tiling: 1.0f));
-            // Chimney: a deterministic rooftop stack (seeded from the placement, same trick as
-            // the furnishings) — half the houses smoke-ready, and the skyline stops repeating.
-            uint chimneyRoll = unchecked(((uint)(placement.OriginX * 8f) * 73856093u)
-                ^ ((uint)(placement.OriginZ * 8f) * 19349663u)) | 1u;
-            if ((chimneyRoll & 3u) != 0u) // ~3 in 4 buildings
-            {
-                float cx = (placement.SizeX * 0.28f) * (((chimneyRoll >> 3) & 1u) == 0u ? 1f : -1f);
-                AddSlab(root.transform, "Chimney",
-                    new Vector3(cx, placement.Height + 0.95f, placement.SizeZ * 0.18f),
-                    new Vector3(0.45f, 1.3f, 0.45f),
-                    RuntimeMaterialPalette.Solid(new Color(0.34f, 0.30f, 0.28f)));
-            }
-            // BUYER FIX ("her ev ayni kutu"): deterministic SILHOUETTE variety from the same
-            // placement seed - a second storey, an L-wing, or a door awning. Same grammar
-            // language, three new words; the skyline stops repeating.
-            if (varPick < 0.30f && placement.SizeX > 4f && placement.SizeZ > 4f)
-            {
-                // Second storey: a set-back upper box + its own roof slab.
-                AddSlab(root.transform, "UpperStorey",
-                    new Vector3(0f, placement.Height + 0.9f, 0f),
-                    new Vector3(placement.SizeX * 0.78f, 1.8f, placement.SizeZ * 0.78f), material);
-                AddSlab(root.transform, "UpperRoof",
-                    new Vector3(0f, placement.Height + 1.86f, 0f),
-                    new Vector3(placement.SizeX * 0.86f, 0.12f, placement.SizeZ * 0.86f),
-                    RuntimeMaterialPalette.Textured(RuntimeMaterialPalette.RoofTextureId(placement.MaterialIndex),
-                        new Color(0.52f, 0.46f, 0.38f), tiling: 1.2f));
-            }
-            else if (hasWing)
-            {
-                // L-wing v2 ('iki odali ev ama kapi yok'): a HOLLOW annex - floor, far wall, two
-                // side walls, roof - entered through the doorway the shared wall now carries.
-                // The old branch was one solid cube: a second room you could never enter.
-                bool alongX = entranceOnXAxisVar; // wing extends on the lateral axis
-                float axisSize = alongX ? placement.SizeX : placement.SizeZ;
-                float latSize = alongX ? placement.SizeZ : placement.SizeX;
-                float nearEdge = axisSize * 0.5f;
-                float farEdge = axisSize * TownPlan.WingReach;
-                float axisCentre = wingSide * ((nearEdge + farEdge) / 2f);
-                float axisLen = farEdge - nearEdge;
-                float latSpan = latSize * TownPlan.WingSpan;
-                float wingH = Mathf.Max(placement.Height * 0.62f, 2.4f); // never shorter than the doorway
-                Vector3 AxisVec(float along, float lateral) => alongX
-                    ? new Vector3(along, 0f, lateral)
-                    : new Vector3(lateral, 0f, along);
-
-                AddSlab(root.transform, "WingFloor",
-                    AxisVec(axisCentre, 0f) + new Vector3(0f, 0.03f, 0f),
-                    alongX ? new Vector3(axisLen, 0.06f, latSpan) : new Vector3(latSpan, 0.06f, axisLen),
-                    RuntimeMaterialPalette.Solid(new Color(0.42f, 0.32f, 0.20f)));
-                AddWall(root.transform,
-                    AxisVec(wingSide * farEdge, 0f) + new Vector3(0f, wingH / 2f, 0f),
-                    alongX ? new Vector3(WallThickness, wingH, latSpan) : new Vector3(latSpan, wingH, WallThickness),
-                    material);
-                AddWall(root.transform,
-                    AxisVec(axisCentre, latSpan / 2f) + new Vector3(0f, wingH / 2f, 0f),
-                    alongX ? new Vector3(axisLen, wingH, WallThickness) : new Vector3(WallThickness, wingH, axisLen),
-                    material);
-                AddWall(root.transform,
-                    AxisVec(axisCentre, -latSpan / 2f) + new Vector3(0f, wingH / 2f, 0f),
-                    alongX ? new Vector3(axisLen, wingH, WallThickness) : new Vector3(WallThickness, wingH, axisLen),
-                    material);
-                AddSlab(root.transform, "WingRoof",
-                    AxisVec(axisCentre, 0f) + new Vector3(0f, wingH + 0.06f, 0f),
-                    alongX ? new Vector3(axisLen + 0.3f, 0.12f, latSpan + 0.3f) : new Vector3(latSpan + 0.3f, 0.12f, axisLen + 0.3f),
-                    RuntimeMaterialPalette.Textured(RuntimeMaterialPalette.RoofTextureId(placement.MaterialIndex),
-                        new Color(0.50f, 0.44f, 0.37f), tiling: 1.0f));
-            }
-            else if (varPick < 0.75f)
-            {
-                // Door awning: a small wood shelf on two posts over the entrance.
-                float halfXa = placement.SizeX / 2f, halfZa = placement.SizeZ / 2f;
-                Vector3 doorOut;
-                switch (entrance)
-                {
-                    case DoorSide.North: doorOut = new Vector3(0f, 0f, halfZa); break;
-                    case DoorSide.South: doorOut = new Vector3(0f, 0f, -halfZa); break;
-                    case DoorSide.East: doorOut = new Vector3(halfXa, 0f, 0f); break;
-                    default: doorOut = new Vector3(-halfXa, 0f, 0f); break;
-                }
-                var outward = doorOut.normalized;
-                var lateral = new Vector3(outward.z, 0f, -outward.x);
-                var awningWood = RuntimeMaterialPalette.Solid(new Color(0.36f, 0.26f, 0.15f));
-                AddSlab(root.transform, "Awning",
-                    doorOut + outward * 0.55f + new Vector3(0f, DoorHeight + 0.18f, 0f),
-                    new Vector3(Mathf.Abs(lateral.x) * 2.2f + Mathf.Abs(outward.x) * 1.1f, 0.08f,
-                                Mathf.Abs(lateral.z) * 2.2f + Mathf.Abs(outward.z) * 1.1f), awningWood);
-                for (int postSide = -1; postSide <= 1; postSide += 2)
-                    AddSlab(root.transform, "AwningPost" + postSide,
-                        doorOut + outward * 1.0f + lateral * (postSide * 0.95f)
-                            + new Vector3(0f, (DoorHeight + 0.14f) / 2f, 0f),
-                        new Vector3(0.10f, DoorHeight + 0.14f, 0.10f), awningWood);
-            }
-
-            AddSlab(root.transform, "Floor", new Vector3(0f, 0.03f, 0f),
-                new Vector3(placement.SizeX - WallThickness, 0.06f, placement.SizeZ - WallThickness), RuntimeMaterialPalette.Solid(new Color(0.42f, 0.30f, 0.18f)));
-            // P1 (ARCHITECTURE_GAPS #5, WallWithGap port from the dungeon builder): a big
-            // enough shell gets a REAL interior partition with a DOORWAY - two rooms you can
-            // actually walk between, not a solid slab pretending to be one.
-            // W31 DEAD-CODE AUTOPSY: generators emit 3.5-5.69m footprints, so the old >6f gate
-            // meant NO house in the game ever got its partition - the doorway code was correct
-            // and never ran. 4.8f puts two-room houses back in every town (~1 in 6).
-            bool partitioned = placement.HasBackRoom;
-            if (partitioned)
-            {
-                bool entranceOnXWall = entrance == DoorSide.North || entrance == DoorSide.South;
-                const float innerDoorW = TownPlan.InnerDoorWidth;
-                const float innerDoorH = 2.0f;
-                if (entranceOnXWall)
-                {
-                    // Partition runs along X at 30% depth from the back wall.
-                    float pz = (entrance == DoorSide.North ? -1f : 1f) * (placement.SizeZ * TownPlan.BackRoomDepth);
-                    float segW = (placement.SizeX - innerDoorW) / 2f;
-                    float off = (innerDoorW + segW) / 2f;
-                    AddWall(root.transform, new Vector3(-off, placement.Height / 2f, pz),
-                        new Vector3(segW, placement.Height, WallThickness), material);
-                    AddWall(root.transform, new Vector3(off, placement.Height / 2f, pz),
-                        new Vector3(segW, placement.Height, WallThickness), material);
-                    float lintel = placement.Height - innerDoorH;
-                    if (lintel > 0.05f)
-                        AddWall(root.transform, new Vector3(0f, innerDoorH + lintel / 2f, pz),
-                            new Vector3(innerDoorW, lintel, WallThickness), material);
-                }
-                else
-                {
-                    float px = (entrance == DoorSide.East ? -1f : 1f) * (placement.SizeX * TownPlan.BackRoomDepth);
-                    float segD = (placement.SizeZ - innerDoorW) / 2f;
-                    float off = (innerDoorW + segD) / 2f;
-                    AddWall(root.transform, new Vector3(px, placement.Height / 2f, -off),
-                        new Vector3(WallThickness, placement.Height, segD), material);
-                    AddWall(root.transform, new Vector3(px, placement.Height / 2f, off),
-                        new Vector3(WallThickness, placement.Height, segD), material);
-                    float lintel = placement.Height - innerDoorH;
-                    if (lintel > 0.05f)
-                        AddWall(root.transform, new Vector3(px, innerDoorH + lintel / 2f, 0f),
-                            new Vector3(WallThickness, lintel, innerDoorW), material);
-                }
-            }
-
-            Furnish(root.transform, placement);
-            AddHearthLight(root.transform, placement);
-
-            // F5/facades (DFU recipe): a real hinged door in the entrance gap (proximity-opened, −90° over
-            // 1.5s, click sound) and a window on each side wall — the box finally reads as a HOUSE.
-            AddDoor(root.transform, placement, entrance);
-            AddWindows(root.transform, placement, entrance);
+            RuntimeHouseFittings.Furnish(root.transform, plan.Things(index));
+            RuntimeHouseFittings.AddDoor(root.transform, walls[HouseShape.Front]);
+            foreach (var piece in walls)
+                if (piece.Gap == WallGap.Window) RuntimeHouseFittings.AddWindow(root.transform, piece);
+            RuntimeHouseFittings.AddHearth(root.transform, house);
             return root;
         }
 
-        private static void AddDoor(Transform root, BuildingPlacement placement, DoorSide entrance)
+        // Full height beside the gap, and what is under a window and over any gap.
+        private static void AddWall(RuntimeBoxBatch batch, HouseWall wall, Material stone)
         {
-            float halfX = placement.SizeX / 2f, halfZ = placement.SizeZ / 2f;
-            const float doorH = DoorHeight;
-
-            // Hinge sits at the gap's edge on the entrance wall; the panel swings INTO the room.
-            Vector3 hingePos; float yaw;
-            switch (entrance)
+            if (wall.Gap == WallGap.None)
             {
-                case DoorSide.North: hingePos = new Vector3(-DoorWidth / 2f, doorH / 2f, halfZ); yaw = 0f; break;
-                case DoorSide.South: hingePos = new Vector3(DoorWidth / 2f, doorH / 2f, -halfZ); yaw = 180f; break;
-                case DoorSide.East: hingePos = new Vector3(halfX, doorH / 2f, DoorWidth / 2f); yaw = 90f; break;
-                default: hingePos = new Vector3(-halfX, doorH / 2f, -DoorWidth / 2f); yaw = 270f; break;
-            }
-
-            var hinge = new GameObject("DoorHinge");
-            hinge.transform.SetParent(root, worldPositionStays: false);
-            hinge.transform.localPosition = hingePos;
-            hinge.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            hinge.AddComponent<RuntimeDoorView>();
-
-            var panel = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            panel.name = "DoorPanel";
-            var col = panel.GetComponent<Collider>();
-            if (col != null) Object.Destroy(col); // never trap the player mid-swing
-            panel.transform.SetParent(hinge.transform, worldPositionStays: false);
-            panel.transform.localPosition = new Vector3(DoorWidth / 2f, 0f, 0f);
-            panel.transform.localScale = new Vector3(DoorWidth - 0.08f, doorH, 0.1f);
-            panel.GetComponent<MeshRenderer>().sharedMaterial =
-                RuntimeMaterialPalette.Solid(new Color(0.33f, 0.22f, 0.11f));
-        }
-
-        private static void AddWindows(Transform root, BuildingPlacement placement, DoorSide entrance)
-        {
-            float halfX = placement.SizeX / 2f, halfZ = placement.SizeZ / 2f;
-            // PLAYTEST FIX ("pencereler de yok"): a lone dusk pane vanished against the wall
-            // texture. A dark timber FRAME behind a brighter pane finally reads as a window.
-            var glass = RuntimeMaterialPalette.Solid(new Color(0.72f, 0.82f, 0.92f));
-            var frame = RuntimeMaterialPalette.Solid(new Color(0.24f, 0.17f, 0.10f));
-            bool entranceOnX = entrance == DoorSide.North || entrance == DoorSide.South;
-
-            // One window per SIDE wall (perpendicular to the door), proud of the wall by 3cm so it reads.
-            // PLAYTEST FIX v3 ("pencereler yine yok"): every doorless wall gets one - the two
-            // SIDE walls and the BACK wall - and the panes grew and brightened until they read
-            // from the street, framed in dark timber so they cannot melt into the wall texture.
-            void Window(string tag, Vector3 at, bool alongX)
-            {
-                var frameSize = alongX ? new Vector3(1.5f, 1.4f, 0.05f) : new Vector3(0.05f, 1.4f, 1.5f);
-                var paneSize = alongX ? new Vector3(1.2f, 1.1f, 0.05f) : new Vector3(0.05f, 1.1f, 1.2f);
-                // LIVE BUG (3x reported 'pencereler yok'): the 0.03 offset left the panes INSIDE
-                // the 0.25-thick wall. Clear the outer face (half-thickness 0.125) with margin.
-                var outward = alongX ? new Vector3(0f, 0f, Mathf.Sign(at.z) * 0.16f) : new Vector3(Mathf.Sign(at.x) * 0.16f, 0f, 0f);
-                AddSlab(root, "WindowFrame" + tag, at + outward, frameSize, frame);
-                AddSlab(root, "Window" + tag, at + outward * 1.25f, paneSize, glass);
-            }
-            if (entranceOnX)
-            {
-                Window("E", new Vector3(halfX, 1.55f, 0f), alongX: false);
-                Window("W", new Vector3(-halfX, 1.55f, 0f), alongX: false);
-                Window("Back", new Vector3(0f, 1.55f, entrance == DoorSide.North ? -halfZ : halfZ), alongX: true);
-            }
-            else
-            {
-                Window("N", new Vector3(0f, 1.55f, halfZ), alongX: true);
-                Window("S", new Vector3(0f, 1.55f, -halfZ), alongX: true);
-                Window("Back", new Vector3(entrance == DoorSide.East ? -halfX : halfX, 1.55f, 0f), alongX: false);
-            }
-        }
-
-        // People walk round these, so the plan decides where they stand.
-        private static void Furnish(Transform root, BuildingPlacement placement)
-        {
-            var wood = RuntimeMaterialPalette.Solid(new Color(0.55f, 0.40f, 0.24f));   // lighter: readable in hearth-lit murk
-            var woodDark = RuntimeMaterialPalette.Solid(new Color(0.36f, 0.26f, 0.15f));
-            var blanket = RuntimeMaterialPalette.Solid(new Color(0.55f, 0.20f, 0.18f));
-            foreach (var piece in TownPlan.Furniture(placement))
-            {
-                var pos = new Vector3(piece.X, 0f, piece.Z);
-                switch (piece.Thing)
-                {
-                    case HouseThing.Bed:
-                        var foot = piece.SizeX > piece.SizeZ ? new Vector3(0.25f, 0f, 0f) : new Vector3(0f, 0f, 0.25f); // the blanket leaves the pillow bare
-                        AddSlab(root, "BedFrame", pos + new Vector3(0f, 0.18f, 0f), new Vector3(piece.SizeX, 0.36f, piece.SizeZ), woodDark);
-                        AddSlab(root, "BedBlanket", pos + foot + new Vector3(0f, 0.42f, 0f),
-                            new Vector3(piece.SizeX - 0.07f - foot.x * 2.1f, 0.14f, piece.SizeZ - 0.07f - foot.z * 2.1f), blanket);
-                        break;
-                    case HouseThing.Table:
-                        AddSlab(root, "TableTop", pos + new Vector3(0f, 0.72f, 0f), new Vector3(piece.SizeX, 0.10f, piece.SizeZ), wood);
-                        AddSlab(root, "TableLeg", pos + new Vector3(0f, 0.34f, 0f), new Vector3(0.16f, 0.68f, 0.16f), woodDark);
-                        break;
-                    default:
-                        AddSlab(root, "Crate", pos + new Vector3(0f, 0.33f, 0f), new Vector3(piece.SizeX - 0.06f, 0.66f, piece.SizeZ - 0.06f), wood);
-                        AddSlab(root, "CrateLid", pos + new Vector3(0f, 0.69f, 0f), new Vector3(piece.SizeX, 0.06f, piece.SizeZ), woodDark);
-                        break;
-                }
-            }
-        }
-
-        private static void AddHearthLight(Transform root, BuildingPlacement placement)
-        {
-            var go = new GameObject("HearthLight");
-            go.transform.SetParent(root, worldPositionStays: false);
-            go.transform.localPosition = new Vector3(0f, placement.Height * 0.55f, 0f);
-            var light = go.AddComponent<Light>();
-            light.type = LightType.Point;
-            light.color = new Color(1f, 0.78f, 0.55f);
-            light.intensity = 1.3f;
-            light.range = Mathf.Max(placement.SizeX, placement.SizeZ) * 1.2f;
-            light.shadows = LightShadows.None; // many small rooms: keep them cheap
-        }
-
-        private static float Hash01(ref uint state)
-        {
-            unchecked
-            {
-                state ^= state << 13; state ^= state >> 17; state ^= state << 5;
-                return (state & 0xFFFFFF) / 16777216f;
-            }
-        }
-
-        private static void AddSlab(Transform parent, string name, Vector3 localPosition, Vector3 size, Material material)
-        {
-            var slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            slab.name = name;
-            slab.transform.SetParent(parent, worldPositionStays: false);
-            slab.transform.localPosition = localPosition;
-            slab.transform.localScale = size;
-            var renderer = slab.GetComponent<MeshRenderer>();
-            if (renderer != null) renderer.sharedMaterial = material;
-        }
-
-        public static Vector3 Entrance(BuildingPlacement placement, out Vector3 outward)
-        {
-            var side = ChooseEntranceSide(placement);
-            outward = side == DoorSide.North ? Vector3.forward : side == DoorSide.South ? Vector3.back
-                : side == DoorSide.West ? Vector3.left : Vector3.right;
-            var center = new Vector3(placement.OriginX, 0f, placement.OriginZ);
-            return center + outward * (outward.x == 0f ? placement.SizeZ : placement.SizeX) * 0.5f;
-        }
-
-        private static DoorSide ChooseEntranceSide(BuildingPlacement placement)
-        {
-            if (placement.DoorX != 0) return placement.DoorX < 0 ? DoorSide.West : DoorSide.East;
-            return placement.DoorZ < 0 ? DoorSide.South : DoorSide.North;
-        }
-
-        private static void AddDoorstep(Transform parent, DoorSide side, float halfX, float halfZ, Material material)
-        {
-            Vector3 outward;
-            switch (side)
-            {
-                case DoorSide.North: outward = new Vector3(0f, 0f, 1f); break;
-                case DoorSide.South: outward = new Vector3(0f, 0f, -1f); break;
-                case DoorSide.East: outward = new Vector3(1f, 0f, 0f); break;
-                default: outward = new Vector3(-1f, 0f, 0f); break;
-            }
-            float edge = Mathf.Abs(outward.z) > 0.5f ? halfZ : halfX;
-            var across = new Vector3(Mathf.Abs(outward.z), 0f, Mathf.Abs(outward.x));
-            // three tiers, tops at 0 / -0.3 / -0.6, marching outward from the sill
-            for (int tier = 0; tier < 3; tier++)
-            {
-                float top = -0.3f * tier;
-                var centre = outward * (edge + 0.18f + (0.42f * tier)) + new Vector3(0f, top - 0.45f, 0f);
-                var size = (across * (DoorWidth * 0.95f))
-                    + new Vector3(Mathf.Abs(outward.x), 0f, Mathf.Abs(outward.z)) * 0.5f
-                    + new Vector3(0f, 0.9f, 0f);
-                AddSlab(parent, "Doorstep" + tier, centre, size, material);
-            }
-        }
-
-        private static void AddWallX(
-            Transform parent,
-            float z,
-            float width,
-            float height,
-            Material material,
-            bool withDoor)
-        {
-            if (!withDoor || width <= DoorWidth + WallThickness)
-            {
-                AddWall(parent, new Vector3(0f, height / 2f, z), new Vector3(width, height, WallThickness), material);
+                Piece(0f, wall.Length, 0f, wall.Height);
                 return;
             }
+            float end = wall.Length / 2f, from = wall.GapAt - wall.GapWidth / 2f, to = wall.GapAt + wall.GapWidth / 2f;
+            Piece((from - end) / 2f, from + end, 0f, wall.Height);
+            Piece((to + end) / 2f, end - to, 0f, wall.Height);
+            if (wall.GapBottom > 0f) Piece(wall.GapAt, wall.GapWidth, 0f, wall.GapBottom);
+            if (wall.Height > wall.GapTop) Piece(wall.GapAt, wall.GapWidth, wall.GapTop, wall.Height);
 
-            float segmentWidth = (width - DoorWidth) / 2f;
-            float offset = (DoorWidth + segmentWidth) / 2f;
-            AddWall(parent, new Vector3(-offset, height / 2f, z), new Vector3(segmentWidth, height, WallThickness), material);
-            AddWall(parent, new Vector3(offset, height / 2f, z), new Vector3(segmentWidth, height, WallThickness), material);
-            // PLAYTEST FIX ("kapinin ust tarafi acik"): a LINTEL closes the gap above the door -
-            // the entrance is a doorway now, not a floor-to-roof slot in the facade.
-            float lintelH = height - DoorHeight;
-            if (lintelH > 0.05f)
-                AddWall(parent, new Vector3(0f, DoorHeight + lintelH / 2f, z), new Vector3(DoorWidth, lintelH, WallThickness), material);
+            void Piece(float along, float length, float bottom, float top) => batch.Add("Wall",
+                new Vector3(wall.X + (wall.AlongX ? along : 0f), (bottom + top) / 2f, wall.Z + (wall.AlongX ? 0f : along)),
+                wall.AlongX ? new Vector3(length, top - bottom, Thick) : new Vector3(Thick, top - bottom, length), stone);
         }
 
-        private static void AddWallZ(
-            Transform parent,
-            float x,
-            float depth,
-            float height,
-            Material material,
-            bool withDoor)
+        private static void AddFloors(RuntimeBoxBatch batch, BuildingPlacement house, Func<float, float, float> groundAt, Material stone)
         {
-            if (!withDoor || depth <= DoorWidth + WallThickness)
+            HouseShape.Measure(house, 0f, 0f, out _, out _, out float halfDepth, out float halfSide);
+            var boards = RuntimeMaterialPalette.Solid(new Color(0.42f, 0.31f, 0.19f));
+            var sill = RuntimeMaterialPalette.Solid(new Color(0.31f, 0.27f, 0.22f));
+            const float half = Thick / 2f, floor = HouseShape.FloorTop, sillTop = HouseShape.FloorTop - 0.015f;
+            Slab("Floor", boards, -halfDepth + half, halfDepth - half, -halfSide + half, halfSide - half, 0f, floor);
+            // Lower than the boards and higher than the street, so no two of the three ever lie in one plane.
+            Slab("DoorstepSill", sill, halfDepth - half, halfDepth + half + 0.04f, -TownPlan.DoorWidth / 2f, TownPlan.DoorWidth / 2f, -0.05f, sillTop);
+            if (house.WingSide != 0)
             {
-                AddWall(parent, new Vector3(x, height / 2f, 0f), new Vector3(WallThickness, height, depth), material);
-                return;
+                float far = halfSide * 2f * TownPlan.WingReach, span = halfDepth * TownPlan.WingSpan;
+                Slab("SideFloor", boards, -span + half, span - half, (halfSide + half) * house.WingSide, (far - half) * house.WingSide, 0f, floor);
+                float middle = HouseShape.SideDoorDepth(house);
+                Slab("DoorstepInside", sill, middle - TownPlan.DoorWidth / 2f, middle + TownPlan.DoorWidth / 2f, (halfSide - half) * house.WingSide, (halfSide + half) * house.WingSide, 0f, sillTop);
             }
 
-            float segmentDepth = (depth - DoorWidth) / 2f;
-            float offset = (DoorWidth + segmentDepth) / 2f;
-            AddWall(parent, new Vector3(x, height / 2f, -offset), new Vector3(WallThickness, height, segmentDepth), material);
-            AddWall(parent, new Vector3(x, height / 2f, offset), new Vector3(WallThickness, height, segmentDepth), material);
-            float lintelH = height - DoorHeight; // same lintel as AddWallX - see the facade fix note
-            if (lintelH > 0.05f)
-                AddWall(parent, new Vector3(x, DoorHeight + lintelH / 2f, 0f), new Vector3(WallThickness, lintelH, DoorWidth), material);
+            // Where the street lies lower than the house, steps lead down to it.
+            float drop = 0f;
+            for (int step = 0; step < 8; step++)
+            {
+                float begin = halfDepth + half + 0.04f + step * 0.32f;
+                var (x, z) = HouseShape.Place(house, begin + 0.16f, 0f);
+                float street = groundAt == null ? 0f : groundAt(x, z);
+                drop -= StepHeight;
+                if (street > drop + StepHeight - 0.02f) break; // the last step already lies that low
+                Slab("Doorstep" + step, sill, begin, begin + 0.32f, -TownPlan.DoorWidth / 2f, TownPlan.DoorWidth / 2f, street - 0.3f, Mathf.Max(drop, street + 0.03f));
+            }
+
+            void Slab(string name, Material material, float depthFrom, float depthTo, float sideFrom, float sideTo, float bottom, float top)
+            {
+                var (x, z) = HouseShape.Place(house, (depthFrom + depthTo) / 2f, (sideFrom + sideTo) / 2f);
+                var (sizeX, sizeZ) = HouseShape.Place(house, depthTo - depthFrom, sideTo - sideFrom);
+                batch.Add(name, new Vector3(x, (bottom + top) / 2f, z), new Vector3(Mathf.Abs(sizeX), top - bottom, Mathf.Abs(sizeZ)), material);
+            }
         }
 
-        private static void AddWall(Transform parent, Vector3 localPosition, Vector3 size, Material material)
+        private static void AddRoofs(RuntimeBoxBatch batch, BuildingPlacement house, Material stone)
         {
-            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            wall.name = "Wall";
-            wall.transform.SetParent(parent, worldPositionStays: false);
-            wall.transform.localPosition = localPosition;
-            wall.transform.localScale = size;
-            var renderer = wall.GetComponent<MeshRenderer>();
-            if (renderer != null) renderer.sharedMaterial = material;
+            string picture = RuntimeMaterialPalette.RoofTextureId(house.MaterialIndex);
+            var tiles = RuntimeMaterialPalette.House(picture, new Color(0.55f, 0.48f, 0.40f), 1f / 3.2f);
+            var ridge = RuntimeMaterialPalette.House(picture, new Color(0.50f, 0.44f, 0.37f), 1f / 3.2f);
+            batch.Add("Roof", new Vector3(0f, house.Height + 0.06f, 0f), new Vector3(house.SizeX + 0.5f, 0.12f, house.SizeZ + 0.5f), tiles);
+            batch.Add("RoofRidge", new Vector3(0f, house.Height + 0.42f, 0f), new Vector3(house.SizeX * 0.55f, 0.6f, house.SizeZ * 0.55f), ridge);
+
+            uint roll = unchecked(((uint)(int)(house.OriginX * 8f) * 73856093u) ^ ((uint)(int)(house.OriginZ * 8f) * 19349663u)) | 1u;
+            if ((roll & 3u) != 0u) // three houses of four
+                batch.Add("Chimney", new Vector3(house.SizeX * 0.28f * (((roll >> 3) & 1u) == 0u ? 1f : -1f), house.Height + 0.95f, house.SizeZ * 0.18f),
+                    new Vector3(0.45f, 1.3f, 0.45f), RuntimeMaterialPalette.Solid(new Color(0.34f, 0.30f, 0.28f)));
+
+            uint look = house.Variation % 100u;
+            if (house.WingSide != 0) AddSideRoof(batch, house, tiles);
+            else if (look < 30u)
+            {
+                batch.Add("UpperStorey", new Vector3(0f, house.Height + 0.9f, 0f), new Vector3(house.SizeX * 0.78f, 1.8f, house.SizeZ * 0.78f), stone);
+                batch.Add("UpperRoof", new Vector3(0f, house.Height + 1.86f, 0f), new Vector3(house.SizeX * 0.86f, 0.12f, house.SizeZ * 0.86f), tiles);
+            }
+            else if (look < 75u) AddAwning(batch, house);
         }
 
-        private enum DoorSide
+        private static void AddSideRoof(RuntimeBoxBatch batch, BuildingPlacement house, Material tiles)
         {
-            North,
-            South,
-            East,
-            West
+            HouseShape.Measure(house, 0f, 0f, out _, out _, out float halfDepth, out float halfSide);
+            float near = halfSide + Thick / 2f, far = halfSide * 2f * TownPlan.WingReach + 0.28f; // it ends at the house and does not reach into it
+            float width = halfDepth * TownPlan.WingSpan * 2f + 0.56f;
+            var (x, z) = HouseShape.Place(house, 0f, (near + far) / 2f * house.WingSide);
+            var size = house.DoorX != 0 ? new Vector3(width, 0.12f, far - near) : new Vector3(far - near, 0.12f, width);
+            batch.Add("SideRoof", new Vector3(x, HouseShape.SideRoomHeight(house) + 0.06f, z), size, tiles);
+        }
+
+        private static void AddAwning(RuntimeBoxBatch batch, BuildingPlacement house)
+        {
+            var wood = RuntimeMaterialPalette.Solid(new Color(0.36f, 0.26f, 0.15f));
+            var at = Entrance(house, out var outward) - new Vector3(house.OriginX, 0f, house.OriginZ);
+            var lateral = new Vector3(outward.z, 0f, -outward.x);
+            var across = new Vector3(Mathf.Abs(lateral.x), 0f, Mathf.Abs(lateral.z));
+            var along = new Vector3(Mathf.Abs(outward.x), 0f, Mathf.Abs(outward.z));
+            batch.Add("Awning", at + outward * 0.62f + new Vector3(0f, HouseShape.DoorHeight + 0.18f, 0f), across * 2.2f + along * 1.0f + new Vector3(0f, 0.08f, 0f), wood);
+            for (int side = -1; side <= 1; side += 2)
+                batch.Add("AwningPost", at + outward * 1.0f + lateral * (side * 0.98f) + new Vector3(0f, (HouseShape.DoorHeight + 0.14f) / 2f, 0f),
+                    new Vector3(0.10f, HouseShape.DoorHeight + 0.14f, 0.10f), wood);
+        }
+
+        /// <summary>The middle of the doorway in the town, and the way out of it.</summary>
+        public static Vector3 Entrance(BuildingPlacement house, out Vector3 outward)
+        {
+            outward = new Vector3(house.DoorX, 0f, house.DoorZ);
+            return new Vector3(house.OriginX, 0f, house.OriginZ) + outward * (house.DoorX != 0 ? house.SizeX : house.SizeZ) * 0.5f;
         }
     }
 }

@@ -49,7 +49,7 @@ namespace EmberCrpg.Presentation.Ember.Interaction
             if (_eye == null) return;
             if (EmberCrpg.Presentation.Ember.Bootstrap.EmberWorldHost.IsModalOpen())
             {
-                Prompt = string.Empty;
+                Prompt = Hint = string.Empty;
                 UpdateDofFocus();
                 return;
             }
@@ -63,6 +63,8 @@ namespace EmberCrpg.Presentation.Ember.Interaction
             _nextPromptAt = Time.time + 0.1f;
 
             bool found = TryFindTarget(out var target);
+            Hint = (found && target.Prop != null ? target.Prop.Obstacle : null) ?? string.Empty;
+            found &= Hint.Length == 0;
             Prompt = found ? target.Describe() : string.Empty;
             if (!pressed || !found) return;
             Prompt = string.Empty;
@@ -71,10 +73,12 @@ namespace EmberCrpg.Presentation.Ember.Interaction
             else target.Prop.Use();
         }
 
-        private void OnDisable() => Prompt = string.Empty;
+        private void OnDisable() => Prompt = Hint = string.Empty;
 
         /// <summary>What the interact key would do right now, for example "Talk to Fraide"; empty for nothing.</summary>
         public static string Prompt { get; private set; } = string.Empty;
+        /// <summary>Why it would do nothing with the thing at hand; empty when it would do something.</summary>
+        public static string Hint { get; private set; } = string.Empty;
         private float _nextPromptAt;
 
         private struct Target
@@ -104,7 +108,7 @@ namespace EmberCrpg.Presentation.Ember.Interaction
                 target.Portal = hit.collider.GetComponentInParent<EmberScenePortal>();
                 if (target.Portal != null) return true;
                 var aimed = hit.collider.GetComponentInParent<InteractProp>();
-                if (aimed != null && aimed.CanBeAimedAt && aimed.InReach(transform.position))
+                if (aimed != null && aimed.CanBeAimedAt && aimed.InReach(transform.position) && UnderOneRoof(aimed.transform.position))
                 {
                     target.Prop = aimed;
                     return true;
@@ -124,12 +128,7 @@ namespace EmberCrpg.Presentation.Ember.Interaction
         }
 
         // Somebody in a house is spoken to in the house, not through its open door.
-        private bool UnderOneRoof(Vector3 person)
-        {
-            foreach (var house in BuildingAccessibilityVolume.All)
-                if (house.Contains(person) != house.Contains(transform.position)) return false;
-            return true;
-        }
+        private bool UnderOneRoof(Vector3 person) => InteractProp.UnderOneRoof(transform.position, person);
 
         private EmberInteractable FindNearestInFront()
         {

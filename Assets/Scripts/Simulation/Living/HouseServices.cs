@@ -1,0 +1,69 @@
+using EmberCrpg.Domain.Actors;
+using EmberCrpg.Domain.Core;
+using EmberCrpg.Domain.World;
+using EmberCrpg.Domain.Worldgen;
+using EmberCrpg.Simulation.WorldDirector;
+
+namespace EmberCrpg.Simulation.Living
+{
+    /// <summary>
+    /// Who serves a guest in one of the houses that are open to everybody. A service is a person at work: without
+    /// somebody of that trade in the same room there is none, whatever the sign over the door says. Asked for the
+    /// prompt and asked again when the coin changes hands. All distances are metres from the middle of the town.
+    /// </summary>
+    public static class HouseServices
+    {
+        /// <summary>As far from the middle of a wall as a body stands that has come in.</summary>
+        public const float Indoors = 0.35f;
+
+        /// <summary>The one who serves there now, or null and the reason a guest can act on.</summary>
+        public static ActorRecord HostOf(WorldState world, TownPlan plan, SettlementId town, GridPosition centre, int house,
+            float guestX, float guestZ, out string refusal)
+        {
+            refusal = "There is nobody here to serve you.";
+            if (world?.NpcSeeds == null || plan == null || house < 0 || house >= plan.Buildings.Count) return null;
+            var place = plan.Buildings[house];
+            if (!HouseShape.IsInMainRoom(place, guestX - place.OriginX, guestZ - place.OriginZ, Indoors))
+            {
+                refusal = "Step inside first.";
+                return null;
+            }
+
+            ActorRecord host = null;
+            int best = int.MaxValue;
+            string away = null;
+            foreach (var seed in world.NpcSeeds)
+            {
+                int rank = seed == null || !seed.Home.Equals(town) ? int.MaxValue : RankOf(house, seed.Role);
+                if (rank >= best || !world.Actors.TryGet(Residents.BodyOf(seed.Id), out var person) || !person.IsAlive) continue;
+                var at = person.Position.Translate(-centre.X, -centre.Y);
+                if (!HouseShape.IsInside(place, at.X - place.OriginX, at.Y - place.OriginZ, 0f))
+                {
+                    away = away ?? person.Name + " is out. Come back later.";
+                    continue;
+                }
+                // An innkeeper gets up for a late guest, the others open in the morning.
+                if (person.ActionState.CurrentAction == ActorActionType.Sleep && house != TownPlan.Tavern)
+                {
+                    away = person.Name + " is asleep. Come back in the morning.";
+                    continue;
+                }
+                host = person;
+                best = rank;
+            }
+            if (host == null) refusal = away ?? refusal;
+            return host;
+        }
+
+        private static int RankOf(int house, NpcRole role)
+        {
+            switch (house)
+            {
+                case TownPlan.Tavern: return role == NpcRole.Innkeeper ? 0 : int.MaxValue;
+                case TownPlan.Temple: return role == NpcRole.Priest ? 0 : role == NpcRole.Healer ? 1 : int.MaxValue;
+                case TownPlan.Shop: return role == NpcRole.Merchant ? 0 : role == NpcRole.Blacksmith ? 1 : int.MaxValue;
+                default: return int.MaxValue;
+            }
+        }
+    }
+}

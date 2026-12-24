@@ -83,17 +83,23 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             Border(_crosshair, C(0, 0, 0, 0.7f), 1); Radius(_crosshair, 3);
             canvas.Add(_crosshair);
             _prompt = Banner(canvas, 18, Parch);
-            _prompt.parent.style.bottom = 190; // a place of its own, not on the face of whoever stands there
+            // Under the crosshair lies the body of whoever stands there, over it the face. So all words of the moment go
+            // below, each with a place of its own: the blow, the foe's blow, the key. What happened stands at the side.
+            _prompt.parent.style.bottom = 132;
 
-            // ── NOTICES: hits, refusals, "Saved." — above the compass, gone after a few seconds ──
+            // ── NOTICES: hits, refusals, "Saved." — below the day and the place, gone after a few seconds ──
             _notice = Banner(canvas, 17, Parch);
-            _notice.parent.style.bottom = 132;
+            _notice.parent.style.top = 62;
+            _notice.parent.style.left = 26;
+            _notice.parent.style.justifyContent = Justify.FlexStart;
+            _notice.style.maxWidth = 560;
+            _notice.style.unityTextAlign = TextAnchor.UpperLeft;
 
-            // ── THE FIGHT IN A WORD: the player's last blow over the crosshair, the foe's over the notices ──
+            // ── THE FIGHT IN A WORD: the player's last blow under the crosshair, the foe's over the key ──
             _myBlow = Banner(canvas, 20, Gold);
-            _myBlow.parent.style.top = 470;
+            _myBlow.parent.style.top = 640;
             _foeBlow = Banner(canvas, 20, Parch);
-            _foeBlow.parent.style.bottom = 236;
+            _foeBlow.parent.style.bottom = 226;
 
             // ── COMPASS STRIP (thin, just above the vitals) — rotates with the player; N = map north (+Z).
             _compassStrip = Text("", Sans, 13, PA(0.80f), FontStyle.Bold);

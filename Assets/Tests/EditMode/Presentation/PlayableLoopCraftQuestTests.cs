@@ -14,6 +14,7 @@ using EmberCrpg.Simulation.Inventory;
 using EmberCrpg.Simulation.Quest;
 using EmberCrpg.Simulation.Rng;
 using EmberCrpg.Simulation.World;
+using EmberCrpg.Simulation.WorldDirector;
 using NUnit.Framework;
 
 namespace EmberCrpg.Tests.EditMode.Presentation
@@ -135,9 +136,8 @@ namespace EmberCrpg.Tests.EditMode.Presentation
         [Test]
         public void Tavern_SleepRefillsVitals_ForFiveGold_AndEightHours()
         {
-            var world = new WorldFactory().Create(roomSeed: 17);
-            var adapter = new DomainSimulationAdapter(world);
-            adapter.SeedWorld("grim", "wanderer", "crossroads", null);
+            var adapter = AdventureStage.Begin(out var world);
+            AdventureStage.StepInto(adapter, world, TownPlan.Tavern);
             var player = world.Actors.FirstByRole(ActorRole.Player);
             adapter.TakePlayerDamage(15);
             int goldBefore = world.PlayerGold;
@@ -155,15 +155,14 @@ namespace EmberCrpg.Tests.EditMode.Presentation
         [Test]
         public void Temple_HealsHealth_ForEightGold()
         {
-            var world = new WorldFactory().Create(roomSeed: 17);
-            var adapter = new DomainSimulationAdapter(world);
-            adapter.SeedWorld("grim", "wanderer", "crossroads", null);
+            var adapter = AdventureStage.Begin(out var world);
+            AdventureStage.StepInto(adapter, world, TownPlan.Temple);
             var player = world.Actors.FirstByRole(ActorRole.Player);
 
             StringAssert.Contains("already whole", adapter.TryTempleHeal());
             adapter.TakePlayerDamage(15);
             int goldBefore = world.PlayerGold;
-            StringAssert.Contains("mend your wounds", adapter.TryTempleHeal());
+            StringAssert.Contains("mends your wounds", adapter.TryTempleHeal());
             Assert.That(world.PlayerGold, Is.EqualTo(goldBefore - 8));
             Assert.That(player.Vitals.Health.Current, Is.EqualTo(player.Vitals.Health.Max));
         }

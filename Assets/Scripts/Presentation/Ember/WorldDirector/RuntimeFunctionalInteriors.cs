@@ -1,5 +1,6 @@
 using EmberCrpg.Presentation.Ember.Adapters;
 using EmberCrpg.Presentation.Ember.Interaction;
+using EmberCrpg.Simulation.WorldDirector;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.WorldDirector
@@ -29,29 +30,43 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         public static string Consume() { var p = s_pending; s_pending = null; return p; }
     }
 
-    /// <summary>F26: a service offered inside one building, used within 2.6 m of its middle.</summary>
+    /// <summary>F26: a service offered inside one building, to somebody who has come in and not to one in its doorway.</summary>
     public abstract class RuntimeServiceRoom : InteractProp
     {
+        /// <summary>Which of the three houses for everybody this is.</summary>
+        protected abstract int House { get; }
+
+        protected static DomainSimulationAdapter Game => EmberDomainAdapterLocator.Current as DomainSimulationAdapter;
+
         public override bool CanBeAimedAt => false; // the hearth, altar and counter have no body of their own
+
+        public override string Obstacle
+        {
+            get
+            {
+                string refusal = null;
+                return Game == null || Game.HostOf(House, out refusal) != null ? null : refusal;
+            }
+        }
 
         public override bool InReach(Vector3 player)
         {
             var delta = player - transform.position;
             delta.y = 0f;
-            return delta.sqrMagnitude <= 2.6f * 2.6f
-                && (!TryGetComponent<BuildingAccessibilityVolume>(out var room) || room.Contains(player));
+            return delta.sqrMagnitude <= 2.6f * 2.6f && (!TryGetComponent<BuildingAccessibilityVolume>(out var room)
+                || room.Contains(player, EmberCrpg.Simulation.Living.HouseServices.Indoors));
         }
     }
 
     /// <summary>F26 TAVERN: sleep 8 hours for 5 gold — vitals refill, the world clock walks forward hour-by-hour.</summary>
     public sealed class RuntimeTavernView : RuntimeServiceRoom
     {
+        protected override int House => TownPlan.Tavern;
         public override string Prompt => "Sleep eight hours for 5 gold";
 
         public override void Use()
         {
-            if (!(EmberDomainAdapterLocator.Current is DomainSimulationAdapter adapter)) return;
-            adapter.LogCombat(adapter.TrySleepAtTavern());
+            Game?.LogCombat(Game.TrySleepAtTavern());
             RuntimeAudioDirector.PlayUiClick();
         }
     }
@@ -59,12 +74,12 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     /// <summary>F26 TEMPLE: the clergy mend your wounds for 8 gold (health only).</summary>
     public sealed class RuntimeTempleView : RuntimeServiceRoom
     {
+        protected override int House => TownPlan.Temple;
         public override string Prompt => "Have your wounds mended for 8 gold";
 
         public override void Use()
         {
-            if (!(EmberDomainAdapterLocator.Current is DomainSimulationAdapter adapter)) return;
-            adapter.LogCombat(adapter.TryTempleHeal());
+            Game?.LogCombat(Game.TryTempleHeal());
             RuntimeAudioDirector.PlayUiClick();
         }
     }
@@ -141,8 +156,14 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     /// <summary>F26 SHOP: the counter opens the trade screen (signal to the controller).</summary>
     public sealed class RuntimeShopCounterView : RuntimeServiceRoom
     {
+        protected override int House => TownPlan.Shop;
         public override string Prompt => "Look at the wares";
 
-        public override void Use() => ScreenRequestSignal.Request("trade");
+        public override void Use()
+        {
+            if (Game == null) return;
+            if (Game.TryStepUpToTheCounter(out var refusal)) ScreenRequestSignal.Request("trade");
+            else Game.LogCombat(refusal);
+        }
     }
 }

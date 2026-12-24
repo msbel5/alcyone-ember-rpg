@@ -495,50 +495,6 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             return names;
         }
 
-        /// <summary>F26 TAVERN: sleep 8 hours for 5 gold — vitals refill, the clock walks hour-by-hour
-        /// (the same cadence-safe advance the respawn uses).</summary>
-        public string TrySleepAtTavern()
-        {
-            var player = _world?.Actors?.FirstByRole(ActorRole.Player);
-            if (player == null || !player.IsAlive) return "No one to put to bed.";
-            if (IsPursued(out var pursuit)) return pursuit;
-            if (_world.PlayerGold < 5)
-            {
-                _lastCombatLine = "A bed costs 5 gold — your purse is too light.";
-                return _lastCombatLine;
-            }
-            _world.PlayerGold -= 5;
-            player.ApplyVitals(new EmberCrpg.Domain.Actors.ActorVitals(
-                player.Vitals.Health.Refill(), player.Vitals.Fatigue.Refill(), player.Vitals.Mana.Refill()));
-            ProofAdvanceHours(8);
-            _lastCombatLine = $"You sleep 8 hours at the tavern — vitals restored (-5g, purse {_world.PlayerGold}).";
-            UnityEngine.Debug.Log("[Tavern] " + _lastCombatLine);
-            return _lastCombatLine;
-        }
-
-        /// <summary>F26 TEMPLE: the clergy mend wounds for 8 gold — health only; rest is the tavern's trade.</summary>
-        public string TryTempleHeal()
-        {
-            var player = _world?.Actors?.FirstByRole(ActorRole.Player);
-            if (player == null || !player.IsAlive) return "No one to heal.";
-            if (player.Vitals.Health.Current >= player.Vitals.Health.Max)
-            {
-                _lastCombatLine = "You are already whole.";
-                return _lastCombatLine;
-            }
-            if (_world.PlayerGold < 8)
-            {
-                _lastCombatLine = "The temple asks 8 gold for its blessing.";
-                return _lastCombatLine;
-            }
-            _world.PlayerGold -= 8;
-            player.ApplyVitals(new EmberCrpg.Domain.Actors.ActorVitals(
-                player.Vitals.Health.Refill(), player.Vitals.Fatigue, player.Vitals.Mana));
-            _lastCombatLine = $"The clergy mend your wounds (-8g, purse {_world.PlayerGold}).";
-            UnityEngine.Debug.Log("[Temple] " + _lastCombatLine);
-            return _lastCombatLine;
-        }
-
         /// <summary>Tells the lunch proof where the inn is. Its keeper lives and works there, nobody is moved.</summary>
         public void PublishTavern(UnityEngine.Vector3 tavernWorld)
         {

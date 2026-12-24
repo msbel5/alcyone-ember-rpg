@@ -345,7 +345,8 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             d.ScreenOpen = open;
             d.Notice = HudNotice.Read();
             var under = EmberCrpg.Presentation.Ember.Interaction.EmberPlayerInteractRaycaster.Prompt;
-            if (!string.IsNullOrEmpty(under)) d.Prompt = "[" + EmberKeys.Name("interact") + "] " + under;
+            d.Prompt = string.IsNullOrEmpty(under) ? EmberCrpg.Presentation.Ember.Interaction.EmberPlayerInteractRaycaster.Hint
+                : "[" + EmberKeys.Name("interact") + "] " + under;
             var worldOptions = EmberRuntimeOptionsProvider.Current.WorldHost;
             if ((worldOptions.ShowQuestGuidance || worldOptions.ShowQuestCompass) && _host is IQuestGuidanceSource guidance)
             {

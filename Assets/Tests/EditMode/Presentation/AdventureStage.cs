@@ -82,6 +82,16 @@ namespace EmberCrpg.Tests.EditMode.Presentation
             adapter.UpdateQuestGuidancePlayerLocalPosition(new GridPosition(
                 UnityEngine.Mathf.RoundToInt(spot.X), UnityEngine.Mathf.RoundToInt(spot.Z)));
 
+        public static TownPlan PlanOf(DomainSimulationAdapter adapter, WorldState world) => TownPlan.At(world.Overland,
+            world.Overland.Settlements.First(s => s.Id.Value == adapter.CurrentSettlementKey).TilePosition);
+
+        /// <summary>Goes in by the door of a house, to the free spot nearest the middle of its front room.</summary>
+        public static void StepInto(DomainSimulationAdapter adapter, WorldState world, int house)
+        {
+            var spot = PlanOf(adapter, world).Room(house)[0];
+            Walk(adapter, (spot.X, spot.Y));
+        }
+
         public static GridPosition Body(DomainSimulationAdapter adapter, WorldState world) =>
             CompanionService.PlayerCell(world, Player(world));
 

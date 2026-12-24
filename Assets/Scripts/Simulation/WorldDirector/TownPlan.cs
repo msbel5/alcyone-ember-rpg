@@ -57,7 +57,7 @@ namespace EmberCrpg.Simulation.WorldDirector
     public sealed class TownPlan
     {
         public const float DoorWidth = 1.6f;
-        public const float InnerDoorWidth = 1.2f;
+        public const float InnerDoorWidth = 1.5f;
         public const float WingReach = 1.04f; // of the wall it stands against, from the middle of the house
         public const float WingSpan = 0.52f;
         public const float BackRoomDepth = 0.20f;
@@ -67,7 +67,7 @@ namespace EmberCrpg.Simulation.WorldDirector
         /// <summary>What the first three houses are for; residents live in the others.</summary>
         public const int Tavern = 0, Temple = 1, Shop = 2, Services = 3;
 
-        private const float HalfCell = 0.5f; // someone standing closer than this to a wall would be in it
+        internal const float HalfCell = 0.5f; // someone standing closer than this to a wall would be in it
         private const float Elbow = 0.25f; // and closer than this to a table
         private const int FreeFloor = 5; // cells a front room keeps for its people, and one for an anvil
         private const float Plaza = 8f;
@@ -102,7 +102,17 @@ namespace EmberCrpg.Simulation.WorldDirector
         }
 
         // Worked out house by house when somebody asks. Whoever looks for one free bed needs no more of a town than that.
-        private List<HousePiece> Pieces(int index) => _furniture[index] ??= Furniture(Buildings[index]);
+        // What stands in the side room comes last, the rest lies where it lay before that room was open.
+        private List<HousePiece> Pieces(int index)
+        {
+            if (_furniture[index] != null) return _furniture[index];
+            var pieces = _furniture[index] = Furniture(Buildings[index]);
+            pieces.AddRange(HouseSideRoom.Things(Buildings[index], store: index == Shop));
+            return pieces;
+        }
+
+        /// <summary>Everything that stands in a house, the side room included.</summary>
+        public IReadOnlyList<HousePiece> Things(int index) => Pieces(index);
 
         private GridPosition? Anvil
         {
@@ -144,7 +154,8 @@ namespace EmberCrpg.Simulation.WorldDirector
         private bool IsSolid(int index, int x, int z)
         {
             var house = Buildings[index];
-            return IsWall(house, x - house.OriginX, z - house.OriginZ) || IsUnder(Pieces(index), x - house.OriginX, z - house.OriginZ);
+            float inX = x - house.OriginX, inZ = z - house.OriginZ;
+            return IsWall(house, inX, inZ) || IsUnder(Pieces(index), inX, inZ) && !HouseSideRoom.IsWayIn(house, inX, inZ);
         }
 
         /// <summary>Only the walls of the houses hide anything, all else that stands about is low.</summary>
@@ -186,7 +197,7 @@ namespace EmberCrpg.Simulation.WorldDirector
             if (_berths[index] != null) return _berths[index];
             var berths = _berths[index] = new List<Berth>();
             var house = Buildings[index];
-            Measure(house, 0f, 0f, out _, out _, out float halfDepth, out float halfSide);
+            HouseShape.Measure(house, 0f, 0f, out _, out _, out float halfDepth, out float halfSide);
             bool deepAlongX = house.DoorX != 0;
             float partition = house.HasBackRoom ? -halfDepth * 2f * BackRoomDepth : float.NegativeInfinity;
             float Depth(float x, float z) => deepAlongX ? x * house.DoorX : z * house.DoorZ;
@@ -198,7 +209,8 @@ namespace EmberCrpg.Simulation.WorldDirector
             // Mats lie along the walls and away from the door, so one can still walk in.
             float inner = WallThickness / 2f + 0.05f, front = halfDepth - inner - 0.7f;
             float back = house.HasBackRoom ? partition + 0.15f : inner - halfDepth;
-            while (berths.Count < MostBerths)
+            int elsewhere = berths.FindAll(berth => HouseShape.IsInSideRoom(house, berth.X - house.OriginX, berth.Z - house.OriginZ, 0f)).Count;
+            while (berths.Count - elsewhere < MostBerths)
             {
                 Berth best = null;
                 float bestScore = float.NegativeInfinity;
@@ -225,14 +237,15 @@ namespace EmberCrpg.Simulation.WorldDirector
             {
                 GridPosition? nearest = null;
                 float least = BedReach * BedReach;
+                bool sideRoom = HouseShape.IsInSideRoom(house, x, z, 0f);
                 ForCells(house, (cellX, cellZ) =>
                 {
                     float atX = cellX - house.OriginX, atZ = cellZ - house.OriginZ;
                     float far = (atX - x) * (atX - x) + (atZ - z) * (atZ - z);
                     var cell = new GridPosition(cellX, cellZ);
-                    if (far >= least || Math.Abs(Depth(atX, atZ)) >= halfDepth || Math.Abs(deepAlongX ? atZ : atX) >= halfSide
+                    if (far >= least || (sideRoom ? !HouseShape.IsInSideRoom(house, atX, atZ, HouseSideRoom.Clear) : !HouseShape.IsInMainRoom(house, atX, atZ, 0f))
                         || Depth(atX, atZ) < partition != Depth(x, z) < partition // not through the inner wall
-                        || IsSolid(index, cellX, cellZ) || (Anvil?.Equals(cell) ?? false) || berths.Exists(b => b.Beside.Equals(cell))) return;
+                        || (sideRoom ? IsSolid(index, cellX, cellZ) : IsWallOfMainRoom(house, atX, atZ) || IsUnder(Pieces(index), atX, atZ)) || (Anvil?.Equals(cell) ?? false) || berths.Exists(b => b.Beside.Equals(cell))) return;
                     least = far;
                     nearest = cell;
                 });
@@ -270,7 +283,7 @@ namespace EmberCrpg.Simulation.WorldDirector
         public int HouseAt(float x, float z)
         {
             for (int i = 0; i < Buildings.Count; i++)
-                if (Math.Abs(x - Buildings[i].OriginX) <= Buildings[i].SizeX / 2f && Math.Abs(z - Buildings[i].OriginZ) <= Buildings[i].SizeZ / 2f) return i;
+                if (HouseShape.IsInside(Buildings[i], x - Buildings[i].OriginX, z - Buildings[i].OriginZ, 0f)) return i;
             return -1;
         }
 
@@ -302,7 +315,7 @@ namespace EmberCrpg.Simulation.WorldDirector
             (bool Clear, float Aside, float Depth) best = default;
             foreach (var cell in room)
             {
-                Measure(shop, cell.X - shop.OriginX, cell.Y - shop.OriginZ, out float depth, out float side, out _, out _);
+                HouseShape.Measure(shop, cell.X - shop.OriginX, cell.Y - shop.OriginZ, out float depth, out float side, out _, out _);
                 var corner = (side * shop.WingSide <= 0f, Math.Abs(side), depth);
                 if (depth < 0f || Math.Abs(side) < HalfCell || corner.CompareTo(best) <= 0) continue;
                 best = corner;
@@ -358,9 +371,12 @@ namespace EmberCrpg.Simulation.WorldDirector
         private static bool IsUnder(List<HousePiece> pieces, float x, float z)
         {
             foreach (var piece in pieces)
-                if (Math.Abs(x - piece.X) < piece.SizeX / 2f + Elbow && Math.Abs(z - piece.Z) < piece.SizeZ / 2f + Elbow) return true;
+                if (IsUnder(piece, x, z)) return true;
             return false;
         }
+
+        internal static bool IsUnder(HousePiece piece, float x, float z)
+            => Math.Abs(x - piece.X) < piece.SizeX / 2f + Elbow && Math.Abs(z - piece.Z) < piece.SizeZ / 2f + Elbow;
 
         /// <summary>In the street in front of a house.</summary>
         public GridPosition Doorstep(int index)
@@ -408,7 +424,7 @@ namespace EmberCrpg.Simulation.WorldDirector
         {
             for (int i = 0; i < Buildings.Count; i++)
             {
-                Measure(Buildings[i], x - Buildings[i].OriginX, z - Buildings[i].OriginZ, out float depth, out float side, out float halfDepth, out float halfSide);
+                HouseShape.Measure(Buildings[i], x - Buildings[i].OriginX, z - Buildings[i].OriginZ, out float depth, out float side, out float halfDepth, out float halfSide);
                 if (Math.Abs(depth) <= halfDepth + HalfCell && Math.Abs(side) <= halfSide + HalfCell
                     || IsWing(Buildings[i], depth, side, halfDepth, halfSide)) return true;
             }
@@ -429,8 +445,12 @@ namespace EmberCrpg.Simulation.WorldDirector
         }
 
         private static bool IsWall(BuildingPlacement house, float x, float z)
+            => IsWallOfMainRoom(house, x, z) && !HouseSideRoom.IsFloor(house, x, z) && !HouseSideRoom.IsWayIn(house, x, z);
+
+        // As if the side room were filled in. Beds of the main room are given out by this rule, and saves know them by their cell.
+        private static bool IsWallOfMainRoom(BuildingPlacement house, float x, float z)
         {
-            Measure(house, x, z, out float depth, out float side, out float halfDepth, out float halfSide);
+            HouseShape.Measure(house, x, z, out float depth, out float side, out float halfDepth, out float halfSide);
             float farDepth = Math.Abs(depth), farSide = Math.Abs(side);
             if (farDepth <= halfDepth + HalfCell && farSide <= halfSide + HalfCell)
             {
@@ -439,32 +459,22 @@ namespace EmberCrpg.Simulation.WorldDirector
                 return house.HasBackRoom && farSide > HalfCell
                     && Math.Abs(depth + halfDepth * 2f * BackRoomDepth) < HalfCell;
             }
-            // shortcut: the side room counts as solid because nobody lives there, open it when someone should.
             return IsWing(house, depth, side, halfDepth, halfSide);
         }
 
         private static bool IsWing(BuildingPlacement house, float depth, float side, float halfDepth, float halfSide)
         {
+            // People stand nearer to these walls inside, so farther from them outside: the wall is never thinner than one step.
+            const float outside = 1f - HouseSideRoom.Clear;
             float along = side * house.WingSide;
-            return along > 0f && along <= halfSide * 2f * WingReach + HalfCell && Math.Abs(depth) <= halfDepth * WingSpan + HalfCell;
+            return along > 0f && along <= halfSide * 2f * WingReach + outside && Math.Abs(depth) <= halfDepth * WingSpan + outside;
         }
 
         private static bool IsInside(BuildingPlacement house, float x, float z)
         {
-            Measure(house, x, z, out float depth, out float side, out float halfDepth, out float halfSide);
+            HouseShape.Measure(house, x, z, out float depth, out float side, out float halfDepth, out float halfSide);
             return Math.Abs(depth) < halfDepth - HalfCell && Math.Abs(side) < halfSide - HalfCell
                 && (!house.HasBackRoom || depth >= HalfCell - halfDepth * 2f * BackRoomDepth);
-        }
-
-        // Depth grows toward the door, side runs across it.
-        private static void Measure(BuildingPlacement house, float x, float z,
-            out float depth, out float side, out float halfDepth, out float halfSide)
-        {
-            bool alongX = house.DoorX != 0;
-            depth = alongX ? x * house.DoorX : z * house.DoorZ;
-            side = alongX ? z : x;
-            halfDepth = (alongX ? house.SizeX : house.SizeZ) / 2f;
-            halfSide = (alongX ? house.SizeZ : house.SizeX) / 2f;
         }
 
         private static void ForCells(BuildingPlacement house, Action<int, int> visit)

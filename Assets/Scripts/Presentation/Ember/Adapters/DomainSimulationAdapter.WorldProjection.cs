@@ -120,6 +120,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             {
                 var step = EmberCrpg.Domain.Core.MovementService.RouteToward(cell, goal, _world.NavView);
                 if (!step.Moved || way.Count > farthest * 2) return null;
+                if (EmberCrpg.Domain.Core.MovementService.CornerBetween(cell, step.Position, _world.NavView) is { } corner)
+                    way.Add(new UnityEngine.Vector3(corner.X - origin.X, 0f, corner.Y - origin.Y));
                 cell = step.Position;
                 way.Add(new UnityEngine.Vector3(cell.X - origin.X, 0f, cell.Y - origin.Y));
             }

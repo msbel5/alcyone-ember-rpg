@@ -51,6 +51,41 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             return mat;
         }
 
+        private static readonly System.Collections.Generic.Dictionary<(string, Color, float), Material> HouseCache =
+            new System.Collections.Generic.Dictionary<(string, Color, float), Material>();
+
+        /// <summary>A wall or roof picture in metres, one material for every house that wears it.</summary>
+        public static Material House(string generatedAssetId, Color tint, float picturesPerMetre)
+        {
+            var key = (generatedAssetId, tint, picturesPerMetre);
+            if (!HouseCache.TryGetValue(key, out var material) || material == null)
+                HouseCache[key] = material = Textured(generatedAssetId, tint, picturesPerMetre);
+            return material;
+        }
+
+        private static Material _paneDark, _paneLit;
+
+        /// <summary>Panes are drawn unlit, so whoever knows the light in the house and in the sky colours these two
+        /// (see RuntimeHouseLights). One is for houses with a light burning, one for the others.</summary>
+        public static Material Glass(bool lit)
+        {
+            var pane = lit ? _paneLit : _paneDark;
+            if (pane != null) return pane;
+            pane = new Material(Shader.Find("Sprites/Default")) { name = lit ? "PaneLit" : "PaneDark", color = new Color(0.72f, 0.82f, 0.92f, 0.18f) };
+            if (lit) _paneLit = pane; else _paneDark = pane;
+            return pane;
+        }
+
+        private static readonly System.Collections.Generic.Dictionary<Color, Material> GlowCache = new System.Collections.Generic.Dictionary<Color, Material>();
+
+        /// <summary>A flame or a lamp: as bright by night as by day.</summary>
+        public static Material Glow(Color color)
+        {
+            if (!GlowCache.TryGetValue(color, out var material) || material == null)
+                GlowCache[color] = material = new Material(Shader.Find("Sprites/Default")) { name = "Glow", color = color };
+            return material;
+        }
+
         // Loads only provenance-fresh generated Core textures; stale cache entries fall through to tint.
         public static Texture2D LoadGeneratedTexture(string assetId)
         {
