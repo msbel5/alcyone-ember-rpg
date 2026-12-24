@@ -34,6 +34,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             OpenTown();
         }
 
+        private TownPlan _town; // the place the player is in
+
         /// <summary>
         /// The place the player is in becomes solid: people there walk round the walls the scene is built from,
         /// live in those houses and work the fields between them. Never saved, so it runs after every load and
@@ -45,15 +47,18 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         {
             _world.Blocked ??= new BlockedCellSet();
             _world.Blocked.Clear();
+            _town = null;
             try
             {
                 var plan = TownPlan.At(_world.Overland, ResolvePlayerOverlandTile());
                 plan?.BlockWalls(BillboardOrigin(), _world.Blocked);
                 if (plan?.Kind == EmberCrpg.Domain.Overland.SettlementKind.Dungeon)
                     EmberCrpg.Simulation.World.DelveGround.For(plan.Seed).BlockWalls(BillboardOrigin(), _world.Blocked, DelveDoorOpen, _world.IsShortAdventure);
+                _town = plan;
                 EmberCrpg.Simulation.Living.TownWorkplaces.Ensure(_world, CurrentSettlementOrStart);
                 if (_world.IsShortAdventure && _world.MainQuest.ReturnedHome && AtHome) // a game finished before the three had bodies
                     EmberCrpg.Simulation.Quest.Homecoming.MoveIn(_world, StartingSettlement);
+                EmberCrpg.Simulation.Living.TownHousing.GiveEverybodyABed(_world, plan, CurrentSettlementOrStart);
                 ListTownPrices();
             }
             catch (System.Exception ex) { UnityEngine.Debug.LogError("[Town] laying out the place failed: " + ex); }

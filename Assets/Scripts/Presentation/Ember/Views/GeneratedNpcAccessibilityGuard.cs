@@ -2,32 +2,42 @@ using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.Views
 {
-    /// <summary>
-    /// Keep a narrow standing space clear around a civilian, including inside
-    /// accessible rooms. This adjusts the display pose only.
-    /// </summary>
-    [DisallowMultipleComponent, DefaultExecutionOrder(-30)]
-    public sealed class GeneratedNpcAccessibilityGuard : MonoBehaviour
+    /// <summary>A narrow standing space round a civilian, also inside a room. ActorView asks for the step aside.</summary>
+    public static class GeneratedNpcAccessibilityGuard
     {
+        private const float FarthestStep = 0.5f; // people walk free cells, a longer step would lead through a wall
         private static readonly Collider[] Nearby = new Collider[24];
         private static readonly Vector3 Torso = new Vector3(0f, 0.95f, 0f);
         private static readonly Vector3 Extents = new Vector3(0.44f, 0.72f, 0.44f);
 
-        private void LateUpdate()
+        /// <summary>Nothing and nobody is in the way of somebody who stands there.</summary>
+        public static bool IsFree(ActorView self, Vector3 feet) => ClearOf(self, feet, everybody: true) == feet;
+
+        /// <summary>How far somebody on that spot stands aside for furniture, a post or the player.</summary>
+        public static Vector3 StepAside(ActorView self, Vector3 feet)
         {
-            var pos = transform.position;
+            var step = ClearOf(self, feet, everybody: false) - feet;
+            return step.sqrMagnitude > FarthestStep * FarthestStep ? Vector3.zero : step;
+        }
+
+        private static Vector3 ClearOf(ActorView self, Vector3 feet, bool everybody)
+        {
             // Avoid the actual solid footprints, not whole houses. A house-wide
             // exclusion used to eject even the innkeeper from the tavern.
-            int count = Physics.OverlapBoxNonAlloc(pos + Torso, Extents, Nearby, Quaternion.identity,
+            var pos = feet;
+            int count = Physics.OverlapBoxNonAlloc(feet + Torso, Extents, Nearby, Quaternion.identity,
                 Physics.AllLayers, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 var other = Nearby[i];
                 Nearby[i] = null;
-                if (other.transform == transform || other is TerrainCollider) continue;
+                if (other is TerrainCollider) continue;
+                // Of two people one gives way, or both would for ever.
+                var person = other.GetComponentInParent<ActorView>();
+                if (person == self || !everybody && person != null && person.GetInstanceID() > self.GetInstanceID()) continue;
                 pos = KeepClear(pos, other.bounds);
             }
-            if (pos != transform.position) transform.position = pos;
+            return pos;
         }
 
         public static Vector3 KeepClear(Vector3 feet, Bounds solid)

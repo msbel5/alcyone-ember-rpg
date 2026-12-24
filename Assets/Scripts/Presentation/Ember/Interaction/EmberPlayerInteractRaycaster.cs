@@ -143,9 +143,13 @@ namespace EmberCrpg.Presentation.Ember.Interaction
                 var to = interactable.transform.position - _eye.position;
                 to.y = 0f;
                 float dist = to.magnitude;
-                if (dist < 0.01f || dist >= bestDist) continue;
                 var flatForward = _eye.forward; flatForward.y = 0f;
-                if (Vector3.Angle(flatForward, to) > 60f) continue; // behind or far off-axis: not intended
+                if (Vector3.Angle(flatForward, to) > 60f) // behind or far off-axis: not intended
+                {
+                    if (dist > 0.6f) continue;
+                    dist += 100f; // but somebody that close is all round the eye, if nobody stands in front
+                }
+                if (dist >= bestDist) continue;
                 // Do not start conversations through a wall or another actor.
                 if (Physics.Linecast(_eye.position, candidates[i].bounds.center, out var obstruction, ~(1 << 2))
                     && obstruction.collider.GetComponentInParent<EmberInteractable>() != interactable) continue;

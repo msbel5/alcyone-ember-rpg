@@ -139,14 +139,14 @@ namespace EmberCrpg.Tests.EditMode.WorldDirector
                     var places = new Dictionary<ulong, (GridPosition Home, GridPosition Day)>();
                     TownHousing.Settle(plan, new GridPosition(0, 0), people, places);
 
-                    var rooms = Enumerable.Range(0, plan.Buildings.Count).Select(plan.Room).ToList();
-                    int RoomOf(GridPosition cell) => rooms.FindIndex(room => room.Contains(cell));
+                    int RoomOf(GridPosition cell) => plan.HouseAt(cell.X, cell.Y); // a bed may stand in the back room
                     foreach (var person in people)
                     {
                         Assert.That(RoomOf(places[person.Id.Value].Home), Is.GreaterThanOrEqualTo(0), $"{kind} {seed}: the {person.Role} has a bed");
                         Assert.That(reachable.Contains(places[person.Id.Value].Day), Is.True, $"{kind} {seed}: the {person.Role} can get to work");
                     }
                     Assert.That(places.Values.Select(p => p.Home).Distinct().Count(), Is.EqualTo(people.Count), $"{kind} {seed}: one bed each");
+                    Assert.That(places.Values.All(p => plan.BerthBeside(p.Home) != null), Is.True, $"{kind} {seed}: somebody lies on the bare floor");
                     if (plan.Buildings.Count <= TownPlan.Services) continue;
                     var inn = places[people.First(p => p.Role == NpcRole.Innkeeper).Id.Value];
                     Assert.That(RoomOf(inn.Home), Is.EqualTo(TownPlan.Tavern));
@@ -154,6 +154,48 @@ namespace EmberCrpg.Tests.EditMode.WorldDirector
                     Assert.That(RoomOf(places[people.First(p => p.Role == NpcRole.Blacksmith).Id.Value].Day), Is.EqualTo(TownPlan.Shop));
                     Assert.That(RoomOf(places[people.First(p => p.Role == NpcRole.Farmer).Id.Value].Day), Is.EqualTo(-1), "a farmer's day is outdoors");
                 }
+        }
+
+        [Test]
+        public void EveryBerth_LiesOnFreeFloorWithinTheWalls_AndIsReachedFromItsOwnCell()
+        {
+            int houses = 0, beds = 0, least = int.MaxValue;
+            foreach (var kind in new[] { SettlementKind.City, SettlementKind.Town, SettlementKind.Village, SettlementKind.Hamlet, SettlementKind.Inn })
+                for (uint seed = 1; seed <= 40; seed++)
+                {
+                    var plan = Plan(kind, seed * 104729u);
+                    var reachable = ReachableFromTheSquare(plan);
+                    for (int i = 0; i < plan.Buildings.Count; i++)
+                    {
+                        var house = plan.Buildings[i];
+                        var berths = plan.Berths(i);
+                        string where = $"{kind} {seed}, house {i} of {house.SizeX:0.0} by {house.SizeZ:0.0}";
+                        houses++;
+                        least = System.Math.Min(least, berths.Count);
+                        Assert.That(berths.Select(b => b.Beside).Distinct().Count(), Is.EqualTo(berths.Count), where);
+                        foreach (var berth in berths)
+                        {
+                            float halfX = (berth.AlongX ? Berth.Length : Berth.Width) / 2f, halfZ = (berth.AlongX ? Berth.Width : Berth.Length) / 2f;
+                            float x = berth.X - house.OriginX, z = berth.Z - house.OriginZ;
+                            Assert.That(System.Math.Abs(x) + halfX, Is.LessThanOrEqualTo(house.SizeX / 2f - TownPlan.WallThickness / 2f), where);
+                            Assert.That(System.Math.Abs(z) + halfZ, Is.LessThanOrEqualTo(house.SizeZ / 2f - TownPlan.WallThickness / 2f), where);
+                            Assert.That(reachable.Contains(berth.Beside), Is.True, where + ": nobody gets there");
+                            Assert.That(plan.BerthBeside(berth.Beside), Is.SameAs(berth), where);
+                            Assert.That(plan.HouseAt(berth.Beside.X, berth.Beside.Y), Is.EqualTo(i), where);
+                            if (berth.IsBed) beds++;
+                            else foreach (var piece in TownPlan.Furniture(house))
+                                Assert.That(System.Math.Abs(x - piece.X) >= halfX + piece.SizeX / 2f || System.Math.Abs(z - piece.Z) >= halfZ + piece.SizeZ / 2f, Is.True, where + ": a mat under the " + piece.Thing);
+                            foreach (var other in berths)
+                            {
+                                if (other == berth) continue;
+                                float otherX = (other.AlongX ? Berth.Length : Berth.Width) / 2f, otherZ = (other.AlongX ? Berth.Width : Berth.Length) / 2f;
+                                Assert.That(System.Math.Abs(berth.X - other.X) >= halfX + otherX || System.Math.Abs(berth.Z - other.Z) >= halfZ + otherZ, Is.True, where + ": two in one bed");
+                            }
+                        }
+                    }
+                }
+            TestContext.WriteLine($"{houses} houses, {beds} beds, the smallest house has {least} places");
+            Assert.That(least, Is.GreaterThanOrEqualTo(1));
         }
 
         [Test]

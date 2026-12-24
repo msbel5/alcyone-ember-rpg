@@ -1,5 +1,8 @@
+using System.Collections.Generic;
 using UnityEngine;
 using EmberCrpg.Domain.Core;
+using EmberCrpg.Presentation.Ember.Adapters;
+using EmberCrpg.Simulation.WorldDirector;
 
 namespace EmberCrpg.Presentation.Ember.Views
 {
@@ -40,8 +43,6 @@ namespace EmberCrpg.Presentation.Ember.Views
 
         [Header("Animation")]
         [SerializeField] private float _walkCycleFrequency = 0.4f;
-        [SerializeField] private float _idleFloatFrequency = 1.5f;
-        [SerializeField] private float _idleFloatAmplitude = 0.05f;
         
         public string DomainActorKey =>
             string.IsNullOrEmpty(_domainActorKey) ? gameObject.name : _domainActorKey;
@@ -82,20 +83,23 @@ namespace EmberCrpg.Presentation.Ember.Views
         private Vector3 _lastPosition;
 
         // Cosmetic idle wander (presentation-only; never written back to the sim — see the note at Update's
-        // shake block). Generated NPCs were all hydrated onto one settlement tile and the per-tick position
-        // sync re-stacked them into a static clump. When enabled, the view strolls within a small radius
-        // around its sim anchor so NPCs spread out and look alive; when the sim actually moves the actor
-        // (a job target), the anchor moves and the NPC follows, still milling. Cap-bounded by the spawner.
+        // shake block): somebody who has arrived strolls a step aside and back now and then.
         private bool _wander;
         private float _wanderRadius;
-        private float _wanderSpeed = 0.6f;
-        private Vector3 _wanderCurrent;
-        private Vector3 _wanderGoal;
-        private float _wanderRepathTimer;
+        private const float StrollSpeed = 0.6f;
+        private float _nextStroll;
 
-        // Overworld walkers (set by EmberGeneratedActorSpawner): when >0 the billboard GLIDES toward its sim
-        // position at this real m/s instead of the exponential chase, so the per-tick 1-tile colony schedule
-        // reads as continuous walking. Combat billboards leave it 0 and keep the snappy chase.
+        // A figure goes where its person went: the cells the simulation walked, one after the other, through doors
+        // and round corners. This class alone writes the position of the root, once a frame.
+        private readonly List<Vector3> _way = new List<Vector3>();
+        private IWorldViewReadModel _land;
+        private Vector3 _feet; // on the way, on the ground plane
+        private Vector3 _aside, _asideGoal; // elbow room next to a table, a well or the player
+        private Vector3 _lookedRoundAt;
+        private float _nextLookRound, _floor, _floorGoal;
+
+        // Overworld walkers (set by EmberGeneratedActorSpawner): when >0 the figure walks the way of its person at
+        // this real m/s. Figures of authored scenes leave it 0 and chase their spot in a straight line.
         private float _groundSpeed;
 
         private void Awake()
@@ -145,8 +149,20 @@ namespace EmberCrpg.Presentation.Ember.Views
             if (_hasTarget && gameObject.activeSelf) gameObject.SetActive(false);
         }
 
-        public void SetTarget(ActorViewState state)
+        /// <summary>The figure stands where its person is and has nowhere to go.</summary>
+        public bool HasArrived => _hasTarget && _way.Count == 0;
+
+        /// <summary>The bed or mat its person sleeps in, or null.</summary>
+        public Berth Bed => _target.Bed;
+        public bool HasFallen => _target.Fallen;
+
+        /// <param name="land">Knows the way between two cells. Null in a scene without a plan.</param>
+        /// <param name="hoursWentBy">Time was skipped: everybody already is where they went meanwhile.</param>
+        public void SetTarget(ActorViewState state, IWorldViewReadModel land = null, bool hoursWentBy = false)
         {
+            _land = land;
+            if (!_hasTarget || state.WorldPosition != _target.WorldPosition || state.Bed != _target.Bed) SetOut(state.WorldPosition, hoursWentBy);
+            if (state.Fallen) _way.Clear();
             _target = state;
             _hasTarget = true;
             if (gameObject.activeSelf != state.Visible) gameObject.SetActive(state.Visible);
@@ -155,40 +171,85 @@ namespace EmberCrpg.Presentation.Ember.Views
             {
                 _activityLabel = GetComponent<NpcActivityLabelView>(); // optional - civilians only
                 _poseIcon = GetComponent<NpcPoseIconView>();           // optional - civilians only
-                _curfew = GetComponent<EmberCrpg.Presentation.Ember.WorldDirector.NightCurfewView>();
                 _activityLabelProbed = true;
             }
             if (state.Fallen) GetComponent<ActorCombatFeedbackView>()?.Fall();
             _activityLabel?.SetActivity(state.Activity);
             _poseIcon?.SetActionKind(state.ActionKind); // W32 DOC5: MUG reads the action, not the clock
-            _curfew?.SetSleeping(state.Sleeping);
+        }
+
+        private void SetOut(Vector3 goal, bool hoursWentBy)
+        {
+            var cells = !_hasTarget || hoursWentBy ? null : _land?.WayBetween(_target.WorldPosition, goal);
+            if (cells == null)
+            {
+                _way.Clear();
+                _feet = goal;
+                _nextLookRound = 0f;
+                _aside = Vector3.zero;
+                _floor = float.NaN;
+                return;
+            }
+            if (_way.Count > 0 && (_way[_way.Count - 1] - _target.WorldPosition).sqrMagnitude > 0.01f) _way.RemoveAt(_way.Count - 1); // off to a stroll
+            if (_way.Count == 0 && (_feet - _target.WorldPosition).sqrMagnitude > 0.01f) _way.Add(_target.WorldPosition); // back from one
+            _way.AddRange(cells);
         }
 
         private NpcActivityLabelView _activityLabel;
         private NpcPoseIconView _poseIcon;
-        private EmberCrpg.Presentation.Ember.WorldDirector.NightCurfewView _curfew;
         private bool _activityLabelProbed;
 
         /// <summary>
         /// Turn on cosmetic idle wander for a generated NPC billboard (called by EmberGeneratedActorSpawner).
         /// Uses UnityEngine.Random for the stroll only — purely visual, never feeds Domain/Simulation or the
-        /// save (docs/DETERMINISM.md), exactly like the billboard jitter below. Starts at a random in-radius
-        /// offset so a settlement's NPCs are spread the instant they spawn rather than overlapping.
+        /// save (docs/DETERMINISM.md), exactly like the billboard jitter below.
         /// </summary>
         public void EnableWander(float radius)
         {
             _wander = true;
             _wanderRadius = Mathf.Max(0.5f, radius);
-            Vector2 start = Random.insideUnitCircle * _wanderRadius;
-            _wanderCurrent = new Vector3(start.x, 0f, start.y);
-            PickWanderGoal();
         }
 
-        private void PickWanderGoal()
+        // A step to a spot that is free as well, in the cell or in the next one.
+        private void Stroll()
         {
-            Vector2 g = Random.insideUnitCircle * _wanderRadius;
-            _wanderGoal = new Vector3(g.x, 0f, g.y);
-            _wanderRepathTimer = 2f + (Random.value * 4f);
+            if (!_wander || _way.Count > 0 || Time.time < _nextStroll || _target.Bed != null || _target.Fallen) return;
+            _nextStroll = Time.time + 2f + Random.value * 4f;
+            var to = Random.insideUnitCircle * _wanderRadius;
+            var spot = _target.WorldPosition + new Vector3(to.x, 0f, to.y);
+            if (_land?.WayBetween(_target.WorldPosition, spot) is { Count: < 2 }
+                && GeneratedNpcAccessibilityGuard.IsFree(this, new Vector3(spot.x, _floor, spot.z))) _way.Add(spot);
+        }
+
+        private void Walk()
+        {
+            float rest = 0f;
+            for (int i = 0; i < _way.Count; i++) rest += Vector3.Distance(i == 0 ? _feet : _way[i - 1], _way[i]);
+            bool strolling = _way.Count == 1 && rest <= _wanderRadius * 2f && _way[0] != _target.WorldPosition;
+            float left = Time.deltaTime * (strolling ? StrollSpeed : _groundSpeed * Mathf.Max(1f, rest / 1.5f)); // who has fallen behind hurries
+            while (_way.Count > 0)
+            {
+                float gap = Vector3.Distance(_feet, _way[0]);
+                _feet = Vector3.MoveTowards(_feet, _way[0], left);
+                if (gap > left) return;
+                left -= gap;
+                _way.RemoveAt(0);
+            }
+        }
+
+        // Elbow room and the floor are looked up when the figure has moved, and now and then for what moves round it.
+        private Vector3 Stand()
+        {
+            if (Time.time >= _nextLookRound || (_feet - _lookedRoundAt).sqrMagnitude > 0.04f)
+            {
+                _nextLookRound = Time.time + 0.25f;
+                _lookedRoundAt = _feet;
+                _asideGoal = _target.Bed != null || _target.Fallen ? Vector3.zero : GeneratedNpcAccessibilityGuard.StepAside(this, new Vector3(_feet.x, float.IsNaN(_floor) ? 0f : _floor, _feet.z));
+                if (BillboardGroundingView.TryFindFloor(transform, new Vector3(_feet.x, float.IsNaN(_floor) ? 0f : _floor, _feet.z), out float floor)) _floorGoal = floor;
+            }
+            _aside = Vector3.MoveTowards(_aside, _asideGoal, Time.deltaTime);
+            _floor = float.IsNaN(_floor) ? _floorGoal : Mathf.MoveTowards(_floor, _floorGoal, Time.deltaTime * 1.5f);
+            return new Vector3(_feet.x + _aside.x, _floor, _feet.z + _aside.z);
         }
 
         /// <summary>Make this billboard walk toward its sim position at a steady ground speed (m/s) — used for
@@ -205,28 +266,14 @@ namespace EmberCrpg.Presentation.Ember.Views
         {
             if (!_hasTarget) return;
 
-            // 1. Interpolation (toward the sim position, plus the cosmetic wander offset when enabled)
-            Vector3 targetPos = _target.WorldPosition;
-            if (_wander)
-            {
-                _wanderRepathTimer -= Time.deltaTime;
-                if (_target.Sleeping) _wanderGoal = Vector3.zero; // in the bed, not round it
-                else if (_wanderRepathTimer <= 0f) PickWanderGoal();
-                if (!_target.Fallen) _wanderCurrent = Vector3.MoveTowards(_wanderCurrent, _wanderGoal, _wanderSpeed * Time.deltaTime);
-                targetPos += _wanderCurrent;
-            }
             var t = Mathf.Clamp01(_interpolationSpeed * Time.deltaTime);
-            if (_groundSpeed > 0f && (transform.position - targetPos).sqrMagnitude <= (_withPlayer ? 100f : 25f))
-                // Mid-walk: glide at a constant ground speed so the per-tick 1-tile sim steps look continuous
-                // instead of stride-then-pause.
-                transform.position = Vector3.MoveTowards(transform.position, targetPos, _groundSpeed * Time.deltaTime);
-            else if (_groundSpeed > 0f)
-                // INVARIANT FIX ('drifted 21m off its sim projection'): beyond 5 m means
-                // spawn/teleport/time-skip - the old Lerp here GLIDED across town for seconds
-                // and the reform #1 check rightly flagged the gap. Teleports snap.
-                transform.position = targetPos;
-            else
-                transform.position = Vector3.Lerp(transform.position, targetPos, t);
+            if (_groundSpeed > 0f)
+            {
+                Stroll();
+                Walk();
+                transform.position = Stand();
+            }
+            else transform.position = Vector3.Lerp(transform.position, _target.WorldPosition, t);
             transform.rotation = Quaternion.Slerp(transform.rotation, _target.WorldRotation, t);
             
             if (_billboard == null) return;
@@ -262,9 +309,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             }
             else
             {
-                // Idle float
-                float floatOffset = Mathf.Sin(Time.time * _idleFloatFrequency) * _idleFloatAmplitude;
-                _billboard.localPosition = _billboardBaseLocalPos + new Vector3(0f, floatOffset, 0f);
+                _billboard.localPosition = _billboardBaseLocalPos; // both feet on the floor
                 _billboard.localRotation = Quaternion.identity; // no lean at rest
                 _walkTimer = 0f;
             }
@@ -290,9 +335,9 @@ namespace EmberCrpg.Presentation.Ember.Views
         public readonly bool Visible;
         /// <summary>PLAYTEST FIX ("ne yaptigi anlasilmiyor"): one readable verb per actor.</summary>
         public readonly string Activity;
-        /// <summary>PLAYTEST FIX ("kimse eve gidip uyumuyor"): true only when the actor has
-        /// ARRIVED at its home cell at night - the lying pose waits for the commute to end.</summary>
-        public readonly bool Sleeping;
+        /// <summary>Where this person lies, or null while they are up. The figure lies down once it has come there.</summary>
+        public readonly Berth Bed;
+        public bool Sleeping => Bed != null;
         /// <summary>W32 DOC5: stable CurrentAction kind ("MoveToFood"...), null when the actor
         /// carries no action (schedule-word fallback). Views may branch on this; they may NOT
         /// re-derive it from hour/position (that is the §2.9 disease).</summary>
@@ -300,7 +345,7 @@ namespace EmberCrpg.Presentation.Ember.Views
         /// <summary>True while this person travels in the player's company.</summary>
         public readonly bool WithPlayer;
         public readonly bool Fallen;
-        public ActorViewState(Vector3 worldPosition, Quaternion worldRotation, bool visible, string activity = null, bool sleeping = false, string actionKind = null, bool withPlayer = false, bool fallen = false)
+        public ActorViewState(Vector3 worldPosition, Quaternion worldRotation, bool visible, string activity = null, Berth bed = null, string actionKind = null, bool withPlayer = false, bool fallen = false)
         {
             Fallen = fallen;
             WithPlayer = withPlayer;
@@ -308,7 +353,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             WorldRotation = worldRotation;
             Visible = visible;
             Activity = activity;
-            Sleeping = sleeping;
+            Bed = bed;
             ActionKind = actionKind;
         }
     }

@@ -6,6 +6,7 @@ using EmberCrpg.Domain.Process;
 using EmberCrpg.Domain.World;
 using EmberCrpg.Domain.Worldgen;
 using EmberCrpg.Presentation.Ember.Views;
+using EmberCrpg.Simulation.WorldDirector;
 using WorldEventInterest = EmberCrpg.Presentation.Visual.WorldEventInterest;
 using WorldEventRow = EmberCrpg.Presentation.Visual.WorldEventRow;
 using WorldEventTailSnapshot = EmberCrpg.Presentation.Visual.WorldEventTailSnapshot;
@@ -85,17 +86,43 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private ActorViewState ProjectActor(ActorRecord actor)
         {
             var origin = BillboardOrigin();
+            bool sleeping = actor.ActionState.CurrentAction == ActorActionType.Sleep;
+            // One lies down from the cell beside one's own bed. Without a bed it is a mat right here: an outlaw's camp.
+            var bed = sleeping ? _town?.BerthBeside(actor.Home.Translate(-origin.X, -origin.Y)) : null;
+            var at = bed != null ? actor.Home : actor.Position;
+            if (sleeping && bed == null) bed = new Berth(new EmberCrpg.Domain.Actors.GridPosition(at.X - origin.X, at.Y - origin.Y),
+                at.X - origin.X, at.Y - origin.Y, alongX: true, isBed: false);
             return new ActorViewState(
-                new UnityEngine.Vector3(actor.Position.X - origin.X, 0f, actor.Position.Y - origin.Y),
+                new UnityEngine.Vector3(at.X - origin.X, 0f, at.Y - origin.Y),
                 UnityEngine.Quaternion.identity,
                 visible: IsInThisPlace(actor), // someone who left your company here has gone home
                 activity: DescribeActivity(actor),
                 // W34 SLEEP: the IsAsleepAtHome hour+Chebyshev GUESS is executed — the sim now
                 // TELLS the view who sleeps: only a Running/terminal Sleep action lies down.
-                sleeping: actor.ActionState.CurrentAction == ActorActionType.Sleep,
+                bed: bed,
                 actionKind: ActionVerbTable.KindName(actor.ActionState.CurrentAction),
                 withPlayer: EmberCrpg.Simulation.Living.CompanionService.IsCompanion(_world, actor.Id),
                 fallen: !actor.IsAlive);
+        }
+
+        /// <summary>The cells between two spots of this place, or null when it is farther than one watches a person go.</summary>
+        public IReadOnlyList<UnityEngine.Vector3> WayBetween(UnityEngine.Vector3 from, UnityEngine.Vector3 to)
+        {
+            const int farthest = 24;
+            var origin = BillboardOrigin();
+            EmberCrpg.Domain.Actors.GridPosition Cell(UnityEngine.Vector3 at)
+                => origin.Translate(UnityEngine.Mathf.RoundToInt(at.x), UnityEngine.Mathf.RoundToInt(at.z));
+            EmberCrpg.Domain.Actors.GridPosition cell = Cell(from), goal = Cell(to);
+            if (cell.ChebyshevDistanceTo(goal) > farthest) return null;
+            var way = new List<UnityEngine.Vector3>();
+            while (!cell.Equals(goal))
+            {
+                var step = EmberCrpg.Domain.Core.MovementService.RouteToward(cell, goal, _world.NavView);
+                if (!step.Moved || way.Count > farthest * 2) return null;
+                cell = step.Position;
+                way.Add(new UnityEngine.Vector3(cell.X - origin.X, 0f, cell.Y - origin.Y));
+            }
+            return way;
         }
 
         /// <summary>A resident of the place the player is in, or someone who travels with the player.</summary>

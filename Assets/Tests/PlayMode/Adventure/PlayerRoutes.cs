@@ -64,6 +64,16 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 ScreenCapture.CaptureScreenshot(Path.Combine(s_folder, $"{Screen.width}x{Screen.height}-{name.Replace(' ', '-').Replace("'", "")}.png"));
         }
 
+        private static string s_film;
+        private int _filmed;
+
+        /// <summary>Ten pictures for a second of play into a folder of that name, until null.</summary>
+        public static void Film(string name)
+        {
+            s_film = s_folder == null || Application.isBatchMode || name == null ? null : Path.Combine(s_folder, name);
+            if (s_film != null) Directory.CreateDirectory(s_film);
+        }
+
         private IEnumerator Start()
         {
             Directory.CreateDirectory(s_folder);
@@ -147,20 +157,22 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             from method in type.GetMethods()
             where method.GetCustomAttribute<UnityTestAttribute>() != null
             from with in Choices(method)
-            select (type.Name + "." + method.Name + (with.Length == 0 ? "" : "(" + Convert.ToString(with[0], CultureInfo.InvariantCulture) + ")"), type, method, with);
+            select (type.Name + "." + method.Name + (with.Length == 0 ? "" : "(" + string.Join(",", with.Select(value => Convert.ToString(value, CultureInfo.InvariantCulture))) + ")"), type, method, with);
 
-        // None of them takes more than one parameter.
         private static IEnumerable<object[]> Choices(MethodInfo method)
         {
-            var parameter = method.GetParameters().SingleOrDefault();
-            if (parameter == null) return new[] { new object[0] };
-            return parameter.GetCustomAttributesData().Single().ConstructorArguments
-                .SelectMany(a => a.Value is ReadOnlyCollection<CustomAttributeTypedArgument> many ? many.Select(m => m.Value) : new[] { a.Value })
-                .Select(value => new[] { value });
+            IEnumerable<object[]> all = new[] { new object[0] };
+            foreach (var parameter in method.GetParameters())
+                all = from with in all
+                      from value in parameter.GetCustomAttributesData().Single().ConstructorArguments
+                          .SelectMany(a => a.Value is ReadOnlyCollection<CustomAttributeTypedArgument> many ? many.Select(m => m.Value) : new[] { a.Value })
+                      select with.Append(value).ToArray();
+            return all;
         }
 
         private void Update()
         {
+            if (s_film != null && Time.frameCount % 3 == 0) ScreenCapture.CaptureScreenshot(Path.Combine(s_film, $"{++_filmed:00000}.png"));
             var rig = GameObject.Find("PlayerRig");
             bool page = rig != null && InGameUiController.AnyScreenOpen;
             string what = rig == null ? "loading and menu" : page ? "a page" : RuntimeBattleMirror.Active ? "fight"

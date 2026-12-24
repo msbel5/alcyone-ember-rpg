@@ -27,6 +27,28 @@ namespace EmberCrpg.Simulation.WorldDirector
         public float SizeZ { get; }
     }
 
+    /// <summary>Where one person lies at night: a bed, or a mat on the floor. In metres from the middle of the settlement,
+    /// with the free cell from which one lies down and to which one gets up again.</summary>
+    public sealed class Berth
+    {
+        public const float Length = 1.8f, Width = 0.7f;
+
+        public Berth(GridPosition beside, float x, float z, bool alongX, bool isBed)
+        {
+            Beside = beside;
+            X = x;
+            Z = z;
+            AlongX = alongX;
+            IsBed = isBed;
+        }
+
+        public GridPosition Beside { get; }
+        public float X { get; }
+        public float Z { get; }
+        public bool AlongX { get; }
+        public bool IsBed { get; }
+    }
+
     /// <summary>
     /// The one plan of a place. The scene is built from it, people walk around the same walls and through the
     /// same doors, and the rooms behind them are where they live and work. Cells are offsets in metres from the
@@ -58,8 +80,13 @@ namespace EmberCrpg.Simulation.WorldDirector
             (0f, 0f, 1.8f, 1.5f), (4.6f, 3.8f, 1.1f, 1.1f), (3.2f, 3.2f, 0.4f, 0.4f), (-4.2f, 4.2f, 1.5f, 1.1f), (-2.3f, 4.2f, 1f, 0.4f),
         };
 
+        private const int MostBerths = 6;
+        private const float BedReach = 1.6f;
+
         private readonly List<HousePiece>[] _furniture;
         private readonly GridPosition? _bench;
+        private readonly List<Berth>[] _berths;
+        private Dictionary<GridPosition, Berth> _berthBeside;
 
         private TownPlan(RegionTile tile, SettlementKind kind, uint seed, SettlementLayout layout)
         {
@@ -71,6 +98,7 @@ namespace EmberCrpg.Simulation.WorldDirector
             Buildings = kind == SettlementKind.Dungeon ? Array.Empty<BuildingPlacement>() : layout.Buildings;
             _furniture = new List<HousePiece>[Buildings.Count];
             for (int i = 0; i < _furniture.Length; i++) _furniture[i] = Furniture(Buildings[i]);
+            _berths = new List<Berth>[Buildings.Count];
             if (Buildings.Count > 0) _bench = FindBench();
         }
 
@@ -136,6 +164,101 @@ namespace EmberCrpg.Simulation.WorldDirector
                 return byMiddle != 0 ? byMiddle : a.X != b.X ? a.X.CompareTo(b.X) : a.Y.CompareTo(b.Y);
             });
             return floor;
+        }
+
+        /// <summary>Where the people of a house sleep: its beds first, then mats where the floor has room for one. Nobody
+        /// shares, and every one is reached from a free cell of its own.</summary>
+        public IReadOnlyList<Berth> Berths(int index)
+        {
+            if (_berths[index] != null) return _berths[index];
+            var berths = _berths[index] = new List<Berth>();
+            var house = Buildings[index];
+            Measure(house, 0f, 0f, out _, out _, out float halfDepth, out float halfSide);
+            bool deepAlongX = house.DoorX != 0;
+            float partition = house.HasBackRoom ? -halfDepth * 2f * BackRoomDepth : float.NegativeInfinity;
+            float Depth(float x, float z) => deepAlongX ? x * house.DoorX : z * house.DoorZ;
+
+            foreach (var piece in _furniture[index])
+                if (piece.Thing == HouseThing.Bed && Beside(piece.X, piece.Z) is { } side)
+                    berths.Add(new Berth(side, house.OriginX + piece.X, house.OriginZ + piece.Z, piece.SizeX > piece.SizeZ, isBed: true));
+
+            // Mats lie along the walls and away from the door, so one can still walk in.
+            float inner = WallThickness / 2f + 0.05f, front = halfDepth - inner - 0.7f;
+            float back = house.HasBackRoom ? partition + 0.15f : inner - halfDepth;
+            while (berths.Count < MostBerths)
+            {
+                Berth best = null;
+                float bestScore = float.NegativeInfinity;
+                foreach (bool deep in new[] { true, false }) // the body lies along the depth of the house, or across it
+                {
+                    float halfD = (deep ? Berth.Length : Berth.Width) / 2f, halfS = (deep ? Berth.Width : Berth.Length) / 2f;
+                    for (float depth = back + halfD; depth <= front - halfD; depth += 0.25f)
+                        for (float aside = halfSide - inner - halfS; aside >= 0f; aside -= 0.25f)
+                            for (int hand = -1; hand <= 1; hand += 2)
+                            {
+                                float score = aside - depth / 2f;
+                                float x = deepAlongX ? depth * house.DoorX : aside * hand, z = deepAlongX ? aside * hand : depth * house.DoorZ;
+                                if (score <= bestScore || !IsClear(x, z, deep == deepAlongX) || !(Beside(x, z) is { } cell)) continue;
+                                bestScore = score;
+                                best = new Berth(cell, house.OriginX + x, house.OriginZ + z, deep == deepAlongX, isBed: false);
+                            }
+                }
+                if (best == null) break;
+                berths.Add(best);
+            }
+            return berths;
+
+            GridPosition? Beside(float x, float z)
+            {
+                GridPosition? nearest = null;
+                float least = BedReach * BedReach;
+                ForCells(house, (cellX, cellZ) =>
+                {
+                    float atX = cellX - house.OriginX, atZ = cellZ - house.OriginZ;
+                    float far = (atX - x) * (atX - x) + (atZ - z) * (atZ - z);
+                    var cell = new GridPosition(cellX, cellZ);
+                    if (far >= least || Math.Abs(Depth(atX, atZ)) >= halfDepth || Math.Abs(deepAlongX ? atZ : atX) >= halfSide
+                        || Depth(atX, atZ) < partition != Depth(x, z) < partition // not through the inner wall
+                        || IsSolid(index, cellX, cellZ) || (_bench?.Equals(cell) ?? false) || berths.Exists(b => b.Beside.Equals(cell))) return;
+                    least = far;
+                    nearest = cell;
+                });
+                return nearest;
+            }
+
+            bool IsClear(float x, float z, bool alongX)
+            {
+                float halfX = (alongX ? Berth.Length : Berth.Width) / 2f, halfZ = (alongX ? Berth.Width : Berth.Length) / 2f;
+                bool Meets(float otherX, float otherZ, float otherHalfX, float otherHalfZ)
+                    => Math.Abs(x - otherX) < halfX + otherHalfX + 0.05f && Math.Abs(z - otherZ) < halfZ + otherHalfZ + 0.05f;
+                foreach (var piece in _furniture[index])
+                    if (Meets(piece.X, piece.Z, piece.SizeX / 2f, piece.SizeZ / 2f)) return false;
+                if (_bench.HasValue && Meets(_bench.Value.X - house.OriginX, _bench.Value.Y - house.OriginZ, HalfCell, HalfCell)) return false;
+                foreach (var other in berths)
+                    if (Meets(other.X - house.OriginX, other.Z - house.OriginZ, (other.AlongX ? Berth.Length : Berth.Width) / 2f,
+                        (other.AlongX ? Berth.Width : Berth.Length) / 2f)) return false;
+                return true;
+            }
+        }
+
+        /// <summary>The bed or mat one reaches from this cell, or null.</summary>
+        public Berth BerthBeside(GridPosition cell)
+        {
+            if (_berthBeside == null)
+            {
+                _berthBeside = new Dictionary<GridPosition, Berth>();
+                for (int i = 0; i < Buildings.Count; i++)
+                    foreach (var berth in Berths(i)) _berthBeside[berth.Beside] = berth;
+            }
+            return _berthBeside.TryGetValue(cell, out var found) ? found : null;
+        }
+
+        /// <summary>The house whose walls are round this spot, or -1.</summary>
+        public int HouseAt(float x, float z)
+        {
+            for (int i = 0; i < Buildings.Count; i++)
+                if (Math.Abs(x - Buildings[i].OriginX) <= Buildings[i].SizeX / 2f && Math.Abs(z - Buildings[i].OriginZ) <= Buildings[i].SizeZ / 2f) return i;
+            return -1;
         }
 
         /// <summary>Houses people live in, the ones nearest the square first. A hamlet with no spare house shares.</summary>

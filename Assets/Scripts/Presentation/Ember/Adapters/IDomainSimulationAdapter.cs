@@ -77,6 +77,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         bool TryReadActor(ActorId id, out ActorViewState state);
         bool TryReadWorksite(string siteName, out WorksiteViewState state);
 
+        /// <summary>The cells between two spots of this place in scene metres, or null when nobody walks that way.</summary>
+        IReadOnlyList<UnityEngine.Vector3> WayBetween(UnityEngine.Vector3 from, UnityEngine.Vector3 to) => null;
+
         /// <summary>
         /// SOUL-04 (spawn-from-worldgen): enumerate the actors that a runtime spawner may
         /// materialise as billboards, as flat presentation DTOs (<see cref="SpawnableActor"/>)

@@ -444,6 +444,12 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                     continue; // they may have gone on meanwhile
                 }
                 yield return Face(at);
+                yield return Frames(4); // the prompt follows a moment later
+                if (EmberPlayerInteractRaycaster.Prompt.Length > 0 && !EmberPlayerInteractRaycaster.Prompt.EndsWith(World.Actors.Get(who).Name))
+                {
+                    yield return Sidestep(); // somebody else, or a thing, is in front of them
+                    continue;
+                }
                 yield return Tap(Keys.eKey);
                 yield return Frames(3);
                 if (Shows("FAREWELL") || Shows("CLOSE")) yield break;

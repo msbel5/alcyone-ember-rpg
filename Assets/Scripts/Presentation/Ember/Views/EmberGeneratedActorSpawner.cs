@@ -227,11 +227,6 @@ namespace EmberCrpg.Presentation.Ember.Views
                 root.AddComponent<NpcPoseIconView>().Bind(workerRole);
                 root.AddComponent<NpcActivityLabelView>().Bind(); // PLAYTEST FIX: says what they are doing
             }
-            // Dungeon enemies have their own rotated room geometry and chase rules.
-            if (!hostileRole) root.AddComponent<GeneratedNpcAccessibilityGuard>();
-            // F10: the sync plane is y=0 — ground the view on what it actually stands on (terrain or a
-            // built floor) so hillside NPCs and the floated dungeon chamber's haunters stay visible.
-            root.AddComponent<BillboardGroundingView>();
 
             // Dialog: author the stable id on an EmberInteractable too (3-arg overload built for runtime
             // spawners) so the interact raycaster prefers the id-keyed GetDialogSource(ActorId) path and

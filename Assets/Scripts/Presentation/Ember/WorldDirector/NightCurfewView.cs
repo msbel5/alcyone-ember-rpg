@@ -1,71 +1,85 @@
+using EmberCrpg.Presentation.Ember.Views;
+using EmberCrpg.Simulation.WorldDirector;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.WorldDirector
 {
     /// <summary>
-    /// F6/night staging, v2. v1 made citizens VANISH 22:00-06:00 but left their box colliders
-    /// solid — the live playtest walked into invisible bodies piled downtown ("collision oluyor
-    /// ama onlari goremiyoruz"). Sleepers now stay VISIBLE: the billboard lies flat like the
-    /// death pose (camera-facing off) and the colliders sleep with them so streets stay
-    /// walkable. The GameObject stays alive — the id-keyed sim sync still tracks positions.
-    /// W34: the Prowler flag (a view-side SECOND guess of who sleeps) is DELETED — the sim
-    /// says who sleeps now: Enemy never receives a Sleep decision, and a guard is Sleeping
-    /// only when it truly lies in bed (ActorViewState.Sleeping from CurrentAction == Sleep).
+    /// Somebody who sleeps lies in their own bed, or on a mat they roll out where the plan has one. Only once the
+    /// figure has come to the bedside; it gets up on the same side.
     /// </summary>
     public sealed class NightCurfewView : MonoBehaviour
     {
+        /// <summary>Upper side of a made bed, over the floor the house stands on.</summary>
+        public const float BedTop = 0.49f;
+        private const float MatThickness = 0.05f;
+
+        private ActorView _view;
         private SpriteRenderer _sprite;
         private Behaviour _facing;
-        private Collider[] _colliders;
-        private EmberCrpg.Presentation.Ember.Views.ActorView _actorView;
+        private Collider[] _bodies;
+        private Vector3 _uprightPosition, _uprightScale;
         private Quaternion _uprightRotation;
-        private Vector3 _uprightLocalPos;
-        private float _nextPoll;
-        private bool _asleep;
-        private bool _sleepingFromSim;
+        private GameObject _mat;
+        private Berth _bed;
 
-        /// <summary>Fed per tick by ActorView from ActorViewState.Sleeping.</summary>
-        public void SetSleeping(bool sleeping) => _sleepingFromSim = sleeping;
+        /// <summary>The person lies in bed right now.</summary>
+        public bool LiesDown => _bed != null;
 
-        private void Update()
+        private void LateUpdate()
         {
-            if (Time.time < _nextPoll) return;
-            _nextPoll = Time.time + 2f;
-            if (_sprite == null)
+            if (_view == null)
             {
-                _sprite = GetComponentInChildren<SpriteRenderer>(true);
-                if (_sprite == null) return;
-                _facing = GetComponentInChildren<EmberCrpg.Presentation.Ember.Views.CameraFacingBillboard>(true);
-                _actorView = GetComponent<EmberCrpg.Presentation.Ember.Views.ActorView>();
-                _colliders = GetComponentsInChildren<Collider>(true);
-                _uprightRotation = _sprite.transform.localRotation;
-                _uprightLocalPos = _sprite.transform.localPosition;
+                _view = GetComponent<ActorView>();
+                _sprite = transform.Find("Billboard")?.GetComponent<SpriteRenderer>();
+                if (_view == null || _sprite == null) return;
+                _facing = _sprite.GetComponent<CameraFacingBillboard>();
+                _bodies = GetComponentsInChildren<Collider>(true);
             }
+            var bed = _view.HasArrived ? _view.Bed : null;
+            if (bed == _bed || _view.HasFallen) return;
+            if (_bed != null) GetUp();
+            if (bed != null) LieDown(bed);
+        }
 
-            // PLAYTEST FIX ("kimse eve gidip uyumuyor"): the sim now TELLS us when the actor
-            // has arrived home for the night (ActorViewState.Sleeping via ActorView) - the hour
-            // poll alone made whole streets lie down mid-commute where 22:00 caught them.
-            bool sleep = _sleepingFromSim;
-            if (sleep == _asleep) return;
-            _asleep = sleep;
-            if (_actorView != null) _actorView.ExternalPoseOverride = sleep; // stops the bob/lean writers
+        private void LieDown(Berth bed)
+        {
+            _bed = bed;
+            _view.ExternalPoseOverride = true; // stops the bob and lean writers
+            if (_facing != null) _facing.enabled = false;
+            foreach (var body in _bodies) if (body != null) body.enabled = false;
+            var board = _sprite.transform;
+            (_uprightPosition, _uprightRotation, _uprightScale) = (board.localPosition, board.localRotation, board.localScale);
+            float height = _sprite.sprite.bounds.size.y * board.localScale.y;
+            board.localScale *= Mathf.Min(1f, (Berth.Length - 0.05f) / height); // a tall hat does not hang out of the bed
+            var middle = new Vector3(bed.X, bed.IsBed ? BedTop + 0.01f : transform.position.y + MatThickness + 0.01f, bed.Z);
+            // On the back, head on the pillow: the builder leaves that end of the blanket bare.
+            board.rotation = Quaternion.LookRotation(Vector3.down, bed.AlongX ? Vector3.left : Vector3.back);
+            board.position = middle;
+            board.position += middle - board.TransformPoint(_sprite.sprite.bounds.center);
+            if (!bed.IsBed) RollOut(middle);
+        }
 
-            // If the actor died overnight the corpse pose owns this transform; corpses are
-            // despawned by the death sweep, so a dawn restore touching one is rare and harmless.
-            if (_facing != null) _facing.enabled = !sleep;
-            var t = _sprite.transform;
-            if (sleep)
-            {
-                t.localRotation = Quaternion.Euler(90f, 0f, 0f); // flat on the back — a bedroll pose
-                t.localPosition = new Vector3(_uprightLocalPos.x, 0.12f, _uprightLocalPos.z);
-            }
-            else
-            {
-                t.localRotation = _uprightRotation;
-                t.localPosition = _uprightLocalPos;
-            }
-            for (int i = 0; i < _colliders.Length; i++)
-                if (_colliders[i] != null) _colliders[i].enabled = !sleep;
+        private void RollOut(Vector3 middle)
+        {
+            _mat = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            _mat.name = "SleepingMat";
+            Destroy(_mat.GetComponent<Collider>());
+            _mat.transform.SetParent(transform, worldPositionStays: true);
+            _mat.transform.position = middle - new Vector3(0f, MatThickness / 2f + 0.01f, 0f);
+            _mat.transform.localScale = _bed.AlongX ? new Vector3(Berth.Length, MatThickness, Berth.Width) : new Vector3(Berth.Width, MatThickness, Berth.Length);
+            _mat.GetComponent<MeshRenderer>().sharedMaterial = RuntimeMaterialPalette.Solid(new Color(0.36f, 0.33f, 0.24f));
+        }
+
+        private void GetUp()
+        {
+            _bed = null;
+            if (_mat != null) Destroy(_mat);
+            var board = _sprite.transform;
+            (board.localPosition, board.localRotation, board.localScale) = (_uprightPosition, _uprightRotation, _uprightScale);
+            if (_facing != null) _facing.enabled = true;
+            foreach (var body in _bodies) if (body != null) body.enabled = true;
+            _view.ExternalPoseOverride = false;
         }
     }
 }

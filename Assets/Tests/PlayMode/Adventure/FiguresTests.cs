@@ -1,0 +1,265 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using EmberCrpg.Domain.Actors;
+using EmberCrpg.Domain.Actors.Actions;
+using EmberCrpg.Domain.Worldgen;
+using EmberCrpg.Presentation.Ember.Views;
+using EmberCrpg.Presentation.Ember.WorldDirector;
+using EmberCrpg.Simulation.Living;
+using EmberCrpg.Simulation.WorldDirector;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace EmberCrpg.Tests.PlayMode.Adventure
+{
+    /// <summary>Writes down where a figure is drawn, after everybody who moves it has had a turn.</summary>
+    [DefaultExecutionOrder(9000)]
+    public sealed class FigureEye : MonoBehaviour
+    {
+        public readonly List<(Vector3 Root, float Sole)> Seen = new List<(Vector3, float)>();
+        private SpriteRenderer _sprite;
+
+        private void Awake() => _sprite = GetComponentsInChildren<SpriteRenderer>(true).First(s => s.name == "Billboard");
+        private void LateUpdate() => Seen.Add((transform.position, _sprite.transform.position.y));
+        public Vector3 Body => _sprite.bounds.center;
+    }
+
+    /// <summary>FRP-28 BODY-01 to 03: what the player sees of somebody is where the simulation has them.</summary>
+    public sealed class FiguresTests : SceneDriver
+    {
+        /// <summary>People of this place who live behind a door. An outlaw sleeps under the open sky.</summary>
+        private static List<(ActorView View, ActorRecord Actor)> Residents_()
+        {
+            var here = new SettlementId(Game.CurrentSettlementKey);
+            var housed = new HashSet<ulong>(World.NpcSeeds.Where(n => n.Home.Equals(here) && n.Role != NpcRole.Outlaw && n.Role != NpcRole.Bandit)
+                .Select(n => Residents.BodyOf(n.Id).Value));
+            return ActorView.Shown.Where(v => v.HasDomainActorId && housed.Contains(v.DomainActorId.Value))
+                .Select(v => (v, World.Actors.Get(v.DomainActorId))).Where(p => p.Item2.IsAlive && !CompanionService.IsCompanion(World, p.Item2.Id)).ToList();
+        }
+
+        private static Vector3 Local(GridPosition cell)
+        {
+            var origin = Game.BillboardOriginCell();
+            return new Vector3(cell.X - origin.X, 0f, cell.Y - origin.Y);
+        }
+
+        private static int House(Vector3 at) => BuildingAccessibilityVolume.All.ToList().FindIndex(house => house.Contains(at));
+
+        private static void WaitUntil(int hour, int minute)
+        {
+            int ahead = (hour * 60 + minute - (World.Time.Hour * 60 + World.Time.Minute) + 1440) % 1440;
+            Game.WaitHours(ahead / 60);
+            Game.AdvanceTick(Game.TickIndex + ahead % 60);
+        }
+
+        private static List<string> NotAtHome()
+        {
+            var wrong = new List<string>();
+            var beds = new HashSet<Berth>();
+            foreach (var (view, actor) in Residents_())
+            {
+                var body = view.GetComponent<FigureEye>() is { } eye ? eye.Body : view.transform.position;
+                int home = House(Local(actor.Home)), seen = House(body);
+                if (actor.ActionState.CurrentAction != ActorActionType.Sleep) wrong.Add($"{actor.Name} is not asleep but {actor.ActionState.CurrentAction}");
+                else if (home < 0 || home != seen) wrong.Add($"{actor.Name} sleeps at {body}, in house {seen}, and lives at {Local(actor.Home)}, in house {home}");
+                else
+                {
+                    var origin = Game.BillboardOriginCell();
+                    var bed = Plan.BerthBeside(actor.Home.Translate(-origin.X, -origin.Y));
+                    if (bed == null || !beds.Add(bed)) wrong.Add($"{actor.Name} has no bed of their own at {Local(actor.Home)}");
+                    else if (Apart(body, new Vector3(bed.X, 0f, bed.Z)) > 0.25f || Mathf.Abs(body.y - (bed.IsBed ? 0.5f : 0.12f)) > 0.04f)
+                        wrong.Add($"{actor.Name} lies at {body} and the {(bed.IsBed ? "bed" : "mat")} is at {bed.X:0.0}, {bed.Z:0.0}");
+                }
+            }
+            return wrong;
+        }
+
+        private static IEnumerator Watched()
+        {
+            foreach (var (view, _) in Residents_())
+                if (view.GetComponent<FigureEye>() == null) view.gameObject.AddComponent<FigureEye>();
+            yield return Frames(3);
+        }
+
+        [UnityTest]
+        public IEnumerator AtNight_EverybodyIsSeenAsleepAtHome([Values(7u, 11u, 42u, 101u, 777u, 2024u, 325615775u)] uint seed)
+        {
+            yield return NewAdventure(seed);
+            WaitUntil(3, 0);
+            yield return Frames(150);
+            Assert.That(Residents_().Count, Is.GreaterThan(7));
+            yield return Watched();
+            Assert.That(NotAtHome(), Is.Empty, string.Join("\n", NotAtHome()));
+        }
+
+        /// <summary>A save from before beds had a place: homes in a wall, in the street and all in one cell.</summary>
+        [UnityTest]
+        public IEnumerator AnOldSave_GivesEverybodyABed()
+        {
+            yield return NewAdventure();
+            WaitUntil(2, 0);
+            var street = World.Actors.Get(Residents_()[0].Actor.Id).DayAnchor;
+            int which = 0;
+            foreach (var (_, actor) in Residents_())
+            {
+                actor.Rehome(which % 3 == 0 ? street : which % 3 == 1 ? actor.Home.Translate(0, 1) : actor.Home.Translate(2, 0), actor.DayAnchor);
+                actor.MoveTo(actor.Home);
+                if (World.Reservations.TryGetByActor(actor.Id.Value, out var row)) row.ItemTag = $"bed:{actor.Home.X}:{actor.Home.Y}";
+                which++;
+            }
+            yield return Tap(Keys.f5Key);
+            var before = Rig;
+            yield return Tap(Keys.f9Key);
+            yield return Until(() => Rig != before && Rig != null, "the load");
+            yield return TheWorldStands();
+            yield return Frames(200); // the ones who had lost their bed lie down again
+            yield return Watched();
+            Assert.That(NotAtHome(), Is.Empty, "right after the load\n" + string.Join("\n", NotAtHome()));
+            WaitUntil(3, 0);
+            yield return Frames(90);
+            Assert.That(NotAtHome(), Is.Empty, "a night later\n" + string.Join("\n", NotAtHome()));
+        }
+
+        [UnityTest]
+        public IEnumerator WhoeverIsWokenOrGetsUp_StandsBesideTheBed()
+        {
+            yield return NewAdventure();
+            WaitUntil(3, 0);
+            yield return Frames(90);
+            var friend = Residents_().First(p => p.View.GetComponent<NightCurfewView>().LiesDown);
+            Assert.That(CompanionService.TryRecruit(World, friend.Actor.Id, null, out var why, 1000), Is.True, why);
+            yield return Until(() => !friend.View.GetComponent<NightCurfewView>().LiesDown && Apart(friend.View.transform.position, Rig.position) < 5f, "the friend to get up and come", 1800);
+            Assert.That(friend.View.GetComponentInChildren<Collider>().enabled, Is.True, "one can talk to a friend who is awake");
+
+            WaitUntil(5, 58);
+            yield return Frames(30);
+            var asleep = Residents_().Where(p => p.View.GetComponent<NightCurfewView>().LiesDown).Select(p => (p.View, p.Actor, House: House(Local(p.Actor.Home)))).ToList();
+            Assert.That(asleep.Count, Is.GreaterThan(7));
+            foreach (var (view, actor, house) in asleep)
+                Assert.That(House(view.transform.position), Is.EqualTo(house), actor.Name + " gets up on the wrong side of the wall");
+            yield return Until(() => asleep.All(p => !p.View.GetComponent<NightCurfewView>().LiesDown), "everybody to get up", 900);
+            Assert.That(asleep.All(p => p.View.transform.Find("Billboard").up.y > 0.9f), Is.True, "they stand upright");
+            Assert.That(Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Any(t => t.name == "SleepingMat"), Is.False, "the mats are rolled up");
+        }
+
+        /// <summary>The evening is watched frame by frame: out of the street, through the door, into the bed.</summary>
+        [UnityTest]
+        public IEnumerator TheWayToBed_LeadsThroughTheDoor([Values(7u, 325615775u)] uint seed)
+        {
+            yield return NewAdventure(seed);
+            WaitUntil(14, 10); // before they are tired and go home
+            yield return Frames(90);
+            Assert.That(Residents_().Count(p => House(p.View.transform.position) < 0), Is.GreaterThan(4), "people in the street");
+            var eyes = Residents_().Select(p => (p.View, p.Actor, Eye: p.View.gameObject.AddComponent<FigureEye>())).ToList();
+            var through = new List<string>();
+            float farthest = 0f;
+            for (int frame = 0, bedtime = 9000; frame < bedtime; frame++)
+            {
+                if (bedtime == 9000 && frame % 60 == 59 && eyes.Count(p => House(p.View.transform.position) < 0) < 3)
+                {
+                    Debug.Log($"[Figures] everybody is home at {World.Time.Hour}:{World.Time.Minute:00}");
+                    WaitUntil(21, 58);
+                    yield return Frames(45); // skipped hours put everybody where they are by then
+                    foreach (var (_, _, eye) in eyes) eye.Seen.Clear();
+                    bedtime = frame + 700;
+                }
+                yield return null;
+                foreach (var (view, actor, eye) in eyes)
+                {
+                    int last = eye.Seen.Count - 1;
+                    if (last < 1) continue;
+                    Vector3 from = eye.Seen[last - 1].Root + Vector3.up, to = eye.Seen[last].Root + Vector3.up;
+                    farthest = Mathf.Max(farthest, Apart(to, Local(actor.Position)));
+                    foreach (var hit in Physics.RaycastAll(from, to - from, Apart(from, to), ~0, QueryTriggerInteraction.Ignore))
+                        if (hit.collider.name.Contains("Wall") && through.Count < 9) through.Add($"{actor.Name} walks through {hit.collider.name} at {to}, {World.Time.Hour}:{World.Time.Minute:00}");
+                }
+            }
+            Assert.That(through, Is.Empty, string.Join("\n", through));
+            Assert.That(farthest, Is.LessThan(5f), "a figure lags behind its person");
+            Assert.That(NotAtHome(), Is.Empty, string.Join("\n", NotAtHome()));
+        }
+
+        /// <summary>FIELD-01, for the eye as well: somebody goes home past the player who stands in the doorway, sleeps in
+        /// the bed and gets up beside it. What is written down is the same person at the same moment.</summary>
+        [UnityTest]
+        public IEnumerator AnEvening_FromTheStreetToTheMorning()
+        {
+            yield return NewAdventure();
+            WaitUntil(14, 10);
+            yield return Frames(30);
+            Berth BedOf(ActorRecord who)
+            {
+                var origin = Game.BillboardOriginCell();
+                return Plan.BerthBeside(who.Home.Translate(-origin.X, -origin.Y));
+            }
+            var (view, actor) = Residents_().Where(p => House(p.View.transform.position) < 0)
+                .OrderBy(p => BedOf(p.Actor).IsBed ? 0 : 1).ThenBy(p => Apart(Local(p.Actor.Home), Rig.position)).First();
+            var bed = BedOf(actor);
+            int house = House(Local(actor.Home));
+            var door = RuntimeBuildingBuilder.Entrance(Plan.Buildings[house], out var outward);
+            yield return WalkTo(door + outward * 0.6f, 0.4f);
+            var curfew = view.GetComponent<NightCurfewView>();
+            var eye = view.gameObject.AddComponent<FigureEye>();
+            string At() => $"{World.Time.Hour:00}:{World.Time.Minute:00} {actor.Name} {actor.ActionState.CurrentAction}: the simulation at {Local(actor.Position)}, "
+                + $"the figure at {view.transform.position} in house {House(view.transform.position)}, the body at {eye.Body}, lies {curfew.LiesDown}";
+            Note($"{actor.Name} lives in house {house}, bed at {bed.X:0.0}, {bed.Z:0.0}; the player stands in the doorway at {Rig.position}");
+            PlayerRoutes.Film("evening");
+            int minute = -1;
+            for (int look = 0; look < 600 && !curfew.LiesDown; look++)
+            {
+                if (World.Time.Hour < 21 && look > 60 && House(view.transform.position) == house && view.HasArrived) WaitUntil(21, 58);
+                yield return Face(view.transform.position);
+                yield return Frames(4);
+                if (World.Time.Minute != minute && (minute = World.Time.Minute) % 3 == 0) Note(At());
+            }
+            Assert.That(curfew.LiesDown, Is.True, "still up: " + At());
+            yield return WalkTo(Local(actor.Home), 0.9f);
+            yield return Face(new Vector3(bed.X, 0f, bed.Z));
+            Nudge(0f, -260f);
+            int before = eye.Seen.Count;
+            yield return Frames(150);
+            var night = eye.Seen.Skip(before).ToList();
+            Note(At());
+            Note($"five seconds in bed: the picture moves {(night.Max(s => s.Sole) - night.Min(s => s.Sole)) * 1000f:0.0} mm");
+            Assert.That(Apart(eye.Body, new Vector3(bed.X, 0f, bed.Z)), Is.LessThan(0.25f));
+            Assert.That(night.Max(s => s.Sole) - night.Min(s => s.Sole), Is.LessThan(0.005f));
+            Game.WaitHours(5);
+            WaitUntil(5, 57);
+            for (int look = 0; look < 200 && curfew.LiesDown; look++) yield return Frames(4);
+            yield return Frames(60);
+            Note(At());
+            PlayerRoutes.Film(null);
+            Assert.That(House(view.transform.position), Is.EqualTo(house), "gets up at home");
+            Assert.That(curfew.LiesDown, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator WhoeverRests_KeepsTheirHeight([Values(30, 60)] int rate, [Values(12, 3)] int hour)
+        {
+            yield return NewAdventure();
+            WaitUntil(hour, 0);
+            FrameTime = 1f / rate;
+            yield return Frames(rate * 5);
+            var eyes = Residents_().Select(p => (p.Actor, Eye: p.View.gameObject.AddComponent<FigureEye>())).ToList();
+            yield return Frames(rate * 10);
+            var restless = new List<string>();
+            int indoors = 0;
+            float most = 0f;
+            foreach (var (actor, eye) in eyes)
+            {
+                // Frames in which this person neither came nor went.
+                var still = Enumerable.Range(1, eye.Seen.Count - 1).Where(i => Apart(eye.Seen[i].Root, eye.Seen[i - 1].Root) < 0.0005f).Select(i => eye.Seen[i]).ToList();
+                if (still.Count < rate) continue;
+                if (House(still[0].Root) >= 0) indoors++;
+                float root = still.Max(s => s.Root.y) - still.Min(s => s.Root.y), sole = still.Max(s => s.Sole) - still.Min(s => s.Sole);
+                most = Mathf.Max(most, root, sole);
+                if (root > 0.005f || sole > 0.005f) restless.Add($"{actor.Name} in house {House(still[0].Root)}: the figure moves {root * 100f:0.0} cm up and down, its picture {sole * 100f:0.0} cm");
+            }
+            Note($"{rate} pictures a second at {hour}:00, {eyes.Count} people, {indoors} of them at rest indoors, nobody moves more than {most * 1000f:0.0} mm up or down");
+            Assert.That(indoors, Is.GreaterThan(0));
+            Assert.That(restless, Is.Empty, string.Join("\n", restless));
+        }
+    }
+}

@@ -13,6 +13,7 @@ namespace EmberCrpg.Presentation.Ember.Views
         private readonly WorksiteView[] _worksiteViews;
         private readonly EventLogHudPanel _eventLogHud;
         private readonly WorldEventNarrator _eventNarrator = new WorldEventNarrator();
+        private int _shownTick;
 
         public WorldViewProjector(
             IEmberSimulationClock clock,
@@ -40,6 +41,9 @@ namespace EmberCrpg.Presentation.Ember.Views
         // Why: reuse the host's pre-existing world-to-scene projection without advancing simulation time.
         public void Project()
         {
+            // More than a few minutes at once is a wait, a night or a load, nobody watched them walk.
+            bool hoursWentBy = System.Math.Abs(_clock.TickIndex - _shownTick) > 5;
+            _shownTick = _clock.TickIndex;
             for (int i = 0; i < _actorViews.Length; i++)
             {
                 var actor = _actorViews[i];
@@ -49,7 +53,7 @@ namespace EmberCrpg.Presentation.Ember.Views
                     ? _worldView.TryReadActor(actor.DomainActorId, out state)
                     : _worldView.TryReadActor(actor.DomainActorKey, out state);
                 if (resolved)
-                    actor.SetTarget(state);
+                    actor.SetTarget(state, _worldView, hoursWentBy);
                 else
                     actor.Leave();
             }

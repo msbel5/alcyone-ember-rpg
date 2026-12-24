@@ -10,7 +10,8 @@ namespace EmberCrpg.Simulation.Living
 {
     /// <summary>
     /// Who sleeps and who works where. People live behind real doors: the innkeeper at the inn, the clergy in the
-    /// temple, merchant and smith in the workshop, everybody else two to a house.
+    /// temple, merchant and smith in the workshop, everybody else two to a house. A home is the cell beside one's own
+    /// bed or mat, so nobody shares either.
     /// </summary>
     public static class TownHousing
     {
@@ -27,19 +28,26 @@ namespace EmberCrpg.Simulation.Living
             var rooms = new List<GridPosition>[plan.Buildings.Count];
             var beds = new int[plan.Buildings.Count];
             var homes = plan.Homes();
-            int housed = 0, watch = 0, field = 0, others = 0;
+            int watch = 0, field = 0, others = 0;
+            bool HasBed(int house, int most) => beds[house] < Math.Min(most, plan.Berths(house).Count);
+            int NextHome()
+            {
+                for (int most = PerHouse; most <= PerHouse * 3; most += PerHouse)
+                    foreach (int house in homes)
+                        if (HasBed(house, most)) return house;
+                return homes[0]; // shortcut: more people than beds, they lie on the bare floor; build more houses when a town grows that big.
+            }
             foreach (var person in people)
             {
                 bool outcast = person.Role == NpcRole.Outlaw || person.Role == NpcRole.Bandit;
                 int work = WorkplaceOf(person.Role);
-                bool staff = work >= 0 && work < beds.Length && beds[work] < PerHouse;
-                int house = staff ? work : homes[housed / PerHouse % homes.Count];
-                if (!staff && !outcast) housed++;
+                bool staff = work >= 0 && work < beds.Length && HasBed(work, PerHouse);
+                int house = staff ? work : NextHome();
                 var room = rooms[house] ?? (rooms[house] = plan.Room(house));
 
                 GridPosition home, day;
                 if (outcast) home = plan.OpenGround(Around(others, 32), 1); // nobody shares a roof with them
-                else home = room[room.Count - 1 - beds[house] % room.Count];
+                else home = beds[house] < plan.Berths(house).Count ? plan.Berths(house)[beds[house]].Beside : room[beds[house] % room.Count];
 
                 if (staff) day = room[beds[house] % room.Count];
                 else if (person.Role == NpcRole.Guard || person.Role == NpcRole.Knight) day = Post(plan, watch++);
@@ -68,21 +76,55 @@ namespace EmberCrpg.Simulation.Living
             var taken = new HashSet<GridPosition>();
             foreach (var actor in world.Actors.Records)
                 if (actor != null && actor.IsAlive) taken.Add(actor.Home);
+            return SpareBed(plan, centre, taken, plan.Homes(), ref bed);
+        }
+
+        private static bool SpareBed(TownPlan plan, GridPosition centre, HashSet<GridPosition> taken, IEnumerable<int> houses, ref GridPosition bed)
+        {
             int fewest = int.MaxValue;
-            foreach (int house in plan.Homes())
+            foreach (int house in houses)
             {
                 int sleepers = 0;
                 GridPosition? free = null;
-                foreach (var cell in plan.Room(house)) // ends at the wall, where the beds stand
+                foreach (var berth in plan.Berths(house))
                 {
-                    var home = centre.Translate(cell.X, cell.Y);
-                    if (taken.Contains(home)) sleepers++; else free = home;
+                    var home = centre.Translate(berth.Beside.X, berth.Beside.Y);
+                    if (taken.Contains(home)) sleepers++; else free ??= home;
                 }
                 if (!free.HasValue || sleepers >= fewest) continue;
                 fewest = sleepers;
                 bed = free.Value;
+                if (sleepers == 0) break;
             }
             return fewest != int.MaxValue;
+        }
+
+        /// <summary>Older saves gave people a cell of a house and no bed. Whoever has none of their own gets one, under the
+        /// same roof if it has one to spare, and whoever slept then lies in it now.</summary>
+        public static void GiveEverybodyABed(WorldState world, TownPlan plan, SettlementId town)
+        {
+            if (plan == null || plan.Buildings.Count == 0 || !NeedConsumptionSystem.TryGetSiteCentre(world, Residents.SiteOf(town), out var centre)) return;
+            var taken = new HashSet<GridPosition>();
+            var without = new List<ActorRecord>();
+            foreach (var person in world.NpcSeeds)
+            {
+                if (person == null || !person.Home.Equals(town) || person.Role == NpcRole.Outlaw || person.Role == NpcRole.Bandit
+                    || !world.Actors.TryGet(Residents.BodyOf(person.Id), out var actor) || !actor.IsAlive) continue;
+                if (plan.BerthBeside(actor.Home.Translate(-centre.X, -centre.Y)) == null || !taken.Add(actor.Home)) without.Add(actor);
+            }
+            foreach (var actor in without)
+            {
+                var old = actor.Home;
+                int house = plan.HouseAt(old.X - centre.X, old.Y - centre.Y);
+                if (!(house >= 0 && SpareBed(plan, centre, taken, new[] { house }, ref old)) && !SpareBed(plan, centre, taken, plan.Homes(), ref old)) continue;
+                taken.Add(old);
+                actor.Rehome(old, actor.DayAnchor);
+                if (actor.ActionState.CurrentAction != ActorActionType.Sleep) continue;
+                actor.MoveTo(old);
+                if (world.Reservations == null || !world.Reservations.TryGetByActor(actor.Id.Value, out var row)) continue;
+                row.ItemTag = Actions.SleepOperations.BedKey(old);
+                world.Reservations.RebuildIndexes();
+            }
         }
 
         /// <summary>Nobody asks the watch, a lord or an outlaw to till a field, and an inn needs its keeper.</summary>

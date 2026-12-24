@@ -39,6 +39,7 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Player.cs", 45, "player.MoveTo(CenterOfSite(SettlementSiteId(StartingSettlement)));"),
             Callsite("Assets/Scripts/Simulation/Living/ScheduleSystem.cs", 69, "actor.MoveTo(next);"),
             // FRP-05: the people of a town move into its houses once, before the player sees it.
+            Callsite("Assets/Scripts/Simulation/Living/TownHousing.cs", 123, "actor.MoveTo(old);"),
             Callsite("Assets/Scripts/Simulation/Living/TownWorkplaces.cs", 76, "actor.MoveTo(ScheduleSystem.IsWorkHour(world.Time) ? place.Day : place.Home);"),
         };
 
@@ -130,8 +131,8 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Domain/World/WorldState.cs", 46, "public List<StockpileComponent> Stockpiles = new List<StockpileComponent>();"),
             Callsite("Assets/Scripts/Domain/World/WorldState.cs", 85, "Stockpiles ??= new List<StockpileComponent>();"),
             Callsite("Assets/Scripts/Domain/World/WorldState.cs", 302, "Stockpiles = other.Stockpiles;"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 121, "larder.Add(\"wheat\", 150);"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 122, "_world.Stockpiles.Add(larder);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 126, "larder.Add(\"wheat\", 150);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 127, "_world.Stockpiles.Add(larder);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/ActionAdvancer.cs", 99, "FoodOperations.FindPile(world, row.SiteId)?.Add(row.ItemTag, 1);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/ActionAdvancer.cs", 141, "pile.Add(itemTag, state.CarriedUnits);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/ActionLifecycleSystem.cs", 332, "pile.Add(input.ItemTag, input.Quantity);"),
