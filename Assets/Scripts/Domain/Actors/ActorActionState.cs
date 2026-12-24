@@ -166,14 +166,14 @@ namespace EmberCrpg.Domain.Actors
                 CarriedMatterTag, ActionFailureReason.None, policy);
         }
 
-        /// <summary>Running -> Running, Progress+1.</summary>
-        public ActorActionState Advanced()
+        /// <summary>Running -> Running, Progress+1, or as many as have passed.</summary>
+        public ActorActionState Advanced(int ticks = 1)
         {
             if (Phase != ActionPhase.Running)
                 throw new InvalidOperationException($"Advanced requires Running, was {Phase}.");
             return new ActorActionState(CurrentIntent, CurrentAction, ActionPhase.Running,
                 TargetItemId, TargetSiteId, TargetActorId, ReservationId,
-                ProgressTicks + 1, StartedAtMinutes,
+                ProgressTicks + ticks, StartedAtMinutes,
                 CarriedUnits, CarriedMatterTag, ActionFailureReason.None, InterruptPolicy);
         }
 

@@ -12,14 +12,19 @@ using static EmberCrpg.Presentation.Ember.UI.InGame.IgDesign;
 namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
 {
     /// <summary>
-    /// The known places. A click only selects one; the pane then says where it is, how long the road takes and
-    /// asks for the journey with one button. Places are told apart by settlement id, never by name.
+    /// The known places. A click only selects one; the pane then shows the very way the party would walk, how long it
+    /// takes and what it costs, and asks for the journey with one button. Places are told apart by settlement id, never
+    /// by name. An interrupted journey goes on from here.
     /// </summary>
     public sealed class WorldMapView
     {
         private readonly VisualElement _overlay;
         private readonly OverlandMap _map;
-        private readonly Func<ulong, string> _travel;
+        private readonly DomainSimulationAdapter _traveller;
+        private readonly Func<ulong, bool, string> _travel;
+        private readonly Func<string> _resume;
+        private readonly VisualElement _way;
+        private RoutePlan _plan;
         private readonly Dictionary<ulong, VisualElement> _rows = new Dictionary<ulong, VisualElement>();
         private readonly MapLocationData[] _locations;
         private readonly MapLocationData _here;
@@ -27,11 +32,13 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         private MapLocationData _selected;
         private float _zoom;
 
-        /// <param name="current">Id of the settlement the player stands in.</param>
-        /// <param name="travel">Starts the journey. Returns why it did not start, or null when it did.</param>
-        public WorldMapView(VisualElement stageCanvas, Action onClose, ulong current = 0, Func<ulong, string> travel = null)
+        /// <param name="travel">Starts the journey to a place, by land only or not. Returns why it did not start, or null when it did.</param>
+        /// <param name="resume">Goes on with an interrupted journey, in the same way.</param>
+        public WorldMapView(VisualElement stageCanvas, Action onClose, DomainSimulationAdapter traveller = null, Func<ulong, bool, string> travel = null, Func<string> resume = null)
         {
+            _traveller = traveller;
             _travel = travel;
+            _resume = resume;
             _overlay = IgModal.Build("World Map", true, () => { Close(); onClose?.Invoke(); }, out var content);
             content.style.flexDirection = FlexDirection.Row;
             stageCanvas.Add(_overlay);
@@ -43,9 +50,9 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                 return;
             }
 
-            _locations = BuildLocations(_map, current);
-            _here = Array.Find(_locations, place => place.IsCurrent) ?? _locations[0];
-            _selected = _here;
+            _locations = BuildLocations(_map, traveller);
+            _here = Array.Find(_locations, place => place.IsCurrent) ?? BetweenPlaces(_map, traveller);
+            _selected = traveller?.Journey is { } journey ? Array.Find(_locations, place => place.Id == journey.To) ?? _here : _here;
             _zoom = FirstZoom(_locations);
 
             _area = new VisualElement();
@@ -60,6 +67,11 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             image.style.left = 0; image.style.right = 0; image.style.top = 0; image.style.bottom = 0;
             _frame.Add(image);
             AddGrid(_frame);
+            _way = new VisualElement { pickingMode = PickingMode.Ignore };
+            _way.style.position = Position.Absolute;
+            _way.style.left = 0; _way.style.right = 0; _way.style.top = 0; _way.style.bottom = 0;
+            _way.generateVisualContent += DrawWay;
+            _frame.Add(_way);
             _pins = new VisualElement();
             _pins.style.position = Position.Absolute;
             _pins.style.left = 0; _pins.style.right = 0; _pins.style.top = 0; _pins.style.bottom = 0;
@@ -99,7 +111,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             side.Add(list);
             content.Add(side);
 
-            Select(_here);
+            Select(_selected);
         }
 
         public void Close() { _overlay?.RemoveFromHierarchy(); }
@@ -116,7 +128,10 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             _pins.Clear();
             foreach (var other in _locations)
                 if (other != _selected) AddPin(other);
+            if (_here != _selected && _here.Id == 0UL) AddPin(_here);
             AddPin(_selected); // last, so nothing covers it
+            _plan = place.IsCurrent || Interrupted(place) || _traveller == null ? null : _traveller.PlanJourney(place.Id);
+            _way.MarkDirtyRepaint();
             FitMapFrame();
             ShowDetail(null);
         }
@@ -133,31 +148,108 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                 _detail.Add(Line("You are here.", Gold));
                 return;
             }
-
-            string road = Days(_selected.Days);
-            _detail.Add(Line("You are in " + _here.Name + ".", ParchDim));
+            _detail.Add(Line("You are in " + (_traveller?.PlaceInWords ?? _here.Name) + ".", ParchDim));
             _detail.Add(Line("Direction: " + DirectionTo(_selected), Parch));
-            _detail.Add(Line("On the road: " + road, Parch));
-            if (_travel == null) return;
-            ulong target = _selected.Id;
+            if (refusal != null) _detail.Add(Line(refusal, EmberGlow));
+            if (Interrupted(_selected))
+            {
+                _detail.Add(Line("Your journey there is interrupted. Still to go: " + Days(_traveller.Journey.MinutesLeft) + ".", Gold));
+                if (_traveller.HasLeftTheWay)
+                {
+                    // Whoever walked on starts from where they stand, at the price of that way.
+                    ShowPlan(_plan ??= _traveller.PlanJourney(_selected.Id), byLand: false);
+                    _way.MarkDirtyRepaint();
+                }
+                else _detail.Add(Go("CONTINUE · " + Days(_traveller.Journey.MinutesLeft).ToUpperInvariant(), Gold, () => _resume?.Invoke()));
+                var harbour = _traveller.NextHarbour;
+                if (harbour != null && harbour.Id.Value == _selected.Id) return; // the ship goes there anyway
+                _detail.Add(Go(harbour != null ? "LEAVE THE SHIP AT " + harbour.Name.ToUpperInvariant() : "GIVE UP THIS JOURNEY", Alpha(Gold, 0.25f), () =>
+                {
+                    _traveller.AbandonJourney();
+                    if (harbour != null) _selected = Array.Find(_locations, place => place.Id == harbour.Id.Value) ?? _selected;
+                    return string.Empty;
+                }));
+                return;
+            }
+            if (_plan == null) return;
+            ShowPlan(_plan, byLand: false);
+            if (_plan.Found && _plan.Boardings == 0) return;
+            // Whoever wants no ship is shown the way round, if there is one.
+            var land = _plan.Boardings > 0 ? _traveller.PlanJourney(_selected.Id, byLand: true) : null;
+            if (land != null && land.Found) _detail.Add(Go("BY LAND INSTEAD · " + Days(land.Minutes).ToUpperInvariant(), Alpha(Gold, 0.25f), () => _travel?.Invoke(_selected.Id, true)));
+        }
+
+        private bool Interrupted(MapLocationData place) => _traveller?.Journey is { } journey && journey.To == place.Id;
+
+        private void ShowPlan(RoutePlan plan, bool byLand)
+        {
+            if (!plan.Found)
+            {
+                _detail.Add(Line(plan.Refusal, EmberGlow));
+                return;
+            }
+            int sea = 0, quay = 0;
+            foreach (var leg in plan.Legs)
+            {
+                quay += leg.Wait;
+                if (leg.Kind == WayKind.Ship) sea += leg.Minutes;
+            }
+            _detail.Add(Line("On the road: " + Days(plan.Minutes) + (sea > 0 ? $", {Days(sea)} of it at sea" + (quay > 0 ? $" and {Days(quay)} waiting for the ship" : string.Empty) : string.Empty), Parch));
+            if (plan.Fare > 0) _detail.Add(Line($"Passage: {plan.Fare} gold for the party", Parch));
+            string provisions = _traveller.ProvisionsFor(plan.Minutes);
+            if (provisions != null) _detail.Add(Line(provisions, ParchDim));
+            if (_travel != null) _detail.Add(Go("TRAVEL · " + Days(plan.Minutes).ToUpperInvariant(), Gold, () => _travel(_selected.Id, byLand)));
+        }
+
+        // One journey for a double click. What it answers is why nothing happened, null when it did.
+        private Button Go(string text, Color color, Func<string> act)
+        {
             Button go = null;
             go = new Button(() =>
             {
-                go.SetEnabled(false); // one journey for a double click
-                var reason = _travel(target);
-                if (reason != null) ShowDetail(reason);
-            }) { text = "TRAVEL · " + road.ToUpperInvariant() };
+                go.SetEnabled(false);
+                var reason = act();
+                if (reason == null) return;
+                if (reason.Length == 0) Select(_selected);
+                else ShowDetail(reason);
+            }) { text = text };
             ResetButton(go);
             go.style.height = 44;
             go.style.marginTop = 14;
-            go.style.backgroundColor = Gold;
-            go.style.color = Ink;
+            go.style.backgroundColor = color;
+            go.style.color = color.a < 1f ? Parch : Ink;
             go.style.fontSize = Px(15);
             go.style.unityFontStyleAndWeight = FontStyle.Bold;
             ApplyFont(go, Sans);
             Radius(go, 9);
-            _detail.Add(go);
-            if (refusal != null) _detail.Add(Line(refusal, EmberGlow));
+            return go;
+        }
+
+        // The way the party has before it: the road, bare land, and dashes where a ship carries it.
+        private void DrawWay(MeshGenerationContext page)
+        {
+            var legs = _plan?.Legs;
+            var from = new Vector2(_here.XPercent, _here.YPercent);
+            int first = 0;
+            if (_plan == null && _traveller?.Journey is { } journey) (legs, first) = (journey.Legs, journey.Leg);
+            if (legs == null) return;
+            var size = _way.contentRect.size;
+            var pen = page.painter2D;
+            for (int i = first; i < legs.Count; i++)
+            {
+                var to = new Vector2(ToPercent(legs[i].X, _map.Width), ToPercent(legs[i].Y, _map.Height));
+                if (i == legs.Count - 1 && Array.Find(_locations, place => place.Tile.X == legs[i].X && place.Tile.Y == legs[i].Y) is { } goal) to = new Vector2(goal.XPercent, goal.YPercent);
+                if (Mathf.Abs(to.x - from.x) < 50f) // over the edge of the map it goes on at the other side
+                {
+                    pen.lineWidth = legs[i].Kind == WayKind.OpenLand ? 2f : 4f;
+                    pen.strokeColor = legs[i].Kind == WayKind.Ship ? new Color(0.55f, 0.80f, 0.95f) : legs[i].Kind == WayKind.Road ? Amber : ParchDim;
+                    pen.BeginPath();
+                    pen.MoveTo(from * size / 100f);
+                    pen.LineTo(Vector2.Lerp(from, to, legs[i].Kind == WayKind.Ship ? 0.55f : 1f) * size / 100f);
+                    pen.Stroke();
+                }
+                from = to;
+            }
         }
 
         private static Label Line(string text, Color color)
@@ -168,7 +260,11 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             return line;
         }
 
-        private static string Days(int days) => days + (days == 1 ? " day" : " days");
+        private static string Days(int minutes)
+        {
+            int days = Math.Max(1, (minutes + RoadNetwork.DayMinutes - 1) / RoadNetwork.DayMinutes);
+            return days + (days == 1 ? " day" : " days");
+        }
 
         private string DirectionTo(MapLocationData place) => DomainSimulationAdapter.OverlandDirection(
             place.Tile.X - _here.Tile.X, place.Tile.Y - _here.Tile.Y);
@@ -189,7 +285,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             name.style.flexShrink = 1;
             name.style.whiteSpace = WhiteSpace.Normal;
             row.Add(name);
-            var far = Text(place.IsCurrent ? "HERE" : Days(place.Days), Sans, 13, place.IsCurrent ? Gold : PA(0.70f));
+            var far = Text(place.IsCurrent ? "HERE" : place.Minutes < 0 ? "no way" : Days(place.Minutes), Sans, 13, place.IsCurrent ? Gold : PA(0.70f));
             far.style.marginLeft = StyleKeyword.Auto;
             row.Add(far);
             _rows[place.Id] = row;
@@ -356,9 +452,19 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             return texture;
         }
 
-        private static MapLocationData[] BuildLocations(OverlandMap map, ulong current)
+        // Who is in no settlement has a mark of their own.
+        private static MapLocationData BetweenPlaces(OverlandMap map, DomainSimulationAdapter traveller)
         {
-            map.TryGetSettlement(new EmberCrpg.Domain.Worldgen.SettlementId(current), out var home);
+            var spot = traveller?.PlayerSpot ?? new WorldSpot(map.Width / 2, map.Height / 2);
+            return new MapLocationData { Name = "Your party", Tile = spot.Tile, IsCurrent = true,
+                XPercent = ToPercent(spot.X, map.Width) + (float)(spot.East / WorldSpot.TileMetres * 100d / map.Width),
+                YPercent = ToPercent(spot.Y, map.Height) - (float)(spot.North / WorldSpot.TileMetres * 100d / map.Height) };
+        }
+
+        private static MapLocationData[] BuildLocations(OverlandMap map, DomainSimulationAdapter traveller)
+        {
+            ulong current = traveller?.CurrentSettlementKey ?? 0UL;
+            var minutes = traveller?.MinutesToPlaces();
             var locations = new MapLocationData[map.Settlements.Count];
             for (int i = 0; i < locations.Length; i++)
             {
@@ -372,8 +478,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                     IsCurrent = place.Id.Value == current,
                     XPercent = AnchorXPercent(map, place.TilePosition),
                     YPercent = AnchorYPercent(map, place.TilePosition),
-                    // The same distance rule TryBeginTravel charges.
-                    Days = home == null ? 0 : Math.Max(1, OverlandMap.ChebyshevDistance(home.TilePosition, place.TilePosition)),
+                    Minutes = minutes == null ? 0 : minutes.TryGetValue(place.Id.Value, out int far) ? far : -1, // as the journey itself takes them
                 };
             }
             Array.Sort(locations, CompareLocations);
@@ -386,7 +491,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             if (a.IsCurrent != b.IsCurrent) return a.IsCurrent ? -1 : 1;
             bool ad = a.Kind == SettlementKind.Dungeon, bd = b.Kind == SettlementKind.Dungeon;
             if (ad != bd) return ad ? -1 : 1;
-            return a.Days != b.Days ? a.Days.CompareTo(b.Days) : string.CompareOrdinal(a.Name, b.Name);
+            return a.Minutes != b.Minutes ? ((uint)a.Minutes).CompareTo((uint)b.Minutes) : string.CompareOrdinal(a.Name, b.Name); // no way comes last
         }
 
         private static float ToPercent(int coordinate, int size)
@@ -443,7 +548,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             public GridPosition Tile;
             public bool IsCurrent;
             public float XPercent, YPercent;
-            public int Days;
+            public int Minutes;
         }
     }
 }

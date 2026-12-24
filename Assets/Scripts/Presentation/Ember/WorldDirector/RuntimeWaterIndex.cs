@@ -11,20 +11,28 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     {
         private static readonly Dictionary<long, float> Levels = new Dictionary<long, float>();
         private static float _tileSize = 128f;
+        private static Vector3 _offset;
+        private static Transform _land; // the chunks and their water move with it
 
         public static void Clear() => Levels.Clear();
 
-        public static void Register(int tileX, int tileZ, float worldWaterY, float tileSize)
+        /// <param name="offset">From the corner of chunk 0,0 to the zero of the land.</param>
+        public static void Begin(Transform land, float tileSize, Vector3 offset)
         {
-            _tileSize = tileSize;
-            Levels[Key(tileX, tileZ)] = worldWaterY;
+            Clear();
+            (_land, _tileSize, _offset) = (land, tileSize, offset);
         }
+
+        public static void Register(int tileX, int tileZ, float waterY) => Levels[Key(tileX, tileZ)] = waterY;
 
         public static bool TryGetAt(Vector3 worldPos, out float waterY)
         {
-            int tx = Mathf.FloorToInt(worldPos.x / _tileSize);
-            int tz = Mathf.FloorToInt(worldPos.z / _tileSize);
-            return Levels.TryGetValue(Key(tx, tz), out waterY);
+            waterY = 0f;
+            if (_land == null) return false;
+            var at = _land.InverseTransformPoint(worldPos) - _offset;
+            if (!Levels.TryGetValue(Key(Mathf.FloorToInt(at.x / _tileSize), Mathf.FloorToInt(at.z / _tileSize)), out waterY)) return false;
+            waterY += _land.position.y;
+            return true;
         }
 
         private static long Key(int x, int z) => ((long)x << 32) ^ (uint)z;

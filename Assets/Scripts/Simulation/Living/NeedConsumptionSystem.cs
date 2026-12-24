@@ -26,16 +26,11 @@ namespace EmberCrpg.Simulation.Living
         public static bool TryGetSiteCentre(WorldState world, EmberCrpg.Domain.Core.SiteId siteId, out GridPosition centre)
         {
             centre = default;
-            if (world?.Sites?.Records == null) return false;
-            foreach (var site in world.Sites.Records)
-                if (site != null && site.Id.Equals(siteId))
-                {
-                    centre = new GridPosition(
-                        (site.MinBound.X + site.MaxBound.X) / 2,
-                        (site.MinBound.Y + site.MaxBound.Y) / 2);
-                    return true;
-                }
-            return false;
+            if (world?.Sites == null || !world.Sites.TryGet(siteId, out var site)) return false;
+            centre = new GridPosition(
+                (site.MinBound.X + site.MaxBound.X) / 2,
+                (site.MinBound.Y + site.MaxBound.Y) / 2);
+            return true;
         }
 
         /// <summary>All food-holding piles' site centres. Multi-settlement worlds have MANY

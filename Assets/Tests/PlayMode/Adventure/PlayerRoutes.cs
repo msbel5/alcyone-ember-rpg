@@ -170,6 +170,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             return all;
         }
 
+        private float _seen;
+
         private void Update()
         {
             if (s_film != null && Time.frameCount % 3 == 0) ScreenCapture.CaptureScreenshot(Path.Combine(s_film, $"{++_filmed:00000}.png"));
@@ -181,7 +183,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             if (_models == null) _models = FindFirstObjectByType<ForgeBootstrap>();
             if (ForgeLocator.TextTurns.PlayerWaits || (_models != null && (bool)Drawing.GetValue(Pictures.GetValue(_models)))) what += ", a model at work";
 
-            float ms = Time.unscaledDeltaTime * 1000f;
+            float ms = (Time.realtimeSinceStartup - _seen) * 1000f; // by the clock, a covered window has a time of its own
+            _seen = Time.realtimeSinceStartup;
             if (!_frames.TryGetValue(what, out var list)) _frames[what] = list = new List<float>();
             list.Add(ms);
             if (ms > 250f && rig != null) Note($"  slow frame: {ms:0} ms, {what}, {SceneManager.GetActiveScene().name}, {Time.timeSinceLevelLoad:0.0} s after the scene was loaded");

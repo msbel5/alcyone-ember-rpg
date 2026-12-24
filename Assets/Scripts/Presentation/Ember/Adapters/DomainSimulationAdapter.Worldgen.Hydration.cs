@@ -9,6 +9,7 @@ using EmberCrpg.Domain.Combat;
 using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.Inventory;
 using EmberCrpg.Domain.Narrative;
+using EmberCrpg.Domain.Overland;
 using EmberCrpg.Domain.Process;
 using EmberCrpg.Domain.Quest;
 using EmberCrpg.Domain.World;
@@ -48,6 +49,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             _world.Blocked ??= new BlockedCellSet();
             _world.Blocked.Clear();
             _town = null;
+            if (_world.OpenLand != null) return; // no walls, and nobody's home
             try
             {
                 var plan = TownPlan.At(_world.Overland, ResolvePlayerOverlandTile());
@@ -68,6 +70,12 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         /// elsewhere in older versions, so a spot that does not lead to its first room becomes the entrance.</summary>
         public UnityEngine.Vector3 SafeSpot(UnityEngine.Vector3 saved)
         {
+            if (_world.OpenLand != null)
+            {
+                if (_world.Journey is { OnBoard: true }) return saved;
+                saved.y = UnityEngine.Mathf.Max(saved.y, HeightAt(saved.x, saved.z) + 0.05f); // on the ground, never under it
+                return saved;
+            }
             if (_world.Overland == null
                 || TownPlan.At(_world.Overland, ResolvePlayerOverlandTile())?.Kind != EmberCrpg.Domain.Overland.SettlementKind.Dungeon) return saved;
             var spawn = EmberCrpg.Presentation.Ember.WorldDirector.RuntimePlayerSpawn.Position;
@@ -77,6 +85,14 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             if (way.Outcome == MovementStepOutcome.NoRoute) return spawn;
             if (_world.NavView.IsWalkable(cell)) return new UnityEngine.Vector3(saved.x, spawn.y, saved.z);
             return new UnityEngine.Vector3(way.Position.X - origin.X, spawn.y, way.Position.Y - origin.Y); // off the wall, onto the floor
+        }
+
+        /// <summary>The height of the land in the scene, which stands on the ground in its middle.</summary>
+        public float HeightAt(float x, float z)
+        {
+            if (Ground == null) return 0f;
+            var middle = WorldSpot.At(BillboardOrigin());
+            return (float)(Ground.At(middle.Moved(x, z, _world.Overland)).Height - Ground.At(middle).Height);
         }
 
         private void HydrateSites(EmberCrpg.Simulation.Worldgen.GeneratedWorld generated)

@@ -12,6 +12,7 @@ namespace EmberCrpg.Simulation.Living
     public static class CommunalSeat
     {
         public const int SeatCount = 16;
+        public const int Reach = 2; // cells from the middle of the table
 
         private static readonly (int dx, int dy)[] SeatOffsets =
         {

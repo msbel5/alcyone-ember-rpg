@@ -14,6 +14,9 @@ namespace EmberCrpg.Domain.Process
         public List<ReservationRecord> Rows = new List<ReservationRecord>();
         public ulong NextId = 1;
 
+        /// <summary>Those whose claim ended since somebody last asked. Never saved.</summary>
+        public List<ulong> Released { get; } = new List<ulong>();
+
         private readonly Dictionary<(ulong SiteId, string Tag), int> _countBySiteTag = new Dictionary<(ulong, string), int>();
         private readonly Dictionary<ulong, ReservationRecord> _rowByActor = new Dictionary<ulong, ReservationRecord>();
 
@@ -116,6 +119,7 @@ namespace EmberCrpg.Domain.Process
 
         private void Unindex(ReservationRecord row)
         {
+            Released.Add(row.ActorId);
             var key = (row.SiteId, row.ItemTag ?? string.Empty);
             if (_countBySiteTag.TryGetValue(key, out var count))
             {

@@ -24,6 +24,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var map = _world?.Overland;
             if (map == null) return default;
 
+            if (_world.OpenLand != null) return PlayerSpot.Tile;
             var current = CurrentSettlementOrStart;
             if (!current.IsEmpty && map.TryGetSettlement(current, out var home))
                 return home.TilePosition;

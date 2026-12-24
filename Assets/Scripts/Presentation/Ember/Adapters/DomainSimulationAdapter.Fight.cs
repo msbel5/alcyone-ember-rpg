@@ -79,12 +79,12 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var at = PlayerCombatPosition(player);
             var nav = _world.NavView;
             var here = CurrentSettlementOrStart;
-            bool guardedGround = at.ChebyshevDistanceTo(BillboardOrigin()) <= 30;
+            bool abroad = _world.OpenLand != null, guardedGround = !abroad && at.ChebyshevDistanceTo(BillboardOrigin()) <= 30;
             for (int i = 0; i < _world.NpcSeeds.Count; i++)
             {
                 var seed = _world.NpcSeeds[i];
-                if (seed == null || !seed.Home.Equals(here)) continue;
-                if (!_world.Actors.TryGet(ActorIdOf(seed.Id), out var hostile) || !hostile.IsAlive || !IsHostile(hostile, seed)) continue;
+                if (seed == null || (abroad ? seed.Role != NpcRole.Outlaw : !seed.Home.Equals(here))) continue;
+                if (!_world.Actors.TryGet(ActorIdOf(seed.Id), out var hostile) || !hostile.IsAlive || abroad && !IsNearInOpenLand(hostile) || !IsHostile(hostile, seed)) continue;
 
                 bool bound = hostile.Id.Equals(_worldEncounterId);
                 if (bound && _foeRhythm.DrawnBack) continue;

@@ -26,19 +26,17 @@ namespace EmberCrpg.Presentation.Ember.Bootstrap
         }
 
         /// <summary>
-        /// BUG-2: show/hide the standing colony overlay (JobQueue / Faction / ColonyNeeds) as a group via
-        /// their CanvasGroups, so action scenes (combat, tavern, ritual, trade) are not cluttered by the
-        /// living-world readout unless the player asks for it. Content still polls while hidden (cheap).
+        /// BUG-2: show/hide the standing colony overlay (JobQueue / Faction / ColonyNeeds) as a group,
+        /// so action scenes (combat, tavern, ritual, trade) are not cluttered by the
+        /// living-world readout unless the player asks for it. Hidden means switched off: the needs of a large
+        /// world are a hundred thousand letters, and to set them twice a second took half of every picture.
         /// </summary>
         private void SetColonyPanelsVisible(bool visible)
         {
             _colonyPanelsVisible = visible;
             foreach (var g in _colonyPanelGroups)
             {
-                if (g == null) continue;
-                g.alpha = visible ? 1f : 0f;
-                g.interactable = visible;
-                g.blocksRaycasts = visible;
+                if (g != null) g.gameObject.SetActive(visible);
             }
         }
 

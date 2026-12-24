@@ -82,6 +82,7 @@ namespace EmberCrpg.Tests.PlayMode.SliceA
                 service.AddComponent<EmberSaveService>();
                 yield return null;
                 var file = Path.Combine(root, "saves", "auto.json");
+                Assert.That(EmberSaveService.AnySaveExists(), Is.True); // waits for the file, which is written beside the game
                 Assert.That(File.Exists(file), Is.True);
                 Assert.That(SaveEnvelopeCodec.TryDecode(File.ReadAllText(file), out var data, out _), Is.True);
                 Assert.That(data.playerPosition, Is.EqualTo(new Vector3(7f, 0f, 9f)));

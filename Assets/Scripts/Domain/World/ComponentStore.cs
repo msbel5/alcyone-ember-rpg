@@ -15,6 +15,9 @@ namespace EmberCrpg.Domain.World
 
         public int Count { get { return _byId.Count; } }
 
+        /// <summary>Counts every change, so that a reader knows whether to look again. Never saved.</summary>
+        public int Changes { get; private set; }
+
         public void Add(WorldComponentId id, T component)
         {
             if (id.IsEmpty)
@@ -26,6 +29,7 @@ namespace EmberCrpg.Domain.World
 
             _byId.Add(id, component);
             _order.Add(id);
+            Changes++;
         }
 
         public T Get(WorldComponentId id)
@@ -59,6 +63,7 @@ namespace EmberCrpg.Domain.World
                 return false;
 
             _byId[id] = component;
+            Changes++;
             return true;
         }
 
@@ -70,6 +75,7 @@ namespace EmberCrpg.Domain.World
                 return false;
 
             _order.Remove(id);
+            Changes++;
             return true;
         }
 

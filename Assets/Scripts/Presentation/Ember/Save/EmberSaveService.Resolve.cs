@@ -15,8 +15,25 @@ namespace EmberCrpg.Presentation.Ember.Save
         private static SaveData _pendingLoad;
 
         /// <summary>Tests point this at a temp folder so they never read or quarantine real player saves.</summary>
-        public static string AuditSaveRootOverride;
-        private static string SaveRoot => AuditSaveRootOverride ?? Application.persistentDataPath;
+        public static string AuditSaveRootOverride
+        {
+            get => _saveRootOverride;
+            set
+            {
+                FinishAutosave(); // it goes where it was meant to go
+                _saveRootOverride = value;
+            }
+        }
+        private static string _saveRootOverride;
+
+        private static string SaveRoot
+        {
+            get
+            {
+                FinishAutosave();
+                return _saveRootOverride ?? Application.persistentDataPath;
+            }
+        }
 
         /// <summary>
         /// Codex audit (fourth pass F-P3): mirror EmberMainMenuUI's build-
@@ -93,7 +110,12 @@ namespace EmberCrpg.Presentation.Ember.Save
         /// replaced. Without this a truncated or newer world loaded as a silent fresh start.</summary>
         private static bool IsRestorable(SaveData data)
         {
-            if (data == null || !IsKnownBuildScene(data.sceneName)) return false;
+            return data != null && IsKnownBuildScene(data.sceneName) && HasReadableWorld(data);
+        }
+
+        // On any thread: it asks nothing of the engine but its reader of JSON, which is made for that.
+        private static bool HasReadableWorld(SaveData data)
+        {
             if (string.IsNullOrEmpty(data.domainStateJson)) return true; // rig-only saves predate the world payload
             try { return new JsonSliceSaveService().LoadFromJson(data.domainStateJson) != null; }
             catch (System.Exception ex)

@@ -28,6 +28,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             return _saveService.SaveToJson(_world);
         }
 
+        /// <summary>The same, but only taken down. The text can be made of it later, on any thread.</summary>
+        public System.Func<string> CaptureState() => _saveService.Capture(_world);
+
         public void RestoreStateJson(string json)
         {
             if (string.IsNullOrEmpty(json)) return;
@@ -103,6 +106,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 if (!StartingSettlement.IsEmpty && !_world.MainQuest.WatchPassages.Contains(StartingSettlement.Value))
                     _world.MainQuest.WatchPassages.Add(StartingSettlement.Value);
             }
+            if (!EmberCrpg.Simulation.Overland.JourneyRules.IsSound(_world.Journey, _world.Overland)) _world.Journey = null; // the party stays where it was last seen
             OpenTown();
 
             // DET-01: re-derive the composer's hourly/daily tick accumulators from the restored

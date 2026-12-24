@@ -178,6 +178,20 @@ namespace EmberCrpg.Presentation.Ember.Views
             _poseIcon?.SetActionKind(state.ActionKind); // W32 DOC5: MUG reads the action, not the clock
         }
 
+        /// <summary>The scene was moved under everybody. The figure keeps its place among the others.</summary>
+        public void MoveWith(Vector3 by)
+        {
+            var flat = new Vector3(by.x, 0f, by.z); // spots lie on the ground plane, only the floor has a height
+            _feet += flat;
+            _lookedRoundAt += flat;
+            _lastPosition += by;
+            _floor += by.y;
+            _floorGoal += by.y;
+            for (int i = 0; i < _way.Count; i++) _way[i] += flat;
+            _target = new ActorViewState(_target.WorldPosition + flat, _target.WorldRotation, _target.Visible, _target.Activity, _target.Bed, _target.ActionKind, _target.WithPlayer, _target.Fallen);
+            transform.position += by;
+        }
+
         private void SetOut(Vector3 goal, bool hoursWentBy)
         {
             var cells = !_hasTarget || hoursWentBy ? null : _land?.WayBetween(_target.WorldPosition, goal);

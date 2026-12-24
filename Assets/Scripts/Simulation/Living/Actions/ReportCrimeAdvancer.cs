@@ -29,9 +29,7 @@ namespace EmberCrpg.Simulation.Living.Actions
                 return;
             }
 
-            var guard = CombatOperations.Nearest(
-                world, actor.Position, GuardSearchRadius,
-                candidate => candidate.Role == ActorRole.Guard);
+            var guard = CombatOperations.Nearest(world, actor.Position, GuardSearchRadius, ActorRole.Guard);
             if (guard == null)
             {
                 ClosePendingReport(world, actor, state.TargetActorId, stamp, "no_guard");

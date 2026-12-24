@@ -155,6 +155,8 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             _stage?.Fit();
             ShowEnding();
             if (ActiveOpeningDismiss == null) HandleScreenInput();
+            // A load in the middle of a question asks it again.
+            if (!_timeSkipRunning && ActiveOpeningDismiss == null && EmberDomainAdapterLocator.Current is DomainSimulationAdapter { Journey: { Status: EmberCrpg.Domain.Overland.JourneyStatus.Event } }) SetOut(_ => null);
             var brokenOff = _activeDialogSource?.BrokenOffBecause;
             if (brokenOff != null)
             {
@@ -384,7 +386,16 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         {
             if (EmberDomainAdapterLocator.Current
                     is EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter rt)
+            {
+                bool abroad = rt.World.OpenLand != null;
                 Debug.Log("[InGameUI] " + rt.RespawnAfterDeath());
+                if (abroad) // that place is not in this scene
+                {
+                    EmberCrpg.Presentation.Ember.Bootstrap.EmberWorldContinuity.Carry(rt);
+                    UnityEngine.SceneManagement.SceneManager.LoadScene(EmberCrpg.Presentation.Ember.EmberScenes.GeneratedWorld);
+                    return;
+                }
+            }
 
             var rig = GameObject.Find("PlayerRig");
             if (rig != null)
@@ -442,7 +453,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                     new JournalView(c, StepBack);
                     break;
                 case "worldmap":
-                    new WorldMapView(c, StepBack, EmberDomainAdapterLocator.Current?.CurrentSettlementKey ?? 0UL, FastTravelAction);
+                    new WorldMapView(c, StepBack, EmberDomainAdapterLocator.Current as DomainSimulationAdapter, FastTravelAction, ResumeJourneyAction);
                     break;
                 case "colony":
                     new ColonyView(c, StepBack, (EmberDomainAdapterLocator.Current as DomainSimulationAdapter)?.ReadTown());
@@ -940,54 +951,171 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             RefreshLiveCrafting(result.Message);
             _activeCrafting?.Refresh();
         }
-        // The adapter moves the player actor to the destination, the road is ticked behind an overlay, and the
-        // reload runs the proven EmberWorldHost.Awake path on the carried world, so the destination is realized
-        // with zero stale references. Returns why the journey did not start, or null when it did.
-        private string FastTravelAction(ulong settlementId)
+        // The road is walked behind a page, step by step, and the reload runs the proven EmberWorldHost.Awake path on the
+        // carried world: whether the party arrived or halted, the place it is in is built fresh with no stale reference.
+        // Returns why the journey did not start, or null when it did.
+        private string FastTravelAction(ulong settlementId, bool byLand) => SetOut(adapter =>
+            adapter.TryBeginTravel(settlementId, out _, out var message, byLand) ? null : message);
+
+        private string ResumeJourneyAction() => SetOut(adapter => adapter.TryResumeJourney(out var message) ? null : message);
+
+        private string SetOut(Func<DomainSimulationAdapter, string> start)
         {
             var hostMono = _host as MonoBehaviour;
             if (!(EmberDomainAdapterLocator.Current is DomainSimulationAdapter adapter) || hostMono == null)
                 return "Travel is not available here.";
             if (_timeSkipRunning) return "You are already on the road.";
-            if (!adapter.TryBeginTravel(settlementId, out int days, out var message)) return message;
+            if (start(adapter) is { } refusal) return refusal;
 
             CloseAll();
             _timeSkipRunning = true; // until the reload: no key, no second journey
-            Debug.Log("[Travel] " + message);
-            hostMono.StartCoroutine(TravelRoutine(adapter, days));
+            Debug.Log($"[Travel] to {adapter.Journey.To}, {adapter.Journey.Legs.Count} tiles, {adapter.Journey.MinutesLeft} minutes to go");
+            hostMono.StartCoroutine(TravelRoutine(adapter));
             return null;
         }
 
+        // What a key may wait for. The picture stands still that long, and all the pictures between take time from the road.
         private const float TravelFrameSeconds = 0.05f;
 
-        private System.Collections.IEnumerator TravelRoutine(DomainSimulationAdapter adapter, int days)
+        // A short way is over before one could say stop, so it takes at least a few seconds: two for a day, seven for a
+        // week. A long one goes as fast as the world can live through it.
+        private static float MostMinutesASecond(int minutes) => 1440f * (0.4f + 0.1f * minutes / 1440f);
+
+        private System.Collections.IEnumerator TravelRoutine(DomainSimulationAdapter adapter)
         {
-            BuildTravelOverlay("On the road", out var dayLabel);
-            float started = Time.realtimeSinceStartup;
-            int firstTick = adapter.TickIndex;
-            int step = 0, steps = days * DomainSimulationAdapter.TravelStepsPerDay;
-            while (step < steps)
+            var overlay = BuildTravelOverlay("On the road", out var label);
+            var eye = UnityEngine.Camera.main;
+            if (eye != null) eye.cullingMask = 0; // the place that was left stands behind the page until the next one is built
+            bool stop = false;
+            var halt = PageButton("STOP HERE", () => stop = true);
+            halt.style.marginTop = 28;
+            overlay.Add(halt);
+            var hint = new Label("ESC stops as well. You then stand where the road is, can walk and camp, and go on from the map.");
+            hint.style.fontSize = IgDesign.Px(13);
+            hint.style.color = new Color(0.62f, 0.60f, 0.55f);
+            hint.style.marginTop = 12;
+            overlay.Add(hint);
+
+            var journey = adapter.Journey;
+            float started = Time.realtimeSinceStartup, pace = MostMinutesASecond(journey.Spent + journey.MinutesLeft);
+            int spent = journey.Spent;
+            float answering = 0f; // the time the player takes to answer is not the road's
+            while (journey.Status != EmberCrpg.Domain.Overland.JourneyStatus.Halted && !journey.IsAtGoal)
             {
-                dayLabel.text = $"Day {step / DomainSimulationAdapter.TravelStepsPerDay + 1} of {days}";
+                if (journey.Status == EmberCrpg.Domain.Overland.JourneyStatus.Event)
+                {
+                    float met = Time.realtimeSinceStartup;
+                    halt.style.display = hint.style.display = DisplayStyle.None;
+                    yield return Meet(adapter, overlay, label, () => stop = true);
+                    halt.style.display = hint.style.display = DisplayStyle.Flex;
+                    answering += Time.realtimeSinceStartup - met;
+                    if (journey.Status == EmberCrpg.Domain.Overland.JourneyStatus.Halted) break;
+                }
+                label.text = adapter.RoadInWords;
                 yield return null;
+                if (stop || EmberInput.PauseDown)
+                {
+                    halt.SetEnabled(false);
+                    label.text = "The party stops.";
+                    yield return null;
+                    adapter.HaltJourney();
+                    break;
+                }
                 // As many steps as fit in one frame, so a long road neither freezes the window nor crawls.
                 float frame = Time.realtimeSinceStartup;
-                do { adapter.AdvanceTravelStep(); step++; }
-                while (step < steps && Time.realtimeSinceStartup - frame < TravelFrameSeconds);
+                while (journey.Spent - spent < (Time.realtimeSinceStartup - started - answering) * pace && adapter.AdvanceTravelStep()
+                    && Time.realtimeSinceStartup - frame < TravelFrameSeconds) { }
             }
-
+            journey.Watched += Time.realtimeSinceStartup - started - answering;
             adapter.ArriveAtDestination();
             // PLAYTEST FIX ("auto save yok"): arriving anywhere is a checkpoint.
             EmberCrpg.Presentation.Ember.Save.EmberSaveService.RequestArrivalAutosave();
-
-            int ticks = adapter.TickIndex - firstTick;
-            Debug.Log($"[Travel] planned {days} days, processed {ticks / (float)EmberCrpg.Simulation.Composition.WorldTickComposer.TicksPerGameDay:0.##} days "
-                + $"({ticks} ticks) in {Time.realtimeSinceStartup - started:0.00} s of wall clock.");
+            Debug.Log(FormattableString.Invariant($"[Travel] {(journey.IsAtGoal ? "arrived" : "halted")} at {adapter.PlaceInWords} after {(journey.Spent - spent) / 1440f:0.##} days ")
+                + FormattableString.Invariant($"in {Time.realtimeSinceStartup - started - answering:0.00} s and {answering:0.0} s of answering, the whole journey so far {journey.Spent / 1440f:0.##} days in {journey.Watched:0.0} s."));
             // Carry the LIVE world across the reload: the old host's OnDestroy clears the locator mid-load,
             // and without this hand-off the new host would bootstrap a fresh default world (the bug where
             // travel ended in a black screen + "overland unavailable").
             EmberCrpg.Presentation.Ember.Bootstrap.EmberWorldContinuity.Carry(EmberDomainAdapterLocator.Current);
             UnityEngine.SceneManagement.SceneManager.LoadScene(EmberCrpg.Presentation.Ember.EmberScenes.GeneratedWorld);
+        }
+
+        private static Button PageButton(string text, Action click)
+        {
+            var button = new Button(click) { text = text };
+            IgDesign.ResetButton(button);
+            button.style.marginTop = 10;
+            button.style.paddingTop = button.style.paddingBottom = 12;
+            button.style.paddingLeft = button.style.paddingRight = 38;
+            button.style.backgroundColor = IgDesign.Gold;
+            button.style.color = IgDesign.Ink;
+            button.style.fontSize = IgDesign.Px(16);
+            button.style.unityFontStyleAndWeight = FontStyle.Bold;
+            IgDesign.Radius(button, 10);
+            return button;
+        }
+
+        // Something waits on the road. The clock stands still until it is answered, with the mouse or with the number of
+        // the answer. The checkpoint before it holds the question, not an answer.
+        private System.Collections.IEnumerator Meet(DomainSimulationAdapter adapter, VisualElement page, Label label, Action stop)
+        {
+            string said = null;
+            bool fight = false, kept = false;
+            while (adapter.ReadRoad() is { } scene)
+            {
+                string choice = null;
+                label.text = scene.Title;
+                var answers = new List<(string, Action)>();
+                foreach (var offered in scene.Choices) answers.Add((offered.Label, () => choice = offered.Id));
+                yield return Ask(page, scene.Text, answers, kept ? (Action)null : () => EmberCrpg.Presentation.Ember.Save.EmberSaveService.TryAutosaveActiveScene());
+                kept = true;
+                said = adapter.AnswerRoad(choice, out fight) ?? said;
+            }
+            Debug.Log("[Road] " + said);
+            yield return Ask(page, said, fight ? new List<(string, Action)> { ("TO ARMS", () => { }) }
+                : new List<(string, Action)> { ("GO ON", () => { }), ("STOP HERE", stop) });
+        }
+
+        /// <param name="shown">Done once the question can be read, because it takes a moment.</param>
+        private static System.Collections.IEnumerator Ask(VisualElement page, string text, List<(string Label, Action Pick)> answers, Action shown = null)
+        {
+            var panel = new VisualElement();
+            panel.style.alignItems = Align.Center;
+            var words = new Label(text);
+            words.style.fontSize = IgDesign.Px(18);
+            words.style.color = new Color(0.86f, 0.82f, 0.74f);
+            words.style.maxWidth = 720;
+            words.style.whiteSpace = WhiteSpace.Normal;
+            words.style.unityTextAlign = TextAnchor.MiddleCenter;
+            words.style.marginTop = 18;
+            words.style.marginBottom = 12;
+            panel.Add(words);
+            bool answered = false;
+            void Pick(int index)
+            {
+                if (answered) return;
+                answered = true;
+                answers[index].Pick();
+            }
+            for (int i = 0; i < answers.Count; i++)
+            {
+                int index = i;
+                panel.Add(PageButton($"{i + 1} · {answers[i].Label}", () => Pick(index)));
+            }
+            page.Add(panel);
+            if (shown != null)
+            {
+                yield return null;
+                yield return null;
+                shown();
+            }
+            while (!answered)
+            {
+                yield return null;
+                var keys = UnityEngine.InputSystem.Keyboard.current;
+                for (int i = 0; keys != null && i < answers.Count && i < 9; i++)
+                    if (keys[UnityEngine.InputSystem.Key.Digit1 + i].wasPressedThisFrame) Pick(i);
+            }
+            panel.RemoveFromHierarchy();
         }
 
         // Proof drivers press BEGIN like a player would (playtest catch: the overlay sat
@@ -1150,16 +1278,28 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 adapter.LogCombat(pursuit);
                 return;
             }
-            StartCoroutine(TimeSkipRoutine(adapter, rest ? TimeSkip.Rest : TimeSkip.Wait));
+            string camp = null;
+            if (rest && adapter.World.OpenLand != null && !adapter.MakeCamp(out camp))
+            {
+                HudNotice.Show(camp);
+                return;
+            }
+            StartCoroutine(TimeSkipRoutine(adapter, rest ? TimeSkip.Rest : TimeSkip.Wait, camp));
         }
 
         private enum TimeSkip { Wait, Rest, Watch }
 
-        private System.Collections.IEnumerator TimeSkipRoutine(DomainSimulationAdapter adapter, TimeSkip kind)
+        /// <param name="camp">What the night in open land will be like, or null under a roof.</param>
+        private System.Collections.IEnumerator TimeSkipRoutine(DomainSimulationAdapter adapter, TimeSkip kind, string camp = null)
         {
             _timeSkipRunning = true;
             int hours = kind == TimeSkip.Wait ? 1 : adapter.RestHoursUntilDawn();
-            var overlay = BuildTravelOverlay(kind == TimeSkip.Watch ? "The Night Watch" : kind.ToString(), out var label);
+            var overlay = BuildTravelOverlay(kind == TimeSkip.Watch ? "The Night Watch" : camp != null ? "Camp" : kind.ToString(), out var label);
+            if (camp != null)
+            {
+                label.text = camp;
+                yield return new WaitForSecondsRealtime(1.6f);
+            }
             for (int h = 1; h <= hours; h++)
             {
                 label.text = kind == TimeSkip.Rest ? $"You sleep - hour {h} of {hours}"
@@ -1171,6 +1311,11 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             {
                 label.text = adapter.FinishNightWatch();
                 yield return new WaitForSecondsRealtime(3f);
+            }
+            else if (camp != null)
+            {
+                label.text = adapter.BreakCamp();
+                yield return new WaitForSecondsRealtime(1.6f);
             }
             else if (kind == TimeSkip.Rest)
             {

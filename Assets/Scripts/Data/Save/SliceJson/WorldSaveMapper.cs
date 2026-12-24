@@ -62,7 +62,9 @@ namespace EmberCrpg.Data.Save
         // unknown running action to Idle.
         // v3 adds the player profile, the short adventure and per-delve state. An older build would
         // drop those rows and refill looted chests, so it must refuse the save.
-        public const int CurrentSchemaVersion = 3;
+        // v4 adds a place outside every settlement and the journey underway. An older build would put the
+        // party into the nearest town and take the road away from it.
+        public const int CurrentSchemaVersion = 4;
 
         public static WorldSaveData ToData(WorldState world)
         {
@@ -110,6 +112,7 @@ dungeonRooms = DungeonSaveMapper.ToRoomData(world.Dungeon),
                 recipeWorkOrders = ToRecipeWorkOrderData(world.WorkOrders),
                 worksites = ToWorksiteData(world.Worksites),
                 jobs = ToJobBoardData(world.Jobs),
+                jobClaimsMade = world.Jobs?.ClaimsMade ?? 0,
                 soils = ToSoilComponentData(world.Soils),
                 plants = ToPlantComponentData(world.Plants),
                 quests = ToQuestStoreData(world.Quests),
@@ -172,6 +175,13 @@ inventory = ToInventoryData(world.PlayerInventory),
                 mainQuestWatchPassages = (world.MainQuest?.WatchPassages ?? new List<ulong>()).ToArray(),
                 mainQuestReason = world.MainQuest?.Reason ?? string.Empty,
                 mainQuestNightsOwed = world.MainQuest?.NightsOwed ?? 0,
+                inCamp = world.Camp.HasValue,
+                campX = world.Camp?.X ?? 0,
+                campY = world.Camp?.Y ?? 0,
+                inOpenLand = world.OpenLand.HasValue,
+                openLandX = world.OpenLand?.X ?? 0,
+                openLandY = world.OpenLand?.Y ?? 0,
+                journey = ToJourneyData(world.Journey),
                 delveSites = (world.DelveSites ?? new List<DelveSiteState>()).Select(site => new DelveSiteSaveData
                 {
                     settlementId = site.SettlementId,
@@ -284,6 +294,7 @@ world.Items = ToItemStore(data.itemRecords);
             // SOUL-01: rehydrate the production-economy process stores onto the world root.
             world.Worksites = ToWorksiteStore(data.worksites);
             world.Jobs = ToJobBoard(data.jobs);
+            world.Jobs.ClaimsMade = data.jobClaimsMade;
             // W34: work orders land on the world root too (jobId == 0 legacy rows are dropped —
             // they were never world-restored before either). Indexes rebuilt inside the mapper.
             world.WorkOrders = ToWorkOrderLedger(data.recipeWorkOrders);
@@ -410,6 +421,9 @@ world.Items = ToItemStore(data.itemRecords);
                 NightsOwed = Math.Max(0, data.mainQuestNightsOwed),
             };
             world.DelveSites = ToDelveSites(data);
+            world.Camp = data.inCamp ? new GridPosition(data.campX, data.campY) : (GridPosition?)null;
+            world.OpenLand = data.inOpenLand ? new GridPosition(data.openLandX, data.openLandY) : (GridPosition?)null;
+            world.Journey = ToJourney(data.journey);
             // B20 W36-tail: honor the author bit - "empty explicitly" survives, "missing" falls back.
             world.PlayerKnownSpellIds = data.playerKnownSpellIdsAuthored
                 ? new List<string>(data.playerKnownSpellIds ?? System.Array.Empty<string>())

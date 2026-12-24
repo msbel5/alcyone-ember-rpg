@@ -77,6 +77,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 generated,
                 new EmberCrpg.Domain.Overland.OverlandParameters(overlandGeo.Width, overlandGeo.Height));
             HydrateGeneratedWorld(generated); // after the map: a town is laid out by the tile it stands on
+            _tickComposer.RebuildAccumulatorsFrom(_world.Time); // a new day begins at midnight, as it does after a load
 
             UnityEngine.Debug.Log(
                 $"Domain Seeded: seed={seed} style={style} genre={genre} mood='{mood}' calling='{calling}' start='{startLocation}' " +

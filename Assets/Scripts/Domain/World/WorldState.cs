@@ -42,6 +42,13 @@ namespace EmberCrpg.Domain.World
         // The generated open-world overland map (PRD_overland_map_v1). Deterministic from the world seed,
         // so it is regenerable on load — set during SeedWorld, reference-copied by CopyFrom.
         public EmberCrpg.Domain.Overland.OverlandMap Overland;
+        /// <summary>The party stands in open land or on a ship: the cell in the middle of the ground that is realized
+        /// round it. Null inside a settlement, whose own middle takes that place.</summary>
+        public EmberCrpg.Domain.Actors.GridPosition? OpenLand;
+        /// <summary>Where the party has its fire, or null. It is left behind when the party goes on.</summary>
+        public EmberCrpg.Domain.Actors.GridPosition? Camp;
+        /// <summary>The journey underway or interrupted, null when there is none.</summary>
+        public EmberCrpg.Domain.Overland.Journey Journey;
         public PriceLedger Prices = new PriceLedger();
         public List<StockpileComponent> Stockpiles = new List<StockpileComponent>();
         public List<TradeRouteDef> TradeRoutes = new List<TradeRouteDef>();
@@ -298,6 +305,9 @@ namespace EmberCrpg.Domain.World
             Events = other.Events;
             Quests = other.Quests;
             Overland = other.Overland;
+            OpenLand = other.OpenLand;
+            Camp = other.Camp;
+            Journey = other.Journey;
             Prices = other.Prices;
             Stockpiles = other.Stockpiles;
             TradeRoutes = other.TradeRoutes;

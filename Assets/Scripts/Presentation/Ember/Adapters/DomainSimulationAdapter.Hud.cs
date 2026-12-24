@@ -13,7 +13,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             {
                 var profile = _world.WorldProfile;
                 // Anchor the player in the real generated world: name the settlement they started in.
-                var town = ResolveStartingSettlementName();
+                var town = PlaceInWords;
                 // PERF ("oyun her tickte kasıyor" fix, part 1): the HUD binds every frame but this string only
                 // changes per tick — rebuilding it (plus the settlement scan inside ResolvePlayerOverlandTile)
                 // every frame was pure waste.
@@ -58,8 +58,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             {
                 var sheet = PlayerSheet;
                 string who = $"{sheet.Name}, level {_world.PlayerLevel} {_world.PlayerClassName}".TrimEnd();
-                string town = ResolveStartingSettlementName();
-                return string.IsNullOrEmpty(town) ? who : who + ", in " + town;
+                string town = PlaceInWords;
+                return string.IsNullOrEmpty(town) ? who : who + (_world?.OpenLand == null ? ", in " : ", ") + town;
             }
         }
 

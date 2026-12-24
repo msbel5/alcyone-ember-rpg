@@ -42,40 +42,137 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 return;
             }
 
-            var plan = TownPlan.At(map, view.PlayerOverlandTile);
-            var homeTile = plan.Tile;
-            var kind = plan.Kind;
-            string name = string.IsNullOrEmpty(view.StartingSettlementName) ? "the wilds" : view.StartingSettlementName;
-            uint seed = plan.Seed;
-
             // Project-standard logger seam: Simulation code logs through EmberLog once a sink exists.
             if (EmberCrpg.Simulation.Diagnostics.EmberLog.Sink == null)
                 EmberCrpg.Simulation.Diagnostics.EmberLog.Sink = Debug.Log;
 
-            Debug.Log($"[WorldDirector] directing settlement '{name}' kind={kind} biome={homeTile.Biome} seed={seed}");
+            var adapter = EmberDomainAdapterLocator.Current as DomainSimulationAdapter;
+            var root = new GameObject("GeneratedLocation");
+            if (adapter != null && adapter.World.OpenLand != null) OpenLand(root.transform, adapter);
+            else Settlement(root.transform, view, map, adapter, start);
+        }
+
+        // The place the party stands in, with the land round it.
+        private static void Settlement(Transform root, IWorldViewReadModel view, OverlandMap map, DomainSimulationAdapter adapter, string start)
+        {
+            var plan = TownPlan.At(map, view.PlayerOverlandTile);
+            var kind = plan.Kind;
+            string name = string.IsNullOrEmpty(view.StartingSettlementName) ? "the wilds" : view.StartingSettlementName;
+            Debug.Log($"[WorldDirector] directing settlement '{name}' kind={kind} biome={plan.Tile.Biome} seed={plan.Seed}");
+            LayLand(root, plan.Seed, plan.Tile.Biome, adapter);
+            var place = BuildPlace(root, plan, adapter);
+            RuntimeLightingRig.Apply(root, plan.Tile.Biome, underground: kind == SettlementKind.Dungeon);
+            var layout = plan.Layout;
+            int buildingCount = plan.Buildings.Count;
+            bool shortAdventure = adapter != null && adapter.World.IsShortAdventure;
+
+            // The layout origin is occupied by the communal table. Face the inn
+            // from the clear side of the square, or start by the chosen doorway.
+            var spawn = new Vector3(-3f, 0.2f, -2.5f);
+            var facing = Quaternion.Euler(0f, layout.PlayerFacingDeg, 0f);
+            if (buildingCount >= 3)
+            {
+                var building = layout.Buildings[start == "forge" ? 2 : 0];
+                var door = RuntimeBuildingBuilder.Entrance(building, out var outward);
+                if (start == "tavern" || start == "forge")
+                    spawn = door + outward * 2.2f + Vector3.up * 0.2f;
+                else
+                    spawn = new Vector3(door.x < 0f ? -2.8f : 2.8f, 0.2f, door.z < 0f ? -1.8f : 1.8f);
+                facing = Quaternion.LookRotation(Vector3.ProjectOnPlane(door - spawn, Vector3.up));
+            }
+            // TAVAN-SPAWN FIX ("zindanlarin tavaninda goruyorum kendimi"): the fixed (0,0.2,0)
+            // spawn sits INSIDE the crest-floated dungeon interior; CharacterController
+            // depenetration ejected the player onto the ROOF stack. The middle of the first room is
+            // always clear and at floor level. Face what comes first: the chest, or the first corridor.
+            if (kind == SettlementKind.Dungeon)
+            {
+                spawn = RuntimeDungeonLayoutInfo.StartRoomWorld + Vector3.up * 0.4f;
+                facing = Quaternion.LookRotation(Vector3.ProjectOnPlane(
+                    (shortAdventure ? RuntimeDungeonLayoutInfo.ChestWorld : RuntimeDungeonLayoutInfo.TrapWorld) - spawn, Vector3.up));
+            }
+            PutThePlayer(root, spawn, facing, underground: kind == SettlementKind.Dungeon);
+            if (kind != SettlementKind.Dungeon) root.gameObject.AddComponent<OpenLandView>().Begin(place);
+
+            // Realize READINESS REPORT (asset-gate v1): one summary line a playtest log is checked against.
+            // v2 (queued) blocks behind the loading screen until missing forge sprites are generated.
+            Debug.Log($"[WorldDirector] realize complete for '{name}': kind={kind}, buildings={buildingCount}, " +
+                      $"geo={(adapter?.Ground != null ? "REAL" : "LEGACY")}, npcCap={RuntimeNpcDensity.Cap}, rig at {spawn}.");
+        }
+
+        // Land without a settlement, or the deck of a ship: the party, the road and the weather.
+        private static void OpenLand(Transform root, DomainSimulationAdapter adapter)
+        {
+            var spot = adapter.PlayerSpot;
+            bool onBoard = adapter.Journey is { OnBoard: true };
+            var biome = onBoard || adapter.Ground == null ? BiomeKind.Coast : adapter.Ground.BiomeAt(spot);
+            RuntimeNpcDensity.Cap = NpcCapFor(SettlementKind.Inn);
+            RuntimeInteriorInfo.Record(Vector3.zero, Vector3.zero, Vector3.zero);
+            var facing = Quaternion.Euler(0f, adapter.WayAhead(out float bearing) ? bearing : 0f, 0f);
+            if (onBoard) RuntimeShipDeck.Build(root, facing);
+            else
+            {
+                if (adapter.Ground != null) adapter.Ground.Camp = WorldSpot.At(adapter.BillboardOriginCell());
+                LayLand(root, 1u, biome, adapter);
+            }
+            RuntimeLightingRig.Apply(root, biome);
+            var spawn = onBoard ? facing * new Vector3(1.8f, 0.2f, -3f) : new Vector3(0f, 0.2f, 0f); // not behind the mast
+            PutThePlayer(root, spawn, facing, underground: false);
+            if (!onBoard) root.gameObject.AddComponent<OpenLandView>().Begin(null);
+            Debug.Log($"[WorldDirector] realize complete for {(onBoard ? "a ship" : "open land")} at {spot}: biome={biome}, geo={(adapter.Ground != null ? "REAL" : "LEGACY")}, {adapter.PlaceInWords}.");
+        }
+
+        // Streaming terrain (Phase C): a bubble of seamless Unity-Terrain tiles loaded around the player as
+        // they walk (Daggerfall-style), instead of one fixed plane. Bound to the SAME WorldGeography the atlas
+        // map renders from, so the ground the player walks is the map (real elevation, sea, beaches, roads) —
+        // not a detached Perlin pad.
+        private static void LayLand(Transform root, uint seed, BiomeKind biome, DomainSimulationAdapter adapter)
+        {
+            var streamer = new GameObject("TerrainStreamer").AddComponent<TerrainStreamer>();
+            streamer.transform.SetParent(root, worldPositionStays: false);
+            var ground = adapter?.Ground;
+            if (ground == null)
+            {
+                Debug.Log("[WorldDirector] no geography snapshot — legacy Perlin terrain (PARTIAL).");
+                streamer.Initialize(seed, biome);
+                return;
+            }
+            var middle = WorldSpot.At(adapter.BillboardOriginCell());
+            streamer.Initialize(ground, middle, ground.At(middle).Height);
+            Debug.Log($"[WorldDirector] terrain bound to world geography (REAL — {middle}).");
+        }
+
+        private static void PutThePlayer(Transform root, Vector3 spawn, Quaternion facing, bool underground)
+        {
+            RuntimePlayerSpawn.Record(spawn); // F15: the death-screen awaken teleports the rig back here
+            RuntimePlayerRig.Build(spawn, facing);
+
+            // F3/audio v1: procedural minimum sound set — wind ambience, motion footsteps, encounter sting.
+            RuntimeAudioDirector.Attach(GameObject.Find("PlayerRig"));
+
+            // F8/music: GemRB DAY/NIGHT/BATTLE slots, procedurally synthesized, slot follows sim hour +
+            // the battle mirror, variant rotates — slot transitions logged for the shipcheck.
+            RuntimeMusicDirector.Attach(GameObject.Find("PlayerRig"), underground: underground);
+
+            // F3/swim v1: underwater blue fog below the local waterline (water index fed by the streamer).
+            RuntimeWaterIndex.Clear(); // fresh location → fresh levels (travel reload)
+            SwimView.Attach(GameObject.Find("PlayerRig"));
+
+        }
+
+        /// <summary>A place with its middle in the middle of the scene: houses, square, fields and mine, or the rooms of a
+        /// delve. The land under it is there already. Everything hangs on what this returns.</summary>
+        internal static GameObject BuildPlace(Transform land, TownPlan plan, DomainSimulationAdapter adapter)
+        {
+            var root = new GameObject("Place"); // at zero, wherever the land has been moved to since
+            root.transform.SetParent(land, worldPositionStays: true);
+            var kind = plan.Kind;
+            uint seed = plan.Seed;
+            var layout = plan.Layout;
 
             // Population identity: an Inn must not draw a city crowd. The spawner is created by the host
             // AFTER this method, so the kind-aware cap travels via the static channel.
             RuntimeNpcDensity.Cap = NpcCapFor(kind);
             Debug.Log($"[WorldDirector] npc billboard cap for {kind}: {RuntimeNpcDensity.Cap}");
-
-            var layout = plan.Layout;
-
-            var root = new GameObject("GeneratedLocation");
-
-            // Streaming terrain (Phase C): a bubble of seamless Unity-Terrain tiles loaded around the player as
-            // they walk (Daggerfall-style), instead of one fixed plane. Flat where the settlement sits, gentle
-            // hills outward, biome-textured, no hard edge — the ground "renders as you go".
-            // Bind the streamed terrain to the SAME WorldGeography the atlas map renders from, so the ground
-            // the player walks is the map (real elevation, sea, beaches) — not a detached Perlin pad.
-            WorldGeoSampler.TryCreate(map, view.PlayerOverlandTile, seed, out var geoSampler);
-            Debug.Log(geoSampler != null
-                ? $"[WorldDirector] terrain bound to world geography (REAL — sea at {geoSampler.SeaLevelMeters:0.#}m rel.)"
-                : "[WorldDirector] no geography snapshot — legacy Perlin terrain (PARTIAL).");
-
-            var streamerGo = new GameObject("TerrainStreamer");
-            streamerGo.transform.SetParent(root.transform, worldPositionStays: false);
-            streamerGo.AddComponent<TerrainStreamer>().Initialize(seed, homeTile.Biome, geoSampler);
 
             // F26: the first three shells become FUNCTIONAL — tavern (sleep), temple (heal),
             // shop (trade counter). A glowing sign cube keys each from the street.
@@ -91,9 +188,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             if (buildingCount >= 3)
             {
                 RuntimeInteriorInfo.Record(functionalWorld[0], functionalWorld[1], functionalWorld[2]);
-                var hostAdapter = EmberCrpg.Presentation.Ember.Adapters.EmberDomainAdapterLocator.Current
-                    as EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter;
-                hostAdapter?.PublishTavern(functionalWorld[0]);
+                adapter?.PublishTavern(functionalWorld[0]);
                 Debug.Log("[WorldDirector] functional interiors: tavern/temple/shop on buildings 0/1/2.");
             }
             else RuntimeInteriorInfo.Record(Vector3.zero, Vector3.zero, Vector3.zero);
@@ -105,7 +200,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             // under the settlement realizes a mine mouth at the town edge (the sim's mining worksites get
             // their visible anchor; the richer ore picks the face).
             if (kind != SettlementKind.Dungeon && EmberCrpg.Simulation.Overland.PlanetAtlas.TryGetTileOre(
-                    map, view.PlayerOverlandTile.X, view.PlayerOverlandTile.Y, out double iron, out double coal)
+                    adapter?.Overland, plan.Tile.X, plan.Tile.Y, out double iron, out double coal)
                 && (iron > 0.5d || coal > 0.5d))
             {
                 float mineAngle = seed % 360u;
@@ -171,15 +266,13 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
             // A Dungeon "settlement" is a delve, not a hamlet: the player starts in its first room, under the shaft
             // they climbed down. No mine mouth outside, its mound stood in the doorway of whatever room lay there.
-            var dwellerAdapter = EmberDomainAdapterLocator.Current as DomainSimulationAdapter;
-            bool shortAdventure = dwellerAdapter != null && dwellerAdapter.World.IsShortAdventure;
             if (kind == SettlementKind.Dungeon)
             {
-                RuntimeDungeonBuilder.Build(root.transform, EmberCrpg.Simulation.World.DelveGround.For(seed), shortAdventure);
+                RuntimeDungeonBuilder.Build(root.transform, EmberCrpg.Simulation.World.DelveGround.For(seed), adapter != null && adapter.World.IsShortAdventure);
 
                 // F10→F18 dwellers: 0-2 Outlaws per room + the Warden (2× HP, 1.5× dmg) by the hoard.
-                int dwellers = dwellerAdapter != null
-                    ? dwellerAdapter.EnsureDungeonDwellers(
+                int dwellers = adapter != null
+                    ? adapter.EnsureDungeonDwellers(
                         RuntimeDungeonLayoutInfo.DwellerSpots, RuntimeDungeonLayoutInfo.BossSpot,
                         RuntimeDungeonLayoutInfo.ArchetypeName) // F29: archetype picks the bestiary mix
                     : 0;
@@ -187,53 +280,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             }
 
             if (kind != SettlementKind.Dungeon)
-                BuildPlaza(root, homeTile.RegionId.Value);
-
-            RuntimeLightingRig.Apply(root.transform, homeTile.Biome, underground: kind == SettlementKind.Dungeon);
-
-            // The layout origin is occupied by the communal table. Face the inn
-            // from the clear side of the square, or start by the chosen doorway.
-            var spawn = new Vector3(-3f, 0.2f, -2.5f);
-            var facing = Quaternion.Euler(0f, layout.PlayerFacingDeg, 0f);
-            if (buildingCount >= 3)
-            {
-                var building = layout.Buildings[start == "forge" ? 2 : 0];
-                var door = RuntimeBuildingBuilder.Entrance(building, out var outward);
-                if (start == "tavern" || start == "forge")
-                    spawn = door + outward * 2.2f + Vector3.up * 0.2f;
-                else
-                    spawn = new Vector3(door.x < 0f ? -2.8f : 2.8f, 0.2f, door.z < 0f ? -1.8f : 1.8f);
-                facing = Quaternion.LookRotation(Vector3.ProjectOnPlane(door - spawn, Vector3.up));
-            }
-            // TAVAN-SPAWN FIX ("zindanlarin tavaninda goruyorum kendimi"): the fixed (0,0.2,0)
-            // spawn sits INSIDE the crest-floated dungeon interior; CharacterController
-            // depenetration ejected the player onto the ROOF stack. The middle of the first room is
-            // always clear and at floor level. Face what comes first: the chest, or the first corridor.
-            if (kind == SettlementKind.Dungeon)
-            {
-                spawn = RuntimeDungeonLayoutInfo.StartRoomWorld + Vector3.up * 0.4f;
-                facing = Quaternion.LookRotation(Vector3.ProjectOnPlane(
-                    (shortAdventure ? RuntimeDungeonLayoutInfo.ChestWorld : RuntimeDungeonLayoutInfo.TrapWorld) - spawn, Vector3.up));
-            }
-            RuntimePlayerSpawn.Record(spawn); // F15: the death-screen awaken teleports the rig back here
-            RuntimePlayerRig.Build(spawn, facing);
-
-            // F3/audio v1: procedural minimum sound set — wind ambience, motion footsteps, encounter sting.
-            RuntimeAudioDirector.Attach(GameObject.Find("PlayerRig"));
-
-            // F8/music: GemRB DAY/NIGHT/BATTLE slots, procedurally synthesized, slot follows sim hour +
-            // the battle mirror, variant rotates — slot transitions logged for the shipcheck.
-            RuntimeMusicDirector.Attach(GameObject.Find("PlayerRig"), underground: kind == SettlementKind.Dungeon);
-
-            // F3/swim v1: underwater blue fog below the local waterline (water index fed by the streamer).
-            RuntimeWaterIndex.Clear(); // fresh location → fresh levels (travel reload)
-            SwimView.Attach(GameObject.Find("PlayerRig"));
-
-            // Realize READINESS REPORT (asset-gate v1): one summary line a playtest log is checked against.
-            // v2 (queued) blocks behind the loading screen until missing forge sprites are generated.
-            bool shore = geoSampler != null && geoSampler.HasLocalShore;
-            Debug.Log($"[WorldDirector] realize complete for '{name}': kind={kind}, buildings={buildingCount}, " +
-                      $"geo={(geoSampler != null ? "REAL" : "LEGACY")}, localShore={shore}, npcCap={RuntimeNpcDensity.Cap}, rig at {spawn}.");
+                BuildPlaza(root, plan.Tile.RegionId.Value);
+            return root;
         }
 
         private static void BuildPlaza(GameObject root, ulong region)

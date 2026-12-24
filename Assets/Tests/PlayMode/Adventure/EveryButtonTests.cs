@@ -47,7 +47,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             pack.TryAdd(WorldItemCatalog.CreateWornIronSword(pack));
             Hero.ApplyVitals(Hero.Vitals.WithHealth(new VitalStat(Hero.Vitals.Health.Max - 9, Hero.Vitals.Health.Max)));
 
-            yield return Sweep("the street", () => Frames(1));
+            if (Application.isBatchMode) yield return Sweep("the street", () => Frames(1)); // in a window the mouse turns the head there and points at nothing
             yield return Sweep("the list of screens", OpenTheList);
             yield return Sweep("inventory", () => Open("inventory"), ("UNEQUIP", "playerEquipment"));
             yield return Sweep("inventory, the potion", () => Open("inventory", "Healing Potion"), ("USE", "actors inventory player"));

@@ -76,7 +76,10 @@ namespace EmberCrpg.Presentation.Ember.Save
             set { _bridge.Plants = value ?? throw new ArgumentNullException(nameof(value)); }
         }
 
-        public string SaveToJson(WorldState world)
+        public string SaveToJson(WorldState world) => Capture(world)();
+
+        /// <summary>Takes down the world as it is now. The text can be made of it on any thread, while the world lives on.</summary>
+        public Func<string> Capture(WorldState world)
         {
             // ToData now reads the four process stores from the world root. When a caller has staged
             // worksites/jobs/soils/plants on this bridge (round-trip tests, or the adapter before it
@@ -98,7 +101,7 @@ namespace EmberCrpg.Presentation.Ember.Save
                 data.soils = WorldSaveMapper.ToSoilComponentData(_bridge.Soils);
             if (_bridge.Plants != null && _bridge.Plants.Count > 0)
                 data.plants = WorldSaveMapper.ToPlantComponentData(_bridge.Plants);
-            return JsonUtility.ToJson(data, true);
+            return () => JsonUtility.ToJson(data, true);
         }
 
         public WorldState LoadFromJson(string json)

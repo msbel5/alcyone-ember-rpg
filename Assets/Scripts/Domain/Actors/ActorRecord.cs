@@ -72,26 +72,92 @@ namespace EmberCrpg.Domain.Actors
         public GridPosition Position { get; private set; }
         public GridPosition Home { get; private set; }
         public GridPosition DayAnchor { get; private set; }
-        public ActorVitals Vitals { get; private set; }
+        public ActorVitals Vitals { get => _vitals; private set => _vitals = value; }
+        private ActorVitals _vitals;
         /// <summary>How many times health was lost. First aid treats each wound once.</summary>
         public int Wounds { get; private set; }
         public int Accuracy { get; }
         public int Dodge { get; }
         public int Armor { get; }
         public int BaseDamage { get; }
-        public bool IsAlive => !Vitals.IsDead;
+        public bool IsAlive => !_vitals.IsDead;
         public IReadOnlyList<string> TopicIds => _topicIds;
         public IReadOnlyList<string> AskedTopicIds => _askedTopicIds;
         public IReadOnlyList<ActorJobPreference> JobPreferences => _jobPreferences;
         public ActorScheduleState ScheduleState { get; private set; }
-        public ActorActionState ActionState { get; private set; }
-        public ActorNeeds Needs { get; private set; }
-        public ActorMood Mood { get; private set; }
+        public ActorActionState ActionState { get { WriteDownTheNight(); return _actionState; } private set { EndTheNight(); _actionState = value; } }
+        private ActorActionState _actionState;
+        /// <summary>What they do right now. Asked of everybody several times a minute, so the whole state is not handed over for it.</summary>
+        public ActorActionType CurrentAction => _actionState.CurrentAction;
+        public ActorNeeds Needs { get { WriteDownTheNight(); return _needs; } private set { EndTheNight(); _needs = value; } }
+        private ActorNeeds _needs;
+        public ActorMood Mood { get { WriteDownTheNight(); return _mood; } private set { EndTheNight(); _mood = value; } }
+        private ActorMood _mood;
         public MemoryComponent Memory { get; private set; }
+
+        // Nearly everybody stands where they stood a minute ago, and asking them again gives the same answer. These two
+        // marks say what they were asked under: the outlook in which they found nothing to do, and the hour in which they
+        // had nowhere to go. Whatever changes about the person clears both. They are derived and never saved.
+        private long _idleUnder, _standsIn;
+        internal World.ActorStore Keeper;
+        internal int Place;
+        public bool IsIdleUnder(long outlook) => _idleUnder == outlook;
+        public bool StandsIn(long hour) => _standsIn == hour;
+
+        public void FoundNothingToDo(long outlook)
+        {
+            _idleUnder = outlook;
+            if (_standsIn > 0) Rest();
+        }
+
+        public void HasNowhereToGo(long hour)
+        {
+            _standsIn = hour;
+            if (_idleUnder > 0) Rest();
+        }
+
+        /// <summary>Nobody looks at this person again before something stirs them, or everybody.</summary>
+        public void Rest() => Keeper?.Attend(this, false);
+
+        public void Stir()
+        {
+            EndTheNight();
+            _idleUnder = _standsIn = 0;
+            Keeper?.Attend(this, true);
+        }
+
+        // A night that nobody disturbs is not written down minute by minute. Whoever reads what it changes, or changes
+        // it, finds it written down up to the present minute.
+        private long _sleepsSince = -1;
+
+        /// <summary>From now on every minute is like the last one, until something stirs this sleeper.</summary>
+        public void SleepsUndisturbed()
+        {
+            if (Keeper == null) return;
+            _sleepsSince = Keeper.MinutesOf(this);
+            Rest();
+        }
+
+        private void WriteDownTheNight()
+        {
+            if (_sleepsSince < 0) return;
+            int minutes = (int)(Keeper.MinutesOf(this) - _sleepsSince);
+            if (minutes == 0) return;
+            _sleepsSince += minutes;
+            (_actionState, _needs, _mood) = Keeper.Night(_actionState, _needs, _mood, minutes);
+        }
+
+        internal void EndTheNight()
+        {
+            if (_sleepsSince < 0) return;
+            WriteDownTheNight();
+            _sleepsSince = -1;
+        }
 
         public void MoveTo(GridPosition position)
         {
             Position = position;
+            Stir();
         }
 
         /// <summary>A new bed, and a new place to spend the day.</summary>
@@ -99,6 +165,7 @@ namespace EmberCrpg.Domain.Actors
         {
             Home = home;
             DayAnchor = dayAnchor;
+            Stir();
         }
 
         public ActorRecord WithHomeAndAnchor(GridPosition home, GridPosition dayAnchor)
@@ -134,6 +201,7 @@ namespace EmberCrpg.Domain.Actors
         {
             if (vitals.Health.Current < Vitals.Health.Current) Wounds++;
             Vitals = vitals;
+            Stir();
         }
 
         public void RestoreWounds(int wounds) => Wounds = wounds;
@@ -161,6 +229,7 @@ namespace EmberCrpg.Domain.Actors
             if (preferences == null)
             {
                 _jobPreferences.Clear();
+                Stir();
                 return;
             }
 
@@ -176,11 +245,13 @@ namespace EmberCrpg.Domain.Actors
 
             _jobPreferences.Clear();
             _jobPreferences.AddRange(replacement);
+            Stir();
         }
 
         public void ApplyScheduleState(ActorScheduleState scheduleState)
         {
             ScheduleState = scheduleState;
+            Stir();
         }
 
         // CONSTRAINT (single writer): only ActionLifecycleSystem may call this in simulation code.
@@ -189,16 +260,19 @@ namespace EmberCrpg.Domain.Actors
         public void ApplyActionState(ActorActionState actionState)
         {
             ActionState = actionState;
+            Stir();
         }
 
         public void ApplyNeeds(ActorNeeds needs)
         {
             Needs = needs;
+            Stir();
         }
 
         public void ApplyMood(ActorMood mood)
         {
             Mood = mood;
+            Stir();
         }
 
         public void ApplyMemory(MemoryComponent memory)

@@ -159,6 +159,9 @@ namespace EmberCrpg.Simulation.Living
             world.GuardPursuits ??= new System.Collections.Generic.List<PursuitRecord>();
             PursuitLedgerQuery.UpsertPursuit(world.GuardPursuits, guardId, targetId,
                 stamp.TotalMinutes + PursuitMinutes);
+            // Both may stand where they belong and expect nothing.
+            if (world.Actors.TryGet(new ActorId(guardId), out var guard)) guard.Stir();
+            if (world.Actors.TryGet(new ActorId(targetId), out var target)) target.Stir();
         }
     }
 }

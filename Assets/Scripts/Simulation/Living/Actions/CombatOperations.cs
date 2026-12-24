@@ -33,14 +33,22 @@ namespace EmberCrpg.Simulation.Living.Actions
         /// Deterministic first-wins on ties (ActorStore.Records is insertion-ordered).</summary>
         public static ActorRecord Nearest(WorldState world, GridPosition from, int radius,
             System.Func<ActorRecord, bool> filter)
+            => Nearest(world.Actors.Records, from, radius, filter);
+
+        /// <summary>The same among those of one role. There are few guards and fewer enemies.</summary>
+        public static ActorRecord Nearest(WorldState world, GridPosition from, int radius, ActorRole role)
+            => Nearest(world.Actors.RecordsByRole(role), from, radius, null);
+
+        private static ActorRecord Nearest(ActorList among, GridPosition from, int radius,
+            System.Func<ActorRecord, bool> filter)
         {
             ActorRecord best = null;
             var bestDist = int.MaxValue;
-            foreach (var actor in world.Actors.Records)
+            for (int i = 0; i < among.Count; i++)
             {
-                if (actor == null) continue;
+                var actor = among[i];
                 var d = from.ChebyshevDistanceTo(actor.Position); // far cheaper than the filter, and nearly everyone is far away
-                if (d <= radius && d < bestDist && actor.IsAlive && filter(actor)) { bestDist = d; best = actor; }
+                if (d <= radius && d < bestDist && actor.IsAlive && (filter == null || filter(actor))) { bestDist = d; best = actor; }
             }
             return best;
         }

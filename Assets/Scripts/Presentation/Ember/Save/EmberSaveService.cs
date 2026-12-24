@@ -18,17 +18,13 @@ namespace EmberCrpg.Presentation.Ember.Save
         private const string SaveKey = "ember.save.v1";
         private const string LastSlotKey = "ember.save.lastslot";
         private const int DefaultSlot = 0;
-        private EmberCrpg.Data.Save.FileSaveRepository _repo;     // EMB-011: durable file-based slots
-
-        private void Awake()
-        {
-            // EMB-011: durable saves live in files under persistentDataPath/saves/slot_N.json; the
-            // PlayerPrefs blob is demoted to a legacy fallback so old saves still load.
-            _repo = new EmberCrpg.Data.Save.FileSaveRepository(SaveRoot);
-        }
+        // EMB-011: durable saves live in files under persistentDataPath/saves/slot_N.json; the
+        // PlayerPrefs blob is demoted to a legacy fallback so old saves still load.
+        private static FileSaveRepository Repo => new FileSaveRepository(SaveRoot);
 
         private void Update()
         {
+            if (_autosave is { IsCompleted: true }) FinishAutosave();
             // An open screen also means dead, typing or on the road: none of those may be saved or replaced by a key.
             if (EmberCrpg.Presentation.Ember.UI.InGame.InGameUiController.AnyScreenOpen) return;
             if (EmberInput.SaveQuick) Save();
@@ -73,18 +69,47 @@ namespace EmberCrpg.Presentation.Ember.Save
             }
         }
 
+        // Nobody asked for an autosave, so it may not hold up the game. Only the copy of the world is taken at once, a few
+        // milliseconds. To write a large world down and to prove that it opens takes half a second, beside the game.
+        private static System.Threading.Tasks.Task _autosave;
+
         public void SaveAuto()
         {
-            SaveSlot(SaveSlotId.Auto);
+            Debug.Log("[EmberSave] slot-save start " + SaveSlotId.Auto);
+            try { _autosave = System.Threading.Tasks.Task.Run(TakeDown(SaveSlotId.Auto)); }
+            catch (System.Exception ex) { SayAutosaveFailed(ex); }
         }
+
+        /// <summary>Waits for the autosave that is still being written and says how it went. Whoever asks for the
+        /// folder of the saves comes through here (<see cref="SaveRoot"/>), so nobody reads or writes beside it.</summary>
+        private static void FinishAutosave()
+        {
+            var autosave = _autosave;
+            if (autosave == null) return;
+            _autosave = null;
+            try
+            {
+                autosave.GetAwaiter().GetResult();
+                Debug.Log("[EmberSave] slot-save ok " + SaveSlotId.Auto);
+                ShowStatus("Saved.");
+            }
+            catch (System.Exception ex) { SayAutosaveFailed(ex); }
+        }
+
+        private static void SayAutosaveFailed(System.Exception ex)
+        {
+            Debug.LogError("[EmberSave] slot-save failed: " + ex);
+            ShowStatus("Save failed.");
+        }
+
+        private void OnApplicationQuit() => FinishAutosave();
 
         public void DeleteSlot(SaveSlotId slot)
         {
             Debug.Log("[EmberSave] slot-delete start " + slot);
             try
             {
-                if (_repo == null) throw new System.InvalidOperationException("no save repository");
-                bool existed = _repo.Delete(slot);
+                bool existed = Repo.Delete(slot);
                 ShowStatus(existed ? "Save slot deleted." : "Save slot empty.");
                 Debug.Log("[EmberSave] slot-delete ok " + slot);
             }
@@ -113,40 +138,45 @@ namespace EmberCrpg.Presentation.Ember.Save
 
         private void SaveInternal(SaveSlotId slot)
         {
+            TakeDown(slot)();
+            ShowStatus("Saved.");
+        }
+
+        /// <summary>Takes down the game as it is now. What is returned writes the file, on any thread, while the game goes on.</summary>
+        private static Action TakeDown(SaveSlotId slot)
+        {
             var player = GameObject.Find("PlayerRig");
             if (player == null) throw new InvalidOperationException("no player to save in this scene");
 
-            int ticks = 0;
-            string domainJson = string.Empty;
-            string caption = null;
             var adapter = EmberCrpg.Presentation.Ember.Adapters.EmberDomainAdapterLocator.Current;
-            if (adapter != null)
-            {
-                ticks = adapter.TickIndex;
-                // Codex audit Batch 2 / Finding 3: bundle the full deterministic
-                // simulation state so F9 / Continue restores more than the player
-                // rig transform.
-                // FRP-20 step 2: an export failure aborts the save. Writing a world-less file here
-                // would replace the player's only good save with one that cannot restore the world.
-                domainJson = adapter.ExportStateJson();
-                if (string.IsNullOrEmpty(domainJson)) throw new InvalidOperationException("world export was empty");
-                caption = (adapter as EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter)?.SaveCaption;
-            }
-
+            var game = adapter as EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter;
             var data = new SaveData
             {
                 sceneName = SceneManager.GetActiveScene().name,
-                playerPosition = player.transform.position,
+                // While the road is walked behind its page, this scene is the one the party has left.
+                playerPosition = game is { World: { OpenLand: not null, Journey: { Status: not EmberCrpg.Domain.Overland.JourneyStatus.Halted } } }
+                    ? Vector3.zero : player.transform.position,
                 playerYaw = player.transform.eulerAngles.y,
-                tickIndex = ticks,
-                domainStateJson = domainJson,
+                tickIndex = adapter?.TickIndex ?? 0,
             };
+            if (!IsKnownBuildScene(data.sceneName)) throw new InvalidOperationException("this scene could not be opened again");
 
-            var jsonStr = SaveEnvelopeCodec.Encode(data);
-            // A failed write throws to the caller, which keeps the previous file and reports it.
-            if (_repo == null) throw new System.InvalidOperationException("no save repository");
-            _repo.Save(slot, jsonStr, BuildMetadata(slot, data, domainJson, caption), IsRestorable);
-            ShowStatus("Saved.");
+            // Codex audit Batch 2 / Finding 3: bundle the full deterministic
+            // simulation state so F9 / Continue restores more than the player
+            // rig transform.
+            Func<string> world = game != null ? game.CaptureState() : () => adapter?.ExportStateJson();
+            string caption = game?.SaveCaption;
+            var repo = Repo;
+            return () =>
+            {
+                data.domainStateJson = world() ?? string.Empty;
+                // FRP-20 step 2: an export failure aborts the save. Writing a world-less file here
+                // would replace the player's only good save with one that cannot restore the world.
+                if (adapter != null && data.domainStateJson.Length == 0) throw new InvalidOperationException("world export was empty");
+                // A failed write throws to the caller, which keeps the previous file and reports it.
+                repo.Save(slot, SaveEnvelopeCodec.Encode(data), BuildMetadata(slot, data, data.domainStateJson, caption),
+                    json => SaveEnvelopeCodec.TryDecode(json, out var back, out _) && HasReadableWorld(back));
+            };
         }
 
         private static bool _autosaveOnArrival;

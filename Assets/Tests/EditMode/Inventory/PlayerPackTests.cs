@@ -94,7 +94,7 @@ namespace EmberCrpg.Tests.EditMode.Inventory
             var adapter = Begin(out var world);
             ulong home = adapter.CurrentSettlementKey;
             for (int i = 0; !world.PlayerInventory.IsFull; i++)
-                world.PlayerInventory.TryAdd(new InventoryItem(world.PlayerInventory.NextItemId(), i == 0 ? "rye_bread" : "stone_" + i, "Thing " + i, 1));
+                world.PlayerInventory.TryAdd(new InventoryItem(world.PlayerInventory.NextItemId(), i == 0 ? "rye_bread" : "stone_" + i, "Thing " + i, i == 0 ? 2 : 1)); // one loaf is eaten on the way
             EnterTheDelve(adapter, world);
             Assert.That(adapter.LootDungeonChest(), Does.Contain("full"));
             Assert.That(adapter.ReadDelveChest().Sword, Is.True);

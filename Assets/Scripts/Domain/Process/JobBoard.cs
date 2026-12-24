@@ -21,6 +21,13 @@ namespace EmberCrpg.Domain.Process
         private readonly List<JobId> _order = new List<JobId>();
         private int _nextClaimSequence;
 
+        /// <summary>How many claims were ever made here. A load goes on counting from there.</summary>
+        public int ClaimsMade
+        {
+            get => _nextClaimSequence;
+            set => _nextClaimSequence = Math.Max(_nextClaimSequence, value);
+        }
+
         /// <summary>Number of pending jobs held by the board.</summary>
         public int Count => _byId.Count;
 

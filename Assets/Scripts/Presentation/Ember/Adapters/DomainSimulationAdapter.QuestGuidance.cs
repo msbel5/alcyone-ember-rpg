@@ -27,6 +27,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             if (_world?.Actors == null || _world.Quests == null)
                 return QuestGuidanceRow.None;
 
+            if (_world.OpenLand != null) return RoadGuidance();
             if (_world.IsShortAdventure) return PersonalStoryGuidance();
 
             var state = _world.Quests.TryGet(QuestCatalog.ForgeIronIngotId, out var forgeState)
@@ -65,6 +66,28 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             return new QuestGuidanceRow(true, title, line, actor.Name, distance, direction, unit);
         }
 
+        // Between two places only the way matters.
+        private QuestGuidanceRow RoadGuidance()
+        {
+            string map = Inputs.EmberKeys.Name("worldmap");
+            if (WayAhead(out float bearing) && _world.Overland.TryGetSettlement(new SettlementId(_world.Journey.To), out var goal))
+            {
+                int days = (_world.Journey.MinutesLeft + EmberCrpg.Simulation.Overland.RoadNetwork.DayMinutes - 1) / EmberCrpg.Simulation.Overland.RoadNetwork.DayMinutes;
+                string way = Compass(bearing);
+                string line = _world.Journey.OnBoard ? $"The ship holds its course {way}. Go on with the map ({map})."
+                    : HasLeftTheWay ? $"You have left your way to {goal.Name}. Plan a new one with the map ({map})."
+                    : $"Your way to {goal.Name} goes on {way}. Go on with the map ({map}), or walk.";
+                return new QuestGuidanceRow(true, "On the road", line, goal.Name, days, way, "tiles");
+            }
+            return new QuestGuidanceRow(true, "On the road", $"You are in {PlaceInWords}. Open the map with {map}.", PlaceInWords, 0, string.Empty);
+        }
+
+        private static string Compass(float bearing)
+        {
+            string[] names = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" };
+            return names[(UnityEngine.Mathf.RoundToInt(bearing / 45f) % 8 + 8) % 8];
+        }
+
         // F9: the delve row is its own HUD line now — quest state no longer gates dungeon discovery.
         public QuestGuidanceRow ReadDelveGuidance() => NearestDungeonRow();
 
@@ -74,6 +97,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         {
             var map = _world?.Overland;
             if (map == null) return QuestGuidanceRow.None;
+            if (_world.OpenLand != null) return QuestGuidanceRow.None;
             if (!TryGetSettlementTile(CurrentSettlementOrStart, out int htx, out int hty))
                 return QuestGuidanceRow.None;
 

@@ -249,8 +249,13 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             SendDwellersHome();
             ProofAdvanceHours(RespawnHours);
 
-            var here = CurrentSettlementOrStart;
-            player.MoveTo(CenterOfSite(SettlementSiteId(here)));
+            if (_world.OpenLand != null)
+            {
+                var back = LastPlace;
+                _world.Journey = null;
+                EnterSettlement(back);
+            }
+            player.MoveTo(CenterOfSite(SettlementSiteId(CurrentSettlementOrStart)));
             _lastCombatLine = $"You awaken at {RespawnPlace}. {lost} gold paid for your care; {RespawnHours} hours pass.";
             UnityEngine.Debug.Log("[Respawn] " + _lastCombatLine);
             return _lastCombatLine;
@@ -259,7 +264,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private const int RespawnHours = 8;
         private int RespawnToll => _world.PlayerGold / 5;
         private string RespawnPlace => _world.Overland != null
-            && _world.Overland.TryGetSettlement(CurrentSettlementOrStart, out var here) ? here.Name : "the last settlement";
+            && _world.Overland.TryGetSettlement(LastPlace, out var here) ? here.Name : "the last settlement";
 
         /// <summary>What waking up costs, for the death screen to say before the player chooses it.</summary>
         public string RespawnTerms => $"You can wake at {RespawnPlace}. It costs {RespawnToll} of your {_world.PlayerGold} gold and {RespawnHours} hours.";
@@ -422,6 +427,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         /// <summary>F20: the key on its pedestal. False leaves it standing there.</summary>
         public bool TryPickUpDelveKey(out string line)
         {
+            if (_world.OpenLand != null) { line = "There is nothing to take here."; return false; }
             bool taken = EmberCrpg.Simulation.World.DelveSiteRules.TryTakeKey(_world, CurrentSettlementKey, out line);
             LogCombat(line);
             UnityEngine.Debug.Log("[Key] " + line);

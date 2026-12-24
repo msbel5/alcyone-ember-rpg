@@ -1,6 +1,11 @@
+using System.Collections.Generic;
 using EmberCrpg.Domain.Actors;
+using EmberCrpg.Domain.Overland;
 using EmberCrpg.Domain.Worldgen;
+using EmberCrpg.Simulation.Composition;
 using EmberCrpg.Simulation.Living;
+using EmberCrpg.Simulation.Overland;
+using EmberCrpg.Simulation.WorldDirector;
 
 namespace EmberCrpg.Presentation.Ember.Adapters
 {
@@ -12,15 +17,16 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
     public sealed partial class DomainSimulationAdapter : IWorldTravelSink
     {
-        // Travel state. Deliberately NOT a new save field: when empty (fresh adapter, or after load) the
-        // current settlement is DERIVED from the saved player actor's position (nearest settlement site),
-        // so the domain actor position stays the single source of truth for "where the player is".
+        // The settlement the player is in follows from the saved player actor, which stands in its middle. Between two
+        // places there is none: WorldState.OpenLand then says where the party is.
         private SettlementId _currentSettlement;
 
+        /// <summary>Empty in open land and on board: nobody of a town, no counter and no larder is at hand there.</summary>
         internal SettlementId CurrentSettlementOrStart
         {
             get
             {
+                if (_world?.OpenLand != null) return default;
                 if (!_currentSettlement.IsEmpty) return _currentSettlement;
                 var derived = NearestSettlementToPlayer();
                 return derived.IsEmpty ? StartingSettlement : derived;
@@ -28,6 +34,49 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         }
 
         public ulong CurrentSettlementKey => CurrentSettlementOrStart.Value;
+
+        /// <summary>Where the player's body is in the world, to the metre. A town counts as its middle.</summary>
+        public WorldSpot PlayerSpot
+        {
+            get
+            {
+                if (_world?.OpenLand is { } middle && _world.Overland != null)
+                {
+                    var body = TryGetPlayer(out var player) ? CompanionService.PlayerCell(_world, player) : middle;
+                    return WorldSpot.At(middle).Moved(body.X - middle.X, body.Y - middle.Y, _world.Overland);
+                }
+                var tile = ResolvePlayerOverlandTile();
+                return new WorldSpot(tile.X, tile.Y);
+            }
+        }
+
+        private WorldGround _ground;
+
+        /// <summary>The land of this world. Null for a world without a geography.</summary>
+        public WorldGround Ground
+        {
+            get
+            {
+                if (_world?.Overland == null) return null;
+                if (_ground == null || !ReferenceEquals(_ground.Map, _world.Overland))
+                    _ground = WorldGround.Of(_world.Overland, id => NeedConsumptionSystem.TryGetSiteCentre(_world, SettlementSiteId(id), out var middle) ? middle : (GridPosition?)null);
+                return _ground;
+            }
+        }
+
+        public Journey Journey => _world?.Journey;
+        private RoadNetwork Roads => RoadNetwork.Of(_world?.Overland);
+        private int Travellers => 1 + (_world.CompanionIds?.Count ?? 0);
+
+        /// <summary>The way the party would take now, with its time and its price. The map shows it and the journey walks it.</summary>
+        public RoutePlan PlanJourney(ulong settlementId, bool byLand = false)
+            => NextHarbour is { } harbour ? new RoutePlan { Refusal = $"You are at sea. The ship comes to {harbour.Name} first." }
+                : Roads?.Plan(PlayerSpot, new SettlementId(settlementId), _world.Time.TotalMinutes, Travellers, byLand)
+                ?? new RoutePlan { Refusal = "That place is not on your map." };
+
+        /// <summary>Minutes from here to every place one can reach.</summary>
+        public IReadOnlyDictionary<ulong, int> MinutesToPlaces(bool byLand = false)
+            => Roads?.Reach(PlayerSpot, _world.Time.TotalMinutes, byLand) ?? new Dictionary<ulong, int>();
 
         /// <summary>Name lookup for proof drivers and tests. The game travels by settlement id.</summary>
         public bool TryBeginTravelToSettlement(string settlementName, out int travelDays, out string message)
@@ -43,11 +92,10 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         }
 
         /// <summary>
-        /// The journey's one gate. A refusal changes nothing and its message says why. The clock does not
-        /// advance here: the caller ticks the road with <see cref="AdvanceTravelStep"/>, then arrives with
-        /// <see cref="ArriveAtDestination"/>.
+        /// The journey's one gate. A refusal changes nothing and its message says why. Setting out is an intention: the
+        /// party leaves and nothing of the goal is there yet. <see cref="AdvanceTravelStep"/> brings it on.
         /// </summary>
-        public bool TryBeginTravel(ulong settlementId, out int travelDays, out string message)
+        public bool TryBeginTravel(ulong settlementId, out int travelDays, out string message, bool byLand = false)
         {
             travelDays = 0;
             var map = _world?.Overland;
@@ -61,33 +109,133 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 message = "You are already in " + settlement.Name + ".";
                 return false;
             }
-            var player = _world.Actors?.FirstByRole(ActorRole.Player);
-            if (player == null || !player.IsAlive)
+            if (!MaySetOut(out message)) return false;
+            var plan = PlanJourney(settlementId, byLand);
+            if (!plan.Found)
+            {
+                message = plan.Refusal;
+                return false;
+            }
+            if (plan.Fare > _world.PlayerGold)
+            {
+                message = $"The passage costs {plan.Fare} gold and you have {_world.PlayerGold}." + (PlanJourney(settlementId, byLand: true).Found ? " You could go by land." : string.Empty);
+                return false;
+            }
+            var from = PlayerSpot;
+            JourneyRules.Begin(_world, plan, CurrentSettlementKey, settlement.Id, from);
+            JourneyRules.Board(_world, Roads);
+            StandInOpenLand(from);
+            travelDays = System.Math.Max(1, plan.Days);
+            message = "Travelling to " + settlement.Name + " — " + travelDays + (travelDays == 1 ? " day" : " days") + " on the road.";
+            return true;
+        }
+
+        private bool MaySetOut(out string message)
+        {
+            if (!TryGetPlayer(out var player) || !player.IsAlive)
             {
                 message = "You are in no state to travel.";
                 return false;
             }
-            if (IsPursued(out message)) return false;
+            return !IsPursued(out message);
+        }
 
-            // One overland tile edge is 40 km, a day's journey. Read the origin tile BEFORE the move.
-            travelDays = System.Math.Max(1, EmberCrpg.Domain.Overland.OverlandMap.ChebyshevDistance(
-                ResolvePlayerOverlandTile(), settlement.TilePosition));
+        // Land or water round a spot: nothing of a settlement, and only those who travel with the player.
+        private void StandInOpenLand(WorldSpot spot)
+        {
+            _world.OpenLand = spot.Cell;
+            _world.Camp = null;
+            _currentSettlement = default;
+            MoveParty(spot.Cell);
+            OpenTown();
+        }
 
-            // The player actor relocates to the destination site, so schedules, quests and saves see the new
-            // position. Overland tile, billboard origin and HUD town name derive from it.
-            player.MoveTo(CenterOfSite(SettlementSiteId(settlement.Id)));
-            _currentSettlement = settlement.Id;
+        // The same people, not copies. The body's own path ends here and begins anew where the scene puts it.
+        private void MoveParty(GridPosition cell, bool roundTheTable = false)
+        {
             _world.PlayerTrail.Clear();
             _questGuidancePlayerPosition = null;
-            _billboardOriginResolved = false; // NPC grid→world re-bases on the new settlement centre
-            OpenTown();
-            // The party travels together: the same people, not copies, stand where the player arrives, in a town
-            // round the table in the middle of it.
+            _billboardOriginResolved = false; // NPC grid→world re-bases on the new middle
+            if (TryGetPlayer(out var player)) player.MoveTo(cell);
             for (int i = 0; i < _world.CompanionIds.Count; i++)
                 if (_world.Actors.TryGet(_world.CompanionIds[i], out var friend) && friend.IsAlive)
-                    friend.MoveTo(_world.NavView.IsWalkable(player.Position) ? player.Position : CommunalSeat.For(player.Position, i));
-            message = "Travelling to " + settlement.Name + " — " + travelDays + (travelDays == 1 ? " day" : " days") + " on the road.";
+                    friend.MoveTo(roundTheTable ? CommunalSeat.For(cell, i) : cell);
+        }
+
+        // Whoever comes to a settlement, by the road, on foot or because they halted there, is simply in it.
+        private void EnterSettlement(SettlementId id)
+        {
+            _world.OpenLand = null;
+            _world.Camp = null;
+            _currentSettlement = id;
+            _billboardOriginResolved = false;
+            OpenTown();
+            var middle = CenterOfSite(SettlementSiteId(id));
+            // In a town the party stands round the table in the middle of it.
+            MoveParty(middle, roundTheTable: !_world.NavView.IsWalkable(middle));
+            PayWhatThePlaceOwes();
+        }
+
+        /// <summary>The body has walked out of a place. The ground stays where it is, the people stay behind.</summary>
+        public void LeaveOnFoot()
+        {
+            if (_world.OpenLand != null) return;
+            _world.OpenLand = BillboardOrigin();
+            _currentSettlement = default;
+            OpenTown();
+        }
+
+        /// <summary>The place whose middle is at most that far from the body, or none.</summary>
+        public SettlementId PlaceNear(double metres)
+        {
+            var here = PlayerSpot;
+            return _world.Overland != null && _world.Overland.TryGetTile(here.X, here.Y, out var tile) && tile.SettlementIds.Count > 0
+                && MiddleOf(tile.SettlementIds[0]).MetresTo(here, _world.Overland) <= metres ? tile.SettlementIds[0] : default;
+        }
+
+        public WorldSpot MiddleOf(SettlementId id) => WorldSpot.At(CenterOfSite(SettlementSiteId(id)));
+
+        /// <summary>The body walks into a place. The party is where it is, and nobody is owed anything before they come
+        /// between the houses (<see cref="ComeBetweenTheHouses"/>).</summary>
+        public void EnterOnFoot(SettlementId id)
+        {
+            _world.OpenLand = null;
+            _world.Camp = null;
+            _currentSettlement = id;
+            _billboardOriginResolved = false;
+            if (TryGetPlayer(out var player)) player.MoveTo(CenterOfSite(SettlementSiteId(id))); // the record says which place it is
+            OpenTown();
+        }
+
+        /// <summary>Down the ladder of a delve one has come to on foot.</summary>
+        public void ClimbDown(SettlementId delve)
+        {
+            if (_world.Journey is { } journey && journey.To == delve.Value) EndJourney(journey);
+            EnterSettlement(delve);
+        }
+
+        /// <summary>The bearing of the next stretch of the way, clockwise from north. False without a journey.</summary>
+        public bool WayAhead(out float bearing)
+        {
+            bearing = 0f;
+            if (_world.Journey is not { IsAtGoal: false } journey) return false;
+            var (east, north) = PlayerSpot.To(new WorldSpot(journey.Now.X, journey.Now.Y), _world.Overland);
+            bearing = UnityEngine.Mathf.Atan2((float)east, (float)north) * UnityEngine.Mathf.Rad2Deg;
             return true;
+        }
+
+        /// <summary>On foot or by the road, it is the same arrival.</summary>
+        public void ComeBetweenTheHouses()
+        {
+            if (_world.Journey is { } journey && journey.To == CurrentSettlementKey) EndJourney(journey);
+            PayWhatThePlaceOwes();
+        }
+
+        /// <summary>The middle of the scene follows a body that has walked far. Nobody and nothing moves in the world.</summary>
+        public void MoveMiddle(GridPosition cell)
+        {
+            _world.OpenLand = cell;
+            if (TryGetPlayer(out var player)) player.MoveTo(cell);
         }
 
         /// <summary>Neither the road nor a bed is for someone with a foe behind them.</summary>
@@ -99,23 +247,247 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             return pursued;
         }
 
-        /// <summary>What the place and its people owe a traveller once the road is behind them.</summary>
+        /// <summary>The end of the road. Does nothing while a part of it still lies ahead.</summary>
         public void ArriveAtDestination()
         {
-            if (_world.Overland.TryGetSettlement(CurrentSettlementOrStart, out var here)
-                && here.Kind == EmberCrpg.Domain.Overland.SettlementKind.Shrine)
+            var journey = _world.Journey;
+            if (journey == null || !journey.IsAtGoal) return;
+            EndJourney(journey);
+            EnterSettlement(new SettlementId(journey.To));
+        }
+
+        private void EndJourney(Journey journey)
+        {
+            _world.Journey = null;
+            _world.Events?.Append(new Domain.World.WorldEvent(_world.Time, Domain.World.WorldEventKind.ChronicleEvent, default, SettlementSiteId(new SettlementId(journey.To)),
+                $"journey_ended minutes:{journey.Spent}"));
+        }
+
+        /// <summary>What the place and its people owe a traveller who has come there, on whatever way.</summary>
+        private void PayWhatThePlaceOwes()
+        {
+            if (_world.Overland.TryGetSettlement(CurrentSettlementOrStart, out var here) && here.Kind == SettlementKind.Shrine)
                 CompleteWorldQuest(ShrinePilgrimageQuestId, 40, "Pilgrimage complete");
             FinishHomecoming();
         }
 
-        public const int TravelStepsPerDay = 144;
+        /// <summary>
+        /// The journey goes on by one stretch of at most ten minutes: the clock runs, then the party is as far as those
+        /// minutes led it. Everything that travels uses this. Returns whether the road goes on.
+        /// </summary>
+        public bool AdvanceTravelStep(int most = JourneyRules.StretchMinutes)
+        {
+            int minutes = _world.Journey == null ? 0 : System.Math.Min(most, JourneyRules.NextStretch(_world.Journey));
+            if (minutes <= 0) return false;
+            long before = _world.Time.TotalMinutes;
+            AdvanceTick(_tick + (int)(minutes / WorldTickComposer.MinutesPerTick));
+            if (JourneyRules.IsDawnBetween(before, _world.Time.TotalMinutes)) JourneyRules.Dawn(_world);
+            string halted = JourneyRules.Walk(_world, Roads, minutes);
+            _world.OpenLand = _world.Journey.Spot(_world.Overland).Cell;
+            MoveParty(_world.OpenLand.Value);
+            if (halted != null)
+            {
+                StandAtTheHalt();
+                EmberCrpg.Presentation.Ember.UI.InGame.HudNotice.Show(halted);
+            }
+            return _world.Journey.Status == JourneyStatus.Underway && !_world.Journey.IsAtGoal;
+        }
 
-        /// <summary>Ten minutes of the journey. In the large world an hour takes longer than a frame may last.</summary>
-        public void AdvanceTravelStep()
-            => AdvanceTick(_tick + EmberCrpg.Simulation.Composition.WorldTickComposer.TicksPerGameDay / TravelStepsPerDay);
+        /// <summary>
+        /// The party stops where it is. The clock and the way already gone stay as they are, and a second word changes
+        /// nothing. In a settlement on the way one stands in that settlement.
+        /// </summary>
+        public bool HaltJourney()
+        {
+            var journey = _world.Journey;
+            if (journey == null || journey.IsAtGoal || journey.Status == JourneyStatus.Halted) return false;
+            journey.Status = JourneyStatus.Halted;
+            StandAtTheHalt();
+            return true;
+        }
 
-        public void AdvanceTravelDay()
-            => AdvanceTick(_tick + EmberCrpg.Simulation.Composition.WorldTickComposer.TicksPerGameDay);
+        private void StandAtTheHalt()
+        {
+            var spot = _world.Journey.Spot(_world.Overland);
+            var town = _world.Journey.OnBoard ? default : SettlementAt(spot);
+            if (town.IsEmpty) StandInOpenLand(spot);
+            else EnterSettlement(town);
+        }
+
+        /// <summary>On along the way that was agreed to. Whoever has left the spot of the halt needs a new plan first.</summary>
+        public bool TryResumeJourney(out string message)
+        {
+            var journey = _world.Journey;
+            message = "There is no journey to go on with.";
+            if (journey == null || !MaySetOut(out message)) return false;
+            if (HasLeftTheWay)
+            {
+                message = "You have left the spot where you halted. Look at the map for the way from here.";
+                return false;
+            }
+            journey.Status = journey.Waiting != null ? JourneyStatus.Event : JourneyStatus.Underway;
+            if (journey.Waiting == null) RoadEvents.Prepare(_world); // another hour, and perhaps another day
+            message = JourneyRules.Board(_world, Roads);
+            if (message != null) return false;
+            StandInOpenLand(journey.Spot(_world.Overland));
+            return true;
+        }
+
+        /// <summary>The body is farther from the halt than a camp is wide, or in another place than the one it halted in.</summary>
+        public bool HasLeftTheWay
+        {
+            get
+            {
+                if (_world.Journey is not { } journey || journey.OnBoard) return false;
+                var halt = journey.Spot(_world.Overland);
+                var town = SettlementAt(halt);
+                return town.IsEmpty ? PlayerSpot.MetresTo(halt, _world.Overland) > CampMetres : !town.Equals(CurrentSettlementOrStart);
+            }
+        }
+
+        private const double CampMetres = 60d, TownMetres = 600d;
+
+        /// <summary>
+        /// A fire where the body stands. Says why not, or what the night will be like. On board one sleeps below, without one.
+        /// </summary>
+        public bool MakeCamp(out string message)
+        {
+            int hours = RestHoursUntilDawn(), meals = JourneyRules.Meals(_world);
+            string supper = $"It is {hours} hours to the dawn. Meals in the pack: {meals}, eaten by then: {System.Math.Min(meals, Travellers)} of {Travellers}.";
+            message = supper;
+            if (_world.Journey is { OnBoard: true }) return true;
+            var here = PlayerSpot;
+            if (Ground != null)
+            {
+                double lowest = double.MaxValue, highest = double.MinValue;
+                foreach (var (east, north) in new[] { (0, 0), (3, 0), (-3, 0), (0, 3), (0, -3) })
+                {
+                    var under = Ground.At(here.Moved(east, north, _world.Overland));
+                    if (under.IsWater)
+                    {
+                        message = "The ground is under water here. Find a dry spot for the camp.";
+                        return false;
+                    }
+                    lowest = System.Math.Min(lowest, under.Height);
+                    highest = System.Math.Max(highest, under.Height);
+                }
+                if (highest - lowest > SteepMetres)
+                {
+                    message = "The ground is too steep here. Find a level spot for the camp.";
+                    return false;
+                }
+            }
+            _world.Camp = here.Cell;
+            message = "You make camp. " + supper;
+            return true;
+        }
+
+        private const double SteepMetres = 2.5d; // over the six metres that a camp takes
+
+        /// <summary>The night by the fire, or below deck, is over.</summary>
+        public string BreakCamp()
+        {
+            string place = PlaceInWords.Replace("open land, ", string.Empty);
+            string weather = EmberCrpg.Presentation.Ember.WorldDirector.RuntimeWeatherMirror.Kind;
+            JourneyRules.CampNight(_world, place, weather == "clear" ? "Nothing came but the stars" : "Nothing came but the " + weather);
+            int meals = JourneyRules.Meals(_world);
+            return "Day breaks. " + (meals == 0 ? "The last of the food is gone." : meals == 1 ? "One meal is left." : meals + " meals are left.");
+        }
+
+        /// <summary>At sea, the place where one can leave the ship. Null on land.</summary>
+        public OverlandSettlement NextHarbour
+        {
+            get
+            {
+                if (_world?.Journey is not { OnBoard: true } journey) return null;
+                var quay = journey.Legs[LastAtSea(journey)];
+                return _world.Overland.TryGetTile(quay.X, quay.Y, out var tile) && tile.SettlementIds.Count > 0
+                    && _world.Overland.TryGetSettlement(tile.SettlementIds[0], out var harbour) ? harbour : null;
+            }
+        }
+
+        // The leg on which this ship makes fast. Another ship begins with another fare.
+        private static int LastAtSea(Journey journey)
+        {
+            int leg = journey.Leg;
+            while (leg + 1 < journey.Legs.Count && journey.Legs[leg + 1] is { Kind: WayKind.Ship, Fare: 0 }) leg++;
+            return leg;
+        }
+
+        /// <summary>The way is given up. The party stays where it is, and a paid passage is not paid back. Nobody gets off at
+        /// sea: there the journey ends in the next harbour instead.</summary>
+        public void AbandonJourney()
+        {
+            if (_world.Journey == null) return;
+            if (NextHarbour is { } harbour)
+            {
+                int last = LastAtSea(_world.Journey);
+                _world.Journey.Legs.RemoveRange(last + 1, _world.Journey.Legs.Count - last - 1);
+                _world.Journey.To = harbour.Id.Value;
+                JourneyRules.Note(_world, "journey_shortened to:" + harbour.Id.Value);
+                return;
+            }
+            JourneyRules.Note(_world, $"journey_abandoned minutes:{_world.Journey.Spent}");
+            _world.Journey = null;
+        }
+
+        /// <summary>What the pack holds against what the road will take, or null when that is of no concern.</summary>
+        public string ProvisionsFor(int minutes)
+        {
+            int mornings = minutes / RoadNetwork.DayMinutes, needed = mornings * Travellers, meals = JourneyRules.Meals(_world);
+            return mornings == 0 ? null : $"Provisions: {meals} meals for {needed}" + (meals < needed ? ". The rest of the way you go hungry and no wound heals." : ".");
+        }
+
+        /// <summary>One line for the page of the road.</summary>
+        public string RoadInWords
+        {
+            get
+            {
+                if (_world.Journey is not { } journey || !_world.Overland.TryGetSettlement(new SettlementId(journey.To), out var goal)) return string.Empty;
+                int day = journey.Spent / RoadNetwork.DayMinutes + 1, days = (journey.Spent + journey.MinutesLeft + RoadNetwork.DayMinutes - 1) / RoadNetwork.DayMinutes;
+                string how = journey.Now is not { } leg ? string.Empty : journey.Delay > 0 ? ", held up" : leg.Kind == WayKind.Ship ? journey.OnBoard ? ", on board" : ", waiting for the ship" : leg.Kind == WayKind.OpenLand ? ", over open land" : string.Empty;
+                return $"Day {System.Math.Min(day, days)} of {days}{how}\nto {goal.Name}";
+            }
+        }
+
+        /// <summary>Where the player is, in words. Between two places the nearest one only gives the bearing.</summary>
+        public string PlaceInWords
+        {
+            get
+            {
+                if (_world?.OpenLand == null) return ResolveStartingSettlementName();
+                var here = PlayerSpot;
+                var nearest = NearestPlace(here, out double least);
+                string land = _world.Journey is { OnBoard: true } ? "on board" : "open land";
+                if (nearest == null) return land;
+                var (east, north) = new WorldSpot(nearest.TilePosition.X, nearest.TilePosition.Y).To(here, _world.Overland);
+                return $"{land}, {System.Math.Max(1, System.Math.Round(least / 1000d)):0} km {OverlandDirection((int)System.Math.Round(east / 1000d), -(int)System.Math.Round(north / 1000d))} of {nearest.Name}";
+            }
+        }
+
+        private OverlandSettlement NearestPlace(WorldSpot spot, out double metres)
+        {
+            OverlandSettlement nearest = null;
+            metres = double.MaxValue;
+            foreach (var place in _world.Overland.Settlements)
+            {
+                double away = new WorldSpot(place.TilePosition.X, place.TilePosition.Y).MetresTo(spot, _world.Overland);
+                if (away < metres) (nearest, metres) = (place, away);
+            }
+            return nearest;
+        }
+
+        /// <summary>Where somebody who falls wakes up: here, or between two places in the one the party set out from.</summary>
+        private SettlementId LastPlace => _world.OpenLand == null ? CurrentSettlementOrStart
+            : _world.Journey is { From: > 0UL } journey ? new SettlementId(journey.From)
+            : NearestPlace(PlayerSpot, out _)?.Id ?? StartingSettlement;
+
+        private SettlementId SettlementAt(WorldSpot spot)
+        {
+            if (_world.Overland != null && _world.Overland.TryGetTile(spot.X, spot.Y, out var tile) && tile.SettlementIds.Count > 0
+                && System.Math.Sqrt(spot.East * spot.East + spot.North * spot.North) <= TownMetres) return tile.SettlementIds[0];
+            return default;
+        }
 
         /// <summary>PLAYTEST ("wait tusu"): Daggerfall-style wait - hour-stepped via the same
         /// loop the proof harness trusts, so hourly/daily cadences fire (shipcheck-6 rule).</summary>
@@ -142,19 +514,13 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             UnityEngine.Debug.Log($"[Rest] player slept {hoursSlept}h - vitals mended.");
         }
 
-        /// <summary>
-        /// Legacy SYNC travel (proof drivers + non-coroutine callers): begin + tick the days inline, capped
-        /// at 14 so a headless caller can't stall for minutes. The game UI uses the chunked path above.
-        /// </summary>
+        /// <summary>The whole road at once, for callers without a screen. It is the same road, minute by minute.</summary>
         public bool TryTravelToSettlement(string settlementName, out string message)
         {
-            if (!TryBeginTravelToSettlement(settlementName, out int days, out message))
-                return false;
-            int capped = System.Math.Min(14, days);
-            for (int d = 0; d < capped; d++)
-                AdvanceTravelDay();
+            if (!TryBeginTravelToSettlement(settlementName, out _, out message)) return false;
+            while (AdvanceTravelStep() || PassBy()) { }
             ArriveAtDestination();
-            return true;
+            return _world.Journey == null;
         }
 
         private SettlementId NearestSettlementToPlayer()

@@ -1,4 +1,5 @@
 using EmberCrpg.Domain.Overland;
+using EmberCrpg.Simulation.WorldDirector;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.WorldDirector
@@ -11,15 +12,16 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     /// </summary>
     public static class RuntimeVegetation
     {
-        private const float CellSize = 9f;            // one spawn roll per 9m cell
-        private const float GrassChance = 0.16f;      // DFU grass 0.9 is per-2m-tile; rescaled to our 9m cells
+        private const float CellSize = 10f;           // one spawn roll per 10m cell
+        private const float GrassChance = 0.19f;      // DFU grass 0.9 is per-2m-tile; rescaled to our 10m cells
         private const float DirtChance = 0.04f;
         private const float MaxSlopeDeg = 50f;        // DFU steepness rejection
         private const float SettlementClearance = 70f; // keep the town readable (DFU natureClearance analogue)
+        private const float RoadClearance = 6f;
 
         private static Material _trunkMat, _canopyMat;
 
-        public static int Scatter(Transform tileTransform, Terrain terrain, int tileX, int tileZ, float tileSize, BiomeKind biome)
+        public static int Scatter(Transform tileTransform, Terrain terrain, float tileSize, BiomeKind biome, WorldGround ground, WorldSpot corner)
         {
             if (terrain == null || biome == BiomeKind.Desert || biome == BiomeKind.Ash) return 0; // bare biomes (DFU desert ×0.25 → v1: none)
             float biomeBoost = biome == BiomeKind.Forest ? 2.2f : 1f; // forests read as forests
@@ -35,12 +37,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 for (int cx = 0; cx < cells; cx++)
                 {
                     float lx = (cx + 0.5f) * CellSize, lz = (cz + 0.5f) * CellSize;
-                    float wxF = (tileX * tileSize) + lx, wzF = (tileZ * tileSize) + lz;
-
-                    // settlement clearance is measured from the WORLD origin = the home plaza
-                    if ((wxF * wxF) + (wzF * wzF) < SettlementClearance * SettlementClearance) continue;
-
-                    uint h = TreeHash(tileX, tileZ, cx, cz);
+                    var spot = corner.Moved(lx, lz, ground.Map);
+                    uint h = TreeHash(spot.Cell.X, spot.Cell.Y); // the same tree, from wherever one comes to it
                     float roll = (h & 0xFFFF) / 65536f;
                     bool dirtPatch = ((h >> 16) & 1) == 1; // crude alignment with the dirt-noise band
                     float chance = (dirtPatch ? DirtChance : GrassChance) * biomeBoost;
@@ -49,6 +47,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                     // jitter inside the cell, then ground-snap + slope gate via the live terrain
                     float jx = lx + (((h >> 17) & 0x7F) / 127f - 0.5f) * CellSize;
                     float jz = lz + (((h >> 24) & 0x7F) / 127f - 0.5f) * CellSize;
+                    if (ground.MetresToTown(spot) < SettlementClearance || ground.MetresToRoad(corner.Moved(jx, jz, ground.Map)) < RoadClearance) continue;
                     var world = tileTransform.position + new Vector3(jx, 0f, jz);
                     float groundY = terrain.SampleHeight(world) + tileTransform.position.y;
                     float steep = terrain.terrainData.GetSteepness(jx / tileSize, jz / tileSize);
@@ -107,11 +106,11 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             _canopyMat2 = RuntimeMaterialPalette.Solid(new Color(0.18f, 0.44f, 0.16f));
         }
 
-        private static uint TreeHash(int tileX, int tileZ, int cx, int cz)
+        private static uint TreeHash(int east, int north)
         {
             unchecked
             {
-                uint h = ((uint)tileX * 374761393u) ^ ((uint)tileZ * 668265263u) ^ ((uint)cx * 2246822519u) ^ ((uint)cz * 3266489917u);
+                uint h = ((uint)east * 374761393u) ^ ((uint)north * 668265263u);
                 h = (h ^ (h >> 15)) * 2654435761u;
                 return h ^ (h >> 13);
             }

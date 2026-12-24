@@ -50,7 +50,7 @@ namespace EmberCrpg.Simulation.Worldgen.Planet
 
             double seaLevel = field.Parameters.SeaLevelThreshold;
             var rgba = new byte[width * height * 4];
-            for (int py = 0; py < height; py++)
+            System.Threading.Tasks.Parallel.For(0, height, py => // a row asks nothing of another, and one core alone takes seconds
             {
                 double lat = (Math.PI / 2d) - (((py + 0.5d) / height) * Math.PI);
                 double cosLat = Math.Cos(lat), sinLat = Math.Sin(lat);
@@ -79,7 +79,7 @@ namespace EmberCrpg.Simulation.Worldgen.Planet
                     int idx = ((py * width) + px) * 4;
                     rgba[idx] = r; rgba[idx + 1] = g; rgba[idx + 2] = bl; rgba[idx + 3] = 255;
                 }
-            }
+            });
 
             // Overlay emergent settlements as type-coloured markers so the colony seed is visible on the map.
             // The ATLAS path passes stampSettlements:false — baked dots are a SECOND marker layer that can

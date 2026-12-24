@@ -61,7 +61,11 @@ namespace EmberCrpg.Simulation.Living.Actions
             // On post: hold the same Running state. Shift end or pursuit interruption are the
             // only terminal paths, so standing guard cannot mint Started/Completed heartbeats.
             TransitionTo(world, actor, state, ActionLogReason.ProgressTicked, stamp);
+            actor.HasNowhereToGo(HourOf(stamp));
         }
+
+        /// <summary>The post changes with the hour, so whoever stands on it need not be asked before the next one.</summary>
+        internal static long HourOf(GameTime now) => now.TotalMinutes / GameTime.MinutesPerHour + 1;
 
         /// <summary>The round goes about the square, one corner an hour, starting from the guard's own post.</summary>
         private static GridPosition Post(WorldState world, ActorRecord actor, SiteId town, GameTime now)

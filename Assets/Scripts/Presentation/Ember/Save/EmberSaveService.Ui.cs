@@ -7,11 +7,11 @@ namespace EmberCrpg.Presentation.Ember.Save
 {
     public sealed partial class EmberSaveService
     {
-        public int ManualSlotCap => _repo != null ? _repo.ManualCapDefault : 10;
+        public int ManualSlotCap => Repo.ManualCapDefault;
 
         public IReadOnlyList<SaveSlotMetadata> ListSlots()
         {
-            return _repo != null ? _repo.ListAll(ManualSlotCap) : Array.Empty<SaveSlotMetadata>();
+            return Repo.ListAll(ManualSlotCap);
         }
 
         public SaveLoadActionResult SaveFromUi(SaveSlotId slot)
@@ -33,7 +33,7 @@ namespace EmberCrpg.Presentation.Ember.Save
         {
             try
             {
-                if (_repo == null || !_repo.TryLoadPayload(slot, AuditIsLoadableSaveJson, out var json))
+                if (!Repo.TryLoadPayload(slot, AuditIsLoadableSaveJson, out var json))
                 {
                     ShowStatus("No save found.");
                     return new SaveLoadActionResult(false, "No save found.");

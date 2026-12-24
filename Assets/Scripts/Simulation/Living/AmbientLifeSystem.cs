@@ -29,6 +29,13 @@ namespace EmberCrpg.Simulation.Living
             world.Critters ??= new List<AmbientCritter>();
             var foodTags = FoodPileCache.FoodTags(world);
             int happenings = 0;
+            var homes = new Dictionary<SiteId, List<AmbientCritter>>(); // every town only looks at its own
+            foreach (var critter in world.Critters)
+            {
+                if (critter == null) continue;
+                if (!homes.TryGetValue(critter.SiteId, out var here)) homes.Add(critter.SiteId, here = new List<AmbientCritter>());
+                here.Add(critter);
+            }
 
             foreach (var site in world.Sites.Records)
             {
@@ -36,11 +43,11 @@ namespace EmberCrpg.Simulation.Living
                 var pile = FindPile(world, site.Id);
                 if (pile == null) continue;
                 var larder = Centre(site);
-                EnsurePopulation(world, site, larder);
+                if (!homes.TryGetValue(site.Id, out var own)) homes.Add(site.Id, own = new List<AmbientCritter>());
+                EnsurePopulation(world, own, site, larder);
 
-                foreach (var critter in world.Critters)
+                foreach (var critter in own)
                 {
-                    if (critter == null || !critter.SiteId.Equals(site.Id)) continue;
                     if (critter.Kind == "rat")
                     {
                         critter.Cell = MovementService.StepToward(critter.Cell, larder, world.NavView);
@@ -62,17 +69,18 @@ namespace EmberCrpg.Simulation.Living
                 }
 
                 var cats = new List<AmbientCritter>();
-                foreach (var critter in world.Critters)
-                    if (critter != null && critter.Kind == "cat" && critter.SiteId.Equals(site.Id))
+                foreach (var critter in own)
+                    if (critter.Kind == "cat")
                         cats.Add(critter);
                 foreach (var cat in cats)
                 {
-                    var prey = NearestRat(world, site.Id, cat.Cell);
+                    var prey = NearestRat(own, cat.Cell);
                     if (prey == null) { cat.Cell = MovementService.StepToward(cat.Cell, larder, world.NavView); continue; }
                     cat.Cell = MovementService.StepToward(cat.Cell, prey.Cell, world.NavView);
                     if (cat.Cell.ChebyshevDistanceTo(prey.Cell) <= 1)
                     {
                         world.Critters.Remove(prey);
+                        own.Remove(prey);
                         world.Events.Append(new WorldEvent(stamp, WorldEventKind.CritterCaught,
                             default, site.Id, $"cat_catch critter:{prey.Id}"));
                         happenings++;
@@ -82,26 +90,24 @@ namespace EmberCrpg.Simulation.Living
             return happenings;
         }
 
-        private static void EnsurePopulation(WorldState world, SiteRecord site, GridPosition larder)
+        private static void EnsurePopulation(WorldState world, List<AmbientCritter> own, SiteRecord site, GridPosition larder)
         {
             int rats = 0, cats = 0;
-            foreach (var critter in world.Critters)
-            {
-                if (critter == null || !critter.SiteId.Equals(site.Id)) continue;
+            foreach (var critter in own)
                 if (critter.Kind == "rat") rats++; else if (critter.Kind == "cat") cats++;
-            }
+            void Move(AmbientCritter newcomer) { world.Critters.Add(newcomer); own.Add(newcomer); }
             for (ulong ordinal = 0; rats < MaxRatsPerSite; ordinal++)
             {
                 var candidateId = CritterIdFor(site.Id, ordinal);
-                if (ContainsCritter(world, candidateId)) continue;
-                world.Critters.Add(Spawn(site, larder, "rat", ordinal));
+                if (own.Exists(critter => critter.Id == candidateId)) continue;
+                Move(Spawn(site, larder, "rat", ordinal));
                 rats++;
             }
             for (ulong ordinal = 8; cats < MaxCatsPerSite; ordinal++)
             {
                 var candidateId = CritterIdFor(site.Id, ordinal);
-                if (ContainsCritter(world, candidateId)) continue;
-                world.Critters.Add(Spawn(site, larder, "cat", ordinal));
+                if (own.Exists(critter => critter.Id == candidateId)) continue;
+                Move(Spawn(site, larder, "cat", ordinal));
                 cats++;
             }
         }
@@ -124,14 +130,6 @@ namespace EmberCrpg.Simulation.Living
         private static ulong CritterIdFor(SiteId siteId, ulong ordinal)
             => CritterIdBase + siteId.Value * 64UL + ordinal;
 
-        private static bool ContainsCritter(WorldState world, ulong id)
-        {
-            foreach (var critter in world.Critters)
-                if (critter != null && critter.Id == id)
-                    return true;
-            return false;
-        }
-
         private static Domain.Process.StockpileComponent FindPile(WorldState world, SiteId siteId)
         {
             for (int i = 0; i < world.Stockpiles.Count; i++)
@@ -153,13 +151,13 @@ namespace EmberCrpg.Simulation.Living
             return null;
         }
 
-        private static AmbientCritter NearestRat(WorldState world, SiteId siteId, GridPosition from)
+        private static AmbientCritter NearestRat(List<AmbientCritter> own, GridPosition from)
         {
             AmbientCritter best = null;
             int bestDist = int.MaxValue;
-            foreach (var critter in world.Critters)
+            foreach (var critter in own)
             {
-                if (critter == null || critter.Kind != "rat" || !critter.SiteId.Equals(siteId)) continue;
+                if (critter.Kind != "rat") continue;
                 int dist = from.ChebyshevDistanceTo(critter.Cell);
                 if (dist < bestDist) { best = critter; bestDist = dist; }
             }

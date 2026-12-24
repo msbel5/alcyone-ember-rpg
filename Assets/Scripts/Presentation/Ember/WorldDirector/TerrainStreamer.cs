@@ -6,46 +6,65 @@ using UnityEngine;
 namespace EmberCrpg.Presentation.Ember.WorldDirector
 {
     /// <summary>
-    /// Daggerfall-style streaming world: keeps a bubble of live terrain tiles around the player and
-    /// loads/unloads them as the player walks, so the ground "renders as you go" and the world has no hard
-    /// edge. With a <see cref="WorldGeoSampler"/> every tile samples the real world geography (and gets its
-    /// biome from the overland tile it stands on); without one it falls back to single-biome Perlin hills.
-    /// Manager/Observer pattern: one MonoBehaviour owns the tile dictionary and reacts to the player
-    /// crossing a tile boundary.
+    /// Daggerfall-style streaming world: keeps a bubble of live terrain chunks around the player and loads/unloads them as
+    /// the player walks, so the ground "renders as you go" and the world has no hard edge. With a <see cref="WorldGround"/>
+    /// every chunk shows the real land of the world where it lies; without one it falls back to single-biome Perlin hills.
+    /// The chunks count from where the scene began and keep their numbers when the whole scene is moved back to the middle
+    /// (<see cref="OpenLandView"/>), so nothing is built twice for that.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class TerrainStreamer : MonoBehaviour
     {
-        private float _tileSize = 256f;
+        private const float PerlinTile = 256f;
+        private float _tileSize = PerlinTile;
         private int _viewRadius = 2; // (2r+1)^2 live tiles around the player
         private uint _seed;
         private BiomeKind _biome;
-        private WorldGeoSampler _sampler;
+        private WorldGround _ground;
+        private WorldSpot _corner; // of chunk 0,0, on the grid that all chunks of the world lie on
+        private Vector3 _offset;   // from there to the chunk's place in the scene
+        private double _zero;
 
         private Transform _player;
         private readonly Dictionary<Vector2Int, GameObject> _tiles = new Dictionary<Vector2Int, GameObject>();
         private Vector2Int _current = new Vector2Int(int.MinValue, int.MinValue);
 
-        public void Initialize(uint seed, BiomeKind biome, WorldGeoSampler sampler = null, float tileSize = 256f, int viewRadius = 2)
+        public void Initialize(uint seed, BiomeKind biome)
         {
             _seed = seed;
             _biome = biome;
-            _sampler = sampler;
-            _tileSize = tileSize > 32f ? tileSize : 256f;
-            _viewRadius = viewRadius < 1 ? 1 : viewRadius;
+            Begin();
+        }
 
-            // Build the initial bubble around the world origin NOW, so the player has ground the instant it
+        /// <param name="origin">The spot of the world in the middle of the scene.</param>
+        /// <param name="zero">Its height over the zero of the map. The scene stands on that.</param>
+        public void Initialize(WorldGround ground, WorldSpot origin, double zero)
+        {
+            _ground = ground;
+            _zero = zero;
+            _tileSize = (float)WorldGround.ChunkMetres;
+            double east = Mod(origin.East + WorldSpot.TileMetres / 2d), north = Mod(origin.North + WorldSpot.TileMetres / 2d);
+            _corner = origin.Moved(-east, -north, ground.Map);
+            _offset = new Vector3(-(float)east, 0f, -(float)north);
+            Begin();
+
+            static double Mod(double metres) => metres - System.Math.Floor(metres / WorldGround.ChunkMetres) * WorldGround.ChunkMetres;
+        }
+
+        private void Begin()
+        {
+            RuntimeWaterIndex.Begin(transform, _tileSize, _offset);
+            // Build the initial bubble around the scene's middle NOW, so the player has ground the instant it
             // spawns (rather than one frame later when Update would first run).
             _current = new Vector2Int(0, 0);
             Refresh(_current);
-            Debug.Log($"[WorldDirector] terrain streaming online (tile {_tileSize:0}m, {(_viewRadius * 2) + 1}x{(_viewRadius * 2) + 1} bubble, {(_sampler != null ? "geography-bound" : "Perlin fallback")})");
+            Debug.Log($"[WorldDirector] terrain streaming online (tile {_tileSize:0}m, {(_viewRadius * 2) + 1}x{(_viewRadius * 2) + 1} bubble, {(_ground != null ? "geography-bound" : "Perlin fallback")})");
         }
 
         // ASYNC STREAMING ("oyun her tickte kasıyor" part 2): the pure-C# sampling half of a tile runs on a
         // background task (one in flight), only the Unity object assembly happens on the main thread. The
         // initial bubble stays synchronous so the player always spawns on solid ground. Thread-safety note:
-        // only the single worker calls WorldGeoSampler.Sample during a job (PlanetSurfaceSampler's greedy-walk
-        // cache is single-consumer); the main thread only calls BiomeAt, which touches disjoint state.
+        // the ground may be asked from both sides at once, it holds nothing that changes an answer.
         private readonly Queue<Vector2Int> _pendingBuilds = new Queue<Vector2Int>();
         private readonly HashSet<Vector2Int> _queued = new HashSet<Vector2Int>();
         private System.Threading.Tasks.Task<RuntimeTerrainBuilder.TilePrecompute> _buildJob;
@@ -63,9 +82,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
             PumpStreaming();
 
-            var tile = new Vector2Int(
-                Mathf.FloorToInt(_player.position.x / _tileSize),
-                Mathf.FloorToInt(_player.position.z / _tileSize));
+            var at = transform.InverseTransformPoint(_player.position) - _offset;
+            var tile = new Vector2Int(Mathf.FloorToInt(at.x / _tileSize), Mathf.FloorToInt(at.z / _tileSize));
             if (tile == _current) return;
             _current = tile;
             Refresh(tile);
@@ -73,6 +91,15 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         private bool InBubble(Vector2Int key)
             => Mathf.Abs(key.x - _current.x) <= _viewRadius && Mathf.Abs(key.y - _current.y) <= _viewRadius;
+
+        private WorldSpot Corner(Vector2Int key) => _corner.Moved(key.x * WorldGround.ChunkMetres, key.y * WorldGround.ChunkMetres, _ground.Map);
+
+        private GameObject Assemble(Vector2Int key, RuntimeTerrainBuilder.TilePrecompute pre)
+        {
+            var corner = Corner(key);
+            var biome = _ground.BiomeAt(corner.Moved(_tileSize / 2f, _tileSize / 2f, _ground.Map));
+            return RuntimeTerrainBuilder.BuildTileFromPrecompute(transform, key, _offset, _tileSize, biome, pre, _ground, corner);
+        }
 
         private void PumpStreaming()
         {
@@ -82,8 +109,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 {
                     var pre = _buildJob.Result;
                     if (!_tiles.ContainsKey(_buildJobKey) && InBubble(_buildJobKey))
-                        _tiles[_buildJobKey] = RuntimeTerrainBuilder.BuildTileFromPrecompute(
-                            transform, _buildJobKey.x, _buildJobKey.y, _tileSize, TileBiome(_buildJobKey), pre);
+                        _tiles[_buildJobKey] = Assemble(_buildJobKey, pre);
                 }
                 catch (System.Exception ex)
                 {
@@ -98,28 +124,39 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 _queued.Remove(key);
                 if (_tiles.ContainsKey(key) || !InBubble(key)) continue;
                 _buildJobKey = key;
-                var sampler = _sampler;
-                int x = key.x, z = key.y;
+                var ground = _ground;
+                var corner = Corner(key);
                 float size = _tileSize;
-                _buildJob = System.Threading.Tasks.Task.Run(() => RuntimeTerrainBuilder.Precompute(sampler, x, z, size));
+                double zero = _zero;
+                _buildJob = System.Threading.Tasks.Task.Run(() => RuntimeTerrainBuilder.Precompute(ground, corner, size, zero));
             }
+        }
+
+        // The FIRST bubble has to be there when the player spawns, or they would fall through a not-yet-streamed tile. The
+        // land of its tiles is worked out on all cores at once, only putting it together is left to this one.
+        private void FirstBubble(Vector2Int centre)
+        {
+            int side = _viewRadius * 2 + 1;
+            var made = new RuntimeTerrainBuilder.TilePrecompute[side * side];
+            Vector2Int Key(int i) => new Vector2Int(centre.x - _viewRadius + i / side, centre.y - _viewRadius + i % side);
+            System.Threading.Tasks.Parallel.For(0, made.Length, i => made[i] = RuntimeTerrainBuilder.Precompute(_ground, Corner(Key(i)), _tileSize, _zero));
+            for (int i = 0; i < made.Length; i++) _tiles[Key(i)] = Assemble(Key(i), made[i]);
         }
 
         // Schedule missing tiles in the bubble (async on the geo path after the first bubble; sync legacy);
         // destroy tiles that fell outside it.
         private void Refresh(Vector2Int centre)
         {
+            if (_ground != null && !_initialBubbleBuilt) FirstBubble(centre);
             for (int dx = -_viewRadius; dx <= _viewRadius; dx++)
             {
                 for (int dz = -_viewRadius; dz <= _viewRadius; dz++)
                 {
                     var key = new Vector2Int(centre.x + dx, centre.y + dz);
                     if (_tiles.ContainsKey(key) || _queued.Contains(key)) continue;
-                    if (_sampler == null || !_initialBubbleBuilt)
+                    if (_ground == null)
                     {
-                        // Legacy Perlin is cheap; the FIRST geo bubble must also be synchronous so the player
-                        // spawns on solid ground instead of falling through a not-yet-streamed tile.
-                        _tiles[key] = RuntimeTerrainBuilder.BuildTile(transform, key.x, key.y, _tileSize, TileBiome(key), _seed, _sampler);
+                        _tiles[key] = RuntimeTerrainBuilder.BuildTile(transform, key.x, key.y, _tileSize, _biome, _seed); // cheap
                         continue;
                     }
                     _pendingBuilds.Enqueue(key);
@@ -172,13 +209,6 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             _pendingBuilds.Clear();
             _queued.Clear();
             Debug.Log($"[WorldDirector] streamer shutdown: freed {freed} live TerrainData assets.");
-        }
-
-        // Biome of the overland tile under this streamed tile's centre — the world stops being one biome.
-        private BiomeKind TileBiome(Vector2Int key)
-        {
-            if (_sampler == null) return _biome;
-            return _sampler.BiomeAt((key.x + 0.5d) * _tileSize, (key.y + 0.5d) * _tileSize);
         }
     }
 }

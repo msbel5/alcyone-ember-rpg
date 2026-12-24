@@ -45,6 +45,8 @@ namespace EmberCrpg.Simulation.Inventory
             }
         }
 
+        public bool IsFood => Type == "Food";
+
         public static string Consume(WorldState world, ItemId itemId)
         {
             var item = world?.PlayerInventory?.FindById(itemId);

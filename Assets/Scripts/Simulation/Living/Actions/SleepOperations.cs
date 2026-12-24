@@ -34,6 +34,21 @@ namespace EmberCrpg.Simulation.Living.Actions
             => BedPrefix + home.X.ToString(CultureInfo.InvariantCulture)
              + ":" + home.Y.ToString(CultureInfo.InvariantCulture);
 
+        // Every sleeper asks every minute, and there are only as many tags as beds.
+        private static readonly System.Collections.Generic.Dictionary<string, GridPosition?> Read = new System.Collections.Generic.Dictionary<string, GridPosition?>();
+
+        /// <summary>Whether this tag names the bed of that home.</summary>
+        public static bool IsBedOf(string itemTag, GridPosition home)
+        {
+            if (itemTag == null) return false;
+            if (!Read.TryGetValue(itemTag, out var bed))
+            {
+                if (Read.Count > 4096) Read.Clear();
+                Read.Add(itemTag, bed = TryParseBedKey(itemTag, out var cell) ? cell : (GridPosition?)null);
+            }
+            return bed.HasValue && bed.Value.Equals(home);
+        }
+
         /// <summary>Failed parse = corrupt row = ReservationLost at the caller (plot-key pattern).</summary>
         public static bool TryParseBedKey(string itemTag, out GridPosition home)
         {
@@ -66,17 +81,5 @@ namespace EmberCrpg.Simulation.Living.Actions
         public static long MinutesUntilDawn(GameTime stamp)
             => ((NeedConsumptionSystem.NightEndHour - stamp.Hour + 24) % 24) * 60L - stamp.Minute;
 
-        /// <summary>Bed capacity = living actors who call this cell Home — worldgen's house
-        /// assignment IS the family definition (W34-01 §3.2 residence rule); no FamilyId model.
-        /// A stranger cannot even ask: the decision only ever targets the actor's OWN Home.</summary>
-        public static int ResidentCount(WorldState world, GridPosition home)
-        {
-            var count = 0;
-            if (world?.Actors?.Records == null) return 0;
-            foreach (var actor in world.Actors.Records)
-                if (actor != null && actor.IsAlive && actor.Home.Equals(home))
-                    count++;
-            return count;
-        }
     }
 }

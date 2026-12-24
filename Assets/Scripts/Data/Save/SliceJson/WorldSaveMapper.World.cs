@@ -18,7 +18,7 @@ namespace EmberCrpg.Data.Save
     {
         private static ActorSaveData[] ToActorStoreData(ActorStore store)
         {
-            return (store?.Records ?? Array.Empty<ActorRecord>()).Select(ActorSaveMapper.ToData).ToArray();
+            return store == null ? Array.Empty<ActorSaveData>() : store.Records.Select(ActorSaveMapper.ToData).ToArray();
         }
 
         private static ActorStore ToActorStore(ActorSaveData[] data)

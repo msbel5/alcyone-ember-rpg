@@ -22,6 +22,17 @@ namespace EmberCrpg.Simulation.Living
             public readonly bool HasSite;
         }
 
+        /// <summary>Puts them in order from west to east, those without a place first, so that a hungry person only looks
+        /// at the ones within reach. Two of the same distance are still told apart by the order of the stockpiles.</summary>
+        public static (Entry Larder, int Order)[] ByPlace(List<Entry> larders)
+        {
+            var sorted = new (Entry Larder, int Order)[larders.Count];
+            for (int i = 0; i < sorted.Length; i++) sorted[i] = (larders[i], i);
+            System.Array.Sort(sorted, (a, b) => a.Larder.HasSite != b.Larder.HasSite ? a.Larder.HasSite.CompareTo(b.Larder.HasSite)
+                : a.Larder.CentreX != b.Larder.CentreX ? a.Larder.CentreX.CompareTo(b.Larder.CentreX) : a.Order.CompareTo(b.Order));
+            return sorted;
+        }
+
         /// <summary>"wheat" is the staple even in plotless worlds; live species extend the menu.</summary>
         public static List<string> FoodTags(WorldState world)
         {
@@ -44,18 +55,8 @@ namespace EmberCrpg.Simulation.Living
                 foreach (var candidate in species)
                     if (pile.Get(candidate) > 0) { hasFood = true; break; }
                 if (!hasFood) continue;
-                bool hasSite = false;
-                int cx = 0, cy = 0;
-                if (world.Sites?.Records != null)
-                    foreach (var site in world.Sites.Records)
-                        if (site != null && site.Id.Equals(pile.SiteId))
-                        {
-                            cx = (site.MinBound.X + site.MaxBound.X) / 2;
-                            cy = (site.MinBound.Y + site.MaxBound.Y) / 2;
-                            hasSite = true;
-                            break;
-                        }
-                cache.Add(new Entry(pile, cx, cy, hasSite));
+                bool hasSite = NeedConsumptionSystem.TryGetSiteCentre(world, pile.SiteId, out var centre);
+                cache.Add(new Entry(pile, centre.X, centre.Y, hasSite));
             }
             return cache;
         }

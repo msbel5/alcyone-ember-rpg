@@ -19,7 +19,7 @@ namespace EmberCrpg.Domain.World
     public sealed class SiteStore
     {
         private readonly Dictionary<SiteId, SiteRecord> _byId = new Dictionary<SiteId, SiteRecord>();
-        private readonly List<SiteId> _order = new List<SiteId>();
+        private readonly List<SiteRecord> _order = new List<SiteRecord>();
 
         /// <summary>Number of site records currently held.</summary>
         public int Count => _byId.Count;
@@ -38,7 +38,7 @@ namespace EmberCrpg.Domain.World
                 throw new InvalidOperationException($"SiteStore already contains {record.Id}.");
 
             _byId.Add(record.Id, record);
-            _order.Add(record.Id);
+            _order.Add(record);
         }
 
         /// <summary>Returns the record for the given id, or throws if missing.</summary>
@@ -79,9 +79,10 @@ namespace EmberCrpg.Domain.World
         {
             if (id.IsEmpty)
                 return false;
-            if (!_byId.Remove(id))
+            if (!_byId.TryGetValue(id, out var record))
                 return false;
-            _order.Remove(id);
+            _byId.Remove(id);
+            _order.Remove(record);
             return true;
         }
 
@@ -96,13 +97,6 @@ namespace EmberCrpg.Domain.World
         /// Records in deterministic insertion order. Stable across enumeration
         /// because the underlying list mirrors Add/Remove operations.
         /// </summary>
-        public IEnumerable<SiteRecord> Records
-        {
-            get
-            {
-                foreach (var id in _order)
-                    yield return _byId[id];
-            }
-        }
+        public IReadOnlyList<SiteRecord> Records => _order;
     }
 }

@@ -105,7 +105,25 @@ namespace EmberCrpg.Tests.EditMode.Save
             Assert.That(laterWorld.GuardDoorAccessGranted, Is.False);
             Assert.That(laterWorld.MainQuest.WatchPassages, Is.EqualTo(new[] { later.CurrentSettlementKey }), "the watch keeps its word at home only");
             Pass(later, 60);
-            Assert.That(later.ExportStateJson(), Does.Contain("\"schemaVersion\": 3"));
+            Assert.That(later.ExportStateJson(), Does.Contain("\"schemaVersion\": 4"));
+        }
+
+        // An autosave is written while the game goes on, so what was taken down may share nothing with the living world.
+        [Test]
+        public void WhatWasTakenDown_StaysAsItWas_WhileTheWorldLivesOn()
+        {
+            var world = new WorldFactory().Create(roomSeed: 7);
+            var adapter = new DomainSimulationAdapter(world);
+            adapter.SeedWorld("grim", "survival", "crossroads", 7u);
+            Pass(adapter, 300);
+            string now = adapter.ExportStateJson();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var later = adapter.CaptureState();
+            double took = watch.Elapsed.TotalMilliseconds;
+            Pass(adapter, 2 * 1440);
+            Assert.That(adapter.ExportStateJson(), Is.Not.EqualTo(now));
+            AssertSame(now, later(), "two days later");
+            TestContext.WriteLine($"{now.Length / 1024} KB taken down in {took:0} ms");
         }
 
         // Lossless at once; the same after a night and a day; and the same again when the night is slept off with a save in it.

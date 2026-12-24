@@ -1,6 +1,7 @@
 using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.World;
+using EmberCrpg.Simulation.Living.Actions;
 
 // Design note:
 // ScheduleSystem (SOUL-03 → CAN SUYU H2) is the living mover. V1 was a clock-anchor router with
@@ -39,18 +40,17 @@ namespace EmberCrpg.Simulation.Living
             if (actors == null)
                 return;
 
-            foreach (var actor in actors.Records)
+            long hour = OnWatchAdvancer.HourOf(time); // where one belongs changes with the hour and with oneself
+            actors.EnterHour(hour);
+            for (int place = -1; actors.NextIdle(ref place) is { } actor;) // W32 EAT: the action layer owns the legs of the others, see below
             {
-                if (actor == null || !actor.IsAlive)
-                    continue;
+                if (actor.StandsIn(hour) || !actor.IsAlive) continue;
                 // The player's record waits where they last arrived. A load reads the place from it, so walking it
                 // back to the first town's bed would open the wrong place.
                 if (actor.Role == ActorRole.Player) continue;
 
-                // W32 EAT: the action layer owns this actor's legs now — an active (or terminal,
-                // not yet consumed) action means the schedule may not touch its cell this tick.
-                if (actor.ActionState.CurrentAction != ActorActionType.None)
-                    continue;
+                // W32 EAT: an active (or terminal, not yet consumed) action means the schedule may not touch
+                // this actor's cell this tick.
                 if (CompanionService.IsCompanion(world, actor.Id)) continue; // at heel, not off to work
                 if (TalkRules.Waits(world, actor)) continue;
 
@@ -61,6 +61,11 @@ namespace EmberCrpg.Simulation.Living
                     continue;
 
                 var target = ChooseTarget(actor, time);
+                if (target.Equals(actor.Position))
+                {
+                    actor.HasNowhereToGo(hour);
+                    continue;
+                }
                 // Round the houses and through the doors; the plain step only when there is no way at all.
                 var route = MovementService.RouteToward(actor.Position, target, world?.NavView);
                 var next = route.Outcome == MovementStepOutcome.NoRoute

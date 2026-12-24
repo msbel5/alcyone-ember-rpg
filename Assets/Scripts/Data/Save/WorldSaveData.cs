@@ -73,6 +73,7 @@ public DungeonRoomSaveData[] dungeonRooms;
         public WorksiteSaveData[] worksites;
         public RecipeWorkOrderSaveData[] recipeWorkOrders;
         public JobRequestSaveData[] jobs;
+        public int jobClaimsMade;
         public SoilComponentSaveData[] soils;
         public PlantComponentSaveData[] plants;
         public InventorySaveData inventory;
@@ -150,6 +151,13 @@ public DungeonRoomSaveData[] dungeonRooms;
         public int mainQuestNightsOwed;
         // v3: used chests, keys, seals and plates per delve. Null in older saves, see WorldSaveMapper.
         public DelveSiteSaveData[] delveSites;
+        // v4: where the party stands between two places, and the journey underway. Absent in older saves, whose player
+        // always stood in a settlement.
+        public bool inOpenLand;
+        public int openLandX, openLandY;
+        public bool inCamp;
+        public int campX, campY;
+        public JourneySaveData journey;
         public string[] playerKnownSpellIds;
         /// <summary>B20 W36-tail: presence flag. Old saves land as false → mapper falls back to the
         /// world's own list; new saves stamp true so an EXPLICITLY empty list survives roundtrip.</summary>
@@ -174,6 +182,18 @@ public DungeonRoomSaveData[] dungeonRooms;
     {
         public long minutes;
         public string text;
+    }
+
+    [Serializable]
+    public sealed class JourneySaveData
+    {
+        public int rules, startX, startY, leg, minutes, status, paidLeg, spent;
+        public ulong from, to;
+        public double startEast, startNorth, watched;
+        public int[] legX, legY, legKind, legWait, legMinutes, legFare; // one row for each tile, in order
+        public string[] events;
+        public string waiting, coming;
+        public int comingAt, delay;
     }
 
     [Serializable]

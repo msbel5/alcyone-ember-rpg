@@ -492,12 +492,12 @@ namespace EmberCrpg.Presentation.Ember.Diagnostics
                 for (int i = 0; i < map.Settlements.Count && names.Count < 11; i++)
                     names.Add(map.Settlements[i].Name);
             int hops = 0;
-            int plannedDays = 0;
+            int days = 0;
             for (int i = 0; i < names.Count && hops < 10; i++)
             {
-                if (!adapter.TryBeginTravelToSettlement(names[i], out int travelDays, out _)) continue;
-                plannedDays += travelDays;
-                adapter.AdvanceTravelDay();
+                long left = adapter.WorldTimeMinutesOrZero();
+                if (!adapter.TryTravelToSettlement(names[i], out _)) continue;
+                days += (int)((adapter.WorldTimeMinutesOrZero() - left) / 1440L);
                 hops++;
                 yield return null; // keep the window responsive between live-scale catch-up chunks
                 EmberCrpg.Presentation.Ember.Bootstrap.EmberWorldContinuity.Carry(
@@ -506,7 +506,7 @@ namespace EmberCrpg.Presentation.Ember.Diagnostics
                 yield return new WaitForSecondsRealtime(2.0f);
             }
             Section("soak-travel", hops >= 10 && exceptions == 0,
-                $"hops={hops} simulatedDays={hops} plannedJourneyDays={plannedDays} exceptions={exceptions}");
+                $"hops={hops} days on the road={days} exceptions={exceptions}");
 
             // F7-DoD: harvest→stock→price movement over 3 sim days (or honest seasonal dormancy).
             string chain = adapter.ProofEconomyChain();
@@ -1600,10 +1600,8 @@ namespace EmberCrpg.Presentation.Ember.Diagnostics
             {
                 var delveRow = nightAdapter.ReadDelveGuidance();
                 if (delveRow.HasTarget
-                    && nightAdapter.TryBeginTravelToSettlement(
-                        delveRow.TargetName, out _, out _))
+                    && nightAdapter.TryTravelToSettlement(delveRow.TargetName, out _))
                 {
-                    nightAdapter.AdvanceTravelDay();
                     yield return null;
                     EmberCrpg.Presentation.Ember.Bootstrap.EmberWorldContinuity.Carry(
                         EmberCrpg.Presentation.Ember.Adapters.EmberDomainAdapterLocator.Current);
@@ -1892,9 +1890,7 @@ namespace EmberCrpg.Presentation.Ember.Diagnostics
                 {
                     string delveName = delveNames[d];
                     if (delveName == firstDelve) continue; // the F18 leg already covered it
-                    if (!nightAdapter.TryBeginTravelToSettlement(
-                            delveName, out _, out _)) continue;
-                    nightAdapter.AdvanceTravelDay();
+                    if (!nightAdapter.TryTravelToSettlement(delveName, out _)) continue;
                     yield return null;
                     EmberCrpg.Presentation.Ember.Bootstrap.EmberWorldContinuity.Carry(
                         EmberCrpg.Presentation.Ember.Adapters.EmberDomainAdapterLocator.Current);

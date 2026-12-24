@@ -17,8 +17,8 @@ namespace EmberCrpg.Tests.EditMode.Save
         {
             var data = WorldSaveMapper.ToData(new WorldFactory().Create(1337));
             Assert.That(data.schemaVersion, Is.EqualTo(WorldSaveMapper.CurrentSchemaVersion));
-            Assert.That(data.schemaVersion, Is.EqualTo(3),
-                "per-delve state requires v3 so older builds do not refill looted chests");
+            Assert.That(data.schemaVersion, Is.EqualTo(4),
+                "a party between two places requires v4 so older builds do not put it back into a town");
         }
 
         [Test]

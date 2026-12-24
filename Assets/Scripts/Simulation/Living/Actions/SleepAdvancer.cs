@@ -26,15 +26,29 @@ namespace EmberCrpg.Simulation.Living.Actions
 
         public override ActorActionType Handles => ActorActionType.Sleep;
 
+        /// <summary>One more minute for a sleeper in their own bed whom nobody hunts. From then on every minute is like it, so
+        /// nobody looks at them again before something stirs them. False when anything is not in order; then the step below
+        /// looks into it.</summary>
+        public bool SleepsOn(WorldState world, ActorRecord actor, GameTime stamp)
+        {
+            var state = actor.ActionState;
+            if (state.Phase != ActionPhase.Running || CompanionService.IsCompanion(world, actor.Id)
+                || FarmOperations.Chebyshev(actor.Position, actor.Home) > SleepOperations.BedReachCells || !HasTheBed(world, actor, state)) return false;
+            TransitionTo(world, actor, OneMoreMinute(actor, state), ActionLogReason.ProgressTicked, stamp);
+            world.Actors.Night = Night;
+            actor.SleepsUndisturbed();
+            return true;
+        }
+
+        // Same validation triple as MoveToBed: row exists + matches + still names MY home.
+        private static bool HasTheBed(WorldState world, ActorRecord actor, in ActorActionState state)
+            => world.Reservations != null && world.Reservations.TryGetByActor(actor.Id.Value, out var row)
+                && row.Id == state.ReservationId.Value && SleepOperations.IsBedOf(row.ItemTag, actor.Home);
+
         protected override void Step(WorldState world, ActorRecord actor, GameTime stamp)
         {
             var state = actor.ActionState;
-            // Same validation triple as MoveToBed: row exists + matches + still names MY home.
-            if (world.Reservations == null
-                || !world.Reservations.TryGetByActor(actor.Id.Value, out var row)
-                || row.Id != state.ReservationId.Value
-                || !SleepOperations.TryParseBedKey(row.ItemTag, out var bed)
-                || !bed.Equals(actor.Home))
+            if (!HasTheBed(world, actor, state))
             {
                 Fail(world, actor, ActionFailureReason.ReservationLost, stamp);
                 return;
@@ -50,26 +64,38 @@ namespace EmberCrpg.Simulation.Living.Actions
             // MoveToBed's TimedOut reads — two hour comparisons would fork off-by-one at 06:00.
             if (!SleepOperations.IsNightHour(stamp.Hour))
             {
-                world.Reservations.Release(row.Id);
+                world.Reservations.Release(state.ReservationId.Value);
                 TransitionTo(world, actor, state.Succeeded(), ActionLogReason.Completed, stamp);
                 return;
             }
 
-            var progressed = state.Advanced();
-            // Every 3rd Running tick recovers 2 points (fiat parity; NeedValue clamps at 0, as
-            // the fiat did). Fatigue 0 does NOT end the night: the actor stays abed until dawn —
-            // the fiat-era picture kept, and no aimless 03:00 wanderers are minted.
-            if (progressed.ProgressTicks % TicksPerRecoveryStep == 0)
-            {
-                var rested = actor.Needs.WithFatigue(
-                    new NeedValue(actor.Needs.Fatigue.Value - RecoveryPerStep));
-                actor.ApplyNeeds(rested);
-                actor.ApplyMood(_mood.Evaluate(rested));
-            }
             // Phase BOUNDARIES are the log grammar (B21): one Started/one Completed per night —
             // in-phase ticks pass through TransitionTo unlogged. No WorldEvent is published
             // (unlike meal_eaten, sleep has no counter reader; least LOC).
-            TransitionTo(world, actor, progressed, ActionLogReason.ProgressTicked, stamp);
+            TransitionTo(world, actor, OneMoreMinute(actor, state), ActionLogReason.ProgressTicked, stamp);
+        }
+
+        private ActorActionState OneMoreMinute(ActorRecord actor, in ActorActionState state)
+        {
+            var (progressed, needs, mood) = Night(state, actor.Needs, actor.Mood, 1);
+            actor.ApplyNeeds(needs);
+            actor.ApplyMood(mood);
+            return progressed;
+        }
+
+        // Every 3rd Running tick recovers 2 points (fiat parity; NeedValue clamps at 0, as
+        // the fiat did). Fatigue 0 does NOT end the night: the actor stays abed until dawn —
+        // the fiat-era picture kept, and no aimless 03:00 wanderers are minted. Hunger and thirst
+        // stand still meanwhile, so many minutes at once are the same as one after the other.
+        private (ActorActionState, ActorNeeds, ActorMood) Night(ActorActionState state, ActorNeeds needs, ActorMood mood, int minutes)
+        {
+            int steps = (state.ProgressTicks + minutes) / TicksPerRecoveryStep - state.ProgressTicks / TicksPerRecoveryStep;
+            if (steps > 0)
+            {
+                needs = needs.WithFatigue(new NeedValue(needs.Fatigue.Value - steps * RecoveryPerStep));
+                mood = _mood.Evaluate(needs);
+            }
+            return (state.Advanced(minutes), needs, mood);
         }
     }
 }

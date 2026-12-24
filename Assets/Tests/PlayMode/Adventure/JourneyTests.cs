@@ -1,12 +1,16 @@
 using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Overland;
+using EmberCrpg.Domain.Worldgen;
+using EmberCrpg.Presentation.Ember.Adapters;
 using EmberCrpg.Presentation.Ember.Save;
 using EmberCrpg.Presentation.Ember.UI.InGame;
 using EmberCrpg.Presentation.Ember.Views;
 using EmberCrpg.Presentation.Ember.WorldDirector;
+using EmberCrpg.Simulation.Overland;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -14,28 +18,23 @@ using UnityEngine.UIElements;
 
 namespace EmberCrpg.Tests.PlayMode.Adventure
 {
-    /// <summary>FRP-15 and FRP-20 through the map, the road and the F5 and F9 keys.</summary>
-    public sealed class JourneyTests : Swordplay
+    /// <summary>What every test of a road needs: the map, the page of the road, saves and a place to begin in.</summary>
+    public abstract class JourneyHands : Swordplay
     {
-        private const int Day = 1440;
+        protected const int Day = 1440;
 
-        private SaveData Stored(string slot)
+        protected SaveData Stored(string slot)
         {
             string file = Path.Combine(Saves, "saves", slot + ".json");
+            EmberSaveService.AnySaveExists(); // waits for an autosave, which is written beside the game
             Assert.That(File.Exists(file), Is.True, slot + " was never written");
             Assert.That(SaveEnvelopeCodec.TryDecode(File.ReadAllText(file), out var data, out _), Is.True);
             return data;
         }
 
-        private static string Goal()
-        {
-            var row = Game.ReadQuestGuidance();
-            return row.Title + " / " + row.Line;
-        }
+        protected IEnumerator QuickLoad() => Loading(Tap(Keys.f9Key));
 
-        private IEnumerator QuickLoad() => Loading(Tap(Keys.f9Key));
-
-        private IEnumerator Loading(IEnumerator press)
+        protected IEnumerator Loading(IEnumerator press)
         {
             var before = Rig;
             yield return press;
@@ -43,10 +42,82 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return TheWorldStands();
         }
 
-        private IEnumerator Fall()
+        protected IEnumerator Fall()
         {
             Hero.ApplyVitals(Hero.Vitals.WithHealth(new VitalStat(0, Hero.Vitals.Health.Max)));
             yield return Until(() => Shows("YOU HAVE FALLEN."), "the page that says so");
+        }
+
+        /// <summary>Over the map and out of the door. Afterwards the page of the road is up.</summary>
+        protected IEnumerator SetOutFor(ulong place, bool byLand)
+        {
+            yield return Tap(Keys.mKey);
+            yield return Until(() => Shows("World Map"), "the map");
+            yield return Click(World.Overland.Settlements.First(s => s.Id.Value == place).Name);
+            yield return Click(byLand && Texts("BY LAND INSTEAD").Count > 0 ? "BY LAND INSTEAD" : "TRAVEL ·");
+            yield return Until(() => Game.Journey != null, "the road");
+        }
+
+        /// <summary>Picks an answer to what waits on the road.</summary>
+        protected IEnumerator Answer(string choice)
+        {
+            string label = Game.ReadRoad().Choices.First(offered => offered.Id == choice).Label;
+            yield return Until(() => Shows(label), "the answer " + label);
+            yield return Click(label);
+        }
+
+        /// <summary>Whatever waits is passed by.</summary>
+        protected IEnumerator PassBy()
+        {
+            yield return Answer(Game.ReadRoad().Choices.Last().Id);
+            yield return Until(() => Shows("GO ON"), "what came of it");
+            yield return Click("GO ON");
+        }
+
+        /// <summary>Stop, with the button or with the key, and the ground one stands on after that.</summary>
+        protected IEnumerator Halt(string how)
+        {
+            var before = Rig;
+            if (how == "key") yield return Tap(Keys.escapeKey);
+            else yield return Click("STOP HERE");
+            yield return Until(() => Rig != before && Rig != null, "the halt", 3000);
+            yield return TheWorldStands();
+            yield return Until(() => Free, "the first free step");
+        }
+
+        // Where a test begins. Nothing else of the world changes, and the place is built as after a load.
+        protected static IEnumerator SetDownIn(SettlementId place)
+        {
+            typeof(DomainSimulationAdapter).GetMethod("EnterSettlement", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(Game, new object[] { place });
+            yield return BuiltAnew("the place to stand");
+            Assert.That(Game.CurrentSettlementKey, Is.EqualTo(place.Value));
+        }
+
+        /// <summary>The same between two places.</summary>
+        protected static IEnumerator SetDownAt(WorldSpot spot)
+        {
+            typeof(DomainSimulationAdapter).GetMethod("StandInOpenLand", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(Game, new object[] { spot });
+            yield return BuiltAnew("the land to stand on");
+        }
+
+        private static IEnumerator BuiltAnew(string what)
+        {
+            var before = Rig;
+            EmberCrpg.Presentation.Ember.Bootstrap.EmberWorldContinuity.Carry(Game);
+            UnityEngine.SceneManagement.SceneManager.LoadScene(EmberCrpg.Presentation.Ember.EmberScenes.GeneratedWorld);
+            yield return Until(() => Rig != before && Rig != null && Game != null, what);
+            yield return Until(() => Free, "it to be free");
+            yield return Frames(5); // the stars are hung up with a body each, which is gone a picture later
+        }
+    }
+
+    /// <summary>FRP-15 and FRP-20 through the map, the road and the F5 and F9 keys.</summary>
+    public sealed class JourneyTests : JourneyHands
+    {
+        private static string Goal()
+        {
+            var row = Game.ReadQuestGuidance();
+            return row.Title + " / " + row.Line;
         }
 
         private static Button Labelled(string text, int which = 0) =>
@@ -127,10 +198,10 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             var here = World.Overland.Settlements.First(s => s.Id.Value == Game.CurrentSettlementKey);
             var next = World.Overland.Settlements.Where(s => s.Id.Value != here.Id.Value && s.Kind != SettlementKind.Dungeon)
                 .OrderBy(s => OverlandMap.ChebyshevDistance(s.TilePosition, here.TilePosition)).First();
-            int days = OverlandMap.ChebyshevDistance(next.TilePosition, here.TilePosition);
+            int minutes = Game.PlanJourney(next.Id.Value).Minutes;
             long left = World.Time.TotalMinutes;
             yield return TravelTo(next.Id.Value);
-            Assert.That(World.Time.TotalMinutes - left, Is.InRange(days * Day, days * Day + 20));
+            Assert.That(World.Time.TotalMinutes - left, Is.InRange(minutes, minutes + 20));
             yield return Sleep();
             yield return WaitForDaylight();
             var someone = ActorView.Shown.Where(v => v.HasDomainActorId && World.Actors.TryGet(v.DomainActorId, out var a) && a.IsAlive && a.Role != ActorRole.Enemy && a.Role != ActorRole.Player)
@@ -147,7 +218,86 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Assert.That((World.IsShortAdventure, World.Overland.Settlements.Count()), Is.EqualTo((false, places)));
             Assert.That((Game.CurrentSettlementKey, World.PlayerGold, World.PlayerKnownSpellIds.Count, World.NpcMemory.GetOrCreate(someone).Events.Count), Is.EqualTo(kept));
             yield return TalkTo(someone);
-            Note($"{places} places, {World.Actors.Records.Count()} people, {days} days on the road to {next.Name}; the same person after the load: {Game.GetCurrentLine()}");
+            Note($"{places} places, {World.Actors.Records.Count()} people, {minutes / Day} days on the road to {next.Name}; the same person after the load: {Game.GetCurrentLine()}");
+        }
+
+        /// <summary>
+        /// FRP-30E, ROAD-10: a road of about that many days, from the button on the map to the first free step at its end.
+        /// The party is set down in the place where such a road begins. Everything after that is the player's hand.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheRoad_HoweverLong_IsWalkedInAMinute([Values(1, 7, 15, 55, 105, 122, 999)] int days)
+        {
+            yield return NewAdventure(days > 122 ? 8u : 7u, "crossroads", "mage", shortAdventure: false);
+            var (from, to, byLand, minutes) = World.Overland.Settlements.SelectMany(start => new[] { false, true }.SelectMany(land =>
+                    RoadNetwork.Of(World.Overland).Reach(new WorldSpot(start.TilePosition.X, start.TilePosition.Y), World.Time.TotalMinutes, land)
+                        .Select(reach => (From: start.Id, To: reach.Key, Land: land, Minutes: reach.Value))))
+                .OrderBy(way => Mathf.Abs(way.Minutes - days * Day)).First();
+            yield return SetDownIn(from);
+            World.PlayerGold += 1000; // the passage is not what is measured
+            var goal = World.Overland.Settlements.First(s => s.Id.Value == to);
+            yield return Tap(Keys.mKey);
+            yield return Until(() => Shows("World Map"), "the map");
+            var plan = Game.PlanJourney(to, byLand);
+            string kinds = string.Join(", ", plan.Legs.GroupBy(leg => leg.Kind).Select(kind => kind.Count() + " tiles " + kind.Key));
+            yield return Click(goal.Name);
+            yield return Frames(3);
+            PlayerRoutes.Picture($"map-{days}");
+            yield return Frames(3);
+            long left = World.Time.TotalMinutes;
+            int people = World.Actors.Records.Count(a => a.IsAlive);
+            var before = Rig;
+            float began = Time.realtimeSinceStartup, slowest = 0f, answering = 0f, seen = 0f;
+            int swept = 0;
+            // By the clock. The engine's own number follows the screen, and a covered window is shown when it pleases. In the
+            // Editor a garbage collection goes through the Editor's own memory, eight times the game's, so that one is not ours.
+            void Seen(bool measured)
+            {
+                int sweeps = System.GC.CollectionCount(0);
+                if (measured && !(Application.isEditor && sweeps != swept)) slowest = Mathf.Max(slowest, Time.realtimeSinceStartup - seen);
+                (seen, swept) = (Time.realtimeSinceStartup, sweeps);
+            }
+            Journey journey = null;
+            int lost = 0;
+            yield return Click(byLand && Texts("BY LAND INSTEAD").Count > 0 ? "BY LAND INSTEAD" : "TRAVEL ·");
+            Seen(false);
+            while (Game?.Journey != null && !Game.Journey.IsAtGoal)
+            {
+                journey = Game.Journey;
+                if (journey.Status == JourneyStatus.Event)
+                {
+                    float asked = Time.realtimeSinceStartup;
+                    int ahead = journey.MinutesLeft;
+                    for (float shown = asked; Time.realtimeSinceStartup - shown < 1f;) // the question can be read, and the checkpoint is written
+                    {
+                        yield return null;
+                        Seen(true);
+                    }
+                    yield return Answer(Game.ReadRoad().Choices.Last().Id);
+                    lost += journey.MinutesLeft - ahead;
+                    yield return Until(() => Shows("GO ON"), "what came of it");
+                    yield return Click("GO ON");
+                    answering += Time.realtimeSinceStartup - asked;
+                    yield return null; // the hand's own time is not the road's
+                    yield return null;
+                    Seen(false);
+                    continue;
+                }
+                yield return null;
+                Seen(true);
+                Assert.That(Time.realtimeSinceStartup - began, Is.LessThan(400f), "still on the road: " + Game.RoadInWords);
+            }
+            float road = Time.realtimeSinceStartup - began - answering;
+            yield return Until(() => Rig != before && Game != null && Game.CurrentSettlementKey == to, "the arrival in " + goal.Name, 3000);
+            yield return TheWorldStands();
+            yield return Until(() => Free, "the first free step");
+            float all = Time.realtimeSinceStartup - began - answering;
+            Note($"{plan.Minutes / (float)Day:0.0} days, {kinds}, {plan.Boardings} boardings, {people} living people, clock at {left % Day / 60:00}:{left % 60:00}: road {road:0.0} s, with the arrival {all:0.0} s, the slowest picture {slowest * 1000f:0} ms; on the way {(journey.Events.Count == 0 ? "nothing" : string.Join(", ", journey.Events))}, answered in {answering:0.0} s");
+            Assert.That(World.Time.TotalMinutes - left, Is.InRange(journey.Spent, journey.Spent + 20), "every minute was one on the road");
+            Assert.That(journey.Spent, Is.EqualTo(journey.Legs.Sum(leg => leg.Wait + leg.Minutes) + lost));
+            if (journey.Events.Count == 0) Assert.That(journey.Spent, Is.EqualTo(plan.Minutes), "the map told the time it really took");
+            Assert.That(all, Is.LessThan(60f));
+            Assert.That(slowest, Is.LessThan(0.2f), "a key is answered within a fifth of a second");
         }
 
         [UnityTest]

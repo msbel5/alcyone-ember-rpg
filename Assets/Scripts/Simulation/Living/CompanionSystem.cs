@@ -73,13 +73,13 @@ namespace EmberCrpg.Simulation.Living
         }
 
         public static bool IsCompanion(WorldState world, ActorId actorId)
-            => world?.CompanionIds != null && world.CompanionIds.Contains(actorId);
+            => world?.CompanionIds != null && world.CompanionIds.Count > 0 && world.CompanionIds.Contains(actorId);
 
         public static ActorRecord FindPlayer(WorldState world) // public: the proof surface in Presentation also needs it
         {
             if (world?.Actors?.Records == null) return null;
-            foreach (var actor in world.Actors.Records)
-                if (actor != null && actor.IsAlive && actor.Role == ActorRole.Player) return actor;
+            foreach (var actor in world.Actors.RecordsByRole(ActorRole.Player))
+                if (actor.IsAlive) return actor;
             return null;
         }
 

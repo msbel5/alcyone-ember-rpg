@@ -16,11 +16,14 @@ namespace EmberCrpg.Domain.Memory
 
         public IReadOnlyCollection<ActorMemory> Memories => _memories.Values;
 
+        /// <summary>Those who saw a crime since somebody last asked for them. Never saved.</summary>
+        public List<ActorId> NewWitnesses { get; } = new List<ActorId>();
+
         public ActorMemory GetOrCreate(ActorId actorId)
         {
             if (!_memories.TryGetValue(actorId.Value, out var memory))
             {
-                memory = new ActorMemory(actorId);
+                memory = new ActorMemory(actorId) { Store = this };
                 _memories.Add(actorId.Value, memory);
             }
 
@@ -45,8 +48,9 @@ namespace EmberCrpg.Domain.Memory
 
             foreach (var memory in memories)
             {
-                if (memory != null)
-                    _memories[memory.ActorId.Value] = memory;
+                if (memory == null) continue;
+                memory.Store = this;
+                _memories[memory.ActorId.Value] = memory;
             }
         }
     }

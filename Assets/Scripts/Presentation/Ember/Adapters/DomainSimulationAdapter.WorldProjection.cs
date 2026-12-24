@@ -59,6 +59,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
         private EmberCrpg.Domain.Actors.GridPosition BillboardOrigin()
         {
+            if (_world.OpenLand is { } middle) return middle;
             if (_billboardOriginResolved) return _billboardOrigin;
             // CURRENT settlement (fast travel re-bases the crowd on the destination; TryTravelToSettlement
             // resets _billboardOriginResolved so this re-resolves).
@@ -129,6 +130,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private bool IsInThisPlace(ActorRecord actor)
         {
             if (EmberCrpg.Simulation.Living.CompanionService.IsCompanion(_world, actor.Id)) return true;
+            if (_world.OpenLand != null) return IsNearInOpenLand(actor);
             var seed = ResolveNpcForActor(actor);
             return seed == null || seed.Home.Equals(CurrentSettlementOrStart);
         }

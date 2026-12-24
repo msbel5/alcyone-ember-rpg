@@ -20,7 +20,7 @@ namespace EmberCrpg.Simulation.Living
     /// </summary>
     public static class PlayerCrimeRules
     {
-        public const string Seen = "player_crime";
+        public const string Seen = ActorMemory.PlayerCrime;
         public const int AssaultFine = 40;
         public const int MurderFine = 120;
         public const int SightCells = 8;

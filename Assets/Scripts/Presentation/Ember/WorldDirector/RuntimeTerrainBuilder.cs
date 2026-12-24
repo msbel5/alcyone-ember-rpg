@@ -6,11 +6,11 @@ using UnityEngine;
 namespace EmberCrpg.Presentation.Ember.WorldDirector
 {
     /// <summary>
-    /// Builds ONE seamless terrain TILE for the streaming world. With a <see cref="WorldGeoSampler"/> the
+    /// Builds ONE seamless terrain TILE for the streaming world. With a <see cref="WorldGround"/> the
     /// heightmap is the SAME continuous geography function the atlas map renders (bicubic world elevation +
     /// deterministic detail, sea/beach aware) — the walkable ground IS the map. Splat layers: biome ground,
-    /// beach sand near/below the sea, rock on steep slopes; tiles that dip under sea level get a translucent
-    /// water plane at the exact sea height. Without a sampler (no geography registered, e.g. standalone
+    /// beach sand near/below the sea, rock on steep slopes, dirt on the roads; tiles that dip under sea level get a
+    /// translucent water plane at the exact sea height. Without a ground (no geography registered, e.g. standalone
     /// scenes) it falls back to the legacy origin-flat Perlin hills so older scenes keep working.
     ///
     /// MEMORY: per-biome layer/material assets are cached; the per-tile TerrainData is freed by the streamer
@@ -19,21 +19,20 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     public static class RuntimeTerrainBuilder
     {
         private const int HeightmapRes = 129;   // must be 2^n + 1; keeps per-tile gen cheap for streaming
-        private const int AlphamapRes = 65;
+        private const float Gravel = 0.45f;     // in the earth of a road, so that it shows on sand as on grass
+        private const int AlphamapRes = 129;    // the same points as the heights, two metres apart: a road is five wide
         private const float LegacyHeight = 26f; // vertical range of the old Perlin fallback
         private const float FlatRadius = 55f;
         private const float HillRampMetres = 220f;
-        private const float GeoYMin = -150f;    // vertical window (relative to home ground) for geo terrain
-        private const float GeoYMax = 550f;
+        private const float Pattern = 250f / 28f, RockPattern = 250f / 18f; // whole patterns to a tile, or its border shows as a line
+        private const float GeoRange = 700f;    // from the lowest ground of a tile up
+        private const float GeoStep = GeoRange * 512f / 32766f; // tiles stand on multiples of it, so the steps of two heightmaps meet
 
         private static readonly Dictionary<BiomeKind, BiomeAssets> BiomeCache = new Dictionary<BiomeKind, BiomeAssets>();
 
         public static GameObject BuildTile(
-            Transform parent, int tileX, int tileZ, float tileSize, BiomeKind biome, uint seed, WorldGeoSampler sampler = null)
+            Transform parent, int tileX, int tileZ, float tileSize, BiomeKind biome, uint seed)
         {
-            if (sampler != null)
-                return BuildTileFromPrecompute(parent, tileX, tileZ, tileSize, biome, Precompute(sampler, tileX, tileZ, tileSize));
-
             var data = new TerrainData
             {
                 heightmapResolution = HeightmapRes,
@@ -66,28 +65,66 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         {
             public float[,] Heights;
             public float[,,] Alpha;
-            public float WaterY;
+            public float WaterY, Base;
         }
 
-        public static TilePrecompute Precompute(WorldGeoSampler sampler, int tileX, int tileZ, float tileSize)
+        /// <param name="corner">The spot of the world in the south-west corner of the tile.</param>
+        /// <param name="zero">The height over the zero of the map on which the scene stands.</param>
+        public static TilePrecompute Precompute(WorldGround ground, WorldSpot corner, float tileSize, double zero)
         {
-            return new TilePrecompute
-            {
-                Heights = BuildGeoHeights(sampler, tileX, tileZ, tileSize, out float waterY),
-                Alpha = BuildGeoAlpha(sampler, tileX, tileZ, tileSize),
-                WaterY = waterY,
-            };
+            var samples = new GroundSample[HeightmapRes, HeightmapRes];
+            var pre = new TilePrecompute { Heights = new float[HeightmapRes, HeightmapRes], Alpha = new float[AlphamapRes, AlphamapRes, 4], WaterY = float.NaN };
+            double step = tileSize / (double)(HeightmapRes - 1), lowest = double.MaxValue;
+            // The highest LOCAL water surface (sea or lake) under any wet sample is the tile's ONE water plane.
+            for (int y = 0; y < HeightmapRes; y++)
+                for (int x = 0; x < HeightmapRes; x++)
+                {
+                    var s = samples[y, x] = ground.At(corner.Moved(x * step, y * step, ground.Map));
+                    float water = (float)(s.WaterHeight - zero);
+                    if (s.IsWater && !(water <= pre.WaterY)) pre.WaterY = water;
+                    lowest = System.Math.Min(lowest, s.Height - zero);
+                }
+            pre.Base = Mathf.Floor((float)lowest / GeoStep) * GeoStep;
+            for (int y = 0; y < HeightmapRes; y++)
+                for (int x = 0; x < HeightmapRes; x++)
+                    pre.Heights[y, x] = Mathf.Clamp01((float)(samples[y, x].Height - zero - pre.Base) / GeoRange);
+
+            // Splat weights: sand from the beach band, dirt on the road, rock from the slope, biome ground otherwise.
+            for (int y = 0; y < AlphamapRes; y++)
+                for (int x = 0; x < AlphamapRes; x++)
+                {
+                    var s = samples[y, x];
+                    int x0 = Mathf.Min(x, HeightmapRes - 2), y0 = Mathf.Min(y, HeightmapRes - 2);
+                    double dx = samples[y, x0 + 1].Height - samples[y, x0].Height, dz = samples[y0 + 1, x].Height - samples[y0, x].Height;
+                    float slope = (float)(System.Math.Sqrt((dx * dx) + (dz * dz)) / step);
+
+                    float track = (float)s.Track;
+                    float sand = (float)s.Sand * (1f - track);
+                    float rock = track * Gravel + Mathf.Clamp01((slope - 0.45f) / 0.30f) * (1f - sand - track);
+
+                    // F5/ground variety (DFU recipe): flat ground was 100% base layer — break it with
+                    // fBm-driven dirt patches (~50m features, 3 octaves). Own hash-lattice noise: pure C#,
+                    // deterministic, and safe on the precompute worker thread.
+                    float n = Fbm((float)((corner.East + x * step) * 0.02d), (float)((corner.North + y * step) * 0.02d));
+                    float dirt = track * (1f - Gravel) + Mathf.Clamp01((n - 0.52f) / 0.18f) * 0.85f * Mathf.Max(0f, 1f - sand - rock - track * (1f - Gravel));
+
+                    pre.Alpha[y, x, 1] = sand;
+                    pre.Alpha[y, x, 2] = rock;
+                    pre.Alpha[y, x, 3] = dirt;
+                    pre.Alpha[y, x, 0] = Mathf.Max(0f, 1f - sand - rock - dirt);
+                }
+            return pre;
         }
 
         /// <summary>Main-thread half: turns a precompute into the live Terrain GameObject.</summary>
         public static GameObject BuildTileFromPrecompute(
-            Transform parent, int tileX, int tileZ, float tileSize, BiomeKind biome, TilePrecompute pre)
+            Transform parent, Vector2Int key, Vector3 offset, float tileSize, BiomeKind biome, TilePrecompute pre, WorldGround ground, WorldSpot corner)
         {
             var data = new TerrainData
             {
                 heightmapResolution = HeightmapRes,
                 alphamapResolution = AlphamapRes,
-                size = new Vector3(tileSize, GeoYMax - GeoYMin, tileSize),
+                size = new Vector3(tileSize, GeoRange, tileSize),
             };
             data.SetHeights(0, 0, pre.Heights);
 
@@ -107,97 +144,25 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             // a corrupt/white basemap is the leading suspect for the albedo-independent
             // whitening (fog and ambient both acquitted by in-run A/B frames).
             go.GetComponent<Terrain>().basemapDistance = 20000f;
-            go.name = $"TerrainTile_{tileX}_{tileZ}";
+            go.name = $"TerrainTile_{key.x}_{key.y}";
             go.transform.SetParent(parent, worldPositionStays: false);
-            go.transform.localPosition = new Vector3(tileX * tileSize, GeoYMin, tileZ * tileSize);
+            go.transform.localPosition = offset + new Vector3(key.x * tileSize, pre.Base, key.y * tileSize);
+            Physics.SyncTransforms(); // or whoever feels for the ground in this frame finds it where the tile was made
 
             if (assets.Material != null)
                 go.GetComponent<Terrain>().materialTemplate = assets.Material;
 
-            // No water above the town's head: IDW blending near big elevation steps can claim a "lake level"
-            // far above the home settlement with no basin to hold it — that sheet renders as a giant teal
-            // triangle IN THE SKY ("gökyüzünde deniz efekti"). Local realization keeps water at or below the
-            // settlement (sea −2.5m, lakeside shores likewise); anything higher is a blend artifact — skip it.
-            const float MaxLocalWaterAboveHome = 8f;
             if (!float.IsNaN(pre.WaterY))
             {
-                if (pre.WaterY - GeoYMin < 2f)
-                {
-                    // Below the vertical window: a plateau town's distant sea sits under the clipped terrain
-                    // floor — the sheet would render underground (invisible) and spam misleading logs.
-                }
-                else if (pre.WaterY <= MaxLocalWaterAboveHome)
-                {
-                    AddWaterSurface(go.transform, tileSize, pre.WaterY - GeoYMin); // sea OR lake level, per tile
-                    RuntimeWaterIndex.Register(tileX, tileZ, pre.WaterY, tileSize); // F3/swim: SwimView probes this
-                }
-                else
-                    Debug.Log($"[Terrain] skipped sky-water sheet under 'TerrainTile_{tileX}_{tileZ}' (claimed level +{pre.WaterY:0.#}m above home — no basin)");
+                AddWaterSurface(go.transform, tileSize, pre.WaterY - pre.Base); // sea OR lake level, per tile
+                RuntimeWaterIndex.Register(key.x, key.y, pre.WaterY); // F3/swim: SwimView probes this
             }
 
             // F5/vegetation: deterministic tree scatter (grass-weighted, slope-gated, town-cleared).
-            int trees = RuntimeVegetation.Scatter(go.transform, go.GetComponent<Terrain>(), tileX, tileZ, tileSize, biome);
+            int trees = RuntimeVegetation.Scatter(go.transform, go.GetComponent<Terrain>(), tileSize, biome, ground, corner);
             if (trees > 0)
-                Debug.Log($"[Terrain] vegetation: {trees} trees on 'TerrainTile_{tileX}_{tileZ}'.");
+                Debug.Log($"[Terrain] vegetation: {trees} trees on '{go.name}'.");
             return go;
-        }
-
-        // Heights from the world geography function, normalized into the [GeoYMin, GeoYMax] window (the
-        // terrain object sits at y = GeoYMin so heightmap 0..1 maps back to true relative metres). Also
-        // reports the highest LOCAL water surface (sea or lake) under any wet sample, so the tile carries
-        // ONE water plane at the right level instead of assuming global sea.
-        private static float[,] BuildGeoHeights(WorldGeoSampler sampler, int tileX, int tileZ, float tileSize, out float waterSurfaceY)
-        {
-            var heights = new float[HeightmapRes, HeightmapRes];
-            float step = tileSize / (HeightmapRes - 1);
-            waterSurfaceY = float.NaN;
-            for (int y = 0; y < HeightmapRes; y++)
-            {
-                for (int x = 0; x < HeightmapRes; x++)
-                {
-                    var s = sampler.Sample((tileX * tileSize) + (x * step), (tileZ * tileSize) + (y * step));
-                    if (s.IsWater)
-                    {
-                        float w = (float)s.WaterSurfaceMeters;
-                        if (float.IsNaN(waterSurfaceY) || w > waterSurfaceY) waterSurfaceY = w;
-                    }
-                    heights[y, x] = Mathf.Clamp01(((float)s.ElevationMeters - GeoYMin) / (GeoYMax - GeoYMin));
-                }
-            }
-            return heights;
-        }
-
-        // Splat weights: sand from the sampler's beach band, rock from local slope, biome ground otherwise.
-        private static float[,,] BuildGeoAlpha(WorldGeoSampler sampler, int tileX, int tileZ, float tileSize)
-        {
-            var alpha = new float[AlphamapRes, AlphamapRes, 4];
-            float step = tileSize / (AlphamapRes - 1);
-            for (int y = 0; y < AlphamapRes; y++)
-            {
-                for (int x = 0; x < AlphamapRes; x++)
-                {
-                    double wx = (tileX * tileSize) + (x * step), wz = (tileZ * tileSize) + (y * step);
-                    var s = sampler.Sample(wx, wz);
-                    float dx = (float)(sampler.Sample(wx + step, wz).ElevationMeters - s.ElevationMeters);
-                    float dz = (float)(sampler.Sample(wx, wz + step).ElevationMeters - s.ElevationMeters);
-                    float slope = Mathf.Sqrt((dx * dx) + (dz * dz)) / step;
-
-                    float sand = (float)s.SandBlend01;
-                    float rock = Mathf.Clamp01((slope - 0.45f) / 0.30f) * (1f - sand);
-
-                    // F5/ground variety (DFU recipe): flat ground was 100% base layer — break it with
-                    // fBm-driven dirt patches (~50m features, 3 octaves). Own hash-lattice noise: pure C#,
-                    // deterministic, and safe on the precompute worker thread.
-                    float n = Fbm((float)wx * 0.02f, (float)wz * 0.02f);
-                    float dirt = Mathf.Clamp01((n - 0.52f) / 0.18f) * 0.85f * Mathf.Max(0f, 1f - sand - rock);
-
-                    alpha[y, x, 1] = sand;
-                    alpha[y, x, 2] = rock;
-                    alpha[y, x, 3] = dirt;
-                    alpha[y, x, 0] = Mathf.Max(0f, 1f - sand - rock - dirt);
-                }
-            }
-            return alpha;
         }
 
         // Deterministic 3-octave value-noise fBm (hash lattice + smoothstep) — thread-safe, no UnityEngine.
@@ -304,7 +269,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         {
             if (_dirtLayer != null) return _dirtLayer;
             var texture = NatureTexture(BiomeKind.Desert); // earthy noise doubles as the meadow-break dirt
-            _dirtLayer = new TerrainLayer { diffuseTexture = texture, tileSize = new Vector2(9f, 9f), smoothness = 0f, metallic = 0f };
+            _dirtLayer = new TerrainLayer { diffuseTexture = texture, tileSize = Vector2.one * Pattern, tileOffset = Vector2.one * Pattern / 2f, smoothness = 0f, metallic = 0f };
             return _dirtLayer;
         }
 
@@ -372,7 +337,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var layer = new TerrainLayer
             {
                 diffuseTexture = texture,
-                tileSize = new Vector2(rocky ? 14f : 9f, rocky ? 14f : 9f),
+                tileSize = Vector2.one * (rocky ? RockPattern : Pattern),
+                tileOffset = Vector2.one * (rocky ? RockPattern : Pattern) / 2f, // its edge shows, and roads run along the border of a tile
                 // R2 ROOT CAUSE: TerrainLayer's DEFAULT smoothness (0.5) turns flat ground into
                 // a grazing-angle SKY MIRROR — the albedo-independent pale wash that survived
                 // fog/ambient/basemap acquittals. Ground is matte. Full stop.

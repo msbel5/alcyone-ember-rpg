@@ -22,6 +22,9 @@ namespace EmberCrpg.Domain.Process
 
         public SiteId SiteId { get; }
 
+        /// <summary>Counts every change, so that a reader knows whether to look again. Never saved.</summary>
+        public int Changes { get; private set; }
+
         /// <summary>Total number of distinct item tags currently tracked with non-zero count.</summary>
         public int Count
         {
@@ -55,6 +58,7 @@ namespace EmberCrpg.Domain.Process
             var current = _counts.TryGetValue(key, out var c) ? c : 0;
             var next = (long)current + quantity;
             _counts[key] = next > int.MaxValue ? int.MaxValue : (int)next;
+            Changes++;
         }
 
         /// <summary>
@@ -71,6 +75,7 @@ namespace EmberCrpg.Domain.Process
                 return 0;
             var removed = quantity > current ? current : quantity;
             _counts[key] = current - removed;
+            Changes++;
             return removed;
         }
 

@@ -245,7 +245,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             else Send(Pointer.delta, new Vector2(right, up));
         }
 
-        private void Steer(Vector3 spot)
+        protected void Steer(Vector3 spot)
         {
             var to = spot - Rig.position;
             float off = Mathf.DeltaAngle(Yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
@@ -453,8 +453,9 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 yield return Frames(4); // the prompt follows a moment later
                 if (!EmberPlayerInteractRaycaster.Prompt.EndsWith(World.Actors.Get(who).Name))
                 {
-                    // Nobody speaks across the threshold of their house. Otherwise something else is in front of them.
-                    yield return EmberPlayerInteractRaycaster.Prompt.Length == 0 ? WalkTo(at, 0.9f) : Sidestep();
+                    // Nobody speaks across the threshold of their house. Otherwise something else is in front of them, and
+                    // where a step aside does not help one walks up close.
+                    yield return EmberPlayerInteractRaycaster.Prompt.Length == 0 || attempt % 3 == 2 ? WalkTo(at, 0.9f) : Sidestep();
                     continue;
                 }
                 yield return Tap(Keys.eKey);

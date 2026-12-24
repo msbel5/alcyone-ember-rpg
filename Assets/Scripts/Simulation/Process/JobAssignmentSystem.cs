@@ -41,30 +41,28 @@ namespace EmberCrpg.Simulation.Process
 
             result = default;
             Candidate best = null;
-            var actorOrder = 0;
-
-            foreach (var actor in actors.Records)
+            // Without open work nobody has to be asked, and whoever has work already is not either.
+            var open = new List<(JobRequest Request, int Order)>();
+            int jobs = 0;
+            foreach (var request in board.Requests)
             {
-                if (ActorAlreadyHasPendingClaim(actor, board) || away != null && away.Contains(actor.Id))
-                {
-                    actorOrder++;
-                    continue;
-                }
+                if (!board.IsClaimed(request.Id)) open.Add((request, jobs));
+                jobs++;
+            }
+            if (open.Count == 0) return false;
+            var busy = new HashSet<ActorId>();
+            foreach (var request in board.Requests) busy.Add(board.GetClaimedBy(request.Id));
 
-                var jobOrder = 0;
-                foreach (var request in board.Requests)
-                {
-                    if (!board.IsClaimed(request.Id)
+            for (int actorOrder = 0; actorOrder < actors.Records.Count; actorOrder++)
+            {
+                var actor = actors.Records[actorOrder];
+                if (!actor.IsAlive || !actor.ScheduleState.IsIdle || busy.Contains(actor.Id) || away != null && away.Contains(actor.Id))
+                    continue;
+                foreach (var (request, jobOrder) in open)
+                    if (actor.Position.ChebyshevDistanceTo(request.WorksitePosition) <= MovementService.RouteRadiusBudget // another town's work
                         && TryBuildCandidate(actor, actorOrder, request, jobOrder, worksites, out var candidate)
                         && (best == null || candidate.CompareTo(best) < 0))
-                    {
                         best = candidate;
-                    }
-
-                    jobOrder++;
-                }
-
-                actorOrder++;
             }
 
             if (best == null)

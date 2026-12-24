@@ -29,10 +29,11 @@ namespace EmberCrpg.Simulation.WorldDirector
     /// LAKES at ~28km feature scale — falling back to bicubic over the 128x64 WorldGeography raster for
     /// legacy worlds. Elevation is RELATIVE to the home settlement's ground (origin = 0) so the player rig /
     /// building y≈0 contract holds; the local water surface is exposed per sample. Engine-free, deterministic.
+    /// This is the ground of one tile of the map. <see cref="WorldGround"/> joins those of all tiles into one land.
     /// </summary>
     public sealed class WorldGeoSampler
     {
-        private const double HeightScaleMeters = 600d;  // full 0..1 geography elevation range, in metres
+        internal const double HeightScaleMeters = 600d;  // full 0..1 geography elevation range, in metres
         private const double DetailAmpMeters = 12d;     // local rolling-hill noise on top of the coarse field
         private const double FlatRadiusMeters = 60d;    // settlement pad stays exactly at home ground level
         private const double FlattenRampMeters = 220d;
@@ -43,6 +44,8 @@ namespace EmberCrpg.Simulation.WorldDirector
         private const double ShoreStartMeters = 300d;   // local shore begins past the pad flatten (60+220)
         private const double ShoreRampMeters = 260d;    // full waterline by ~560m — inside the streamed bubble
         private const double ShoreDepthMeters = 8d;     // a real seabed below the local waterline
+        private const double OwnGroundMeters = 1500d, OpenLandMeters = 3000d; // what a town shapes round itself ends between the two
+        private const double BorderMeters = 2000d;      // towards the next tile the hills run out, so that both agree on the line
 
         private readonly OverlandMapGeographySnapshot _geo;
         private readonly OverlandMap _map;
@@ -56,6 +59,12 @@ namespace EmberCrpg.Simulation.WorldDirector
         private readonly double _shoreDirX;
         private readonly double _shoreDirZ;
         private readonly double _shoreWaterY;
+        private readonly bool _settled;
+        private readonly double _shift; // of the land round a place, so that it meets the ground the place stands on
+        private readonly double _east, _north;
+
+        /// <summary>Height zero of the samples, in metres over the zero of the map.</summary>
+        public double HomeMeters => _homeElev * HeightScaleMeters;
 
         /// <summary>True when the home settlement realizes a local shoreline (planet water within ~3 tiles).</summary>
         public bool HasLocalShore => _hasShore;
@@ -68,12 +77,17 @@ namespace EmberCrpg.Simulation.WorldDirector
             sampler = null;
             if (map == null || !OverlandMapGeographyStore.TryGet(map, out var geo)) return false;
             OverlandMapPlanetStore.TryGet(map, out var planet); // optional rich source
-            sampler = new WorldGeoSampler(map, geo, planet == null ? null : new PlanetSurfaceSampler(planet), homeTile, seed);
+            sampler = new WorldGeoSampler(map, geo, planet == null ? null : new PlanetSurfaceSampler(planet), homeTile, seed, settled: true);
             return true;
         }
 
-        private WorldGeoSampler(OverlandMap map, OverlandMapGeographySnapshot geo, PlanetSurfaceSampler surface, GridPosition home, uint seed)
+        /// <param name="settled">A place stands in the middle: the ground is level there and it has its own waterfront.</param>
+        /// <param name="middleEast">Metres from the middle of the tile to the middle of the place.</param>
+        internal WorldGeoSampler(OverlandMap map, OverlandMapGeographySnapshot geo, PlanetSurfaceSampler surface, GridPosition home, uint seed, bool settled, double middleEast = 0d, double middleNorth = 0d)
         {
+            _east = middleEast;
+            _north = middleNorth;
+            _settled = settled;
             _map = map;
             _geo = geo;
             _surface = surface;
@@ -83,7 +97,19 @@ namespace EmberCrpg.Simulation.WorldDirector
 
             if (_surface != null)
             {
-                SurfaceAt(home.X + 0.5d, home.Y + 0.5d, out _homeElev, out double homeWater);
+                LandAt(home.X + 0.5d, home.Y + 0.5d, 0d, out double land, out _);
+                _homeElev = land;
+                double homeWater = 0d;
+                if (settled)
+                {
+                    SurfaceAt(home.X + 0.5d, home.Y + 0.5d, out _homeElev, out homeWater);
+                    _shift = _homeElev - land;
+                }
+                else
+                {
+                    SeaLevelMeters = (_surface.SeaLevel - _homeElev) * HeightScaleMeters;
+                    return;
+                }
                 // A settlement is built ABOVE its waterline: lakeside/low-coastal home cells can blend to a
                 // ground level at or below the local water, which would spawn the town pad UNDER its own
                 // water plane. Raise the reference so the pad keeps ~2.5m of freeboard — the waterline then
@@ -153,13 +179,16 @@ namespace EmberCrpg.Simulation.WorldDirector
 
         public GeoSample Sample(double worldXMeters, double worldZMeters)
         {
-            double tx = WorldSpaceProjection.TileFracX(_homeX, worldXMeters);
-            double ty = WorldSpaceProjection.TileFracY(_homeY, worldZMeters);
+            double tx = WorldSpaceProjection.TileFracX(_homeX, worldXMeters + _east);
+            double ty = WorldSpaceProjection.TileFracY(_homeY, worldZMeters + _north);
 
+            double dist = Math.Sqrt((worldXMeters * worldXMeters) + (worldZMeters * worldZMeters));
+            double own = _settled ? 1d - SmoothStep(Clamp01((dist - OwnGroundMeters) / (OpenLandMeters - OwnGroundMeters))) : 0d;
             double meters, waterY;
             if (_surface != null)
             {
-                SurfaceAt(tx, ty, out double elev, out double water);
+                LandAt(tx, ty, own, out double elev, out double water);
+                elev += _shift * own;
                 meters = (elev - _homeElev) * HeightScaleMeters;
                 waterY = (water - _homeElev) * HeightScaleMeters;
             }
@@ -171,10 +200,10 @@ namespace EmberCrpg.Simulation.WorldDirector
 
             // Detail noise fades on the settlement pad and damps near the water line so beaches stay
             // readable; the whole field then blends to home ground (0) inside the pad.
-            double dist = Math.Sqrt((worldXMeters * worldXMeters) + (worldZMeters * worldZMeters));
-            double settleBlend = SmoothRamp(dist);
-            double coastDamp = Math.Max(0.25d, Clamp01(Math.Abs(meters - waterY) / 10d));
-            meters += DetailNoise(worldXMeters, worldZMeters) * DetailAmpMeters * settleBlend * coastDamp;
+            double settleBlend = _settled ? SmoothRamp(dist) : 1d;
+            double border = (WorldSpaceProjection.MetersPerTile / 2d) - Math.Max(Math.Abs(worldXMeters + _east), Math.Abs(worldZMeters + _north));
+            double coastDamp = Math.Max(0.25d, Clamp01(Math.Abs(meters - (_surface != null ? SeaLevelMeters : waterY)) / 10d)); // the sea's, a lake's begins at a line
+            meters += DetailNoise(worldXMeters, worldZMeters) * DetailAmpMeters * settleBlend * coastDamp * SmoothStep(Clamp01(border / BorderMeters));
             meters *= settleBlend;
 
             // Local shore realization: past the town pad, in the direction of the nearest planet water tile,
@@ -184,7 +213,7 @@ namespace EmberCrpg.Simulation.WorldDirector
             {
                 double along = (worldXMeters * _shoreDirX) + (worldZMeters * _shoreDirZ);
                 double w = Clamp01((along - ShoreStartMeters) / ShoreRampMeters);
-                w = w * w * (3d - (2d * w));
+                w = w * w * (3d - (2d * w)) * own;
                 if (w > 0d)
                 {
                     meters = Lerp(meters, _shoreWaterY - ShoreDepthMeters, w);
@@ -207,6 +236,12 @@ namespace EmberCrpg.Simulation.WorldDirector
             if (waterY > System.Math.Max(4d, double.IsNaN(_shoreWaterY) ? double.NegativeInfinity : _shoreWaterY))
                 waterY = SeaLevelMeters;
 
+            return On(meters, waterY);
+        }
+
+        /// <summary>What stands or lies at that height over that water.</summary>
+        internal static GeoSample On(double meters, double waterY)
+        {
             double aboveWater = meters - waterY;
             // R2 ROOT CAUSE (unified theory of the pale field): 'below water => sand=1' painted
             // 100% pale sand across ENTIRE below-sea-level inland basins whose water planes the
@@ -233,10 +268,18 @@ namespace EmberCrpg.Simulation.WorldDirector
         // lon -π at x=0), then the planet surface blend. One projection, one truth.
         private void SurfaceAt(double tileFracX, double tileFracY, out double elevation, out double waterLevel)
         {
-            double lat = (Math.PI / 2d) - ((tileFracY / _map.Height) * Math.PI);
-            double lon = ((tileFracX / _map.Width) * 2d * Math.PI) - Math.PI;
+            var (lat, lon) = OnTheGlobe(tileFracX, tileFracY);
             _surface.Sample(lat, lon, out elevation, out waterLevel);
         }
+
+        private void LandAt(double tileFracX, double tileFracY, double rivers, out double elevation, out double waterLevel)
+        {
+            var (lat, lon) = OnTheGlobe(tileFracX, tileFracY);
+            _surface.SampleLand(lat, lon, rivers, out elevation, out waterLevel);
+        }
+
+        private (double Lat, double Lon) OnTheGlobe(double tileFracX, double tileFracY)
+            => ((Math.PI / 2d) - ((tileFracY / _map.Height) * Math.PI), ((tileFracX / _map.Width) * 2d * Math.PI) - Math.PI);
 
         // Sea reference for LEGACY worlds is data-driven (midpoint between the highest water tile and the
         // lowest land tile); planet worlds use the planet's own SeaLevelThreshold instead.

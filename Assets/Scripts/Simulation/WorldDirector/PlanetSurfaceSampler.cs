@@ -16,6 +16,7 @@ namespace EmberCrpg.Simulation.WorldDirector
         private readonly PlanetField _field;
         private readonly List<int>[] _bands;
         private readonly double _bandSize;
+        private readonly double _reach; // how far a tile of the planet shapes the land round it
 
         public PlanetSurfaceSampler(PlanetField field)
         {
@@ -29,6 +30,71 @@ namespace EmberCrpg.Simulation.WorldDirector
                 var p = field.Grid.TileAt(t).Position;
                 _bands[BandOf(Math.Asin(Clamp1(p.Y)))].Add(t);
             }
+            _reach = double.MaxValue;
+            for (int t = 0; t < field.Grid.Count; t++)
+                foreach (int next in field.Grid.TileAt(t).Neighbors) _reach = Math.Min(_reach, Math.Sqrt(Away(next, field.Grid.TileAt(t).Position.X, field.Grid.TileAt(t).Position.Y, field.Grid.TileAt(t).Position.Z)));
+        }
+
+        private double Away(int tile, double x, double y, double z)
+        {
+            var p = _field.Grid.TileAt(tile).Position;
+            return ((p.X - x) * (p.X - x)) + ((p.Y - y) * (p.Y - y)) + ((p.Z - z) * (p.Z - z));
+        }
+
+        /// <summary>
+        /// The land one can walk on, without a seam. A tile shapes it only as far as the nearest other tile lies, and by
+        /// there its weight has run out. (The blend below changes its members where the nearest tile changes, which leaves
+        /// a cliff of up to 80 m on that line. A place still takes the height of its own ground from it, as ever.)
+        /// A lake fills the middle of its tile, below everything round it, so its shore is where the bed comes up.
+        /// </summary>
+        /// <param name="rivers">How much of a river's bed is cut here, 0 for none.
+        /// shortcut: a river fills its whole tile of the planet, 28 km, so it is only drawn near towns. Give it a course
+        /// of its own before it is drawn in open land.</param>
+        public void SampleLand(double lat, double lon, double rivers, out double elevation, out double waterLevel)
+        {
+            double cosLat = Math.Cos(lat);
+            double x = cosLat * Math.Cos(lon), y = Math.Sin(lat), z = cosLat * Math.Sin(lon);
+            int nearest = NearestTile(x, y, z, lat);
+            var data = _field.TileAt(nearest);
+            double first = Away(nearest, x, y, z), second = double.MaxValue, lowest = data.Elevation;
+            double weights = 0d, sum = 0d;
+            Weigh(first, data.Elevation);
+            foreach (int next in _field.Grid.TileAt(nearest).Neighbors)
+            {
+                double away = Away(next, x, y, z), height = _field.TileAt(next).Elevation;
+                second = Math.Min(second, away);
+                lowest = Math.Min(lowest, height);
+                Weigh(away, height);
+            }
+            elevation = weights > 0d ? sum / weights : data.Elevation;
+            waterLevel = SeaLevel;
+            double inside = Smooth((Math.Sqrt(second) - Math.Sqrt(first)) / (0.45d * _reach)); // 0 on the line to the next tile
+            if (data.IsLake)
+            {
+                double level = lowest - (1d / 600d);
+                waterLevel = Math.Max(waterLevel, level);
+                elevation += (Math.Min(elevation, level - (6d / 600d)) - elevation) * inside;
+            }
+            else if (data.IsRiver && rivers > 0d)
+            {
+                waterLevel = Math.Max(waterLevel, data.Elevation);
+                elevation += (Math.Min(elevation, waterLevel - (3d / 600d)) - elevation) * inside * rivers; // 3 m below the waterline
+            }
+
+            void Weigh(double away, double height)
+            {
+                double left = 1d - (away / (_reach * _reach));
+                if (left <= 0d) return;
+                double w = left * left / (away + 1e-12d);
+                weights += w;
+                sum += w * height;
+            }
+        }
+
+        private static double Smooth(double t)
+        {
+            t = t < 0d ? 0d : t > 1d ? 1d : t;
+            return t * t * (3d - (2d * t));
         }
 
         /// <summary>The planet's own sea level (normalized elevation units) — the single water truth.</summary>

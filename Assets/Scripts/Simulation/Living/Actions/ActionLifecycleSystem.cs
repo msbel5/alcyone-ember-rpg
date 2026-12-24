@@ -20,6 +20,10 @@ namespace EmberCrpg.Simulation.Living.Actions
         private static readonly EmberCrpg.Simulation.Diagnostics.EmberLogger RouteLog
             = EmberCrpg.Simulation.Diagnostics.EmberLog.For("routes");
         private readonly ActionAdvancerRegistry _registry;
+        private readonly SleepAdvancer _sleep;
+        private readonly Outlook _outlook = new Outlook();
+        // How many live in a house, counted once in the minute in which the first of them goes to bed.
+        private readonly Dictionary<GridPosition, int> _residents = new Dictionary<GridPosition, int>();
         // W33: the composer's ONE plant catalog (same list PlantGrowthStep reads) — species
         // truth cannot fork. Null/empty disables the farm rules (bare EAT test worlds).
         private readonly System.Collections.Generic.IReadOnlyList<PlantSpeciesDef> _plantSpecies;
@@ -44,6 +48,7 @@ namespace EmberCrpg.Simulation.Living.Actions
             _plantSpecies = plantSpecies;
             _resolveRecipe = resolveRecipe;
             _enableGuardAndCombat = enableGuardAndCombat;
+            _sleep = new SleepAdvancer(log);
             var advancers = new System.Collections.Generic.List<ActionAdvancer>
             {
                 new MoveToFoodAdvancer(log),
@@ -55,7 +60,7 @@ namespace EmberCrpg.Simulation.Living.Actions
                 new HaulCropAdvancer(log),
                 // W34 SLEEP: night commute + in-bed recovery (docs/ruh/w34/01 §5).
                 new MoveToBedAdvancer(log),
-                new SleepAdvancer(log),
+                _sleep,
                 // W34 WORK: bench commute + embodied production (docs/ruh/w34/02 §7).
                 new MoveToWorksiteAdvancer(log),
                 new PerformWorkAdvancer(log, resolveRecipe),
@@ -95,19 +100,19 @@ namespace EmberCrpg.Simulation.Living.Actions
             SweepOrphanWorkOrders(world, stamp);
             _companions.SweepFallen(world);
 
-            List<string> species = null;
-            List<FoodPileCache.Entry> cache = null;
-            List<(PlantComponent Plant, SoilComponent Soil)> ripe = null;
-            foreach (var actor in world.Actors.Records)
+            world.Actors.EnterHour(OnWatchAdvancer.HourOf(stamp));
+            _outlook.Look(world, stamp, _plantSpecies);
+            _residents.Clear();
+            foreach (var id in world.CompanionIds) if (world.Actors.TryGet(id, out var friend)) friend.Stir(); // other rules hold for them
+            // Nobody with an errand is among them, also not in the one minute in which it hands over.
+            for (int place = -1; world.Actors.NextIdle(ref place) is { } actor;)
             {
-                if (actor == null || !actor.IsAlive) continue;
+                if (actor.IsIdleUnder(_outlook.Key) || !actor.IsAlive) continue;
                 if (actor.Role == ActorRole.Player) continue;
                 // W36 GUARD+COMBAT: when the flag is ON, Enemy passes the door and drops into
                 // TryDecideHunt below. When OFF (legacy default), the blanket skip stays so
                 // pre-W36 test worlds see identical behaviour.
                 if (actor.Role == ActorRole.Enemy && !_enableGuardAndCombat) continue;
-                // One gate covers Running AND the one-advancement terminal handover states.
-                if (actor.ActionState.CurrentAction != ActorActionType.None) continue;
                 if (TalkRules.Waits(world, actor)) continue;
                 var isCompanion = CompanionService.IsCompanion(world, actor.Id);
                 // An immediate threat outranks starting a new need/follow action. Existing
@@ -128,8 +133,10 @@ namespace EmberCrpg.Simulation.Living.Actions
                     && (TryDecideGuardPursuit(world, actor, stamp)
                         || TryDecideGuardDefense(world, actor, stamp)))
                     continue;
+                // Whether something they could still do is within their reach, so that they have to be asked again in a minute.
+                bool open = false;
                 if (!isCompanion && actor.Role != ActorRole.Guard // a companion does not turn you in
-                    && TryDecideReportCrime(world, actor, stamp))
+                    && TryDecideReportCrime(world, actor, stamp, ref open))
                     continue;
                 // guards-eat (B09 remainder): the watch eats only when no chase is live — pursuit
                 // outranks lunch, mirroring the quarry-side probe (ActionAdvancer.IsPursuitQuarry).
@@ -139,16 +146,11 @@ namespace EmberCrpg.Simulation.Living.Actions
                 if (!isCompanion && actor.Role == ActorRole.Guard && HasLivePursuit(world, actor, stamp)) continue;
                 if (actor.Needs.Hunger.Value >= NeedConsumptionSystem.HungerEatThreshold)
                 {
-                    if (species == null)
-                    {
-                        species = FoodPileCache.FoodTags(world);
-                        cache = FoodPileCache.Build(world, species);
-                    }
                     // No larder anywhere: eat is undecidable, but the FARM rules below may
                     // still act — a hungry town's harvest IS the way food comes back (W33).
-                    if (cache.Count > 0)
-                        TryDecideEat(world, actor, species, cache, stamp);
-                    if (actor.ActionState.CurrentAction != ActorActionType.None) continue;
+                    if (_outlook.Larders.Length > 0)
+                        open |= TryDecideEat(world, actor, _outlook.Food, _outlook.Larders, stamp);
+                    if (actor.CurrentAction != ActorActionType.None) continue;
                 }
                 // W34 SLEEP (docs/ruh/w34/01 §4): sleep loses to hunger — code order IS priority
                 // order (W33-02 §5 doctrine); a hungry sleeper eats first and beds down on the
@@ -159,7 +161,8 @@ namespace EmberCrpg.Simulation.Living.Actions
                     && actor.Needs.Fatigue.Value >= SleepOperations.FatigueSleepThreshold)
                 {
                     TryDecideRest(world, actor, stamp);
-                    if (actor.ActionState.CurrentAction != ActorActionType.None) continue;
+                    if (actor.CurrentAction != ActorActionType.None) continue;
+                    open = true;
                 }
                 // Party membership replaces schedule/farm wandering only after real needs had
                 // the opportunity to open their own persistent action.
@@ -179,7 +182,11 @@ namespace EmberCrpg.Simulation.Living.Actions
                         TryDecideWatch(world, actor, stamp);
                     continue; // the watch does not farm or work
                 }
-                if (!ScheduleSystem.IsWorkHour(stamp)) continue; // no fields or benches at night
+                if (!ScheduleSystem.IsWorkHour(stamp)) // no fields or benches at night
+                {
+                    if (!open) actor.FoundNothingToDo(_outlook.Key);
+                    continue;
+                }
                 if (!actor.ScheduleState.IsIdle)
                 {
                     // W34 (docs/ruh/w34/02 §6): a claimed actor's JOB KIND routes the chain —
@@ -194,10 +201,10 @@ namespace EmberCrpg.Simulation.Living.Actions
                         TryDecideWork(world, actor, stamp);
                     }
                 }
-                else if (_plantSpecies != null && _plantSpecies.Count > 0)
+                else
                 {
-                    ripe ??= FarmOperations.Ripe(world, _plantSpecies);
-                    if (ripe.Count > 0) TryDecideHarvest(world, actor, ripe, stamp);
+                    if (_outlook.Ripe.Count > 0) open |= TryDecideHarvest(world, actor, _outlook.Ripe, stamp);
+                    if (!open) actor.FoundNothingToDo(_outlook.Key);
                 }
             }
         }
@@ -208,12 +215,30 @@ namespace EmberCrpg.Simulation.Living.Actions
         public void Advance(WorldState world, GameTime stamp)
         {
             if (world?.Actors == null) return;
-            foreach (var actor in world.Actors.Records)
+            bool night = SleepOperations.IsNightHour(stamp.Hour);
+            long hour = OnWatchAdvancer.HourOf(stamp);
+            world.Actors.EnterHour(hour);
+            // A talk holds up whoever it is with, and nobody sleeps on in a bed that is no longer theirs.
+            if (world.Actors.TryGet(world.TalkingTo, out var speaker)) speaker.Stir();
+            if (world.Reservations != null)
             {
-                if (actor == null || !actor.IsAlive) continue;
-                var state = actor.ActionState;
-                if (state.CurrentAction == ActorActionType.None) continue;
+                foreach (ulong id in world.Reservations.Released) if (world.Actors.TryGet(new ActorId(id), out var loser)) loser.Stir();
+                world.Reservations.Released.Clear();
+            }
+            for (int place = -1; world.Actors.NextBusy(ref place) is { } actor;)
+            {
+                if (!actor.IsAlive) continue;
                 if (TalkRules.Waits(world, actor)) continue; // a claim that runs out meanwhile fails its own gate later
+                // Those who sleep and those who stand on guard are most of all. Unless somebody is after them, or they after somebody.
+                if ((actor.CurrentAction == ActorActionType.OnWatch && actor.StandsIn(hour) || night && actor.CurrentAction == ActorActionType.Sleep)
+                    && !PursuitLedgerQuery.IsActiveQuarry(world.GuardPursuits, actor.Id, stamp.TotalMinutes)
+                    && !PursuitLedgerQuery.IsActivePursuer(world.GuardPursuits, actor.Id, stamp.TotalMinutes)
+                    && (actor.CurrentAction == ActorActionType.OnWatch || _sleep.SleepsOn(world, actor, stamp)))
+                {
+                    if (actor.CurrentAction == ActorActionType.OnWatch) actor.Rest();
+                    continue;
+                }
+                var state = actor.ActionState;
 
                 if (state.Phase == ActionPhase.Failed)
                 {
@@ -380,32 +405,31 @@ namespace EmberCrpg.Simulation.Living.Actions
         private static bool HasLivePursuit(WorldState world, ActorRecord actor, GameTime stamp)
             => PursuitLedgerQuery.IsActivePursuer(world.GuardPursuits, actor.Id, stamp.TotalMinutes);
 
-        private bool TryDecideReportCrime(WorldState world, ActorRecord actor, GameTime stamp)
+        private int ResidentsOf(WorldState world, GridPosition home)
+        {
+            if (_residents.Count == 0)
+                foreach (var actor in world.Actors.Records)
+                    if (actor.IsAlive) _residents[actor.Home] = _residents.TryGetValue(actor.Home, out int others) ? others + 1 : 1;
+            return _residents.TryGetValue(home, out int count) ? count : 0;
+        }
+
+        private bool TryDecideReportCrime(WorldState world, ActorRecord actor, GameTime stamp, ref bool open)
         {
             if (world.NpcMemory == null
                 || !world.NpcMemory.TryGet(actor.Id, out var memory)
                 || memory == null)
                 return false;
 
-            InteractionEvent pending = default;
-            var found = false;
-            for (var i = 0; memory.Remembers("witnessed_attack") && i < memory.Events.Count; i++)
-            {
-                var candidate = memory.Events[i];
-                if (candidate.EventType != "witnessed_attack"
-                    || candidate.ActorSeen.IsEmpty
-                    || HasReported(memory, candidate.ActorSeen))
-                    continue;
-                pending = candidate;
-                found = true;
-                break;
-            }
+            bool found = memory.TryGetUnreportedAttack(out var pending);
             // What the player did takes the same road: the witness walks to a guard and tells it.
             if (!found && !PlayerCrimeRules.TryPending(world, actor.Id, out pending)) return false;
-            if (CombatOperations.Nearest(
-                    world, actor.Position, ReportCrimeAdvancer.GuardSearchRadius,
-                    candidate => candidate.Role == ActorRole.Guard) == null)
+            if (CombatOperations.Nearest(world, actor.Position, ReportCrimeAdvancer.GuardSearchRadius, ActorRole.Guard) == null)
+            {
+                // Before the hour is out only a guard within an hour's walk can come near, or one who travels with the player.
+                open = CombatOperations.Nearest(world, actor.Position, ReportCrimeAdvancer.GuardSearchRadius + GameTime.MinutesPerHour, ActorRole.Guard) != null
+                    || world.CompanionIds.Exists(id => world.Actors.TryGet(id, out var friend) && friend.Role == ActorRole.Guard);
                 return false;
+            }
 
             var start = ActorActionState.ForIntent(ActorIntent.ReportCrime).Start(
                 ActorActionType.ReportCrime,
@@ -464,27 +488,16 @@ namespace EmberCrpg.Simulation.Living.Actions
             ActorRecord guard,
             GameTime stamp)
         {
-            var threat = CombatOperations.Nearest(
-                world, guard.Position, CombatOperations.HuntRadius,
-                candidate => candidate.Role == ActorRole.Enemy);
+            var threat = CombatOperations.Nearest(world, guard.Position, CombatOperations.HuntRadius, ActorRole.Enemy);
             if (threat == null) return false;
             WitnessResponseSystem.RegisterPursuit(
                 world, guard.Id.Value, threat.Id.Value, stamp);
             return TryDecideGuardPursuit(world, guard, stamp);
         }
 
-        private static bool HasReported(ActorMemory memory, ActorId attacker)
-        {
-            foreach (var known in memory.Events)
-                if ((known.EventType == "reported_attack"
-                        || known.EventType == "report_closed")
-                    && known.ActorSeen.Equals(attacker))
-                    return true;
-            return false;
-        }
-
-        private void TryDecideEat(WorldState world, ActorRecord actor,
-            List<string> species, List<FoodPileCache.Entry> cache, GameTime stamp)
+        /// <summary>Returns whether any larder with food is near enough to go to.</summary>
+        private bool TryDecideEat(WorldState world, ActorRecord actor,
+            List<string> species, (FoodPileCache.Entry Larder, int Order)[] cache, GameTime stamp)
         {
             // Selection is the retired TryEatCached math verbatim: nearest food-bearing pile by
             // Chebyshev to its site centre, siteless piles sort first (dist 0), strict '<' keeps
@@ -493,10 +506,25 @@ namespace EmberCrpg.Simulation.Living.Actions
             StockpileComponent best = null;
             string bestTag = null;
             long bestDist = long.MaxValue;
-            int bestCx = 0, bestCy = 0;
-            for (var i = 0; i < cache.Count; i++)
+            int bestCx = 0, bestCy = 0, bestOrder = 0;
+            bool near = false;
+            const int reach = MovementService.RouteRadiusBudget + CommunalSeat.Reach;
+            var here = actor.Position;
+            // Those without a place come first, then the others from west to east. Nearly all of them are tiles away.
+            int from = 0, end = cache.Length;
+            while (from < end)
             {
-                var entry = cache[i];
+                int middle = (from + end) / 2;
+                if (!cache[middle].Larder.HasSite || cache[middle].Larder.CentreX < here.X - reach) from = middle + 1;
+                else end = middle;
+            }
+            for (var i = !cache[0].Larder.HasSite ? 0 : from; i < cache.Length; i++)
+            {
+                if (cache[i].Larder.HasSite && i < from) i = from;
+                if (i >= cache.Length || cache[i].Larder.HasSite && cache[i].Larder.CentreX > here.X + reach) break;
+                var (entry, order) = cache[i];
+                if (entry.HasSite && System.Math.Abs((long)here.Y - entry.CentreY) > reach) continue;
+                near = true;
                 string tag = null;
                 foreach (var candidate in species)
                     if (entry.Pile.Get(candidate)
@@ -515,12 +543,12 @@ namespace EmberCrpg.Simulation.Living.Actions
                 // would create a deterministic Fail/Idle/retry event storm every other tick.
                 if (dist > MovementService.RouteRadiusBudget)
                     continue;
-                if (dist < bestDist && !BlockedRoutes.GaveUp(world, actor.Id, ActorIntent.Eat, entry.Pile.SiteId, stamp))
-                { bestDist = dist; best = entry.Pile; bestTag = tag; bestCx = entry.CentreX; bestCy = entry.CentreY; }
+                if ((dist < bestDist || dist == bestDist && order < bestOrder) && !BlockedRoutes.GaveUp(world, actor.Id, ActorIntent.Eat, entry.Pile.SiteId, stamp))
+                { bestDist = dist; bestOrder = order; best = entry.Pile; bestTag = tag; bestCx = entry.CentreX; bestCy = entry.CentreY; }
             }
             // No known unit anywhere: the actor falls through to schedule routing, unlogged
             // (per-tick spam lesson — a starving town would write an event storm otherwise).
-            if (best == null) return;
+            if (best == null) return near;
 
             var seat = CommunalSeat.For(new GridPosition(bestCx, bestCy),
                 (int)(actor.Id.Value % (ulong)CommunalSeat.SeatCount));
@@ -529,7 +557,7 @@ namespace EmberCrpg.Simulation.Living.Actions
             long until = stamp.TotalMinutes + walk + ConsumeFoodAdvancer.ConsumeDurationTicks + 60;
             if (!world.Reservations.TryReserve(best.SiteId.Value, bestTag, actor.Id.Value,
                     until, best.Get(bestTag), out var reservationId))
-                return; // only a pre-existing row can refuse here; the sweep will clear it
+                return near; // only a pre-existing row can refuse here; the sweep will clear it
 
             var start = ActorActionState.ForIntent(ActorIntent.Eat).Start(
                 ActorActionType.MoveToFood, best.SiteId, ItemId.Empty,
@@ -537,6 +565,7 @@ namespace EmberCrpg.Simulation.Living.Actions
                 ActionInterruptPolicy.Interruptible);
             _registry.For(ActorActionType.MoveToFood).TransitionTo(world, actor, start,
                 ActionLogReason.ReservationAcquired, stamp);
+            return near;
         }
 
         // W33-02 §5: the jobs→decision bridge — a claimed 5101 becomes a BODIED Plant chain.
@@ -575,35 +604,38 @@ namespace EmberCrpg.Simulation.Living.Actions
         // W33: "ripe plant → Harvest intent" — the retired HarvestStep's proximity magic
         // replaced by a real decision: nearest unclaimed harvestable plot wins, first-wins
         // ties in Plants.Rows order (the W32 T2 determinism rule, moved to the soil).
-        private void TryDecideHarvest(WorldState world, ActorRecord actor,
+        /// <summary>Returns whether any ripe field is near enough to go to.</summary>
+        private bool TryDecideHarvest(WorldState world, ActorRecord actor,
             List<(PlantComponent Plant, SoilComponent Soil)> ripe, GameTime stamp)
         {
-            if (world.Reservations == null) return;
+            if (world.Reservations == null) return false;
+            bool near = false;
             SoilComponent bestSoil = null;
             long bestDist = long.MaxValue;
-            // A tended field is the farmers' work, unless there is nothing left to eat.
-            bool tends = FarmOperations.IsFarmer(actor) || actor.Needs.Hunger.Value >= NeedConsumptionSystem.HungerEatThreshold;
             foreach (var (plant, soil) in ripe)
             {
                 long dist = FarmOperations.Chebyshev(actor.Position, plant.Position);
                 if (dist > MovementService.RouteRadiusBudget) continue; // another town's field
-                if (!tends && FarmOperations.IsKept(soil)) continue;
+                near = true;
+                // A tended field is the farmers' work, unless there is nothing left to eat.
+                if (FarmOperations.IsKept(soil) && actor.Needs.Hunger.Value < NeedConsumptionSystem.HungerEatThreshold && !FarmOperations.IsFarmer(actor)) continue;
                 if (world.Reservations.ReservedCount(soil.SiteId.Value, FarmOperations.PlotKey(soil.Id)) > 0)
                     continue; // plot already claimed — the ledger IS the exclusivity
                 if (dist < bestDist) { bestDist = dist; bestSoil = soil; }
             }
-            if (bestSoil == null) return; // nothing ripe: the plot waits (M6 semantics, unteleported)
-            if (BlockedRoutes.GaveUp(world, actor.Id, ActorIntent.Harvest, bestSoil.SiteId, stamp)) return;
+            if (bestSoil == null) return near; // nothing ripe: the plot waits (M6 semantics, unteleported)
+            if (BlockedRoutes.GaveUp(world, actor.Id, ActorIntent.Harvest, bestSoil.SiteId, stamp)) return near;
             long until = stamp.TotalMinutes + bestDist + HarvestCropAdvancer.HarvestDurationTicks + 60;
             if (!world.Reservations.TryReserve(bestSoil.SiteId.Value, FarmOperations.PlotKey(bestSoil.Id),
                     actor.Id.Value, until, 1, out var reservationId))
-                return;
+                return near;
             var start = ActorActionState.ForIntent(ActorIntent.Harvest).Start(
                 ActorActionType.MoveToPlot, bestSoil.SiteId, ItemId.Empty,
                 new ReservationId(reservationId), stamp.TotalMinutes,
                 ActionInterruptPolicy.Interruptible);
             _registry.For(ActorActionType.MoveToPlot).TransitionTo(world, actor, start,
                 ActionLogReason.ReservationAcquired, stamp);
+            return near;
         }
 
         // W34 SLEEP (docs/ruh/w34/01 §3-§4): the TryDecideEat/TryDecidePlant mould with the
@@ -620,7 +652,7 @@ namespace EmberCrpg.Simulation.Living.Actions
             long walk = FarmOperations.Chebyshev(actor.Position, home);
             long until = stamp.TotalMinutes + walk + SleepOperations.MinutesUntilDawn(stamp) + 60;
             if (!world.Reservations.TryReserve(0UL, SleepOperations.BedKey(home), actor.Id.Value,
-                    until, SleepOperations.ResidentCount(world, home), out var reservationId))
+                    until, ResidentsOf(world, home), out var reservationId))
                 return; // bed full (family capacity) or a pre-existing row — not tonight, silent
             var start = ActorActionState.ForIntent(ActorIntent.Rest).Start(
                 ActorActionType.MoveToBed, default(SiteId), ItemId.Empty,

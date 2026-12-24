@@ -73,7 +73,7 @@ namespace EmberCrpg.Simulation.AiDm
         private static bool IsCrossing(PlayerAttempt action) =>
             action == PlayerAttempt.Distraction || action == PlayerAttempt.Bluff || action == PlayerAttempt.Sneak;
 
-        private static (string skill, string attribute, int threshold) OddsOf(WorldState world, ActorRecord player, PlayerAttempt action)
+        internal static (string skill, string attribute, int threshold) OddsOf(WorldState world, ActorRecord player, PlayerAttempt action)
         {
             string skill = action == PlayerAttempt.FirstAid ? "medicine" : action == PlayerAttempt.Sneak ? "stealth"
                 : action == PlayerAttempt.Bluff ? "deception" : "persuasion";

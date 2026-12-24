@@ -15,11 +15,17 @@ namespace EmberCrpg.Domain.Memory
     public sealed class ActorMemory
     {
         public const int MaxEvents = 64;
+        /// <summary>Remembering one of these sends a witness to the watch.</summary>
+        public const string WitnessedAttack = "witnessed_attack", PlayerCrime = "player_crime";
 
         private readonly List<InteractionEvent> _events = new List<InteractionEvent>();
         private readonly HashSet<string> _dialogueSeen = new HashSet<string>();
         private readonly List<TransactionRecord> _transactions = new List<TransactionRecord>();
         private HashSet<string> _kinds; // of the events above, null after a change
+        private string _lastKind; // the question asked last, and its answer
+        private bool _lastKindFound;
+        private bool _untoldKnown, _hasUntold;
+        private InteractionEvent _untold;
 
         public ActorMemory(ActorId actorId)
         {
@@ -27,6 +33,7 @@ namespace EmberCrpg.Domain.Memory
         }
 
         public ActorId ActorId { get; }
+        internal NpcMemoryStore Store;
         public IReadOnlyList<InteractionEvent> Events => _events;
         public IReadOnlyCollection<string> DialogueSeen => _dialogueSeen;
         public IReadOnlyList<TransactionRecord> Transactions => _transactions;
@@ -40,7 +47,9 @@ namespace EmberCrpg.Domain.Memory
                 _events.RemoveAt(talk < 0 ? 0 : talk);
             }
             _events.Add(interactionEvent);
+            if (Store != null && (interactionEvent.EventType == WitnessedAttack || interactionEvent.EventType == PlayerCrime)) Store.NewWitnesses.Add(ActorId);
             _kinds = null;
+            _untoldKnown = false;
         }
 
         /// <summary>Whether any event of this type is remembered. Everyone is asked every game minute, so the answer
@@ -51,8 +60,26 @@ namespace EmberCrpg.Domain.Memory
             {
                 _kinds = new HashSet<string>();
                 foreach (var known in _events) _kinds.Add(known.EventType ?? string.Empty);
+                _lastKind = null;
             }
-            return _kinds.Contains(eventType);
+            if (!ReferenceEquals(_lastKind, eventType)) (_lastKind, _lastKindFound) = (eventType, _kinds.Contains(eventType));
+            return _lastKindFound;
+        }
+
+        /// <summary>The first attack this person saw and has not yet told the watch about. Like the question above it is
+        /// asked every minute and answered anew only after the events have changed.</summary>
+        public bool TryGetUnreportedAttack(out InteractionEvent attack)
+        {
+            if (!_untoldKnown)
+            {
+                _untoldKnown = true;
+                int found = Remembers(WitnessedAttack) ? _events.FindIndex(seen => seen.EventType == WitnessedAttack && !seen.ActorSeen.IsEmpty
+                    && !_events.Exists(told => (told.EventType == "reported_attack" || told.EventType == "report_closed") && told.ActorSeen.Equals(seen.ActorSeen))) : -1;
+                _hasUntold = found >= 0;
+                _untold = _hasUntold ? _events[found] : default;
+            }
+            attack = _untold;
+            return _hasUntold;
         }
 
         public void MarkDialogueSeen(string topicId)
@@ -85,6 +112,7 @@ namespace EmberCrpg.Domain.Memory
         {
             _events.Clear();
             _kinds = null;
+            _untoldKnown = false;
             if (events == null)
                 return;
 

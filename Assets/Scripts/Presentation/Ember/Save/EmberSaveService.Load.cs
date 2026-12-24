@@ -32,7 +32,7 @@ namespace EmberCrpg.Presentation.Ember.Save
             Debug.Log("[EmberSave] slot-load start " + slot);
             try
             {
-                if (_repo == null || !_repo.TryLoadPayload(slot, IsLoadableSaveJson, out var json))
+                if (!Repo.TryLoadPayload(slot, IsLoadableSaveJson, out var json))
                 {
                     ShowStatus("No save found.");
                     return;
@@ -53,7 +53,7 @@ namespace EmberCrpg.Presentation.Ember.Save
             // EMB-011 / BD-14: resolve the save JSON through the SAME store-precedence helper the
             // main-menu Continue path now uses (durable file slot first, legacy PlayerPrefs blob as
             // fallback) so the menu and in-game load can never diverge.
-            string json = ResolveLatestSaveJson(_repo);
+            string json = ResolveLatestSaveJson(Repo);
             if (string.IsNullOrEmpty(json))
             {
                 ShowStatus("No save found.");
@@ -81,13 +81,13 @@ namespace EmberCrpg.Presentation.Ember.Save
             // E7-007: a legacy pre-envelope slot remains loadable, but when it is loaded from an
             // explicit slot target we immediately rewrite it in the current typed envelope shape so
             // subsequent loads follow one stable payload format.
-            if (migratedFromLegacy && migratedSlot.HasValue && _repo != null)
+            if (migratedFromLegacy && migratedSlot.HasValue)
             {
                 try
                 {
                     var slot = migratedSlot.Value;
                     var migratedJson = SaveEnvelopeCodec.Encode(data);
-                    _repo.Save(slot, migratedJson, BuildMetadata(slot, data, data.domainStateJson));
+                    Repo.Save(slot, migratedJson, BuildMetadata(slot, data, data.domainStateJson));
                 }
                 catch (System.Exception)
                 {
