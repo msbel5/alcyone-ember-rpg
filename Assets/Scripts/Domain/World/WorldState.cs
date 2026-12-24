@@ -118,10 +118,15 @@ namespace EmberCrpg.Domain.World
             Critters ??= new List<AmbientCritter>();
             Rumors ??= new List<RumorEntry>();
             SiteUnrest ??= new List<SiteUnrestRecord>();
+            DelveSites ??= new List<DelveSiteState>();
             PlayerSpellCooldowns ??= new SpellCooldownState();
             PlayerShieldBuffs ??= new ShieldBuffState();
             HealOrphanPlants();
         }
+
+        /// <summary>The person the player is talking to right now: they stay put and their work waits. Never saved,
+        /// because loading ends a talk.</summary>
+        public ActorId TalkingTo { get; set; }
 
         /// <summary>B10 §A5: allocation-free nav-view accessor threaded into MovementService.
         /// Returns the canonical open view when the derived blocker set is empty; otherwise this
@@ -139,6 +144,12 @@ namespace EmberCrpg.Domain.World
         {
             return Blocked == null || !Blocked.Contains(cell);
         }
+
+        bool EmberCrpg.Domain.Core.IWorldNavigability.BlocksSight(EmberCrpg.Domain.Actors.GridPosition cell)
+            => Blocked != null && Blocked.IsWall(cell);
+
+        bool EmberCrpg.Domain.Core.IWorldNavigability.IsOpenBetween(EmberCrpg.Domain.Actors.GridPosition from, EmberCrpg.Domain.Actors.GridPosition to)
+            => Blocked == null || Blocked.IsClearBetween(from, to);
 
         // Corner-cut rule: refuse the diagonal iff BOTH orthogonal neighbours between `from` and
         // `to` are blocked. Standard "no squeezing through a wall crack". Cheap: two Blocked probes.
@@ -188,6 +199,8 @@ namespace EmberCrpg.Domain.World
         public int PlayerXp;
         /// <summary>Chosen class display name; empty until character creation applies one.</summary>
         public string PlayerClassName = string.Empty;
+        public EmberCrpg.Domain.CharacterCreation.PlayerCreationProfile PlayerProfile;
+        public bool IsShortAdventure;
         // F22: world quests PERSIST — generated contracts (F21) + the fixed bounty/pilgrimage pair's
         // runtime states live on the world root (the adapter-local stores died here). Keyed by raw
         // QuestId.Value because the kernel QuestStore stays catalog-only (the F2 lesson).
@@ -214,6 +227,10 @@ namespace EmberCrpg.Domain.World
         // stay in Actors with their roles, sprites, and memories intact.
         // Typed ActorId (not raw ulong): callers stop hand-rolling `new ActorId(raw)` at every read.
         public List<EmberCrpg.Domain.Core.ActorId> CompanionIds = new List<EmberCrpg.Domain.Core.ActorId>();
+
+        /// <summary>Cells the player's body has crossed in this place, oldest first. The player ACTOR stays at
+        /// the centre of its town, so only the running game can fill this: never saved, empty when headless.</summary>
+        public List<EmberCrpg.Domain.Actors.GridPosition> PlayerTrail { get; } = new List<EmberCrpg.Domain.Actors.GridPosition>();
         /// <summary>P0 pursuit: active guard chases (guard -> quarry, with an expiry).</summary>
         public List<PursuitRecord> GuardPursuits = new List<PursuitRecord>();
         /// <summary>W36 GUARD+COMBAT: active enemy hunts (hunter -> prey, with an expiry).
@@ -240,6 +257,8 @@ namespace EmberCrpg.Domain.World
         public long RumorEventCursorSeq;
         /// <summary>P2: per-settlement crime pressure - the sweep threshold lives on this.</summary>
         public List<SiteUnrestRecord> SiteUnrest = new List<SiteUnrestRecord>();
+        /// <summary>Chests, keys, seals and plates the player already used, one row per touched delve.</summary>
+        public List<DelveSiteState> DelveSites = new List<DelveSiteState>();
         public SpellCooldownState PlayerSpellCooldowns = new SpellCooldownState();
         public ShieldBuffState PlayerShieldBuffs = new ShieldBuffState();
         public bool DoorOpen;
@@ -297,6 +316,8 @@ namespace EmberCrpg.Domain.World
             PlayerLevel = other.PlayerLevel;
             PlayerXp = other.PlayerXp;
             PlayerClassName = other.PlayerClassName;
+            PlayerProfile = other.PlayerProfile;
+            IsShortAdventure = other.IsShortAdventure;
             WorldContracts = other.WorldContracts;
             WorldQuestStates = other.WorldQuestStates;
             MainQuest = other.MainQuest;
@@ -320,6 +341,7 @@ namespace EmberCrpg.Domain.World
             Rumors = other.Rumors;
             RumorEventCursorSeq = other.RumorEventCursorSeq;
             SiteUnrest = other.SiteUnrest;
+            DelveSites = other.DelveSites;
             PlayerSpellCooldowns = other.PlayerSpellCooldowns;
             PlayerShieldBuffs = other.PlayerShieldBuffs;
             DoorOpen = other.DoorOpen;

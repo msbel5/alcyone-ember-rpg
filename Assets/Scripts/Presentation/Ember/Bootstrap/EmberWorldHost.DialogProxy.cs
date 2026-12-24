@@ -51,6 +51,15 @@ namespace EmberCrpg.Presentation.Ember.Bootstrap
             return Topics;
         }
 
+        string IDialogSource.GetTopicLabel(string topicId) => (_adapter as IDialogSource)?.GetTopicLabel(topicId);
+        ulong IDialogSource.VoiceKey => (_adapter as IDialogSource)?.VoiceKey ?? 0UL;
+        bool? IDialogSource.SpeaksAsWoman => (_adapter as IDialogSource)?.SpeaksAsWoman;
+        ulong IDialogSource.TraderId => (_adapter as IDialogSource)?.TraderId ?? 0UL;
+        string IDialogSource.BrokenOffBecause => (_adapter as IDialogSource)?.BrokenOffBecause;
+        string IDialogSource.AnswerNote => (_adapter as IDialogSource)?.AnswerNote;
+        void IDialogSource.AskAgain() => (_adapter as IDialogSource)?.AskAgain();
+        void IDialogSource.EndConversation() => (_adapter as IDialogSource)?.EndConversation();
+
         public string GetPortraitName()
         {
             if (!string.IsNullOrEmpty(_fateLine))

@@ -4,69 +4,143 @@
     "path": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
     "size": 986048576,
     "sha256": "3c5960d913d604bbc4a0b0b683de8a6d46d0556cec8214bb1441f6100aa7e9ce",
-    "url": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf"
+    "url": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "license": "apache-2.0"
   },
   {
     "id": "sdxl-turbo-text-encoder",
     "path": "sdxl-turbo/text_encoder/model.onnx",
-    "size": 248000000,
+    "size": 246178359,
     "sha256": "92afb291fb3760769372d0e6660c243b018dff319bd7820dfb4ba033ec53c8db",
-    "url": "https://huggingface.co/rocca/SDXL-Turbo-ONNX-FP16/resolve/main/text_encoder/model.onnx"
+    "url": "https://huggingface.co/rocca/SDXL-Turbo-ONNX-FP16/resolve/main/text_encoder/model.onnx",
+    "license": "sai-nc-community"
   },
   {
     "id": "sdxl-turbo-text-encoder-2",
     "path": "sdxl-turbo/text_encoder_2/model.onnx",
-    "size": 1430000000,
+    "size": 1389427378,
     "sha256": "8ef9d6ed1f90407421056518f4308da5ecbd4de069c173700575cd4140da86ea",
-    "url": "https://huggingface.co/rocca/SDXL-Turbo-ONNX-FP16/resolve/main/text_encoder_2/model.onnx"
+    "url": "https://huggingface.co/rocca/SDXL-Turbo-ONNX-FP16/resolve/main/text_encoder_2/model.onnx",
+    "license": "sai-nc-community"
   },
   {
     "id": "sdxl-turbo-unet",
     "path": "sdxl-turbo/unet/model.onnx",
-    "size": 5200000000,
+    "size": 736952,
     "sha256": "d06947552e0581049be42679f6da402d63888a72134dc1d274014a5a3277ea8b",
-    "url": "https://huggingface.co/rocca/SDXL-Turbo-ONNX-FP16/resolve/main/unet/model.onnx"
+    "url": "https://huggingface.co/rocca/SDXL-Turbo-ONNX-FP16/resolve/main/unet/model.onnx",
+    "license": "sai-nc-community"
+  },
+  {
+    "id": "sdxl-turbo-unet-weights",
+    "path": "sdxl-turbo/unet/model.onnx.data",
+    "size": 5135092480,
+    "sha256": "ccf502a0c2e454086a4fb08f71e62bbb752a06e1063b99d0352ba42695b1f9ae",
+    "url": "https://huggingface.co/rocca/SDXL-Turbo-ONNX-FP16/resolve/main/unet/model.onnx.data",
+    "license": "sai-nc-community"
   },
   {
     "id": "sdxl-turbo-vae-decoder",
     "path": "sdxl-turbo/vae_decoder/model.onnx",
-    "size": 197000000,
+    "size": 99072671,
     "sha256": "7987d20deef6934d7d30bd7486da698940765d5383a5ca009f0aad74c737ec70",
-    "url": "https://huggingface.co/rocca/SDXL-Turbo-ONNX-FP16/resolve/main/vae_decoder/model.onnx"
+    "url": "https://huggingface.co/rocca/SDXL-Turbo-ONNX-FP16/resolve/main/vae_decoder/model.onnx",
+    "license": "sai-nc-community"
+  },
+  {
+    "id": "sdxl-turbo-tokenizer-vocab",
+    "path": "sdxl-turbo/tokenizer/vocab.json",
+    "size": 1059962,
+    "sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+    "url": "https://huggingface.co/rocca/SDXL-Turbo-ONNX-FP16/resolve/main/tokenizer/vocab.json",
+    "license": "sai-nc-community"
+  },
+  {
+    "id": "sdxl-turbo-tokenizer-merges",
+    "path": "sdxl-turbo/tokenizer/merges.txt",
+    "size": 573514,
+    "sha256": "0bc7695944744789d6fd6d0ab754bcbbb9e36f1c182df0a006d619ce70a1e052",
+    "url": "https://huggingface.co/rocca/SDXL-Turbo-ONNX-FP16/resolve/main/tokenizer/merges.txt",
+    "license": "sai-nc-community"
+  },
+  {
+    "id": "sdxl-turbo-tokenizer-config",
+    "path": "sdxl-turbo/tokenizer/tokenizer_config.json",
+    "size": 704,
+    "sha256": "7eb36a76a02551ce8583dbee08d062e672997a5fe1db82ebc642d88c7e79cc96",
+    "url": "https://huggingface.co/rocca/SDXL-Turbo-ONNX-FP16/resolve/main/tokenizer/tokenizer_config.json",
+    "license": "sai-nc-community"
   },
   {
     "id": "sd-1.5-text-encoder",
     "path": "sd-1.5/text_encoder/model.onnx",
-    "size": 246000000,
+    "size": 246476214,
     "sha256": "da837d5d2df136df347d0e8d7114d295d634d32b37b77be60418a7117d1f669b",
-    "url": ""
+    "url": "",
+    "license": "creativeml-openrail-m"
   },
   {
     "id": "sd-1.5-unet",
     "path": "sd-1.5/unet/model.onnx",
-    "size": 1720000000,
+    "size": 1217704,
     "sha256": "879e4274bfc862c7733ed2b673600be8f9b78b45184b5702100f89508e69ca34",
-    "url": ""
+    "url": "",
+    "license": "creativeml-openrail-m"
+  },
+  {
+    "id": "sd-1.5-unet-weights",
+    "path": "sd-1.5/unet/weights.pb",
+    "size": 1718976000,
+    "sha256": "491609db06ac0bd6893969cda4caa3475a9a14a7deb5ee4f11a4371c6187155a",
+    "url": "",
+    "license": "creativeml-openrail-m"
   },
   {
     "id": "sd-1.5-vae-decoder",
     "path": "sd-1.5/vae_decoder/model.onnx",
-    "size": 99000000,
+    "size": 99094195,
     "sha256": "ff78d16a387ece4e102e2548a8dbd93f048269bc23ac65fac3acff0ba88b6161",
-    "url": ""
+    "url": "",
+    "license": "creativeml-openrail-m"
+  },
+  {
+    "id": "sd-1.5-tokenizer-vocab",
+    "path": "sd-1.5/tokenizer/vocab.json",
+    "size": 1059962,
+    "sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+    "url": "",
+    "license": "creativeml-openrail-m"
+  },
+  {
+    "id": "sd-1.5-tokenizer-merges",
+    "path": "sd-1.5/tokenizer/merges.txt",
+    "size": 573514,
+    "sha256": "0bc7695944744789d6fd6d0ab754bcbbb9e36f1c182df0a006d619ce70a1e052",
+    "url": "",
+    "license": "creativeml-openrail-m"
+  },
+  {
+    "id": "sd-1.5-tokenizer-config",
+    "path": "sd-1.5/tokenizer/tokenizer_config.json",
+    "size": 737,
+    "sha256": "19d7b034cb0cc3ce9766c2231373ab8aa8991fc72e2c8f76558bfaae3de0d563",
+    "url": "",
+    "license": "creativeml-openrail-m"
   },
   {
     "id": "minilm-l6-v2-model",
     "path": "all-minilm-l6-v2/model.onnx",
-    "size": 90000000,
+    "size": 90405214,
     "sha256": "6fd5d72fe4589f189f8ebc006442dbb529bb7ce38f8082112682524616046452",
-    "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/onnx/model.onnx"
+    "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/onnx/model.onnx",
+    "license": "apache-2.0"
   },
   {
     "id": "minilm-l6-v2-tokenizer",
     "path": "all-minilm-l6-v2/tokenizer.json",
-    "size": 470000,
+    "size": 466247,
     "sha256": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037",
-    "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/tokenizer.json"
+    "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/tokenizer.json",
+    "license": "apache-2.0"
   }
 ]

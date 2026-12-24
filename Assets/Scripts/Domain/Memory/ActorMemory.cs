@@ -17,6 +17,7 @@ namespace EmberCrpg.Domain.Memory
         private readonly List<InteractionEvent> _events = new List<InteractionEvent>();
         private readonly HashSet<string> _dialogueSeen = new HashSet<string>();
         private readonly List<TransactionRecord> _transactions = new List<TransactionRecord>();
+        private HashSet<string> _kinds; // of the events above, null after a change
 
         public ActorMemory(ActorId actorId)
         {
@@ -31,8 +32,25 @@ namespace EmberCrpg.Domain.Memory
         public void RecordEvent(InteractionEvent interactionEvent)
         {
             if (_events.Count == MaxEvents)
-                _events.RemoveAt(0);
+            {
+                // Small talk is forgotten first, so a long chat never erases that they met or what happened.
+                int talk = _events.FindIndex(e => e.EventType == "npc_said" || e.EventType == "player_asked");
+                _events.RemoveAt(talk < 0 ? 0 : talk);
+            }
             _events.Add(interactionEvent);
+            _kinds = null;
+        }
+
+        /// <summary>Whether any event of this type is remembered. Everyone is asked every game minute, so the answer
+        /// is kept until the events change.</summary>
+        public bool Remembers(string eventType)
+        {
+            if (_kinds == null)
+            {
+                _kinds = new HashSet<string>();
+                foreach (var known in _events) _kinds.Add(known.EventType ?? string.Empty);
+            }
+            return _kinds.Contains(eventType);
         }
 
         public void MarkDialogueSeen(string topicId)
@@ -59,6 +77,7 @@ namespace EmberCrpg.Domain.Memory
         public void ReplaceEvents(IEnumerable<InteractionEvent> events)
         {
             _events.Clear();
+            _kinds = null;
             if (events == null)
                 return;
 

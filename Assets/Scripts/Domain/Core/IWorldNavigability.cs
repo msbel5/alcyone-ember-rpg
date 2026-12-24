@@ -13,8 +13,14 @@ namespace EmberCrpg.Domain.Core
         /// <summary>True if an actor may occupy this cell (nothing on Domain grid blocks it).</summary>
         bool IsWalkable(GridPosition cell);
 
+        /// <summary>True when a wall in that cell hides what is behind it. One looks and strikes over a table.</summary>
+        bool BlocksSight(GridPosition cell) => !IsWalkable(cell);
+
         /// <summary>True iff the diagonal from -> to cuts a corner between two blocked orthogonals
         /// (standard "no squeezing through a wall crack" rule). Callers already know the axis deltas.</summary>
         bool BlocksDiagonal(GridPosition from, GridPosition to);
+
+        /// <summary>True when nothing can stand in the way between two cells, so no search is needed.</summary>
+        bool IsOpenBetween(GridPosition from, GridPosition to) => false;
     }
 }

@@ -3,16 +3,16 @@ using UnityEngine;
 namespace EmberCrpg.Presentation.Ember.WorldDirector
 {
     /// <summary>
-    /// F5/facades (DFU DaggerfallActionDoor recipe, proximity-automated): the hinge swings −90° over 1.5s
-    /// when the player comes within reach and swings shut when they leave, with a click at each transition.
-    /// Polled at 4Hz — dozens of doors stay free.
+    /// A proximity-activated door swings into the room
+    /// when somebody comes within reach and swings shut when they leave. Only the player's own use of it creaks.
     /// </summary>
     public sealed class RuntimeDoorView : MonoBehaviour
     {
-        private const float OpenAngle = -90f;   // DFU openAngle
-        private const float SwingSeconds = 1.5f; // DFU openDuration
-        private const float OpenRange = 2.6f;
-        private const float CloseRange = 3.6f;  // hysteresis: no flapping at the threshold
+        private const float OpenAngle = 90f;
+        private const float SwingSeconds = 0.38f;
+        private const float OpenRange = 3.7f;
+        private const float CloseRange = 4.5f;
+        private const float ResidentRange = 1.6f; // from the middle of the doorway
 
         private Transform _player;
         private float _nextPoll;
@@ -22,11 +22,23 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         private void Awake() => _closedRot = transform.localRotation;
 
+        private bool ResidentPasses()
+        {
+            var shut = transform.parent != null ? transform.parent.rotation * _closedRot : _closedRot;
+            var doorway = transform.position + shut * Vector3.right * (EmberCrpg.Simulation.WorldDirector.TownPlan.DoorWidth / 2f);
+            foreach (var resident in EmberCrpg.Presentation.Ember.Views.ActorView.Shown)
+            {
+                var gap = resident.transform.position - doorway;
+                if (gap.x * gap.x + gap.z * gap.z < ResidentRange * ResidentRange) return true;
+            }
+            return false;
+        }
+
         private void Update()
         {
-            if (Time.unscaledTime >= _nextPoll)
+            if (Time.time >= _nextPoll)
             {
-                _nextPoll = Time.unscaledTime + 0.25f;
+                _nextPoll = Time.time + 0.08f;
                 if (_player == null)
                 {
                     var rig = GameObject.Find("PlayerRig");
@@ -35,13 +47,14 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 if (_player != null)
                 {
                     float d = Vector3.Distance(_player.position, transform.position);
-                    bool want = _open ? d < CloseRange : d < OpenRange;
+                    bool byPlayer = _open ? d < CloseRange : d < OpenRange;
+                    bool want = byPlayer || (d < 60f && ResidentPasses()); // nobody sees a door from farther away
                     if (want != _open)
                     {
                         _open = want;
                         // F11 ("kapı sesi tiz zil gibiydi" root fix): the v1 latch literally played the
                         // 1320Hz UI click. Doors now creak — EKS stick-slip clip, door-origin dedup.
-                        RuntimeAudioDirector.PlayDoorCreak(transform.position);
+                        if (d < 12f) RuntimeAudioDirector.PlayDoorCreak(transform.position);
                     }
                 }
             }

@@ -1,0 +1,319 @@
+{
+  "version": 1,
+  "product": "Ember",
+  "baseline": "fcf64656",
+  "branch": "codex/ember-living-town",
+  "local_changes_required": true,
+  "status": "requirements_for_review",
+  "first": "FRP-00",
+  "guides": [
+    "README.md",
+    "CLAUDE-HANDOFF.md",
+    "CONTRACTS.md",
+    "PLAYTEST.md"
+  ],
+  "modules": [
+    {
+      "id": "FRP-00",
+      "file": "00-integration.md",
+      "title": "Çalışma ağacını kurtarma ve derleme",
+      "depends": [],
+      "entry": "DomainSimulationAdapter.PersonalStory, EmberWorldHost, EmberSaveService, Windows64BuildMenu, Logs/living1.log"
+    },
+    {
+      "id": "FRP-01",
+      "file": "01-runtime.md",
+      "title": "Motor, durum sahipliği, zaman ve deterministik zar",
+      "depends": [
+        "FRP-00"
+      ],
+      "entry": "WorldState, EmberTickDriver, WorldTickComposer, DomainSimulationAdapter.Clock, IDeterministicRng, ToolCallRouter"
+    },
+    {
+      "id": "FRP-02",
+      "file": "02-boot-menu.md",
+      "title": "Açılış, menü, mod seçimi ve sahne yaşam döngüsü",
+      "depends": [
+        "FRP-00",
+        "FRP-01"
+      ],
+      "entry": "EmberMainMenuUI.Flow, UiToolkitPanel.Frames, EmberWorldGenIntent, CharacterCreationUI, EmberWorldHost, EmberWorldContinuity"
+    },
+    {
+      "id": "FRP-03",
+      "file": "03-character.md",
+      "title": "Karakter yaratımı, kişilik, beceriler ve karakter kâğıdı",
+      "depends": [
+        "FRP-01",
+        "FRP-02"
+      ],
+      "entry": "CharacterCreationController.*, PlayerCreationProfile, CharacterCreationCatalog, AttributeRoller, ApplyCharacterCreation, CharacterView, PlayerPortraitHandoff"
+    },
+    {
+      "id": "FRP-04",
+      "file": "04-worldgen.md",
+      "title": "Kişisel dünya, coğrafya, tarih ve başlangıç üretimi",
+      "depends": [
+        "FRP-01",
+        "FRP-03"
+      ],
+      "entry": "WorldgenParameters.ForShortAdventure, WorldgenService.ShortAdventure, PlanetWorldService, WorldGenesisMapper, OverlandWorldgen, DomainSimulationAdapter.Worldgen"
+    },
+    {
+      "id": "FRP-05",
+      "file": "05-town.md",
+      "title": "Kasaba, fiziksel yerleşim ve görsel yön",
+      "depends": [
+        "FRP-04"
+      ],
+      "entry": "WorldSceneDirector, RuntimeTerrainBuilder, RuntimeBuildingBuilder, RuntimeFunctionalInteriors, RuntimeMaterialPalette, RuntimeLightingRig, GeneratedNpcAccessibilityGuard"
+    },
+    {
+      "id": "FRP-06",
+      "file": "06-input.md",
+      "title": "FPS hareketi, kamera, hedefleme ve erişilebilirlik",
+      "depends": [
+        "FRP-02",
+        "FRP-05"
+      ],
+      "entry": "EmberFirstPersonController, EmberInputHardware, EmberPlayerInteractRaycaster, InGameUiController, WorldSpaceProjection"
+    },
+    {
+      "id": "FRP-07",
+      "file": "07-living.md",
+      "title": "Yaşayan kasaba, ihtiyaçlar, işler ve zaman çizelgeleri",
+      "depends": [
+        "FRP-01",
+        "FRP-04",
+        "FRP-05"
+      ],
+      "entry": "ScheduleSystem, NeedsSystem, NeedConsumptionSystem, NeedRecoverySystem, JobAssignmentSystem, FoodPileCache, AmbientLifeSystem, Movement"
+    },
+    {
+      "id": "FRP-08",
+      "file": "08-economy.md",
+      "title": "Tarımdan pazara, üretim, ticaret ve koloni görünümü",
+      "depends": [
+        "FRP-07"
+      ],
+      "entry": "PlantingSystem, PlantGrowthSystem, FarmingJobRequestFactory, RecipeSystem, DomainSimulationAdapter.Trade, DomainSimulationAdapter.Crafting, ColonyView"
+    },
+    {
+      "id": "FRP-09",
+      "file": "09-npc.md",
+      "title": "NPC kimliği, kişisel hafıza ve konuşma",
+      "depends": [
+        "FRP-03",
+        "FRP-04",
+        "FRP-06",
+        "FRP-07"
+      ],
+      "entry": "DomainSimulationAdapter.Dialog.*, NpcMemoryStore, InteractionEvent, NpcMemoryLlmEnvelope, NpcVoiceSignatureService, DialogView"
+    },
+    {
+      "id": "FRP-10",
+      "file": "10-society.md",
+      "title": "NPC etkileşimi, tanıklık, söylenti, suç ve DM başvurusu",
+      "depends": [
+        "FRP-07",
+        "FRP-09"
+      ],
+      "entry": "NpcExchangeService, CascadeSystems, RumorMillSystem, GuardInteractionService, DmAgentEscalationService, NpcAgentToolSurface"
+    },
+    {
+      "id": "FRP-11",
+      "file": "11-dm.md",
+      "title": "DM anlatıcısı, sorular ve son çare",
+      "depends": [
+        "FRP-01",
+        "FRP-09",
+        "FRP-10"
+      ],
+      "entry": "DomainSimulationAdapter.Fate, ConsulFateView, NarrationServices, DmAgentEscalationService, LlmProposalValidator, ToolCallRouter"
+    },
+    {
+      "id": "FRP-12",
+      "file": "12-actions.md",
+      "title": "Serbest eylemler, beceri kontrolleri ve doğrulama",
+      "depends": [
+        "FRP-01",
+        "FRP-03",
+        "FRP-11"
+      ],
+      "entry": "PlayerActionRules, DomainSimulationAdapter.TryPlayerAction, ToolRegistry, ToolCallValidator, CompanionService"
+    },
+    {
+      "id": "FRP-13",
+      "file": "13-companions.md",
+      "title": "Yoldaşlık ve ortak yolculuk",
+      "depends": [
+        "FRP-06",
+        "FRP-09",
+        "FRP-12"
+      ],
+      "entry": "CompanionSystem, CompanionService, DomainSimulationAdapter.Dialog.Source, WorldState.CompanionIds, PartyAgentToolSurface"
+    },
+    {
+      "id": "FRP-14",
+      "file": "14-story.md",
+      "title": "The Missing, kişisel hikâye ve sonuçlar",
+      "depends": [
+        "FRP-04",
+        "FRP-09",
+        "FRP-11",
+        "FRP-13"
+      ],
+      "entry": "MainQuestState, DomainSimulationAdapter.PersonalStory, MainQuest, QuestGuidance, Journal, RuntimeMainQuestFinale"
+    },
+    {
+      "id": "FRP-15",
+      "file": "15-travel.md",
+      "title": "Harita, yolculuk, günlük ve hedef takibi",
+      "depends": [
+        "FRP-04",
+        "FRP-06",
+        "FRP-14"
+      ],
+      "entry": "WorldMapView, OverlandMap, TryBeginTravelToSettlement, AdvanceTravelDay, TravelRoutine, QuestGuidanceRow, JournalView"
+    },
+    {
+      "id": "FRP-16",
+      "file": "16-dungeon.md",
+      "title": "Mahzen, çevre etkileşimi, anahtar ve Warden",
+      "depends": [
+        "FRP-05",
+        "FRP-06",
+        "FRP-14",
+        "FRP-15"
+      ],
+      "entry": "MultiRoomDungeonGenerator, RuntimeDungeonBuilder, RuntimeChestView, RuntimeKeyView, RuntimeLockedDoorView, DomainSimulationAdapter.Haunters"
+    },
+    {
+      "id": "FRP-17",
+      "file": "17-combat.md",
+      "title": "Birinci şahıs savaş, yaratıklar, ölüm ve gelişim",
+      "depends": [
+        "FRP-01",
+        "FRP-03",
+        "FRP-06",
+        "FRP-16"
+      ],
+      "entry": "CombatActionResolver, CombatHitRollService, RealtimeCombatActionScheduler, WorldBestiaryCatalog, DomainSimulationAdapter.Combat.*, WorldEncounter, DeathView, LevelUpView"
+    },
+    {
+      "id": "FRP-18",
+      "file": "18-magic.md",
+      "title": "Büyü, mana, etkiler ve savunma",
+      "depends": [
+        "FRP-01",
+        "FRP-03",
+        "FRP-17"
+      ],
+      "entry": "WorldSpellCatalog, SpellCastingService, SpellTargetValidator, SpellCastRollService, SpellExecutionService, EffectRegistry, MagicTickDriver, ShieldBuffService, SpellbookView"
+    },
+    {
+      "id": "FRP-19",
+      "file": "19-inventory.md",
+      "title": "Çanta, ekipman, tüketilebilir eşyalar ve ganimet",
+      "depends": [
+        "FRP-01",
+        "FRP-03",
+        "FRP-06"
+      ],
+      "entry": "WorldItemCatalog, EquipmentService, PackConsumable, DomainSimulationAdapter.Pack, Combat.Melee, InventoryView, LootView"
+    },
+    {
+      "id": "FRP-20",
+      "file": "20-save.md",
+      "title": "Kalıcı kayıt, eski sürüm ve sahne tutarlılığı",
+      "depends": [
+        "FRP-01",
+        "FRP-03",
+        "FRP-04"
+      ],
+      "entry": "WorldSaveData.*, WorldSaveMapper.*, WorldState.CopyFrom, WorldSaveRehydration, DomainSimulationAdapter.Save, EmberSaveService.Load"
+    },
+    {
+      "id": "FRP-21",
+      "file": "21-ai-runtime.md",
+      "title": "Yerel model, yönlendirme ve üretim kuyruğu",
+      "depends": [
+        "FRP-01",
+        "FRP-02"
+      ],
+      "entry": "ForgeBootstrap, ForgeLocator, NativeLlmClient, ILlmRouter, LlmRoutingService, GenerationManager, ModelBootstrap, DefaultNpcPortraitJsonProvider"
+    },
+    {
+      "id": "FRP-22",
+      "file": "22-openrouter.md",
+      "title": "İsteğe bağlı OpenRouter metin ve görsel hizmeti",
+      "depends": [
+        "FRP-02",
+        "FRP-21"
+      ],
+      "entry": "OpenRouterSession, AiProvidersSection, ForgeBootstrap, LlmRoutingService, IAssetForge, OpenRouterSessionTests"
+    },
+    {
+      "id": "FRP-23",
+      "file": "23-art.md",
+      "title": "Üretken sanat, portreler ve görsel süreklilik",
+      "depends": [
+        "FRP-03",
+        "FRP-04",
+        "FRP-21",
+        "FRP-22"
+      ],
+      "entry": "NpcLikeness, IAssetForge, AssetForgeCache, PlayerPortraitHandoff, GeneratedAssetProvenance, DomainSimulationAdapter.WorldProjection, EmberWorldHost.Sprites"
+    },
+    {
+      "id": "FRP-24",
+      "file": "24-audio.md",
+      "title": "Ses dünyası, müzik, NPC konuşması ve erişilebilirlik",
+      "depends": [
+        "FRP-09",
+        "FRP-11",
+        "FRP-17",
+        "FRP-21"
+      ],
+      "entry": "SpeechDirector, SpeechPlaybackHost, AmbientVoiceDirector, NpcVoiceSignatureService, WindowsSpeechService, RuntimeAudioDirector"
+    },
+    {
+      "id": "FRP-25",
+      "file": "25-ui.md",
+      "title": "HUD, ekranlar, seçenekler ve oyuncu yönlendirmesi",
+      "depends": [
+        "FRP-02",
+        "FRP-06",
+        "FRP-14",
+        "FRP-19",
+        "FRP-20"
+      ],
+      "entry": "UiToolkitPanel.Frames, InGameUiController, CombatHud, UI/InGame/Screens, UI/Options, UiSurfaceLocator"
+    },
+    {
+      "id": "FRP-26",
+      "file": "26-quality.md",
+      "title": "Test otomasyonu, performans ve oyuncu kabulü",
+      "depends": [
+        "FRP-00",
+        "FRP-01"
+      ],
+      "entry": "Assets/Tests/EditMode, Assets/Tests/PlayMode, EmberProofScreenshotDriver, tools/ember_input.py, Reports/recovery/PRD-10"
+    },
+    {
+      "id": "FRP-27",
+      "file": "27-release.md",
+      "title": "Paketler, lisanslar ve itch.io yayın hazırlığı",
+      "depends": [
+        "FRP-20",
+        "FRP-21",
+        "FRP-22",
+        "FRP-23",
+        "FRP-24",
+        "FRP-25",
+        "FRP-26"
+      ],
+      "entry": "Windows64BuildMenu, StreamingAssets/Models, ModelBootstrap, GeneratedAssetProvenance, itch.io taslağı"
+    }
+  ]
+}

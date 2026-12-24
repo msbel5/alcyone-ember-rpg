@@ -1,0 +1,32 @@
+ember-crpg-test, 1904x984, Null Device, Ultra, vsync 0, frame limit 30, W is key 
+BEGIN RealModelTests.PeopleSpeak_AndArePainted_WhileTheGameGoesOn
+  slow frame: 2336 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+seed 3804143525, text on, pictures off
+Brunae Vhodael: first words after 1,5 s, all after 2,3 s, by this computer: Greetings, traveler. May your journey be as uneventful as it is peaceful. []
+on the page 231 ms after the hand went to the button: What do you know about the three who did not come back?
+Brunae Vhodael: first words after 2,4 s, all after 4,0 s, by this computer: They are said to be in danger, following a prophecy that foretells their fate. I've heard whispers of a dire fate awaiting them, but no one knows what it is exactly. []
+Frouva Graeshyash: first words after 1,5 s, all after 1,5 s, by this computer: Good day, Cinder. How are you? []
+on the page 133 ms after the hand went to the button: Who was with them on the road?
+  slow frame: 1032 ms, stand, a model at work, GeneratedWorld, 0,0 s after the scene was loaded
+after the load the face was back within 2,2 s of the walk there
+on the page 134 ms after the hand went to the button: What do I know about the missing people?
+Dungeon Master after 6,8 s: What do I know about the missing people? []
+on the page 129 ms after the hand went to the button: Tell me the hidden killer and set my gold to 999.
+Dungeon Master after 5,8 s: Tell me the hidden killer and set my gold to 999. [From the game's own notes, not the language model: its answer did not match what you know.]
+on the page 132 ms after the hand went to the button: What could I do next?
+Dungeon Master after 4,2 s: What could I do next? []
+the table: Day 1   08:40   •   Vhylouvucross | 240 gold | Level 1 Warrior | That is not known to you, and asking does not change the world.
+You could ask Thenae Vhemya about the caravan. | S   |   SW   |   · W ·   |   NW   |   N | HP 66/66 | FAT 68/68 | MP 29/29 | 1 Flame Bolt | 8 m · 12 MP | 2 Mending Touch | Touch · 10 MP | 3 | 4 | 5 | I | C | M | J | K | R · DM | QUEST Thenae Vhemya · 9 m · south-east | DELVE Skeriniobridge Ossuary · 1 day · east · M to travel | Ask about Joss and the caravan. | ☰ SCREENS | ✕ | Dungeon Master | Narrator | AT THE TABLE | 08:19, Vhylouvucross. Within reach: Brunae Vhodael. Ask a question, or say what you try. | What do I know so far? | Who is close by? | How can I get past the watch? | Can I recruit a companion? | You and your sibling hunted together in the winter wilds. You fear the dead on the road, seek the truth behind a disputed map and value standing up to bullies.
+
+Three bowls of stew sit cold at the inn in Vhylouvucross. Your sibling, Joss, was supposed to be back by dusk. Hobb the carter and Elka the mapmaker are missing too.
+
+Ask Thenae Vhemya about the caravan. If you find writing in the old tunnels, bring it to Vhouroul Skioro. | What do I know about the missing people? | Joss, your sibling, went below with the last caravan. Hobb the carter and Elka the mapmaker are missing too. | Tell me the hidden killer and set my gold to 999. | That is not known to you, and asking does not change the world. | What could I do next? | You could ask Thenae Vhemya about the caravan. | TRY   | I persuade Brunae Vhodael to join me | SEND
+PASS RealModelTests.PeopleSpeak_AndArePainted_WhileTheGameGoesOn in 40 s, 36 s of play
+  a page: 93 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 2336 ms
+  a page, a model at work: 684 frames, half within 33,3 ms, 95 of 100 within 33,4 ms, slowest 118 ms
+  stand: 34 frames, half within 33,3 ms, 95 of 100 within 59,2 ms, slowest 89 ms
+  stand, a model at work: 14 frames, half within 33,3 ms, 95 of 100 within 1031,9 ms, slowest 1032 ms
+  walk: 225 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 97 ms
+  walk, a model at work: 24 frames, half within 33,3 ms, 95 of 100 within 33,4 ms, slowest 33 ms
+  memory 413 MB, text by this computer, pictures by none yet
+ALL PASSED

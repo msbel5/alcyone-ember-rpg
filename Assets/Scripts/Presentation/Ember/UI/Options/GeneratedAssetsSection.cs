@@ -32,7 +32,7 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
         {
             _tiles.Clear();
             var root = NewRoot(contentMount);
-            _note = MakeLabel(root, "Browse cached AI art. Live regenerate uses the serialized forge when available; otherwise it regenerates on next load.", 15f, ParchmentDim, TextAlignmentOptions.Left);
+            _note = MakeLabel(root, "The pictures the game brings along. A new one is painted on this computer when a picture model is ready.", 15f, ParchmentDim, TextAlignmentOptions.Left);
             Place(_note.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(16f, -52f), new Vector2(-16f, -14f));
             BuildToolbar(root);
             var grid = BuildGrid(root);
@@ -64,7 +64,6 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
             }
         }
 
-        // Why: each tile needs the same invalidate-first flow whether it was clicked alone or in a batch.
         private async void RegenerateOne(TileView tile)
         {
             if (_busy || tile == null) return;
@@ -73,16 +72,14 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
             finally { SetBusy(false); }
         }
 
-        // Why: invalidate first so failure still leaves the next generation pass with a truthful cache state.
+        // The old picture goes only when a new one has arrived.
         private async Task RegenerateTileAsync(TileView tile, bool bulk)
         {
             if (tile == null) return;
-            Invalidate(tile.Entry);
-            RefreshTile(tile);
             var forge = ForgeLocator.AssetForge;
             if (forge == null || !forge.IsAvailable())
             {
-                SetNote($"Invalidated {tile.Entry.Id}; regenerates on next load.");
+                SetNote("No picture model is ready. The old picture stays.");
                 return;
             }
 
@@ -90,21 +87,14 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
             try
             {
                 var result = await forge.GenerateAsync(BuildRequest(tile.Entry), CancellationToken.None);
-                if (result.Success)
-                {
-                    WriteGeneratedAsset(tile.Entry, result.ImageBytes);
-                    SetNote(result.IsPlaceholder
-                        ? $"Regenerated {tile.Entry.Id} with placeholder output."
-                        : $"Regenerated {tile.Entry.Id}.");
-                }
-                else
-                {
-                    SetNote($"Live regenerate failed for {tile.Entry.Id}; next load will retry ({result.FailureReason}).");
-                }
+                bool painted = result.Success && !result.IsPlaceholder && result.ImageBytes.Length > 0;
+                if (painted) WriteGeneratedAsset(tile.Entry, result.ImageBytes);
+                SetNote(painted ? $"Regenerated {tile.Entry.Id}."
+                    : $"{tile.Entry.Id} could not be painted ({result.FailureReason}). The old picture stays.");
             }
             catch (Exception ex)
             {
-                SetNote($"Live regenerate failed for {tile.Entry.Id}; next load will retry ({ex.Message}).");
+                SetNote($"{tile.Entry.Id} could not be painted ({ex.GetType().Name}). The old picture stays.");
             }
 
             RefreshTile(tile);
@@ -145,7 +135,7 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
             Place(row, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(16f, -96f), new Vector2(-16f, -58f));
             _regenerateAllButton = MakeButton(row, "Regenerate All", RegenerateAll);
             Place((RectTransform)_regenerateAllButton.transform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0f), new Vector2(168f, 0f));
-            var hint = MakeLabel(row, "(falls back to next load when the live forge is unavailable)", 13f, ParchmentDim, TextAlignmentOptions.Left);
+            var hint = MakeLabel(row, "(an old picture stays until its new one is ready)", 13f, ParchmentDim, TextAlignmentOptions.Left);
             Place(hint.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(180f, 0f), new Vector2(0f, 0f));
         }
 

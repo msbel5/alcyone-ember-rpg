@@ -340,9 +340,9 @@ namespace EmberCrpg.Editor.Ember.Forge
         private static SingleFigureRefiningAssetForge CreateForge(GeneratedAssetPipelineSettings settings)
         {
             var modelRoot = ResolveModelDirectory();
-            var realForge = EmberForgeFactory.BuildForge(modelRoot, out _, out var failureReason);
-            if (!string.IsNullOrWhiteSpace(failureReason))
-                Debug.LogWarning("[CoreAssetRegen] Forge init note: " + failureReason);
+            var realForge = EmberForgeFactory.BuildForge(modelRoot, modelRoot);
+            if (!realForge.IsAvailable())
+                Debug.LogWarning("[CoreAssetRegen] No picture model in " + modelRoot);
             var serialized = new SerializedAssetForge(realForge, new SnapshotResourceProbe(SystemInfo.graphicsMemorySize, SystemInfo.systemMemorySize));
             var matte = new OnnxImageMatteService(modelRoot);
             var gateThreshold = settings.singleFigureAlphaThreshold == 0 ? (byte)160 : settings.singleFigureAlphaThreshold;

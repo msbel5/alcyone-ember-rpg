@@ -1,5 +1,8 @@
 namespace EmberCrpg.Presentation.Ember.WorldDirector
 {
+    /// <summary>How a blow ended, as the player sees and hears it.</summary>
+    public enum Blow { Hit, Miss, Blocked, Warded, OutOfReach, Fizzled }
+
     /// <summary>
     /// F10 hit-feel mirror ("savaşamadım" follow-up): the adapter raises a stamp when the player's strike
     /// lands or fells a world actor; ActorCombatFeedbackView instances poll the stamp and react (red flash,
@@ -29,14 +32,52 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             FelledStamp++;
         }
 
+        /// <summary>Who has drawn back for a blow, 0 for nobody. A state and not a stamp: it holds through a pause.</summary>
+        public static ulong WindupId { get; private set; }
+        public static int WindupStamp { get; private set; }
+
+        public static void RaiseWindup(ulong attackerActorId)
+        {
+            WindupId = attackerActorId;
+            WindupStamp++;
+        }
+
+        public static void CalmDown() => WindupId = 0UL;
+
         // F14: the ENEMY's own swing — its billboard lunges for 0.2s (attack tell without animation).
         public static int EnemyStrikeStamp { get; private set; }
         public static ulong EnemyStrikeId { get; private set; }
 
         public static void RaiseEnemyStrike(ulong attackerActorId)
         {
+            CalmDown();
             EnemyStrikeId = attackerActorId;
             EnemyStrikeStamp++;
+        }
+
+        // How the last blow ended, one each way. The HUD and the ear read these.
+        public static int MyBlowStamp { get; private set; }
+        public static Blow MyBlow { get; private set; }
+        public static int MyBlowDamage { get; private set; }
+        public static ulong MyBlowTargetId { get; private set; }
+
+        public static void RaiseMyBlow(Blow blow, int damage = 0, ulong targetActorId = 0UL)
+        {
+            MyBlow = blow;
+            MyBlowDamage = damage;
+            MyBlowTargetId = targetActorId;
+            MyBlowStamp++;
+        }
+
+        public static int FoeBlowStamp { get; private set; }
+        public static Blow FoeBlow { get; private set; }
+        public static int FoeBlowDamage { get; private set; }
+
+        public static void RaiseFoeBlow(Blow blow, int damage = 0)
+        {
+            FoeBlow = blow;
+            FoeBlowDamage = damage;
+            FoeBlowStamp++;
         }
     }
 }

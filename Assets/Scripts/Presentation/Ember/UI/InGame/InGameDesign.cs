@@ -84,10 +84,16 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         public static Font Serif { get { Ensure(); return _spectral; } }   // ig G.fn / G.fe
 
         // ── element helpers ───────────────────────────────────────────────────────────────────────────────
+        /// <summary>The design size a text gets on screen: never under 12, then the player's text size choice.</summary>
+        public static int Px(int size) => Mathf.RoundToInt(Mathf.Max(12, size) * Options.RuntimePlayerSettings.TextScale);
+
+        /// <summary>A box made to fit a line of text grows with the player's text size.</summary>
+        public static float Fit(float box) => box * Options.RuntimePlayerSettings.TextScale;
+
         public static Label Text(string text, Font font, int size, Color color, FontStyle style = FontStyle.Normal)
         {
             var l = new Label(text);
-            l.style.fontSize = size; l.style.color = color;
+            l.style.fontSize = Px(size); l.style.color = color;
             l.style.unityFontStyleAndWeight = style;
             l.style.marginTop = 0; l.style.marginBottom = 0; l.style.marginLeft = 0; l.style.marginRight = 0;
             l.style.paddingTop = 0; l.style.paddingBottom = 0;
@@ -129,14 +135,31 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             e.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(font));
         }
 
+        /// <summary>A long line scrolls inside its field. Without a theme nothing else keeps it off the button beside it.</summary>
+        public static void KeepInside(TextField field)
+        {
+            field.style.overflow = Overflow.Hidden;
+            field.style.flexShrink = 1;
+            field.style.minWidth = 0;
+        }
+
         public static void StyleScroll(ScrollView sv)
         {
             if (sv == null) return;
+            sv.mouseWheelScrollSize = 30; // a notch is three of these, about one card
             if (sv.contentViewport != null)
                 sv.contentViewport.style.paddingRight = 12;
             StyleScroller(sv.verticalScroller, true);
             StyleScroller(sv.horizontalScroller, false);
         }
+
+        /// <summary>Keeps the newest entry in view while it grows: all of it, or its beginning once it is taller than the list.</summary>
+        public static void FollowNewest(ScrollView list) => list.contentContainer.RegisterCallback<GeometryChangedEvent>(_ =>
+        {
+            if (list.contentContainer.childCount == 0) return;
+            float newest = list.contentContainer[list.contentContainer.childCount - 1].layout.y;
+            list.scrollOffset = new Vector2(0f, Mathf.Min(newest, list.contentContainer.layout.height - list.contentViewport.layout.height));
+        });
 
         public static VisualElement EmptyState(string eyebrow, string message, string detail = null)
         {
@@ -308,14 +331,13 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
     /// </summary>
     public sealed class InGameStage
     {
-        public readonly VisualElement Canvas;   // the 1920×1080 design surface; add views here
+        public readonly VisualElement Canvas;   // the design surface; add views here
 
         public InGameStage(VisualElement root)
         {
             Canvas = new VisualElement { name = "InGameStage" };
             var s = Canvas.style;
             s.position = Position.Absolute;
-            s.width = 1920; s.height = 1080;
             s.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(50), 0f);
             // The HUD must NOT eat clicks on the empty world; children re-enable picking where needed.
             Canvas.pickingMode = PickingMode.Ignore;
@@ -323,16 +345,19 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             Fit();
         }
 
-        /// <summary>Scale + centre the 1920×1080 stage to fit the screen. Uses Screen size (always valid, no
-        /// layout-timing race) and is called every frame by the controller so it tracks resolution changes.</summary>
+        /// <summary>1920×1080 design px always fit, and what a screen of another shape has more of belongs to the stage too:
+        /// the bars reach its edges and an open page dims all of it. Uses Screen size (always valid, no layout-timing race)
+        /// and is called every frame by the controller so it tracks resolution changes.</summary>
         public void Fit()
         {
             float w = Screen.width, h = Screen.height;
             if (w <= 1f || h <= 1f) return;
             float scale = Mathf.Min(w / 1920f, h / 1080f);
+            Canvas.style.width = w / scale;
+            Canvas.style.height = h / scale;
             Canvas.style.scale = new Scale(new Vector2(scale, scale));
-            Canvas.style.left = (w - 1920f) / 2f;
-            Canvas.style.top = (h - 1080f) / 2f;
+            Canvas.style.left = (w - w / scale) / 2f;
+            Canvas.style.top = (h - h / scale) / 2f;
         }
     }
 }

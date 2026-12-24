@@ -23,13 +23,15 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     {
         private AudioSource _source;
         private AudioClip[,] _slots; // [slot, variant]
-        private int _currentSlot = -1, _currentVariant = -1;
-        private float _nextPoll;
+        private static int s_themesPlayed;
+        private int _currentSlot = -1;
+        private float _fade, _hush = 1f;
+        private bool _underground;
 
-        public static void Attach(GameObject playerRig)
+        public static void Attach(GameObject playerRig, bool underground)
         {
             if (playerRig != null && playerRig.GetComponent<RuntimeMusicDirector>() == null)
-                playerRig.AddComponent<RuntimeMusicDirector>();
+                playerRig.AddComponent<RuntimeMusicDirector>()._underground = underground;
         }
 
         // PERF (shipcheck FAIL root, Codex finding): rendering 6 × 16s buffers on the main thread froze
@@ -50,7 +52,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         {
             _source = gameObject.AddComponent<AudioSource>();
             _source.loop = true;
-            _source.volume = 0.30f;
+            _source.volume = 0f;
             if (!s_workerStarted)
             {
                 s_workerStarted = true;
@@ -93,9 +95,6 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 _clipsReady = true;
             }
 
-            if (Time.unscaledTime < _nextPoll) return;
-            _nextPoll = Time.unscaledTime + 2f;
-
             // F30 RAIN HUSH (the F25 honest debt): music sits back while it rains — the shower bed
             // owns the foreground. Volume only; the slot machinery is untouched.
             bool raining = RuntimeWeatherMirror.Raining;
@@ -104,13 +103,23 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 _rainHushOn = raining;
                 Debug.Log($"[Music] rain hush {(raining ? "ON (0.30->0.18)" : "off (0.18->0.30)")}.");
             }
-            // F32: the user's music volume rides every poll (slider changes apply within 2s).
-            float musicVol = EmberCrpg.Presentation.Ember.UI.Options.RuntimePlayerSettings.MusicVolume;
-            _source.volume = (_rainHushOn ? 0.18f : 0.30f) * musicVol;
-            if (_bossPerc != null) _bossPerc.volume = 0.22f * musicVol;
 
-            // F30 BOSS LAYER: the Warden fight stacks a driving percussion loop over the BATTLE bed.
-            bool bossLayer = RuntimeBattleMirror.Active && RuntimeBattleMirror.BossActive;
+            // No sun reaches a delve, so the night theme plays there at noon as well.
+            int hour = RuntimeFieldMirror.HourOfDay;
+            int slot = RuntimeBattleMirror.Active ? 2 : _underground || hour >= 22 || hour < 6 ? 1 : 0;
+            // One theme leaves before the next one comes. A fight does not wait for a long goodbye.
+            _fade = Mathf.MoveTowards(_fade, slot == _currentSlot ? 1f : 0f, Time.unscaledDeltaTime / (slot == 2 ? 0.25f : 0.8f));
+            if (slot != _currentSlot && _fade <= 0f)
+            {
+                _currentSlot = slot;
+                int variant = s_themesPlayed++ % 2;
+                _source.clip = _slots[slot, variant];
+                _source.Play();
+                Debug.Log($"[Music] slot={(slot == 0 ? "DAY" : slot == 1 ? "NIGHT" : "BATTLE")} variant={variant} (hour={hour}).");
+            }
+
+            // F30 BOSS LAYER: the Warden fight stacks a driving percussion loop over the BATTLE bed and ends with it.
+            bool bossLayer = _currentSlot == 2 && (_bossLayerOn || RuntimeBattleMirror.BossActive);
             if (bossLayer != _bossLayerOn)
             {
                 _bossLayerOn = bossLayer;
@@ -119,15 +128,11 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 Debug.Log($"[Music] boss layer {(bossLayer ? "ON (+percussion)" : "off")}.");
             }
 
-            int hour = RuntimeFieldMirror.HourOfDay;
-            int slot = RuntimeBattleMirror.Active ? 2 : (hour >= 22 || hour < 6 ? 1 : 0);
-            int variant = (hour / 24) % 2; // effectively day-based once HourOfDay carries day info; v1: variant by parity of day-hour bucket
-            if (slot == _currentSlot && variant == _currentVariant) return;
-
-            _currentSlot = slot; _currentVariant = variant;
-            _source.clip = _slots[slot, variant];
-            _source.Play();
-            Debug.Log($"[Music] slot={(slot == 0 ? "DAY" : slot == 1 ? "NIGHT" : "BATTLE")} variant={variant} (hour={hour}).");
+            // F32: the player's own level, and half of it while somebody speaks.
+            _hush = Mathf.MoveTowards(_hush, Audio.SpeechPlaybackHost.Speaking ? 0.5f : 1f, Time.unscaledDeltaTime * 2f);
+            float level = EmberCrpg.Presentation.Ember.UI.Options.RuntimePlayerSettings.MusicVolume * _fade * _hush;
+            _source.volume = (_rainHushOn ? 0.18f : 0.30f) * level;
+            if (_bossPerc != null) _bossPerc.volume = 0.22f * level;
         }
 
         private bool _rainHushOn;

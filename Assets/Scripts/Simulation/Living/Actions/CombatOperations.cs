@@ -38,9 +38,9 @@ namespace EmberCrpg.Simulation.Living.Actions
             var bestDist = int.MaxValue;
             foreach (var actor in world.Actors.Records)
             {
-                if (actor == null || !actor.IsAlive || !filter(actor)) continue;
-                var d = from.ChebyshevDistanceTo(actor.Position);
-                if (d <= radius && d < bestDist) { bestDist = d; best = actor; }
+                if (actor == null) continue;
+                var d = from.ChebyshevDistanceTo(actor.Position); // far cheaper than the filter, and nearly everyone is far away
+                if (d <= radius && d < bestDist && actor.IsAlive && filter(actor)) { bestDist = d; best = actor; }
             }
             return best;
         }

@@ -43,7 +43,7 @@ namespace EmberCrpg.Simulation.Living.Actions
                 TransitionTo(world, actor, state.Succeeded(), ActionLogReason.Completed, stamp);
                 return;
             }
-            var post = actor.DayAnchor;
+            var post = Post(world, actor, state.TargetSiteId, stamp);
             var dist = FarmOperations.Chebyshev(actor.Position, post);
             if (dist > PostReachCells)
             {
@@ -61,6 +61,16 @@ namespace EmberCrpg.Simulation.Living.Actions
             // On post: hold the same Running state. Shift end or pursuit interruption are the
             // only terminal paths, so standing guard cannot mint Started/Completed heartbeats.
             TransitionTo(world, actor, state, ActionLogReason.ProgressTicked, stamp);
+        }
+
+        /// <summary>The round goes about the square, one corner an hour, starting from the guard's own post.</summary>
+        private static GridPosition Post(WorldState world, ActorRecord actor, SiteId town, GameTime now)
+        {
+            if (town.IsEmpty || !NeedConsumptionSystem.TryGetSiteCentre(world, town, out var centre)) return actor.DayAnchor;
+            int x = actor.DayAnchor.X - centre.X, y = actor.DayAnchor.Y - centre.Y;
+            for (int turn = now.Hour % 4; turn > 0; turn--) (x, y) = (-y, x);
+            var corner = centre.Translate(x, y);
+            return world.NavView.IsWalkable(corner) ? corner : actor.DayAnchor;
         }
 
         // ONE arithmetic home: Domain.World.PursuitLedgerQuery — the guard-side probe. The

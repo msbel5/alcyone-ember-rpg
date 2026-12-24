@@ -13,6 +13,8 @@ using EmberCrpg.Domain.Worldgen;
 using EmberCrpg.Presentation.Ember.Forge;
 using EmberCrpg.Presentation.Ember.UI;
 using EmberCrpg.Presentation.Ember.Views;
+using EmberCrpg.Simulation.AiDm;
+using EmberCrpg.Simulation.Living;
 
 namespace EmberCrpg.Presentation.Ember.Adapters
 {
@@ -22,11 +24,15 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         // Mami: _isDialogThinking surfaces a "thinking …" placeholder while
         // the NPC LLM (or DM ConsultFate) is still generating, so the panel
         // never shows a stale or empty line during background inference.
-        /// <summary>M3b: actor id when we have one; FNV of the name for authored speakers.</summary>
+        /// <summary>M3b: the person of this world when we have one; FNV of the name for authored speakers.</summary>
         public ulong VoiceKey
             => !_activeDialogActorId.IsEmpty
-                ? _activeDialogActorId.Value
+                ? VoiceKeyOf(_activeDialogActorId)
                 : EmberCrpg.Simulation.AiDm.NpcVoiceSignatureService.VoiceKeyFor(_activeDialogActor);
+
+        public bool? SpeaksAsWoman => SpeakerLikeness?.Woman;
+
+        private ulong VoiceKeyOf(ActorId person) => NpcVoiceSignatureService.VoiceKeyFor(_world.WorldProfile?.Seed ?? 0u, person.Value);
 
         public string GetCurrentLine()
         {
@@ -49,6 +55,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         // to the world list only when no conversation is active.
         public IReadOnlyList<string> GetTopics()
         {
+            if (WantsFine(Speaker)) return new List<string> { PayFineTopic, RefuseFineTopic };
             var live = ActiveOptions;
             // LIVE BUG ('sadece any news cikiyor'): Begin seeded the memo BEFORE _conversation
             // had topics - an empty seed forever. Seed lazily HERE, where topics provably exist;
@@ -58,26 +65,21 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             {
                 // W32-pre ('hepsini sorunca ayni liste geri geldi'): the refill offers the
                 // UNSEEN remainder first; the full catalog returns only when truly exhausted.
-                var seenMemory = _world?.NpcMemory?.GetOrCreate(
-                    new ActorId(DialogMemoryKey(_conversation.NpcId.Value)));
+                EmberCrpg.Domain.Memory.ActorMemory seenMemory = null;
+                _world.NpcMemory?.TryGet(_activeDialogActorId, out seenMemory);
                 var unseen = _conversation.Topics.Select(t => t.Id)
                     .Where(id => seenMemory == null || !seenMemory.HasDialogueSeen(id)).ToList();
                 _liveOptions[ActiveMemoKey] = live = unseen.Count > 0
                     ? unseen
                     : _conversation.Topics.Select(t => t.Id).ToList();
             }
-            if (live != null)
+            if (live != null || !_activeDialogActorId.IsEmpty)
             {
-                var topics = new List<string>(live);
+                var topics = live == null ? new List<string>() : new List<string>(live);
                 if (!topics.Contains(AnyNewsTopic)) topics.Insert(0, AnyNewsTopic); // W26: never consumed
+                AppendStoryTopics(topics);
                 AppendCompanionTopics(topics);
                 return topics; // W23: consumed options are gone, followups have grown in
-            }
-            if (_conversation != null && _conversation.Topics.Count > 0)
-            {
-                var topics = _conversation.Topics.Select(t => t.Id).ToList();
-                AppendCompanionTopics(topics);
-                return topics;
             }
             // DLG-01: when an id-keyed lookup missed, do NOT leak the global world topics — the
             // player is looking at "no one"; an empty topic list is the honest answer.
@@ -92,63 +94,58 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         // a serial; only the LATEST may publish its line or clear the indicator.
         private int _dialogRequestSerial;
 
-        // CAN SUYU V2.1: the memory the NPC carries into the LLM prompt. Same canonical
-        // source Gate9 proves (NpcMemoryLlmEnvelope.RecallLines) - witnessed attacks, past
-        // conversations, trades: all of it reaches the tongue.
-        // LIVE BUG ('hatirlamiyor', 'tek line hafizalari var'): memory rows are WRITTEN under
-        // the real ActorId (GeneratedNpcActorOffset + NpcId) but were READ under the bare NpcId -
-        // generated NPCs recalled an EMPTY bucket every conversation. Resolve the writers' id.
-        private ulong DialogMemoryKey(ulong npcId)
-            => !_activeDialogActorId.IsEmpty ? _activeDialogActorId.Value : GeneratedNpcActorOffset + npcId;
-
-        private List<string> RecallDialogMemory(ulong npcId)
-            => EmberCrpg.Simulation.AiDm.NpcMemoryLlmEnvelope.RecallLines(
-                _world, new ActorId(DialogMemoryKey(npcId)), 8);
-
-        private List<string> RecallDialogMemoryByName(string actorName)
+        // Who they are, what they do now, then what they remember. The question itself is the only turn, because
+        // small local models otherwise continue a list of memories instead of speaking to the player.
+        private string SpeakerPrompt(string name, string role, string question)
         {
-            var actor = string.IsNullOrEmpty(actorName) ? null : _world?.Actors?.Records?.FirstOrDefault(
-                a => a != null && string.Equals(a.Name, actorName, System.StringComparison.Ordinal));
-            return actor == null
-                ? new List<string>()
-                : EmberCrpg.Simulation.AiDm.NpcMemoryLlmEnvelope.RecallLines(_world, actor.Id, 8);
+            string self = string.Empty;
+            var actor = Speaker;
+            if (actor != null)
+            {
+                var disposition = (actor.Id.Value ^ unchecked((uint)(_world.PlayerProfile?.PersonalitySeed ?? 0))) % 3;
+                self = actor.Mood.IsLow ? " You are weary and want to be left alone."
+                    : disposition == 0 ? " You distrust strangers and protect your neighbours."
+                    : disposition == 1 ? " You value loyalty and want news of old friends."
+                    : " You welcome newcomers but put your livelihood first.";
+                if (actor.Role == ActorRole.Guard && _world.PlayerBountyGold > 0)
+                    self += " The watch is looking for this traveller."; // only a companion gets here, see WantsFine
+                self += $" It is {_world.Time.Hour:00}:{_world.Time.Minute:00}.";
+                var concern = NpcLocalVoice.Concern(actor);
+                if (concern != null) self += " On your mind now: " + concern;
+                var traveller = CompanionService.FindPlayer(_world)?.Name;
+                if (_knownBeforeVisit && traveller != null)
+                    self += $" You already know this traveller, {traveller}. Do not introduce yourself again.";
+                if (CompanionService.IsCompanion(_world, actor.Id))
+                    self += " You travel with them as a trusted companion.";
+                // The least certain lines go first when the prompt would grow too long for a small model.
+                var memory = NpcMemoryLlmEnvelope.SpokenMemory(_world, actor.Id, question);
+                while (memory.Sum(line => line.Length) > 1000) memory.RemoveAt(memory.Count - 1);
+                if (memory.Count > 0) self += " What you remember, most certain first: " + string.Join(" ", memory);
+            }
+            return $"You are {name}, {role} in a {StyleDescriptor()} town." + self
+                + " Answer the last speaker in one or two short sentences. Speak as yourself. Keep memories private unless relevant. If you do not know, say so. Do not invent quests, perform actions or announce dice results.";
         }
 
-        // V2.1: conversations are EXPERIENCES - they write real memory the next reply recalls.
-        private void RecordConversationMemory(ActorRecord actor, string topicId)
+        // Conversations are experiences: they become this person's memory of the player, never public facts.
+        private void Remember(string eventType, string subject)
         {
-            if (actor == null || _world == null || string.IsNullOrEmpty(topicId)) return;
+            var actor = Speaker;
+            if (actor == null || string.IsNullOrWhiteSpace(subject)) return;
             _world.NpcMemory ??= new EmberCrpg.Domain.Memory.NpcMemoryStore();
-            var memory = _world.NpcMemory.GetOrCreate(actor.Id);
-            memory.MarkDialogueSeen(topicId);
-            var player = _world.Actors?.Records?.FirstOrDefault(a => a != null && a.Role == ActorRole.Player);
-            memory.RecordEvent(new EmberCrpg.Domain.Memory.InteractionEvent(
-                _world.Time, "player_asked", player?.Id ?? default, topicId, string.Empty, 0, actor.Position));
-        }
-
-        // PLAYTEST FIX: the LLM is TOLD it knows this traveller — name included — so replies
-        // stop being stranger-generic ("hep adini soyleyip generic cevaplar").
-        internal string AcquaintanceSuffix(ulong npcId)
-        {
-            if (_world?.NpcMemory == null || !_world.NpcMemory.TryGet(new ActorId(npcId), out var memory))
-                return string.Empty;
-            foreach (var known in memory.Events)
-                if (known.EventType == "met_player" && known.Timestamp.TotalMinutes < _world.Time.TotalMinutes)
-                    return $" You have spoken with this traveller before — their name is {known.SubjectId}; greet them as an acquaintance, never introduce yourself again.";
-            return string.Empty;
+            _world.NpcMemory.GetOrCreate(actor.Id).RecordEvent(new EmberCrpg.Domain.Memory.InteractionEvent(
+                _world.Time, eventType, CompanionService.FindPlayer(_world)?.Id ?? default,
+                subject, string.Empty, 0, actor.Position));
         }
 
         // M3b.3: YOUR voice - derived from creation (name + class) like a forge portrait -
-        // reads the question you clicked or typed; the NPC answers in theirs.
+        // reads the question you CLICKED. What the player typed is private and never voiced (FRP-24).
         internal void SpeakPlayerQuestion(string questionText)
         {
-            if (string.IsNullOrWhiteSpace(questionText)) return;
-            questionText = NaturalQuestion(questionText);
-            var player = EmberCrpg.Simulation.Living.CompanionService.FindPlayer(_world);
+            var player = CompanionService.FindPlayer(_world);
             if (player == null) return;
-            EmberCrpg.Presentation.Ember.Audio.SpeechDirector.FeedFinal(
-                EmberCrpg.Simulation.AiDm.PlayerVoiceService.PlayerVoiceKey(player.Name, _world.PlayerClassName),
-                questionText);
+            Audio.SpeechDirector.Ask(PlayerVoiceService.PlayerVoiceKey(player.Name, _world.PlayerClassName),
+                EmberCrpg.Simulation.CharacterCreation.PlayerLikeness.IsWoman(_world.PlayerProfile?.PortraitJson),
+                NaturalQuestion(questionText));
         }
 
         // W23 DIALOG STATE MACHINE v1 (GemRB DLG skeleton + LLM content): per-NPC LIVE option
@@ -163,13 +160,6 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private System.Collections.Generic.List<string> ActiveOptions
         {
             get { _liveOptions.TryGetValue(ActiveMemoKey, out var options); return options; }
-        }
-
-        internal void EnsureLiveOptions(System.Collections.Generic.IEnumerable<string> seedTopicIds)
-        {
-            if (_liveOptions.ContainsKey(ActiveMemoKey)) return; // resume: keep the lived state
-            _liveOptions[ActiveMemoKey] = new System.Collections.Generic.List<string>(seedTopicIds
-                ?? System.Linq.Enumerable.Empty<string>());
         }
 
         private void ConsumeOption(string picked)
@@ -192,28 +182,12 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
         internal const string AnyNewsTopic = "Any news?";
 
-        // W28 ('hafizasina kaydediyor mu'): the NPC's OWN words become a memory row, so
-        // RecallDialogMemory replays BOTH sides of the last talks - continuity is stored,
-        // not implied. Snippets are capped; the recall prompt already truncates rows.
-        private void RecordNpcSaid(string line)
-        {
-            if (string.IsNullOrWhiteSpace(line) || _activeDialogActorId.IsEmpty || _world?.NpcMemory == null) return;
-            var snippet = line.Length > 90 ? line.Substring(0, 90) : line;
-            var memory = _world.NpcMemory.GetOrCreate(_activeDialogActorId);
-            memory.RecordEvent(new EmberCrpg.Domain.Memory.InteractionEvent(
-                _world.Time, "npc_said", default, snippet, string.Empty, 0,
-                default(EmberCrpg.Domain.Actors.GridPosition)));
-        }
+        // W28: their own words become a memory once the player has seen them. SpokenText already cleaned the line.
+        private void RecordNpcSaid(string line) => Remember("npc_said", line.Length > 90 ? line.Substring(0, 90) : line);
 
-        private EmberCrpg.Domain.Core.SiteId FallbackSiteForDialog()
-        {
-            var sites = _world?.Sites?.Records;
-            if (sites != null)
-                foreach (var site in sites)
-                    if (site != null && site.Kind == EmberCrpg.Domain.World.SiteKind.Settlement)
-                        return site.Id;
-            return default;
-        }
+        private string LocalNews() => NpcExchangeService.RecentNews(_world, _activeDialogActorId)
+            ?? RumorMillSystem.PickFor(_world, _activeDialogActorId.IsEmpty ? 7UL : _activeDialogActorId.Value,
+                SettlementSiteId(CurrentSettlementOrStart), _world.Time);
 
         internal const string FollowupsInstruction = EmberCrpg.Simulation.AiDm.DialogStreamText.FollowupsInstruction;
 
@@ -234,33 +208,14 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private static string RepeatAskSuffix(int askedBefore)
             => askedBefore <= 0
                 ? string.Empty
-                : " You have answered this exact question before - vary the phrasing and add one NEW detail this time.";
-
-        // PLAYTEST FIX ("ismimizi soruyor ama bilmiyor"): the model is told who it talks to,
-        // so a typed 'I am X' lands on ground it already shares with the simulation.
-        internal string PlayerContextSuffix()
-        {
-            var player = EmberCrpg.Simulation.Living.CompanionService.FindPlayer(_world);
-            return player == null ? string.Empty : $" The player character's name is {player.Name}.";
-        }
+                : " You have answered this before. Rephrase only what you know.";
 
         // M3a: a mid-stream partial is USER-VISIBLE - cut at anti-prompt echoes before they flash.
-        private static string TrimStreamPartial(string partial)
-        {
-            if (string.IsNullOrEmpty(partial)) return string.Empty;
-            int cut = partial.IndexOf("User:", System.StringComparison.Ordinal);
-            int cutMemory = partial.IndexOf("Memory", System.StringComparison.Ordinal);
-            if (cutMemory >= 0 && (cut < 0 || cutMemory < cut)) cut = cutMemory;
-            if (cut >= 0) partial = partial.Substring(0, cut);
-            return partial.TrimStart();
-        }
+        private string TrimStreamPartial(string partial)
+            => SpokenBy(_activeDialogActor, SplitFollowups(DialogStreamText.WholeWords(partial)).Body);
 
-        // M2: a companion SPEAKS like one — the persona suffix reframes the LLM voice, and
-        // the recalled shared memories (already in the prompt turns) gain their meaning.
-        internal string CompanionPersonaSuffix(ulong npcId)
-            => EmberCrpg.Simulation.Living.CompanionService.IsCompanion(_world, new ActorId(npcId))
-                ? " You are travelling WITH the player as their trusted companion — speak with the familiarity of the shared road."
-                : string.Empty;
+        private static string SpokenBy(string name, string line)
+            => DialogStreamText.WithoutSpeakerName(SanitizeNpcLine(line), name);
 
         // V3 YOLDAŞ: recruiting happens IN conversation — a civilian you are talking to can
         // be asked to travel with you; a companion can be released. Topic ids double as the
@@ -275,25 +230,48 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             if (actor.Role == ActorRole.Enemy || actor.Role == ActorRole.Player) return;
             if (EmberCrpg.Simulation.Living.CompanionService.IsCompanion(_world, actor.Id))
                 topics.Add(CompanionLeaveTopic);
-            else if (_world.CompanionIds.Count < EmberCrpg.Simulation.Living.CompanionService.MaxCompanions)
-                topics.Add(CompanionJoinTopic);
+            else
+                topics.Add(CompanionJoinTopic); // a full company answers with its reason
         }
 
         private bool TryHandleCompanionTopic(string topicId)
         {
             if (topicId != CompanionJoinTopic && topicId != CompanionLeaveTopic) return false;
-            if (_conversation == null || _conversation.ActorId.IsEmpty) return true;
-            if (!_world.Actors.TryGet(_conversation.ActorId, out var actor) || actor == null) return true;
+            if (_conversation == null || _conversation.ActorId.IsEmpty
+                || !_world.Actors.TryGet(_conversation.ActorId, out var actor) || actor == null)
+            {
+                _currentDialogLine = "There is nobody here to recruit.";
+                return true;
+            }
 
             if (topicId == CompanionJoinTopic)
-                _currentDialogLine = EmberCrpg.Simulation.Living.CompanionService.TryRecruit(_world, actor.Id)
-                    ? $"{actor.Name} shoulders their pack. \"Lead on, then.\""
-                    : $"{actor.Name} shakes their head. \"Not now — you are too far, or your company is full.\"";
+            {
+                TryPlayerAction("I invite you to join me", actor.Id, out var result);
+                _currentDialogLine = result ?? "You cannot issue an invitation right now.";
+            }
+            else if (EmberCrpg.Simulation.Living.CompanionService.TryDismiss(_world, actor.Id))
+            {
+                _currentDialogLine = "It was a good road. Find me if you need me.";
+                if (!IsInThisPlace(actor))
+                {
+                    // shortcut: they are home at once, give them a real journey when people travel the overland.
+                    actor.MoveTo(actor.Home);
+                    var home = ResolveNpcForActor(actor)?.Home ?? default;
+                    _currentDialogLine += $" I will start back to {(_world.Overland != null && _world.Overland.TryGetSettlement(home, out var town) ? town.Name : "home")}.";
+                }
+            }
             else
-                _currentDialogLine = EmberCrpg.Simulation.Living.CompanionService.TryDismiss(_world, actor.Id)
-                    ? $"{actor.Name} nods slowly. \"It was a good road. Find me if you need me.\""
-                    : $"{actor.Name} looks puzzled — they were not travelling with you.";
+                _currentDialogLine = "But we were not travelling together.";
             return true;
+        }
+
+        private void SupersedeDialogRequest()
+        {
+            // Instant actions are answers too. A late greeting must not replace their result.
+            _dialogRequestSerial++;
+            _isDialogThinking = false;
+            _streamingPartialLine = string.Empty;
+            AnswerNote = null;
         }
 
         public void SelectTopic(string topicId)
@@ -306,6 +284,10 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             // ForgeLocator.LlmRouter. The async path replaces _currentDialogLine
             // on success; _isDialogThinking gates the "thinking…" indicator.
             if (string.IsNullOrEmpty(topicId)) return;
+            SupersedeDialogRequest();
+            SpeakPlayerQuestion(GetTopicLabel(topicId) ?? topicId);
+            if (TryHandleLawTopic(topicId)) return;
+            if (TryHandleStoryTopic(topicId)) return;
             if (TryHandleCompanionTopic(topicId)) return;
             if (TryHandleQuestInteractionTopic(topicId)) return;
 
@@ -313,100 +295,66 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             // and never consumed (there is always a next day's news).
             if (string.Equals(topicId, AnyNewsTopic, System.StringComparison.Ordinal))
             {
-                var rumor = EmberCrpg.Simulation.Living.RumorMillSystem.PickFor(
-                    _world, _activeDialogActorId.IsEmpty ? 7UL : _activeDialogActorId.Value,
-                    FallbackSiteForDialog(), _world.Time);
-                _currentDialogLine = rumor ?? "Quiet lately. Suspiciously quiet.";
-                SpeakPlayerQuestion("Any news?");
+                _currentDialogLine = LocalNews() ?? "Quiet lately. Suspiciously quiet.";
                 return;
             }
             ConsumeOption(topicId); // W23: a picked bubble pops
 
-            // W23: a grown FOLLOWUP is a QUESTION, not a catalog id - route it through the
-            // free-text path (same LLM, same memory) instead of pretending it is a topic.
-            bool isCatalogTopic = _conversation?.FindTopic(topicId) != null
-                || (_world.Topics?.Any(t => string.Equals(t.Id, topicId, System.StringComparison.Ordinal)) ?? false);
-            if (!isCatalogTopic && topicId.Contains("?"))
+            // EMB-045: only this person's own topics are answered from the catalog. A grown follow-up is a
+            // sentence of the player, so it takes the same road as typed text.
+            var topic = _conversation != null && _conversation.IsActive ? _conversation.FindTopic(topicId)
+                : _world.Topics?.FirstOrDefault(t => string.Equals(t.Id, topicId, System.StringComparison.Ordinal));
+            if (topic == null)
             {
-                AskFreeText(topicId);
+                Hear(topicId, topicId);
                 return;
             }
 
-            // EMB-045: answer from THIS actor's topic set first; only fall back to the world list. An
-            // actor never answers for a topic they did not offer.
-            var topic = _conversation?.FindTopic(topicId)
-                ?? _world.Topics?.FirstOrDefault(t => string.Equals(t.Id, topicId, System.StringComparison.Ordinal));
-            _currentDialogLine = !string.IsNullOrEmpty(topic?.Answer)
-                ? topic.Answer
-                : $"{_activeDialogActor} considers \"{topicId}\".";
-
-            ActorRecord actor = null;
-            if (_conversation != null && !_conversation.ActorId.IsEmpty)
-                _world.Actors.TryGet(_conversation.ActorId, out actor);
-            actor ??= _world.Actors.Records.FirstOrDefault(
-                a => string.Equals(a.Name, _activeDialogActor, System.StringComparison.Ordinal));
-            if (actor != null && _world.Events != null)
+            _currentDialogLine = !string.IsNullOrEmpty(topic.Answer) ? topic.Answer : "I have nothing to say about that.";
+            if (Speaker != null)
             {
-                _world.Events.Append(new WorldEvent(
-                    _world.Time,
-                    WorldEventKind.ActorTalked,
-                    actor.Id,
-                    default,
-                    $"topic_selected id:{topicId}"));
-                RecordConversationMemory(actor, topicId);
+                _world.Events?.Append(new WorldEvent(_world.Time, WorldEventKind.ActorTalked, _activeDialogActorId,
+                    default, $"topic_selected id:{topicId}"));
+                Remember("player_asked", topicId);
             }
-
-            // Live LLM topic answer (Phase 12 production wire). Authored scene actors have no
-            // NpcSeed, so route them through the ad-hoc (name-based) path — otherwise selecting a
-            // topic ALWAYS showed the deterministic answer (the LLM-NOT-FIRING bug, same as greetings).
-            // E7-005: IDENTITY is id-first — resolve the NPC by the conversation's stable NpcId. The
-            // name match below is an explicit LEGACY fallback that only fires when no stable id is present
-            // (pre-E7-004 authored actors). It can mis-resolve duplicate display-names, so it is being
-            // eliminated by the E7-004 authored-scene actor-ID migration, after which every conversation
-            // carries a real NpcId/ActorId and this branch is dead.
-            NpcSeedRecord npc = null;
-            if (_conversation != null && !_conversation.NpcId.IsEmpty)
-                npc = _world.NpcSeeds.FirstOrDefault(n => n.Id.Equals(_conversation.NpcId));
-            npc ??= _world.NpcSeeds.FirstOrDefault(
-                n => string.Equals(n.Name, _activeDialogActor, System.StringComparison.Ordinal)); // LEGACY name fallback
-            if (npc != null)
-                _ = GenerateNpcTopicAnswerAsync(npc, topicId, topic);
-            else
-                _ = GenerateAdHocTopicAnswerAsync(_activeDialogActor, topicId, topic);
+            GenerateAnswer(topicId, GetTopicLabel(topicId) ?? topicId, topic.Answer, topicId);
         }
 
         public void AskFreeText(string question)
         {
-            var trimmed = question == null ? string.Empty : question.Trim();
-            if (string.IsNullOrEmpty(trimmed))
-                return;
-
-            var topicId = "free_text:" + trimmed;
-            {
-                ActorRecord freeTextActor = null;
-                if (_conversation != null && !_conversation.ActorId.IsEmpty)
-                    _world.Actors.TryGet(_conversation.ActorId, out freeTextActor);
-                freeTextActor ??= _world.Actors.Records.FirstOrDefault(
-                    a => a != null && string.Equals(a.Name, _activeDialogActor, System.StringComparison.Ordinal));
-                RecordConversationMemory(freeTextActor, topicId);
-            }
-            var floor = string.IsNullOrWhiteSpace(_activeDialogActor)
-                ? $"Someone considers your question: \"{trimmed}\"."
-                : $"{_activeDialogActor} considers your question: \"{trimmed}\".";
-            var syntheticTopic = new AskAboutTopic(topicId, trimmed, floor);
-            _currentDialogLine = floor;
-
-            NpcSeedRecord npc = null;
-            if (_conversation != null && !_conversation.NpcId.IsEmpty)
-                npc = _world.NpcSeeds.FirstOrDefault(n => n.Id.Equals(_conversation.NpcId));
-            npc ??= _world.NpcSeeds.FirstOrDefault(
-                n => string.Equals(n.Name, _activeDialogActor, System.StringComparison.Ordinal));
-
-            if (npc != null)
-                _ = GenerateNpcTopicAnswerAsync(npc, topicId, syntheticTopic);
-            else
-                _ = GenerateAdHocTopicAnswerAsync(_activeDialogActor, topicId, syntheticTopic);
+            Audio.SpeechDirector.Ask();
+            Hear(question, null);
         }
 
+        /// <summary>Words said to this person. An action is resolved by the rules, a statement is kept as the
+        /// player's claim, and a question gets what they know or a plain "I do not know".</summary>
+        private void Hear(string words, string askAgain)
+        {
+            var text = (words ?? string.Empty).Trim();
+            if (text.Length == 0) return;
+
+            SupersedeDialogRequest();
+            if (WantsFine(Speaker))
+            {
+                _currentDialogLine = $"Words will not settle this. {_world.PlayerBountyGold} gold, or draw.";
+                return;
+            }
+            if (!_activeDialogActorId.IsEmpty && TryPlayerAction(text, _activeDialogActorId, out var resolution))
+            {
+                _currentDialogLine = resolution;
+                AbsorbFollowups(ConsumePendingFateFollowups()); // an offer becomes a choice in this conversation
+                return;
+            }
+            text = NpcMemoryLlmEnvelope.SpokenText(text);
+            if (text.Length == 0)
+            {
+                _currentDialogLine = "Could you put that another way?";
+                return;
+            }
+            bool claim = NpcLocalVoice.Classify(text) == PlayerSpeech.Claim;
+            Remember(claim ? "player_told" : "player_asked", claim ? text : "free_text:" + text);
+            _currentDialogLine = NpcLocalVoice.Answer(_world, Speaker, _conversation?.Topics, LocalNews(), text, out bool known);
+            GenerateAnswer("free_text:" + text, text, known ? _currentDialogLine : null, claim ? null : askAgain, claim);
+        }
     }
 }

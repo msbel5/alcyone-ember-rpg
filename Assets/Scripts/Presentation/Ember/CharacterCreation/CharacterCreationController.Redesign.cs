@@ -64,7 +64,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
 
                 case CreationStep.Portrait:
                     _redesignView.RenderPortrait(step, _characterPortraitTexture != null,
-                        _characterPortraitTexture, _portraitRerolls, RerollPortrait);
+                        _characterPortraitTexture, _portraitState, RerollPortrait);
                     break;
 
                 case CreationStep.WorldHistoryReveal:
@@ -131,7 +131,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             {
                 string id = StatOrder[i];
                 int val = SafeStat(_assignedStats, id);
-                string roll = i < _lastRolls.Count ? KeptDice(_lastRolls[i]) : string.Empty;
+                string roll = i < _lastRolls.Count ? DiceText(_lastRolls[i]) : string.Empty;
                 stats.Add((id, StatFullName(id), val, roll));
             }
             var pool = _activeStats.Values.OrderByDescending(v => v).ToList();
@@ -159,7 +159,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
                     selAlign = i;
             }
 
-            var skillIds = BuildSkillCatalog();
+            var skillIds = CharacterCreationCatalog.SkillIds;
             var skills = new List<(string, string)>();
             var selSkills = new HashSet<int>();
             for (int i = 0; i < skillIds.Count; i++)
@@ -185,8 +185,13 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             string alignName = AlignmentName(_selectedAlignmentId);
             string signLine = signName + " · " + alignName;
 
-            var stats = new List<(string, int)>();
-            foreach (var s in StatOrder) stats.Add((s, SafeStat(_assignedStats, s)));
+            var scores = PlayerCreationProfile.StartingStats(CharacterCreationCatalog.GetClass(classId), sign,
+                BuildAttributeRollSnapshot());
+            var stats = new List<(string, int)>
+            {
+                ("MIG", scores.Mig), ("AGI", scores.Agi), ("END", scores.End),
+                ("MND", scores.Mnd), ("INS", scores.Ins), ("PRE", scores.Pre)
+            };
 
             string birthsignVal = sign == null
                 ? "—" : $"{sign.Name}  ({sign.Attribute.ToString().ToUpperInvariant()} +{sign.Delta})";
@@ -195,6 +200,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
 
             var kv = new List<(string, string)>
             {
+                ("Dice rolls", string.Join("   ", StatOrder.Select(id => $"{id} {SafeStat(_assignedStats, id)}"))),
                 ("Class", className),
                 ("Birthsign", birthsignVal),
                 ("Alignment", alignName),
@@ -250,13 +256,13 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             }
         }
 
-        private static string KeptDice(AttributeRoll roll)
+        private static string DiceText(AttributeRoll roll)
         {
             if (roll == null) return string.Empty;
             var parts = new List<string>(3);
             for (int i = 0; i < roll.Dice.Count; i++)
                 if (i != roll.DroppedIndex) parts.Add(roll.Dice[i].ToString());
-            return string.Join("+", parts);
+            return string.Join("+", parts) + "  (" + roll.DroppedValue + " dropped)";
         }
     }
 }

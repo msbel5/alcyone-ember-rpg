@@ -29,8 +29,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         private void Update()
         {
-            if (Time.unscaledTime < _nextPoll) return;
-            _nextPoll = Time.unscaledTime + 2f;
+            if (Time.time < _nextPoll) return;
+            _nextPoll = Time.time + 2f;
             if (_sprite == null)
             {
                 _sprite = GetComponentInChildren<SpriteRenderer>(true);

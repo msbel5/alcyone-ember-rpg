@@ -63,6 +63,14 @@ namespace EmberCrpg.Presentation.Ember.Audio
 
         public static int NumSpeakers => _numSpeakers > 0 ? _numSpeakers : 1;
 
+        /// <summary>The voice of the pack that belongs to this speaker, and how much higher or lower it is played.</summary>
+        public static (int Voice, float Pitch) CastFor(ulong voiceKey, bool? woman)
+        {
+            var cast = EmberCrpg.Simulation.AiDm.VoiceCast.Of(woman, NumSpeakers);
+            var signature = EmberCrpg.Simulation.AiDm.NpcVoiceSignatureService.SignatureFor(voiceKey, cast.Count);
+            return (cast[signature.VoiceIndex], 1f + signature.PitchOffset * 0.015f);
+        }
+
         public static bool TrySpeak(string text, int speakerId, out string wavPath)
         {
             wavPath = null;
@@ -167,6 +175,9 @@ namespace EmberCrpg.Presentation.Ember.Audio
         private float _nextPoll;
         private Transform _currentAnchor;
 
+        /// <summary>Somebody talks to the player, or is about to.</summary>
+        public static bool Speaking => s_instance != null && (s_instance._queue.Count > 0 || s_instance._source.isPlaying);
+
         public static void Enqueue(string wavPath, float pitch, Transform anchor = null)
         {
             Ensure();
@@ -197,6 +208,8 @@ namespace EmberCrpg.Presentation.Ember.Audio
         private void Update()
         {
             if (_source == null) return;
+            // Words must not cover the sound of a foe that draws back for a blow.
+            _source.volume = UI.Options.RuntimePlayerSettings.VoiceVolume * (WorldDirector.RuntimeBattleMirror.Active ? 0.3f : 1f);
             if (_currentAnchor != null && _source.isPlaying)
                 transform.position = _currentAnchor.position; // the voice walks with the speaker
             if (_source.isPlaying || _queue.Count == 0) return;
@@ -213,6 +226,7 @@ namespace EmberCrpg.Presentation.Ember.Audio
             _source.spatialBlend = anchor != null ? 1f : 0f;
             if (anchor != null) transform.position = anchor.position;
             _source.pitch = pitch;
+            if (_source.clip != null) Destroy(_source.clip); // every sentence is a clip of its own
             _source.clip = clip;
             _source.Play();
         }
@@ -231,6 +245,7 @@ namespace EmberCrpg.Presentation.Ember.Audio
                     int read = 0;
                     while (read < bytes.Length) read += fs.Read(bytes, read, bytes.Length - read);
                 }
+                File.Delete(path); // a long evening of talk would fill the disk
                 return ParsePcm16Wav(bytes, Path.GetFileNameWithoutExtension(path));
             }
             catch (IOException) { return null; } // exclusive open failed: writer still holds it

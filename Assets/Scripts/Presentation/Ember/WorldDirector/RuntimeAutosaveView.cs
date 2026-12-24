@@ -17,13 +17,17 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         private void Start()
         {
-            if (s_nextSaveAt <= 0f) s_nextSaveAt = Time.unscaledTime + CadenceSeconds;
+            if (s_nextSaveAt <= 0f) Restart();
         }
+
+        /// <summary>A load starts the five minutes again, so it does not replace the last autosave at once.</summary>
+        public static void Restart() => s_nextSaveAt = Time.unscaledTime + CadenceSeconds;
 
         private void Update()
         {
-            if (Time.unscaledTime < s_nextSaveAt) return;
-            s_nextSaveAt = Time.unscaledTime + CadenceSeconds;
+            // An open screen also means dead or on the road, where this scene's position belongs to no world. It waits.
+            if (Time.unscaledTime < s_nextSaveAt || EmberCrpg.Presentation.Ember.UI.InGame.InGameUiController.AnyScreenOpen) return;
+            Restart();
             bool saved = EmberCrpg.Presentation.Ember.Save.EmberSaveService.TryAutosaveActiveScene();
             Debug.Log(saved
                 ? "[Autosave] world saved (5min cadence)."

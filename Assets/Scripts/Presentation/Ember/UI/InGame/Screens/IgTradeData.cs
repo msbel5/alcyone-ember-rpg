@@ -3,11 +3,11 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
     public static class IgTradeData
     {
         public static readonly TradeScreenData Default = new(
-            "Quartermaster",
-            "Current Holding",
+            "Nobody to trade with",
+            string.Empty,
             0,
             0,
-            "No merchant stock is available here yet.",
+            "There is nothing for sale here.",
             System.Array.Empty<TradeOfferData>(),
             System.Array.Empty<TradeOfferData>());
 
@@ -21,7 +21,9 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         int MerchantGold,
         string StatusLine,
         TradeOfferData[] MerchantOffers,
-        TradeOfferData[] PlayerOffers);
+        TradeOfferData[] PlayerOffers,
+        int PackUsed = 0, int PackRoom = 0, int ShelfUsed = 0, int ShelfRoom = 0,
+        bool Done = false);
 
     public sealed record TradeOfferData(
         string TemplateId,
@@ -31,5 +33,6 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         int UnitPrice,
         bool CanAfford,
         bool Equipped,
-        EmberCrpg.Presentation.Ember.UI.TradeActionKind ActionKind);
+        EmberCrpg.Presentation.Ember.UI.TradeActionKind ActionKind,
+        ulong ItemId = 0UL);
 }

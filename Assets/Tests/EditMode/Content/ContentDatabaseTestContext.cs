@@ -11,7 +11,7 @@ namespace EmberCrpg.Tests.EditMode.Content
             return ContentDatabase.Load(new FixedContentPathProvider(FindContentRoot()));
         }
 
-        private static string FindContentRoot()
+        public static string FindContentRoot()
         {
             var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
             while (directory != null)

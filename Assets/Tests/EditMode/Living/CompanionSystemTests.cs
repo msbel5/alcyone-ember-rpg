@@ -184,6 +184,55 @@ namespace EmberCrpg.Tests.EditMode.Living
             });
         }
 
+        // FRP-13: the player actor stays at the centre of its town. A companion follows the body, on ground
+        // the body has crossed, so a wall between them cannot hold it or be walked through.
+        [Test]
+        public void Follow_BehindAWalkingBody_StaysOnThePlayersOwnPath()
+        {
+            var world = World(out _, out var friend);
+            CompanionService.TryRecruit(world, friend.Id);
+            var path = new System.Collections.Generic.List<GridPosition>();
+            for (int y = 5; y <= 30; y++) path.Add(new GridPosition(7, y));  // down one side of a wall
+            for (int x = 8; x <= 10; x++) path.Add(new GridPosition(x, 30)); // round its end
+            for (int y = 29; y >= 5; y--) path.Add(new GridPosition(10, y)); // and back up the other side
+            var lifecycle = Lifecycle();
+            long minute = 60;
+            for (int i = 0; i < path.Count; i++)
+            {
+                CompanionService.RecordPlayerCell(world, path[i]);
+                if (i % 4 != 3) continue;
+                Tick(world, lifecycle, minute++);
+                if (i > 8) Assert.That(path, Does.Contain(friend.Position), $"after {i} steps");
+            }
+            for (int i = 0; i < 6; i++) Tick(world, lifecycle, minute++);
+
+            Assert.That(friend.Position.ChebyshevDistanceTo(new GridPosition(10, 5)), Is.EqualTo(2), "two steps behind, not in the way");
+            Assert.That(friend.ActionState.IsIdle, Is.True);
+        }
+
+        [Test]
+        public void Recruit_GivesTheJobBack_AndTakesNoNewOne()
+        {
+            var world = World(out var player, out var friend);
+            var place = new GridPosition(8, 8);
+            var job = new JobRequest(new JobId(77), new RecipeId(1), new SiteId(1), place,
+                WorksiteKind.Furnace, JobKind.Smith, JobPriority.Active(1), 1, player.Id);
+            world.Jobs.Add(job);
+            Assert.That(world.Jobs.TryClaim(job.Id, friend.Id, out _), Is.True);
+            friend.ApplyScheduleState(ActorScheduleState.Assigned(job.Id, new SiteId(1), place));
+            friend.ApplyActionState(ActorActionState.ForIntent(ActorIntent.Work).Start(
+                ActorActionType.MoveToWorksite, new SiteId(1), ItemId.Empty,
+                ReservationId.Empty, 60L, ActionInterruptPolicy.Interruptible));
+
+            CompanionService.TryRecruit(world, friend.Id);
+            Assert.That(world.Jobs.IsClaimed(job.Id), Is.False, "someone else can take the work");
+            player.MoveTo(new GridPosition(15, 5));
+            var lifecycle = Lifecycle();
+            for (long minute = 60; minute < 64; minute++) Tick(world, lifecycle, minute);
+            Assert.That(friend.ActionState.CurrentAction, Is.EqualTo(ActorActionType.FollowPlayer));
+            Assert.That(friend.ScheduleState.IsIdle, Is.True);
+        }
+
         [Test]
         public void GuardAction_DismissedCompanion_CleansTargetAndFailsInterrupted()
         {

@@ -23,6 +23,22 @@ namespace EmberCrpg.Simulation.Living.Actions
         /// no counter, no save field, no Add collision (harvest Removes first). W33-01 §7.2.</summary>
         public const ulong PlantIdBase = 500_000UL;
 
+        /// <summary>Ground better than this is a tended field: it is sown again as soon as it is free, it yields
+        /// more, and the farmers see to it.</summary>
+        public const int KeptFertility = 70;
+
+        public static bool IsKept(SoilComponent soil) => soil != null && soil.Fertility > KeptFertility;
+
+        public static int YieldOf(SoilComponent soil)
+            => HarvestCropAdvancer.HarvestYieldUnits + System.Math.Max(0, soil.Fertility - KeptFertility) * 3 / 4;
+
+        public static bool IsFarmer(ActorRecord actor)
+        {
+            foreach (var preference in actor.JobPreferences)
+                if (preference.Kind == JobKind.Farmer && preference.IsEnabled) return true;
+            return false;
+        }
+
         private const string PlotPrefix = "plot:";
         private const string CarryPrefix = "carry:";
 
@@ -66,10 +82,23 @@ namespace EmberCrpg.Simulation.Living.Actions
         public static SoilComponent FindSoilForPlant(WorldState world, WorldComponentId plantId)
         {
             if (world.Soils == null) return null;
+            if (world.Soils.TryGet(SoilIdFromPlantId(plantId), out var own) && own != null && own.PlantId.Equals(plantId)) return own;
             foreach (var row in world.Soils.Rows)
                 if (row.Value != null && row.Value.PlantId.Equals(plantId))
                     return row.Value;
             return null;
+        }
+
+        /// <summary>Everything that can be harvested right now, in Rows order. An orphan plant is left out:
+        /// EnsureInvariants heals it on load.</summary>
+        public static List<(PlantComponent Plant, SoilComponent Soil)> Ripe(WorldState world, IReadOnlyList<PlantSpeciesDef> catalog)
+        {
+            var ripe = new List<(PlantComponent, SoilComponent)>();
+            if (world.Plants == null) return ripe;
+            foreach (var row in world.Plants.Rows)
+                if (IsHarvestable(catalog, row.Value) && FindSoilForPlant(world, row.Value.Id) is SoilComponent soil)
+                    ripe.Add((row.Value, soil));
+            return ripe;
         }
 
         /// <summary>First free (plantless) soil of a site, preferring the advisory position;

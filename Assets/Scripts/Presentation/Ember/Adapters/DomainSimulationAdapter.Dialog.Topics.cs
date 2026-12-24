@@ -1,128 +1,66 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
-using EmberCrpg.Domain.Actors;
-using EmberCrpg.Domain.AiDm;
-using EmberCrpg.Domain.CharacterCreation;
-using EmberCrpg.Domain.Combat;
 using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.Narrative;
-using EmberCrpg.Domain.Process;
-using EmberCrpg.Domain.World;
 using EmberCrpg.Domain.Worldgen;
-using EmberCrpg.Presentation.Ember.Forge;
-using EmberCrpg.Presentation.Ember.UI;
-using EmberCrpg.Presentation.Ember.Views;
+using EmberCrpg.Simulation.Quest;
 
 namespace EmberCrpg.Presentation.Ember.Adapters
 {
     public sealed partial class DomainSimulationAdapter
     {
-        private async Task GenerateNpcTopicAnswerAsync(NpcSeedRecord npc, string topicId, AskAboutTopic topic)
+        /// <summary>Ask the model to say it in this person's voice. <paramref name="knowledge"/> is what they
+        /// really know about it; without it they are told to admit that they do not know.</summary>
+        private void GenerateAnswer(string topicId, string spoken, string knowledge, string askAgain, bool claim = false)
         {
-            var router = ForgeLocator.LlmRouter;
-            if (router == null) return;
-
-            _isDialogThinking = true;
-            _streamingPartialLine = string.Empty; // M3a: never leak the previous answer's stream
-            int gen = _conversationSerial;
-            int req = ++_dialogRequestSerial; // REVIEW FIX: latest-request-wins ordering
-            var topicLabel = !string.IsNullOrEmpty(topic?.Label) ? topic.Label : topicId;
-
-            int asked = NextAskCount("id:" + npc.Id.Value + "|" + topicId);
-            SpeakPlayerQuestion(topicLabel); // M3b.3: you ask out loud, in your own voice
-            var request = new LlmRequest(
-                "npc_topic_answer",
-                "npc:" + npc.Id.Value + ":topic:" + topicId,
-                null,
-                180, // PLAYTEST REVERT ("96da sadece considers your question diyor"): quality beats latency; STREAMING is the real latency fix
-
-                npc.Id.Value + ((ulong)asked * 0x9E3779B97F4A7C15UL),
-                $"You are {npc.Name}, a {npc.Role} in a {StyleDescriptor()} world. The player asks you about \"{topicLabel}\". Answer briefly in character (1-2 sentences). Reference what you know; do not invent new quests. The conversation log below is what you personally remember - witnessed events, past talks, trades - use it when it bears on the question." + CompanionPersonaSuffix(DialogMemoryKey(npc.Id.Value)) + AcquaintanceSuffix(DialogMemoryKey(npc.Id.Value)) + PlayerContextSuffix() + RepeatAskSuffix(asked) + FollowupsInstruction,
-                RecallDialogMemory(npc.Id.Value));
-
-            // EMB-007/DET-02: blocking LLM call off-thread; shared-state mutations are enqueued and
-            // applied on the deterministic main-thread tick (not on the await's resumption thread).
-            // M3a: partials arrive on the WORKER thread - marshal through the apply queue and
-            // re-check the serials so a superseded request can never paint the screen.
-            System.Action<string> onPartial = partialText => _mainThreadApply.Enqueue(() =>
-            {
-                if (gen != _conversationSerial || req != _dialogRequestSerial) return;
-                _streamingPartialLine = TrimStreamPartial(partialText);
-            });
-            var response = await Task.Run(() => CompleteLlmOrEmpty(router, request, onPartial));
-            _mainThreadApply.Enqueue(() =>
-            {
-                if (gen != _conversationSerial) return;   // a newer conversation superseded this — drop the stale reply
-                if (req != _dialogRequestSerial) return;  // a newer REQUEST superseded this — drop the stale reply
-                // BUG-DIALOG-EMPTY: same whitespace guard as the greeting path — never overwrite the
-                // deterministic topic answer with an empty/whitespace inference result.
-                // BUG-DIALOG-TURNLEAK: also strip echoed chat-turn scaffolding; only a non-empty cleaned
-                // line replaces the deterministic topic answer.
-                var split = SplitFollowups(SanitizeNpcLine(response?.Text));
-                if (!string.IsNullOrEmpty(split.Body))
-                {
-                    _currentDialogLine = split.Body;
-                    RecordNpcSaid(split.Body); // W28: what THEY said goes into THEIR memory too
-                }
-                AbsorbFollowups(split.Followups); // W23: the answer grows the next bubbles
-                _isDialogThinking = false;
-            });
+            int asked = NextAskCount(ActiveMemoKey + "|" + topicId);
+            var npc = _conversation == null || _conversation.NpcId.IsEmpty ? null : SeedOf(_conversation.NpcId);
+            string ground = !string.IsNullOrWhiteSpace(knowledge) ? " You know this: " + knowledge
+                : claim ? " They are telling you something. React to it. You cannot confirm it."
+                : " You know nothing certain about this, so say so.";
+            _ = SpeakAsync("npc_topic_answer", 180,
+                Fnv1a.Fold64(1469598103934665603UL, topicId) + (ulong)asked * 0x9E3779B97F4A7C15UL,
+                _activeDialogActor, npc, ground + RepeatAskSuffix(asked) + FollowupsInstruction, spoken, askAgain);
         }
 
-        // LLM-NOT-FIRING fix (topic answers): name-based answer for authored/ad-hoc actors with no
-        // NpcSeed, so picking an Ask-About topic yields a real local-LLM answer instead of only the
-        // deterministic one. Mirrors GenerateNpcTopicAnswerAsync.
-        private async Task GenerateAdHocTopicAnswerAsync(string actorName, string topicId, AskAboutTopic topic)
+        /// <summary>A menu line as the player would say it, or null when the id already is a sentence.</summary>
+        public string GetTopicLabel(string id)
         {
-            var router = ForgeLocator.LlmRouter;
-            if (router == null || string.IsNullOrEmpty(actorName)) return;
-
-            _isDialogThinking = true;
-            _streamingPartialLine = string.Empty; // M3a: never leak the previous answer's stream
-            int gen = _conversationSerial;
-            int req = ++_dialogRequestSerial; // REVIEW FIX: latest-request-wins ordering
-            var topicLabel = !string.IsNullOrEmpty(topic?.Label) ? topic.Label : topicId;
-            int asked = NextAskCount("name:" + actorName + "|" + topicId);
-            SpeakPlayerQuestion(topicLabel); // M3b.3: you ask out loud, in your own voice
-            ulong seed = Fnv1a.Fold64(Fnv1a.Fold64(1469598103934665603UL, actorName), topicId);
-            seed += (ulong)asked * 2654435761UL; // repeats deserve fresh dice
-
-            var request = new LlmRequest(
-                "npc_topic_answer",
-                "npc:" + actorName + ":topic:" + topicId,
-                null,
-                180, // PLAYTEST REVERT ("96da sadece considers your question diyor"): quality beats latency; STREAMING is the real latency fix
-
-                seed,
-                $"You are {actorName}, a character in a {StyleDescriptor()} world. The player asks you about \"{topicLabel}\". Answer briefly in character (1-2 sentences). Reference what you know; do not invent new quests." + PlayerContextSuffix() + RepeatAskSuffix(asked) + FollowupsInstruction,
-                RecallDialogMemoryByName(actorName));
-
-            // M3a: partials arrive on the WORKER thread - marshal through the apply queue and
-            // re-check the serials so a superseded request can never paint the screen.
-            System.Action<string> onPartial = partialText => _mainThreadApply.Enqueue(() =>
+            if (id == PayFineTopic) return $"Here is your fine: {_world.PlayerBountyGold} gold.";
+            if (id == RefuseFineTopic) return "I will not pay.";
+            if (id == ContractWorkTopicId) return "Do you have work for me?";
+            if (id == QuestInteractionService.SmithCommissionTopicId) return "Will you forge a blade for me?";
+            var label = _conversation?.FindTopic(id)?.Label;
+            switch (label)
             {
-                if (gen != _conversationSerial || req != _dialogRequestSerial) return;
-                _streamingPartialLine = TrimStreamPartial(partialText);
-            });
-            var response = await Task.Run(() => CompleteLlmOrEmpty(router, request, onPartial));
-            _mainThreadApply.Enqueue(() =>
-            {
-                if (gen != _conversationSerial) return;   // a newer conversation superseded this — drop the stale reply
-                if (req != _dialogRequestSerial) return;  // a newer REQUEST superseded this — drop the stale reply
-                UnityEngine.Debug.Log($"[NpcTopic-adhoc] actor={actorName} topic={topicId} " +
-                    $"llm-len={(response?.Text?.Length ?? -1)} used={(response != null && !string.IsNullOrWhiteSpace(response.Text))}");
-                // BUG-DIALOG-TURNLEAK: strip echoed chat-turn scaffolding; only a non-empty cleaned line
-                // replaces the deterministic topic answer.
-                var split = SplitFollowups(SanitizeNpcLine(response?.Text));
-                if (!string.IsNullOrEmpty(split.Body))
-                {
-                    _currentDialogLine = split.Body;
-                    RecordNpcSaid(split.Body); // W28: what THEY said goes into THEIR memory too
-                }
-                AbsorbFollowups(split.Followups); // W23: the answer grows the next bubbles
-                _isDialogThinking = false;
-            });
+                case null:
+                case "": return null;
+                case "forge work": return "Do you need a hand at the forge?";
+                case "deliver the ingot": return "Here is the ingot you asked for.";
+                case "the iron job": return "What was the iron job again?";
+                default:
+                    label = label.Replace("their ", "your ");
+                    return "What can you tell me about " + char.ToLowerInvariant(label[0]) + label.Substring(1) + "?";
+            }
         }
+
+        // The authored room's rumours name people and a door that a generated town does not have.
+        private IReadOnlyList<AskAboutTopic> TownTopics()
+        {
+            if (_world.WorldProfile == null) return _world.Topics;
+            var topics = new List<AskAboutTopic>();
+            if (_world.IsShortAdventure && !_world.MainQuest.ReturnedHome)
+                topics.Add(new AskAboutTopic("missing_three", "the missing three",
+                    $"{LostName}, {Missing.First.Name} and {Missing.Second.Name} went below with the last caravan. Nobody has seen them since."));
+            var delve = NearestDungeonRow();
+            if (delve.HasTarget && delve.DistanceTiles > 0)
+                topics.Add(new AskAboutTopic("old_tunnels", "the old tunnels",
+                    $"People stay away from {delve.TargetName}. It lies {DaysAway(delve)} of here."));
+            return topics;
+        }
+
+        private static string DaysAway(EmberCrpg.Presentation.Ember.UI.QuestGuidanceRow row) => DaysAway(row.DistanceTiles, row.Direction);
+
+        private static string DaysAway(int days, string direction) => (days == 1 ? "one day" : days + " days") + " " + direction;
     }
 }

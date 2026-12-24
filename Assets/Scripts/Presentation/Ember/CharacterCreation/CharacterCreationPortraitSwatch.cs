@@ -33,13 +33,13 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             // ember-dark-fantasy band so the swatch reads as "portrait", not neon.
             // LIVE-4: the old values (v 0.12-0.62 + a near-black silhouette + a shoulder disc that
             // covered ~84% of the frame) baked a dark muddy blob you could not read as a portrait, and
-            // a reroll's new hues were invisible. Brighten the gradient, give the figure a clearly-visible
-            // tone, and add a bright rim-light so the bust reads and rerolls obviously differ.
-            var top = Color.HSVToRGB(primaryHue, 0.65f, 0.96f);
-            var bottom = Color.HSVToRGB(secondaryHue, 0.58f, 0.58f);
-            var silhouette = Color.HSVToRGB(secondaryHue, 0.70f, 0.34f); // a visible figure, not near-black
-            var rim = Color.HSVToRGB(primaryHue, 0.85f, 0.99f);          // bright rim-light along the figure edge
-            var frame = Color.HSVToRGB(Mathf.Repeat(primaryHue + 0.04f, 1f), 0.40f, 0.98f);
+            // a reroll's new hues were invisible. The rim-light and the lighter gradient keep the bust readable and
+            // rerolls apart; brighter than this it glows pink or green out of the dark wizard.
+            var top = Color.HSVToRGB(primaryHue, 0.42f, 0.50f);
+            var bottom = Color.HSVToRGB(secondaryHue, 0.45f, 0.24f);
+            var silhouette = Color.HSVToRGB(secondaryHue, 0.40f, 0.12f);
+            var rim = Color.HSVToRGB(primaryHue, 0.45f, 0.72f);
+            var frame = Color.HSVToRGB(0.12f, 0.55f, 0.80f); // the gold of the panels
 
             var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false)
             {
@@ -77,7 +77,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
                     if (edge >= 0f)
                     {
                         c = Color.Lerp(silhouette, c, 0.10f);
-                        if (edge < 4f) c = Color.Lerp(rim, c, 0.35f); // bright rim on the silhouette boundary
+                        if (edge < 4f) c = Color.Lerp(rim, c, 0.35f);
                     }
 
                     // Soft ember vignette: gently darken the corners for focus without muddying the figure.

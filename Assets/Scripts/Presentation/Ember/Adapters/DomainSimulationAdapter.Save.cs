@@ -43,8 +43,28 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             // overland map, and the loader maps data onto a FRESH factory world — CopyFrom
             // then clobbered the live session's overland with null, killing the world map
             // after every death->load. The session's overland survives the restore.
-            var liveOverland = _world.Overland;
+            // A warm reload may switch campaigns, even at the same seed. Only
+            // retain a map belonging to the precise saved world and mode.
+            var liveOverland = _world.IsShortAdventure == restored.IsShortAdventure
+                && object.Equals(_world.WorldProfile, restored.WorldProfile) ? _world.Overland : null;
             _world.CopyFrom(restored);
+            // Words of the world that was left behind must not land in this one.
+            EndConversation();
+            EndConsult();
+            EndEncounter();
+            Audio.SpeechDirector.StopConversationSpeech();
+            _chosenTrader = default;
+            _meleeStrikeSerial = 0;
+            _sparedId = default;
+            _storySerial++;
+            _liveOptions.Clear();
+            _topicAskCounts.Clear();
+            PlayerPortraitHandoff.Restore(_world.PlayerProfile?.PortraitPng);
+            WorldDirector.RuntimeMainQuestMirror.FinaleRequested = false; // the last page of the story that was left
+            _currentSettlement = default; // derive from the restored player's site
+            _questGuidancePlayerPosition = null;
+            _world.PlayerTrail.Clear();
+            _billboardOriginResolved = false;
             if (_world.Overland == null && liveOverland != null)
                 _world.Overland = liveOverland;
 
@@ -56,14 +76,15 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             if (_world.Overland == null && _world.WorldProfile != null)
             {
                 var profile = _world.WorldProfile;
-                var parameters = EmberCrpg.Simulation.Worldgen.WorldgenParameters.For(profile.Style, profile.Genre);
+                var parameters = _world.IsShortAdventure
+                    ? EmberCrpg.Simulation.Worldgen.WorldgenParameters.ForShortAdventure(profile.Style, profile.Genre)
+                    : EmberCrpg.Simulation.Worldgen.WorldgenParameters.For(profile.Style, profile.Genre);
                 var generated = EmberCrpg.Presentation.Ember.Worldgen.PlanetWorldService.GetOrGenerate(profile.Seed, parameters);
                 GeneratedWorld = generated;
                 StartingRegion = SelectStartingRegion(generated, profile.StartLocationKeyword);
                 StartingSettlement = SelectStartingSettlement(generated,
                     ParsePreferredSettlementSize(profile.StartLocationKeyword), profile.StartLocationKeyword);
                 StartingFaction = SelectStartingFaction(generated, profile.PlayerCallingKeyword);
-                _billboardOriginResolved = false;
                 var geo = generated.Geography;
                 _world.Overland = EmberCrpg.Simulation.Overland.OverlandWorldgen.Generate(
                     generated,
@@ -76,6 +97,14 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             // could leave a store or list null and crash the next tick. Re-establish the non-null
             // collection/store invariants explicitly before anything reads the restored world.
             _world.EnsureInvariants();
+            // Before v3 one flag opened every guarded way in the world. It was earned at home, so it stays there.
+            if (_world.GuardDoorAccessGranted)
+            {
+                _world.GuardDoorAccessGranted = false;
+                if (!StartingSettlement.IsEmpty && !_world.MainQuest.WatchPassages.Contains(StartingSettlement.Value))
+                    _world.MainQuest.WatchPassages.Add(StartingSettlement.Value);
+            }
+            OpenTown();
 
             // DET-01: re-derive the composer's hourly/daily tick accumulators from the restored
             // world time (the single source of truth) so save/load is replay-equivalent on a COLD

@@ -26,6 +26,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var mat = new Material(shader);
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
             if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.12f);
             return mat;
         }
 
@@ -42,7 +43,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             // The palette slot's tint must SURVIVE texturing — discarding it here was why every
             // building in town wore the identical wall ("binalar kotu"): timber/stone/clay/slate
             // all rendered as the same white-lit tile. Lerp keeps the texture readable.
-            var mat = Opaque(Color.Lerp(Color.white, tint, 0.65f));
+            var mat = Opaque(Color.Lerp(Color.white, tint, 0.40f));
             if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", texture);
             if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", texture);
             mat.mainTexture = texture;
@@ -168,10 +169,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             uint key = ((uint)c32.r << 24) | ((uint)c32.g << 16) | ((uint)c32.b << 8) | c32.a;
             if (SolidCache.TryGetValue(key, out var cached)) return cached;
 
-            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            var mat = new Material(shader);
-            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
-            if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
+            var mat = Opaque(Color.white);
             var tex = new Texture2D(4, 4, TextureFormat.RGBA32, mipChain: false);
             var px = new Color32[16];
             for (int i = 0; i < px.Length; i++) px[i] = c32;

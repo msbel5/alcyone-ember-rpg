@@ -2,6 +2,10 @@ using System;
 using System.Collections.Generic;
 using EmberCrpg.Data.Content;
 using EmberCrpg.Domain.Actors;
+using EmberCrpg.Domain.Core;
+using EmberCrpg.Domain.Inventory;
+using EmberCrpg.Domain.Memory;
+using EmberCrpg.Domain.Worldgen;
 using EmberCrpg.Presentation.Ember.UI;
 using EmberCrpg.Simulation.Inventory;
 
@@ -11,78 +15,103 @@ namespace EmberCrpg.Presentation.Ember.Adapters
     {
         private readonly SettlementTradeService _tradeService = new SettlementTradeService();
 
+        private ActorId _chosenTrader;
+
+        public void ChooseTrader(ulong actorId) => _chosenTrader = new ActorId(actorId);
+
+        /// <summary>Only somebody with wares of their own trades. The rest of the town are customers too.</summary>
+        public ulong TraderId => Speaker is ActorRecord speaker && speaker.IsAlive && TradeRank(speaker) == 0 ? speaker.Id.Value : 0UL;
+
         public TradeLedgerState ReadTradeState()
         {
             EnsureTradeStock();
-            var merchantItems = BuildTradeRows(_world?.MerchantInventory, isSellSide: false);
-            var playerItems = BuildTradeRows(_world?.PlayerInventory, isSellSide: true);
+            var pack = _world.PlayerInventory;
+            var shelf = _world.MerchantInventory;
             return new TradeLedgerState(
-                ResolveMerchantName(),
-                ResolveStartingSettlementName() ?? "Current Holding",
-                _world?.PlayerGold ?? 0,
-                _world?.MerchantGold ?? 0,
-                merchantItems,
-                playerItems);
+                Trader()?.Name ?? "The shop",
+                ResolveStartingSettlementName() ?? string.Empty,
+                _world.PlayerGold,
+                _world.MerchantGold,
+                BuildTradeRows(shelf, isSellSide: false),
+                BuildTradeRows(pack, isSellSide: true),
+                pack?.Items.Count ?? 0, pack?.Capacity ?? 0, shelf?.Items.Count ?? 0, shelf?.Capacity ?? 0);
         }
 
         public TradeActionResult ExecuteTrade(TradeActionRequest request)
         {
-            var templateId = request.TemplateId ?? string.Empty;
-            var meta = ResolveTradeMeta(templateId);
-            if (meta.BasePrice <= 0)
+            bool buys = request.Kind == TradeActionKind.Buy;
+            int price = PriceOf(request.TemplateId, buys);
+            if (price <= 0)
                 return new TradeActionResult(false, "That item has no trade value yet.");
+            if (request.UnitPrice > 0 && request.UnitPrice != price)
+                return new TradeActionResult(false, $"The price is {price} gp now, not {request.UnitPrice}. Look again before you agree.");
 
-            var pre = _world?.Actors?.FirstByRole(ActorRole.Player)?.Stats.Pre ?? 50;
-            int basis = ApplyReputationDiscount(LivePriceOr(meta.BasePrice, templateId));
-            TradeOperationResult result = request.Kind == TradeActionKind.Buy
-                ? _tradeService.TryBuy(_world, templateId, _tradeService.ComputeBuyPrice(basis, pre))
-                : _tradeService.TrySell(_world, templateId, _tradeService.ComputeSellPrice(basis, pre));
-            if (result.Success && basis != meta.BasePrice)
-                UnityEngine.Debug.Log($"[Trade] live market price used for '{templateId}': {basis} (base {meta.BasePrice}).");
+            var here = SettlementSiteId(CurrentSettlementOrStart);
+            var item = new ItemId(request.ItemId);
+            var result = buys
+                ? _tradeService.TryBuy(_world, request.TemplateId, price, request.Quantity, item, here)
+                : _tradeService.TrySell(_world, request.TemplateId, price, request.Quantity, item, here);
+            if (result.Success && Trader() is ActorRecord trader && _world.Actors.FirstByRole(ActorRole.Player) is ActorRecord player)
+                _world.NpcMemory?.GetOrCreate(trader.Id).RecordEvent(new InteractionEvent(_world.Time, ActorMemoryEventTypes.TradedWith,
+                    player.Id, buys ? "bought" : "sold", request.TemplateId, request.Quantity, trader.Position));
             return new TradeActionResult(result.Success, result.Message);
         }
 
-        private TradeItemRow[] BuildTradeRows(EmberCrpg.Domain.Inventory.InventoryState inventory, bool isSellSide)
+        private TradeItemRow[] BuildTradeRows(InventoryState inventory, bool isSellSide)
         {
-            if (inventory == null || inventory.Items.Count == 0)
-                return Array.Empty<TradeItemRow>();
-
-            var rows = new List<TradeItemRow>(inventory.Items.Count);
-            var pre = _world?.Actors?.FirstByRole(ActorRole.Player)?.Stats.Pre ?? 50;
-            for (int i = 0; i < inventory.Items.Count; i++)
-            {
-                var item = inventory.Items[i];
-                if (item == null) continue;
-                var meta = ResolveTradeMeta(item.TemplateId, item.DisplayName);
-                int basis = ApplyReputationDiscount(LivePriceOr(meta.BasePrice, item.TemplateId));
-                int price = isSellSide
-                    ? _tradeService.ComputeSellPrice(basis, pre)
-                    : _tradeService.ComputeBuyPrice(basis, pre);
-                bool canAfford = isSellSide || (_world?.PlayerGold ?? 0) >= price;
-                bool equipped = item.IsEquipment && _world?.PlayerEquipment != null && _world.PlayerEquipment.IsEquipped(item.Id);
-                rows.Add(new TradeItemRow(item.TemplateId, meta.DisplayName, meta.Category, item.Quantity, price, canAfford, equipped));
-            }
-
+            var rows = new List<TradeItemRow>();
+            var town = SettlementSiteId(CurrentSettlementOrStart);
+            var shown = new HashSet<string>(StringComparer.Ordinal);
+            if (inventory != null)
+                foreach (var item in inventory.Items)
+                {
+                    if (item == null) continue;
+                    bool equipped = item.IsEquipment && _world.PlayerEquipment != null && _world.PlayerEquipment.IsEquipped(item.Id);
+                    // The town's own goods stand on the same shelf, as one row and as the same units.
+                    int extra = !isSellSide && shown.Add(item.TemplateId) ? SettlementTradeService.TownStock(_world, town, item.TemplateId) : 0;
+                    Add(item.TemplateId, item.DisplayName, item.Quantity + extra, equipped, item.Id.Value);
+                }
+            if (!isSellSide)
+                foreach (var tag in SettlementTradeService.TownGoods)
+                    if (!shown.Contains(tag) && SettlementTradeService.TownStock(_world, town, tag) is int stock && stock > 0)
+                        Add(tag, null, stock, false, 0UL);
             rows.Sort(CompareTradeRows);
             return rows.ToArray();
+
+            void Add(string templateId, string name, int quantity, bool equipped, ulong itemId)
+            {
+                int price = PriceOf(templateId, !isSellSide);
+                if (price <= 0 && !isSellSide) return; // nobody can name a price for it, so it is not for sale
+                var meta = ResolveTradeMeta(templateId, name);
+                rows.Add(new TradeItemRow(templateId, meta.DisplayName, HumanizeToken(meta.Category), quantity, price,
+                    price > 0 && (isSellSide || _world.PlayerGold >= price), equipped, itemId));
+            }
         }
 
-        // F2/live economy: the sim's PriceSystem writes per-site prices into WorldState.Prices daily. When
-        // the home site lists the item, that LIVE market price replaces the static content base price; an
-        // unlisted item keeps the base (the ledger returns 0 for unknown tags — safe fallback).
-        // F23: a good name moves prices — reputation ≥5 buys 10% off the basis (floor 1 gold).
-        // The economy bridge promised in the roadmap: rep feeds the SAME basis the live market uses.
-        private int ApplyReputationDiscount(int price)
+        /// <summary>What one unit costs the player, or what they get for it. 0 when it has no market.</summary>
+        private int PriceOf(string templateId, bool buys)
         {
-            return (_world?.PlayerReputation ?? 0) >= 5 ? Math.Max(1, price * 90 / 100) : price;
+            var basePrice = ResolveTradeMeta(templateId).BasePrice;
+            if (basePrice <= 0) return 0;
+            int live = _world?.Prices?.GetPrice(SettlementSiteId(CurrentSettlementOrStart), templateId) ?? 0;
+            // The town's own market moves its price every day, scarce goods up and plentiful ones down, but never
+            // past half or double: nobody pays more, they would wait for the next caravan.
+            int basis = live > 0 ? Math.Max((basePrice + 1) / 2, Math.Min(basePrice * 2, live)) : basePrice;
+            int presence = _world?.Actors?.FirstByRole(ActorRole.Player)?.Stats.Pre ?? 50;
+            if (!buys) return _tradeService.ComputeSellPrice(basis, presence);
+            // F23: a good name moves prices, reputation 5 and more buys 10% cheaper.
+            if ((_world?.PlayerReputation ?? 0) >= 5) basis = Math.Max(1, basis * 90 / 100);
+            return Math.Max(_tradeService.ComputeBuyPrice(basis, presence), _tradeService.ComputeSellPrice(basis, presence) + 1);
         }
 
-        private int LivePriceOr(int basePrice, string templateId)
+        /// <summary>The market starts from the usual price. Without it the daily step would climb up from nothing.</summary>
+        private void ListTownPrices()
         {
-            var ledger = _world?.Prices;
-            if (ledger == null || string.IsNullOrWhiteSpace(templateId)) return basePrice;
-            int live = ledger.GetPrice(SettlementSiteId(CurrentSettlementOrStart), templateId);
-            return live > 0 ? live : basePrice;
+            var here = SettlementSiteId(CurrentSettlementOrStart);
+            if (_world.Prices == null || here.IsEmpty) return;
+            foreach (var tag in SettlementTradeService.TownGoods)
+                if (ResolveTradeMeta(tag).BasePrice is int price && price > 0 && !_world.Prices.Contains(here, tag))
+                    _world.Prices.SetPrice(here, tag, price);
         }
 
         private void EnsureTradeStock()
@@ -117,7 +146,11 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
             var content = ContentDatabaseProvider.Current;
             if (content != null && content.Items.TryGetValue(templateId, out var item) && item != null)
-                return new TradeMeta(item.name, item.type, item.value > 0 ? item.value : CommodityPrice(content, templateId));
+                return new TradeMeta(item.name, item.type, item.value > 0 ? item.value : Commodity(content, templateId)?.base_price ?? 0);
+
+            // Bread, cheese, wine and the like are only market goods, they have no item sheet of their own.
+            var goods = Commodity(content, templateId);
+            if (goods != null) return new TradeMeta(goods.name, goods.category, goods.base_price);
 
             int fallbackPrice = SpecialPrice(templateId);
             return new TradeMeta(
@@ -126,23 +159,26 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 fallbackPrice);
         }
 
-        private static int CommodityPrice(ContentDatabase content, string templateId)
+        private static CommodityDto Commodity(ContentDatabase content, string templateId)
         {
             var commodities = content?.EconomyConfig?.commodities;
-            if (commodities == null) return 0;
+            if (commodities == null) return null;
             for (int i = 0; i < commodities.Count; i++)
             {
                 var commodity = commodities[i];
                 if (commodity != null && string.Equals(commodity.item_id, templateId, StringComparison.Ordinal))
-                    return commodity.base_price;
+                    return commodity;
             }
-            return 0;
+            return null;
         }
 
         private static int SpecialPrice(string templateId)
         {
             switch (templateId)
             {
+                case "fuel": return 3; // the furnace burns it, so the shop sells it
+                case WorldItemCatalog.WornIronSwordTemplateId: return 36;
+                case WorldItemCatalog.ForgedIronSwordTemplateId: return 60; // two ingots, the smith's labour and a little on top
                 case WorldItemCatalog.GateWritTemplateId: return 18;
                 case WorldItemCatalog.EmberShardTemplateId: return 12;
                 case WorldItemCatalog.AshTrainingBladeTemplateId: return 24;
@@ -150,10 +186,31 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             }
         }
 
-        private string ResolveMerchantName()
+        /// <summary>The one the player chose while talking, else whoever keeps the shop in this town.</summary>
+        private ActorRecord Trader()
         {
-            var merchant = _world?.Actors?.FirstByRole(ActorRole.Merchant);
-            return merchant == null ? "Quartermaster" : merchant.Name;
+            if (!_chosenTrader.IsEmpty && _world.Actors.TryGet(_chosenTrader, out var chosen) && chosen.IsAlive) return chosen;
+            ActorRecord keeper = null;
+            int best = int.MaxValue;
+            foreach (var actor in _world.Actors.Records)
+                if (actor != null && actor.IsAlive && TradeRank(actor) < best) { keeper = actor; best = TradeRank(actor); }
+            return keeper;
+        }
+
+        // 0 is a merchant. A place without one has a neighbour behind the counter, never a stranger from elsewhere.
+        private int TradeRank(ActorRecord actor)
+        {
+            var seed = ResolveNpcForActor(actor);
+            if (seed == null) return actor.Role == ActorRole.Merchant ? 0 : int.MaxValue;
+            if (!seed.Home.Equals(CurrentSettlementOrStart)) return int.MaxValue;
+            switch (seed.Role)
+            {
+                case NpcRole.Merchant: return 0;
+                case NpcRole.Blacksmith: return 1;
+                case NpcRole.Innkeeper: return 2;
+                case NpcRole.Guard: case NpcRole.Knight: case NpcRole.Outlaw: case NpcRole.Bandit: return int.MaxValue;
+                default: return 3;
+            }
         }
 
         private static int CompareTradeRows(TradeItemRow left, TradeItemRow right)

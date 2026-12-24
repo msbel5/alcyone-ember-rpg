@@ -58,6 +58,9 @@ namespace EmberCrpg.Simulation.Worldgen
             if (parameters == null)
                 throw new ArgumentNullException(nameof(parameters));
 
+            // WorldProfile normalizes an omitted/zero seed on load. Build the
+            // original short adventure with that same normalized value.
+            if (parameters.IsShortAdventure && seed == 0u) seed = 2463534242u;
             var rng = new XorShiftRng(seed);
 
             // -- 0. Geography -------------------------------------------------
@@ -75,6 +78,9 @@ namespace EmberCrpg.Simulation.Worldgen
 
             // -- 4. Faction relations ----------------------------------------
             var relations = GenerateFactionRelations(rng, factions);
+
+            if (parameters.IsShortAdventure)
+                return BuildShortAdventure(seed, rng, parameters, geography, regions, settlements, factions, relations);
 
             // -- 5. History --------------------------------------------------
             var historyResult = GenerateHistory(seed, parameters, geography, regions, factions, settlements);

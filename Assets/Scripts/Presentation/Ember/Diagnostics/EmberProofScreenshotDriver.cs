@@ -1561,7 +1561,7 @@ namespace EmberCrpg.Presentation.Ember.Diagnostics
                     {
                         Debug.Log("[Proof] F28 " + nightAdapter.ProofArmSpellSchool());
                         int slot = SlotOf(leg.template);
-                        bool fired = slot >= 0 && spellCaster.ProofCast(slot);
+                        bool fired = slot >= 0 && spellCaster.ProofCast(slot, nightAdapter.ProofSpellTarget);
                         Debug.Log($"[Proof] F28 cast {leg.template}: slot={slot} fired={fired}");
                         yield return new WaitForSecondsRealtime(0.1f); // mid-flight (~3m of the 8m, 0.28s total)
                         yield return new WaitForEndOfFrame();
@@ -1571,15 +1571,15 @@ namespace EmberCrpg.Presentation.Ember.Diagnostics
 
                     Debug.Log("[Proof] F28 " + nightAdapter.ProofArmSpellSchool());
                     int lanternSlot = SlotOf(EmberCrpg.Simulation.Magic.WorldSpellCatalog.LanternGlowTemplateId);
-                    bool lanternFired = lanternSlot >= 0 && spellCaster.ProofCast(lanternSlot);
+                    bool lanternFired = lanternSlot >= 0 && spellCaster.ProofCast(lanternSlot, default);
                     Debug.Log($"[Proof] F28 cast lantern_glow: slot={lanternSlot} fired={lanternFired}");
                     yield return new WaitForSecondsRealtime(0.5f); // the rig view notices the window and lights the orb
                     yield return new WaitForEndOfFrame();
                     CaptureToPng(Path.Combine(_outputDir, "look_spell_lantern.png"));
                     yield return new WaitForSecondsRealtime(0.4f); // async capture separation
-                    // Snuff the 60s window NOW — the held orb must not photobomb the delve frames
+                    // Snuff the light NOW — the held orb must not photobomb the delve frames
                     // that the F10-F20 eye-checks already pinned.
-                    EmberCrpg.Presentation.Ember.WorldDirector.RuntimeSpellFxMirror.LightUntilRealtime = 0f;
+                    nightAdapter.ProofSnuffLight();
                     yield return null; // the view notices and destroys the orb before the next leg
 
                     if (fpsS != null)

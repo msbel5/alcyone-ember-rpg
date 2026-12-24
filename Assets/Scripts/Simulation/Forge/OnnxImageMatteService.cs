@@ -1,9 +1,6 @@
-// Why this file is intentionally long: it owns the full ONNX matte lifecycle end-to-end, including lazy model download, session warmup, preprocessing, inference, and mask upscaling in one boundary.
+// Why this file is intentionally long: it owns the full ONNX matte lifecycle end-to-end: session warmup, preprocessing, inference, and mask upscaling in one boundary.
 using System;
-using System.Globalization;
 using System.IO;
-using System.Net.Http;
-using System.Text;
 using EmberCrpg.Domain.Forge;
 #if USE_ONNX_RUNTIME
 using Microsoft.ML.OnnxRuntime;
@@ -11,21 +8,20 @@ using Microsoft.ML.OnnxRuntime;
 
 namespace EmberCrpg.Simulation.Forge
 {
+    /// <summary>
+    /// Cuts one figure out of a generated picture. The model is optional: without its file every call throws and
+    /// the picture stays as it was drawn. Nothing is downloaded. Whoever regenerates sprites puts the file there.
+    /// </summary>
     public sealed class OnnxImageMatteService : IImageMatteService, IDisposable
     {
-        public const string DefaultModelFileName = "u2net.onnx";
-        public const string DefaultDownloadUrl = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net.onnx";
-        public const long DefaultExpectedBytes = 175997641L;
-        private const string ManifestFileName = "u2net.manifest.json";
+        public const string ModelPath = "matte/u2net.onnx";
+        private const long ModelBytes = 175997641L;
         private const int ModelInputSize = 320;
 
         private static readonly float[] Mean = { 0.485f, 0.456f, 0.406f };
         private static readonly float[] Std = { 0.229f, 0.224f, 0.225f };
-        private static readonly HttpClient HttpClient = new HttpClient();
 
-        private readonly string _modelRoot;
-        private readonly string _downloadUrl;
-        private readonly long _expectedBytes;
+        private readonly string _modelPath;
         private readonly OnnxSessionFactory _sessionFactory;
         private readonly object _gate = new object();
 
@@ -35,12 +31,10 @@ namespace EmberCrpg.Simulation.Forge
         private bool _initialised;
         private Exception _initializationError;
 
-        public OnnxImageMatteService(string modelRoot, OnnxExecutionProviderPreference providerPreference = OnnxExecutionProviderPreference.PreferCuda, string downloadUrl = DefaultDownloadUrl, long expectedBytes = DefaultExpectedBytes)
+        public OnnxImageMatteService(string modelRoot, OnnxExecutionProviderPreference providerPreference = OnnxExecutionProviderPreference.PreferCuda)
         {
             if (string.IsNullOrWhiteSpace(modelRoot)) throw new ArgumentException("Model root is required.", nameof(modelRoot));
-            _modelRoot = modelRoot;
-            _downloadUrl = string.IsNullOrWhiteSpace(downloadUrl) ? DefaultDownloadUrl : downloadUrl.Trim();
-            _expectedBytes = expectedBytes <= 0 ? DefaultExpectedBytes : expectedBytes;
+            _modelPath = ModelManifest.ResolvePath(modelRoot, ModelPath);
             _sessionFactory = new OnnxSessionFactory(providerPreference);
         }
 
@@ -94,8 +88,10 @@ namespace EmberCrpg.Simulation.Forge
                     _initializationError = defineMissing;
                     throw defineMissing;
 #else
-                    var modelPath = EnsureModelOnDisk();
-                    _session = _sessionFactory.CreateSession(modelPath);
+                    var file = new FileInfo(_modelPath);
+                    if (!file.Exists || file.Length != ModelBytes)
+                        throw new FileNotFoundException("The cut-out model is not installed: " + ModelPath);
+                    _session = _sessionFactory.CreateSession(_modelPath);
                     _initialised = true;
 #endif
                 }
@@ -109,43 +105,6 @@ namespace EmberCrpg.Simulation.Forge
                     throw;
                 }
             }
-        }
-
-        private string EnsureModelOnDisk()
-        {
-            var matteRoot = Path.Combine(_modelRoot, "matte");
-            Directory.CreateDirectory(matteRoot);
-            var modelPath = Path.Combine(matteRoot, DefaultModelFileName);
-            if (!HasExpectedLength(modelPath))
-            {
-                var bytes = HttpClient.GetByteArrayAsync(_downloadUrl).GetAwaiter().GetResult();
-                if (bytes.LongLength != _expectedBytes)
-                    throw new IOException("Downloaded matte model size mismatch.");
-                var tempPath = modelPath + ".download";
-                File.WriteAllBytes(tempPath, bytes);
-                if (File.Exists(modelPath)) File.Delete(modelPath);
-                File.Move(tempPath, modelPath);
-            }
-
-            WriteManifest(matteRoot);
-            return modelPath;
-        }
-
-        private void WriteManifest(string matteRoot)
-        {
-            var manifestPath = Path.Combine(matteRoot, ManifestFileName);
-            var json = "{\"model\":\"u2net\",\"license\":\"MIT\",\"url\":\"" + Escape(_downloadUrl) + "\",\"expectedBytes\":" + _expectedBytes.ToString(CultureInfo.InvariantCulture) + "}";
-            File.WriteAllText(manifestPath, json, Encoding.UTF8);
-        }
-
-        private bool HasExpectedLength(string path)
-        {
-            return File.Exists(path) && new FileInfo(path).Length == _expectedBytes;
-        }
-
-        private static string Escape(string value)
-        {
-            return (value ?? string.Empty).Replace("\\", "\\\\").Replace("\"", "\\\"");
         }
 
         private static float[] BuildInput(ReadOnlySpan<byte> rgba, int width, int height)

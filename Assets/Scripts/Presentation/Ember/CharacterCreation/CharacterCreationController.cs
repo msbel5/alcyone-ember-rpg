@@ -98,7 +98,6 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
         // LEFT-007: handle to the in-flight off-thread portrait-upgrade coroutine, and a serial
         // that invalidates a stale async result when a newer reroll/lock supersedes it.
         private Coroutine _portraitUpgradeRoutine;
-        private Coroutine _portraitForgeUpgradeRoutine;
         private CancellationTokenSource _portraitForgeCancellation;
         private int _portraitGenSerial;
 
@@ -132,6 +131,9 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
 
         public void Configure(uint seed, string llmJson)
         {
+            _portraitGenSerial++;
+            StopPortraitUpgrade();
+            PlayerPortraitHandoff.Restore(null);
             _seed = seed;
             _llmJson = llmJson ?? string.Empty;
             _questions.Clear();
@@ -162,6 +164,8 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             _portraitRerolls = 0;
             _storyLaunched = false;
             PortraitJson = string.Empty;
+            _portraitFor = null;
+            _look = null;
 
             _panel = UiSurfaceLocator.Current?.Mount("CharacterCreation");
             // REDESIGN (incremental): when the surface is UI Toolkit, build the new per-step view and route the
@@ -224,6 +228,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             if (_step == CreationStep.CommanderIdentity) return;
 
             _step = (CreationStep)((int)_step - 1);
+            ClampQuestionIndex(); // ten answers leave the index past the end, which rendered a blank page
             Render();
         }
 

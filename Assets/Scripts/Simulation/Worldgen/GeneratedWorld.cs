@@ -143,6 +143,7 @@ namespace EmberCrpg.Simulation.Worldgen
         }
 
         public uint Seed { get; }
+        public bool IsShortAdventure { get; internal set; }
         public IReadOnlyList<RegionRecord> Regions { get; }
         public IReadOnlyList<SettlementRecord> Settlements { get; }
         public IReadOnlyList<FactionRecord> Factions { get; }

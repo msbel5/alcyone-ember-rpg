@@ -21,14 +21,20 @@ namespace EmberCrpg.Presentation.Ember.Worldgen
             WorldgenParameters parameters,
             IPlanetGenerationObserver observer = null)
         {
+            // The local map is cheap to rebuild and has no spherical sidecar.
+            // Bypass the planet cache entirely, even if this seed is already
+            // present from an open-world session or a still-running preview.
+            if (parameters != null && parameters.IsShortAdventure)
+                return WorldgenService.Generate(seed, parameters);
+
             var context = PlanetWorldContext.Instance;
-            if (context.Has(seed) && observer == null)
+            if (context.Has(seed, parameters) && observer == null)
                 return context.World;
 
             PlanetParameters planetParameters = ToPlanetParameters(parameters);
             PlanetField field = Generate(seed, planetParameters, observer);
             GeneratedWorld world = PlanetToWorldMapper.Map(field, parameters);
-            context.Set(seed, field, world);
+            context.Set(seed, parameters, field, world);
             return world;
         }
 

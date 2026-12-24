@@ -1,5 +1,17 @@
 # 16-tts-speech
 
+## Güncel durum (24 Aralık 2026, FRP-24)
+
+Aşağıdaki bölümler Temmuz 2026'yı anlatır. Bu notla çeliştikleri yerde bu not geçerlidir.
+
+- **Ne okunur:** `SpokenAnswer` (`Simulation/AiDm`) büyüyen cevaptan yalnız biten cümleleri, her birini bir kez verir. "3.5" ve "Well..." bölünmez. Bütünüyle değişen cevap baştan okunur, eskisi kesilir. Oyuncunun yazdığı metin hiç okunmaz, seçtiği hazır soru okunur.
+- **Kim hangi sesle:** Ses anahtarı dünya ile kişiden doğar (`VoiceKeyFor(worldSeed, actorId)`), bu yüzden ikinci ziyarette ve yüklemeden sonra aynıdır. `VoiceCast` paketteki 904 sesin ölçülen perdesine göre 420 erkek ve 390 kadın sesi ayırır; figürü kadın olan kadın sesiyle konuşur.
+- **Ne zaman susar:** Konuşma, DM ekranı veya açılış sayfası kapanınca, yeni soru sorulunca, tehlike konuşmayı bölünce ve sahne değişince (`SpeechDirector.StopConversationSpeech`). Sokaktaki mırıltı konuşmada ve dövüşte susar.
+- **Ayar:** *Audio & Display* içinde dört ayrı düzey (müzik, ortam, efekt, konuşma) ve oyunun sesi ile Windows sesi arasında seçim. Düzey 0 ise ses hiç üretilmez.
+- **Yön ve uzaklık:** Konuşan kişi durduğu yerden duyulur, DM ortadan. Vuruş, savurma ve tehlike sesi kaynağın yanından gelir (`panStereo`), düşmanın adımı ve hanın ocağı yaklaştıkça yükselir. Çatı altında rüzgâr ve yağmur boğulur.
+- **Müzik** (`RuntimeMusicDirector`): tek tema, biri sönmeden öbürü başlamaz; mahzende gündüz de karanlık tema; biri konuşurken yarı düzey.
+- **Üretilen dosyalar** okunduktan sonra silinir, bitmiş klip bellekten atılır.
+
 ## HLD - Ne ve Neden (5-10 cumle)
 
 NPC'lerin ekranda **konuşurken** aynı anda kulağa da girmesi için Presentation-only bir TTS zinciri.

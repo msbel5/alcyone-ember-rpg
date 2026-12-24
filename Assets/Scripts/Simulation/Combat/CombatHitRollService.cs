@@ -9,7 +9,12 @@ namespace EmberCrpg.Simulation.Combat
     public sealed class CombatHitRollService
     {
         public bool Roll(int attackerAccuracy, int defenderDodge, IDeterministicRng rng)
+            => Roll(attackerAccuracy, defenderDodge, 0, rng, out _);
+
+        /// <summary>The same single roll against a raised guard: what only the guard kept out counts as blocked.</summary>
+        public bool Roll(int attackerAccuracy, int defenderDodge, int defenderGuard, IDeterministicRng rng, out bool blocked)
         {
+            blocked = false;
             if (rng == null) return false;
             // Codex audit (sixth pass A-P3 #11): always consume one
             // RollPercent so the RNG sequence does not depend on the chance
@@ -23,10 +28,11 @@ namespace EmberCrpg.Simulation.Combat
             // Daggerfall's curve is BASE 50% shifted by the stat diff: evenly matched fighters land half
             // their swings, mismatches shift the odds without erasing them. Floor 15 keeps weak attackers
             // dangerous, ceiling 95 keeps misses possible. (Supersedes the looptest3 5% graze floor.)
-            var chance = 50 + attackerAccuracy - defenderDodge;
-            if (chance < 15) chance = 15;
-            else if (chance > 95) chance = 95;
-            return roll <= chance;
+            var hit = roll <= Chance(attackerAccuracy - defenderDodge - defenderGuard);
+            blocked = !hit && roll <= Chance(attackerAccuracy - defenderDodge);
+            return hit;
         }
+
+        private static int Chance(int edge) => System.Math.Max(15, System.Math.Min(95, 50 + edge));
     }
 }

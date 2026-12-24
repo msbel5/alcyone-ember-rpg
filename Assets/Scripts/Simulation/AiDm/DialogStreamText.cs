@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace EmberCrpg.Simulation.AiDm
 {
@@ -37,6 +39,29 @@ namespace EmberCrpg.Simulation.AiDm
                 }
             }
             return (body, list.Count > 0 ? list : null);
+        }
+
+        /// <summary>What may be shown while an answer is still arriving: whole words only, so the first half of
+        /// a marker ("npc_sa", "day 1", "FOLLOW") never flashes before the cleaner can recognise it.</summary>
+        public static string WholeWords(string partial)
+        {
+            if (string.IsNullOrEmpty(partial)) return string.Empty;
+            int end = partial.LastIndexOf(' ');
+            string shown = end < 0 ? string.Empty : partial.Substring(0, end).TrimEnd();
+            return Regex.Replace(shown, @"\s*\bday(?:\s+\d+)?$", string.Empty, RegexOptions.IgnoreCase);
+        }
+
+        /// <summary>Small models like to write "Nera: Good day." The name is already on the window. They also mix up who
+        /// is who and let Nera say "Good day, Nera."</summary>
+        public static string WithoutSpeakerName(string line, string name)
+        {
+            if (string.IsNullOrEmpty(line) || string.IsNullOrEmpty(name)) return line;
+            int colon = line.IndexOf(':');
+            if (colon > 1 && colon <= name.Length
+                && name.IndexOf(line.Substring(0, colon).Trim(), System.StringComparison.OrdinalIgnoreCase) >= 0)
+                line = line.Substring(colon + 1).TrimStart();
+            var own = name.Split(' ').Where(word => word.Length > 2 && char.IsUpper(word[0])).Prepend(name).Select(Regex.Escape);
+            return Regex.Replace(line, @",\s*(?:" + string.Join("|", own) + @")(?=\s*[.!?,;]|$)", string.Empty);
         }
 
         public static bool IsRealFollowup(string q)

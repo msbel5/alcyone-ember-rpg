@@ -1,0 +1,60 @@
+ember-crpg-test, 1280x720, NVIDIA GeForce RTX 3070, Ultra, vsync 1, frame limit -1, W is key 17
+BEGIN LiveStoryTests.ByTheBlade(warrior)
+  slow frame: 2662 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 351 ms, a page, a model at work, GeneratedWorld, 4,8 s after the scene was loaded
+  slow frame: 1611 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 700 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+warrior, before the Warden: 13 s of fighting, 11 swings, 7 hits for 97, 4 misses; 9 health lost, 0 blows dodged, 2 caught; 1 times mended for 10 mana, 0 nights slept, 4 foes down. health 63/66, mana 19/29, level 2, 120 XP, 390 gold, day 3
+  slow frame: 951 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+warrior, at the seal: 0 s of fighting, 0 swings, 0 hits for 0, 0 misses; 0 health lost, 0 blows dodged, 0 caught; 0 times mended for 0 mana, 0 nights slept, 0 foes down. health 66/66, mana 29/29, level 2, 120 XP, 390 gold, day 5
+warrior, the Warden: 56 s of fighting, 34 swings, 18 hits for 187, 16 misses; 0 health lost, 17 blows dodged, 0 caught; 0 times mended for 0 mana, 0 nights slept, 1 foes down. health 66/66, mana 29/29, level 2, 160 XP, 415 gold, day 5
+  slow frame: 1035 ms, a page, a model at work, GeneratedWorld, 0,0 s after the scene was loaded
+last page: Day 6   08:05   •   Grashethyshstead   •   Reputation +1 | 450 gold | Level 2 Warrior | The Warden falls. Joss and the others climb the old stair home. Return to town.
+The air grows heavy, filled with the scent of decay and the distant growls of beasties. The torches flicker ominously, casting long, shadowy figures.
+The Warden of Breathudihollow Ossuary is dead. Dorn the mason and Tessa the healer walk through the gate of Grashethyshstead. Your sibling Joss sets a fourth bowl on the table at the inn. The town pays you 35 gold.
+Saved. | W   |   NW   |   · N ·   |   NE   |   E | HP 66/66 | FAT 68/68 | MP 29/29 | 1 Flame Bolt | 8 m · 12 MP | 2 Mending Touch | Touch · 10 MP | 3 Ember Ward | Yourself · 15 MP | 4 | 5 | I | C | M | J | K | R · DM | DELVE Breathudihollow Ossuary · 1 day · west · M to travel | ☰ SCREENS | HOME AGAIN | The painting is on its way. | The Warden of Breathudihollow Ossuary is dead. Dorn the mason and Tessa the healer walk through the gate of Grashethyshstead. Your sibling Joss sets a fourth bowl on the table at the inn. The town pays you 35 gold. | Design and code by msbel | CONTINUE
+PASS LiveStoryTests.ByTheBlade(warrior) in 118 s, 107 s of play
+  a page: 255 frames, half within 7,0 ms, 95 of 100 within 17,7 ms, slowest 2662 ms
+  a page, a model at work: 122 frames, half within 7,0 ms, 95 of 100 within 31,4 ms, slowest 1035 ms
+  fight: 8963 frames, half within 7,0 ms, 95 of 100 within 7,1 ms, slowest 33 ms
+  stand: 1322 frames, half within 7,0 ms, 95 of 100 within 7,3 ms, slowest 1611 ms
+  stand, a model at work: 6 frames, half within 7,5 ms, 95 of 100 within 13,1 ms, slowest 13 ms
+  walk: 4421 frames, half within 7,0 ms, 95 of 100 within 13,4 ms, slowest 75 ms
+  walk, a model at work: 3 frames, half within 9,6 ms, 95 of 100 within 17,3 ms, slowest 17 ms
+  memory 1851 MB, text by none yet, pictures by SDXL Turbo on the graphics card
+BEGIN LiveStoryTests.ByTheBlade(wanderer)
+  slow frame: 714 ms, walk, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 767 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 834 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 648 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+wanderer, before the Warden: 13 s of fighting, 11 swings, 8 hits for 95, 3 misses; 13 health lost, 0 blows dodged, 2 caught; 2 times mended for 20 mana, 0 nights slept, 4 foes down. health 60/61, mana 14/34, level 2, 120 XP, 390 gold, day 3
+  slow frame: 640 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+wanderer, at the seal: 0 s of fighting, 0 swings, 0 hits for 0, 0 misses; 0 health lost, 0 blows dodged, 0 caught; 0 times mended for 0 mana, 0 nights slept, 0 foes down. health 61/61, mana 34/34, level 2, 120 XP, 390 gold, day 5
+wanderer, the Warden: 50 s of fighting, 30 swings, 23 hits for 184, 7 misses; 0 health lost, 15 blows dodged, 0 caught; 0 times mended for 0 mana, 0 nights slept, 1 foes down. health 61/61, mana 34/34, level 2, 160 XP, 415 gold, day 5
+  slow frame: 676 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+last page: Day 6   07:58   •   Grashethyshstead   •   Reputation +1 | 450 gold | Level 2 Wanderer | The Warden falls. Joss and the others climb the old stair home. Return to town.
+The Warden of Breathudihollow Ossuary is dead. Dorn the mason and Tessa the healer walk through the gate of Grashethyshstead. Your sibling Joss sets a fourth bowl on the table at the inn. The town pays you 35 gold.
+Saved. | W   |   NW   |   · N ·   |   NE   |   E | HP 61/61 | FAT 58/58 | MP 34/34 | 1 Flame Bolt | 8 m · 12 MP | 2 Mending Touch | Touch · 10 MP | 3 Ember Ward | Yourself · 15 MP | 4 | 5 | I | C | M | J | K | R · DM | DELVE Breathudihollow Ossuary · 1 day · west · M to travel | ☰ SCREENS | HOME AGAIN | The Warden of Breathudihollow Ossuary is dead. Dorn the mason and Tessa the healer walk through the gate of Grashethyshstead. Your sibling Joss sets a fourth bowl on the table at the inn. The town pays you 35 gold. | Design and code by msbel | CONTINUE
+PASS LiveStoryTests.ByTheBlade(wanderer) in 107 s, 101 s of play
+  a page: 398 frames, half within 7,0 ms, 95 of 100 within 10,9 ms, slowest 767 ms
+  fight: 7995 frames, half within 7,0 ms, 95 of 100 within 7,1 ms, slowest 34 ms
+  stand: 1563 frames, half within 7,0 ms, 95 of 100 within 7,2 ms, slowest 834 ms
+  walk: 4708 frames, half within 7,0 ms, 95 of 100 within 7,3 ms, slowest 714 ms
+  memory 1879 MB, text by the game's own notes, pictures by SDXL Turbo on the graphics card
+BEGIN LiveStoryTests.ByTheOath
+  slow frame: 736 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 716 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 648 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 644 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 666 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+last page: Day 5   09:13   •   Grashethyshstead   •   Reputation +1 | 390 gold | Level 2 Diplomat | The Warden takes your oath and opens the seal. The three climb the old stair home. Return to town.
+Nobody had to die for it. Dorn the mason and Tessa the healer walk through the gate of Grashethyshstead because you gave your word in Breathudihollow Ossuary. Your sibling Joss hands you a lantern. You owe the town three nights of watch.
+Saved. | W   |   NW   |   · N ·   |   NE   |   E | HP 44/56 | FAT 50/50 | MP 11/41 | 1 Flame Bolt | 8 m · 12 MP | 2 Mending Touch | Touch · 10 MP | 3 Ember Ward | Yourself · 15 MP | 4 | 5 | I | C | M | J | K | R · DM | QUEST Freanyast Skanu · 8 m · north-west | DELVE Breathudihollow Ossuary · 1 day · west · M to travel | Nights of watch you owe: 3. Take the lantern after 18:00. | ☰ SCREENS | HOME AGAIN | Nobody had to die for it. Dorn the mason and Tessa the healer walk through the gate of Grashethyshstead because you gave your word in Breathudihollow Ossuary. Your sibling Joss hands you a lantern. You owe the town three nights of watch. | Design and code by msbel | CONTINUE
+diplomat, by the oath: 22 s of fighting, 19 swings, 10 hits for 81, 9 misses; 22 health lost, 0 blows dodged, 5 caught; 3 times mended for 30 mana, 0 nights slept, 4 foes down; then 0 s of fighting, 0 swings, 0 hits for 0, 0 misses; 0 health lost, 0 blows dodged, 0 caught; 0 times mended for 0 mana, 0 nights slept, 0 foes down. health 44/56, mana 11/41, level 2, 120 XP, 390 gold, day 5
+PASS LiveStoryTests.ByTheOath in 68 s, 63 s of play
+  a page: 288 frames, half within 6,9 ms, 95 of 100 within 15,3 ms, slowest 736 ms
+  fight: 2352 frames, half within 7,0 ms, 95 of 100 within 7,1 ms, slowest 16 ms
+  stand: 2367 frames, half within 7,0 ms, 95 of 100 within 7,1 ms, slowest 716 ms
+  walk: 4198 frames, half within 7,0 ms, 95 of 100 within 7,8 ms, slowest 41 ms
+  memory 1891 MB, text by the game's own notes, pictures by SDXL Turbo on the graphics card
+ALL PASSED

@@ -35,6 +35,21 @@ namespace EmberCrpg.Simulation.Inventory
             return EquipmentActionResult.Ok($"Equipped {item.DisplayName} as {GetSlotLabel(item.EquipmentSlot)}.");
         }
 
+        // A player explicitly switching weapons should keep the old one if the change fails.
+        public EquipmentActionResult TrySwitch(InventoryState inventory, EquipmentState equipment, ItemId itemId)
+        {
+            var item = inventory.FindById(itemId);
+            if (item == null || !item.IsEquipment || equipment.IsEquipped(itemId))
+                return TryEquip(inventory, equipment, itemId);
+
+            var previous = equipment.GetEquippedItemId(item.EquipmentSlot);
+            equipment.Unequip(item.EquipmentSlot);
+            var result = TryEquip(inventory, equipment, itemId);
+            if (!result.Success && !previous.IsEmpty)
+                equipment.Equip(item.EquipmentSlot, previous);
+            return result;
+        }
+
         public EquipmentActionResult TryUnequip(EquipmentState equipment, EquipmentSlot slot)
         {
             if (equipment == null)

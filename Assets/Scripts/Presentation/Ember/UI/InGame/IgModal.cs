@@ -45,7 +45,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             var close = new Button(() => onClose?.Invoke()) { text = "✕" };
             ResetButton(close);
             close.style.marginLeft = StyleKeyword.Auto;
-            close.style.fontSize = 18; close.style.color = PA(0.35f); ApplyFont(close, Sans);
+            close.style.fontSize = Px(18); close.style.color = PA(0.35f); ApplyFont(close, Sans);
             close.style.paddingLeft = 8; close.style.paddingRight = 8; close.style.paddingTop = 4; close.style.paddingBottom = 4;
             bar.Add(close);
             panel.Add(bar);
@@ -77,7 +77,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 bool active = string.Equals(t, activeTab, StringComparison.Ordinal);
                 var b = new Button(() => onTab?.Invoke(tab)) { text = (t ?? "").ToUpperInvariant() };
                 ResetButton(b);
-                b.style.fontSize = 11; b.style.letterSpacing = 1.3f;
+                b.style.fontSize = Px(11); b.style.letterSpacing = 1.3f;
                 b.style.unityFontStyleAndWeight = FontStyle.Bold; ApplyFont(b, Sans);
                 b.style.color = active ? Gold : PA(0.40f);
                 b.style.borderBottomWidth = 2; b.style.borderBottomColor = active ? Gold : Color.clear;

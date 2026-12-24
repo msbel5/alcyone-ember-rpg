@@ -11,16 +11,22 @@ namespace EmberCrpg.Tests.EditMode.Save
 {
     public sealed class EmberSaveServiceResolutionTests
     {
+        private string _isolatedRoot;
+
         [SetUp]
         public void SetUp()
         {
             ClearPrefs();
+            _isolatedRoot = NewTempRoot();
+            EmberSaveService.AuditSaveRootOverride = _isolatedRoot;
         }
 
         [TearDown]
         public void TearDown()
         {
             ClearPrefs();
+            EmberSaveService.AuditSaveRootOverride = null;
+            Directory.Delete(_isolatedRoot, true);
         }
 
         [Test]

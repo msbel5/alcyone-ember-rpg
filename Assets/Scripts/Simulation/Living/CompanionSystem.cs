@@ -1,5 +1,6 @@
 using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Core;
+using EmberCrpg.Domain.Memory;
 using EmberCrpg.Domain.World;
 
 // V3 YOLDAŞ: companions are recruited CIVILIANS, not a new actor role — they keep their
@@ -17,16 +18,42 @@ namespace EmberCrpg.Simulation.Living
         public const int RecruitReachCells = 3;
 
         public static bool TryRecruit(WorldState world, ActorId actorId)
+            => TryRecruit(world, actorId, null, out _);
+
+        // Live first-person positions are projected into the same grid as the target.
+        // Headless callers continue to use the simulated player's position.
+        public static bool TryRecruit(WorldState world, ActorId actorId, GridPosition? livePlayer, out string reason,
+            int reachCells = RecruitReachCells)
         {
             var player = FindPlayer(world);
+            reason = "Your company is unavailable.";
             if (player == null || world.CompanionIds == null) return false;
-            if (world.CompanionIds.Count >= MaxCompanions) return false;
+            reason = "There is nobody here to recruit.";
+            if (!world.Actors.TryGet(actorId, out var actor) || actor == null) return false;
+            reason = $"{actor.Name} has fallen.";
+            if (!actor.IsAlive) return false;
+            reason = "You already travel together.";
             if (world.CompanionIds.Contains(actorId)) return false;
-            if (!world.Actors.TryGet(actorId, out var actor) || actor == null || !actor.IsAlive) return false;
-            if (actor.Role == ActorRole.Player || actor.Role == ActorRole.Enemy) return false;
-            if (actor.Position.ChebyshevDistanceTo(player.Position) > RecruitReachCells) return false;
+            reason = "You cannot invite yourself.";
+            if (actor.Role == ActorRole.Player) return false;
+            reason = $"{actor.Name} is hostile.";
+            if (actor.Role == ActorRole.Enemy) return false;
+            reason = $"Your party already has {MaxCompanions} companions. Part ways with one first.";
+            if (world.CompanionIds.Count >= MaxCompanions) return false;
+            reason = $"Move closer to {actor.Name} and ask again.";
+            if (actor.Position.ChebyshevDistanceTo(livePlayer ?? player.Position) > reachCells) return false;
 
+            reason = string.Empty;
             world.CompanionIds.Add(actorId);
+            // They put down their job for someone else to take. Whatever they were doing right now ends
+            // through its own failure gate (see DropsErrand), which gives back what it held.
+            if (!actor.ScheduleState.IsIdle)
+            {
+                world.Jobs?.ReleaseClaim(actor.ScheduleState.CurrentJobId);
+                actor.ApplyScheduleState(ActorScheduleState.Idle);
+            }
+            world.NpcMemory?.GetOrCreate(actorId).RecordEvent(new InteractionEvent(
+                world.Time, "companion_joined", player.Id, player.Name, string.Empty, 0, actor.Position));
             world.Events?.Append(new WorldEvent(world.Time, WorldEventKind.ActorTalked, actorId, default,
                 $"companion_joined name:{actor.Name}"));
             return true;
@@ -36,6 +63,10 @@ namespace EmberCrpg.Simulation.Living
         {
             if (world?.CompanionIds == null || !world.CompanionIds.Remove(actorId)) return false;
             world.Actors.TryGet(actorId, out var actor);
+            var player = FindPlayer(world);
+            if (actor != null && player != null)
+                world.NpcMemory?.GetOrCreate(actorId).RecordEvent(new InteractionEvent(
+                    world.Time, "companion_left", player.Id, player.Name, string.Empty, 0, actor.Position));
             world.Events?.Append(new WorldEvent(world.Time, WorldEventKind.ActorTalked, actorId, default,
                 $"companion_left name:{actor?.Name ?? "?"}"));
             return true;
@@ -52,6 +83,46 @@ namespace EmberCrpg.Simulation.Living
             return null;
         }
 
+        /// <summary>Where the player really stands: the body in a running game, the actor in a headless one.</summary>
+        public static GridPosition PlayerCell(WorldState world, ActorRecord player)
+            => world.PlayerTrail.Count > 0 ? world.PlayerTrail[world.PlayerTrail.Count - 1] : player.Position;
+
+        /// <summary>The player's body reached a cell. A gap means a door, a road or a load moved it: the old path is gone.</summary>
+        public static void RecordPlayerCell(WorldState world, GridPosition cell)
+        {
+            var trail = world.PlayerTrail;
+            if (trail.Count > 0)
+            {
+                if (trail[trail.Count - 1].Equals(cell)) return;
+                if (trail[trail.Count - 1].ChebyshevDistanceTo(cell) > 3) trail.Clear();
+            }
+            trail.Add(cell);
+            if (trail.Count > 256) trail.RemoveRange(0, 128);
+        }
+
+        /// <summary>False only when that place is known to be somewhere the party is not.</summary>
+        public static bool IsWithParty(WorldState world, SiteId place)
+        {
+            var player = FindPlayer(world);
+            if (player == null || place.IsEmpty || world.Sites == null) return true;
+            foreach (var site in world.Sites.Records)
+                if (player.Position.Equals(new GridPosition((site.MinBound.X + site.MaxBound.X) / 2, (site.MinBound.Y + site.MaxBound.Y) / 2)))
+                    return site.Id.Equals(place);
+            return true;
+        }
+
+        /// <summary>On the road a companion follows, fights and eats where the party is. Any other errand is dropped.</summary>
+        public static bool DropsErrand(WorldState world, ActorRecord actor)
+        {
+            if (!IsCompanion(world, actor.Id)) return false;
+            switch (actor.ActionState.CurrentIntent)
+            {
+                case ActorIntent.FollowPlayer: return false;
+                case ActorIntent.GuardCompanion: return !CompanionSystem.InAFight(world, actor, FindPlayer(world));
+                case ActorIntent.Eat: return !IsWithParty(world, actor.ActionState.TargetSiteId);
+                default: return true;
+            }
+        }
     }
 
     /// <summary>
@@ -62,6 +133,55 @@ namespace EmberCrpg.Simulation.Living
     {
         public const int HeelCells = 1;       // at or inside heel range the companion stands easy
         public const int GuardReachCells = 2; // hostiles this close to player OR companion get struck
+        public const int FightCells = 6;      // as far from the player as a fight may lead a companion
+        public const int StrideCells = 6;     // behind a walking body, per game minute (about 7 m/s): it runs to keep up
+        public const int CatchUpCells = 24;   // farther than this it rejoins on the path the player has just walked
+
+        /// <summary>The cell of the player's path this companion stands on: two behind the player, the second one three.</summary>
+        private static int HeelIndex(WorldState world, ActorId companion)
+            => world.PlayerTrail.Count - 3 - System.Math.Max(0, world.CompanionIds.IndexOf(companion));
+
+        /// <summary>A threat is near and so is the player. Once either is gone the companion comes along again.</summary>
+        public static bool InAFight(WorldState world, ActorRecord companion, ActorRecord player)
+        {
+            if (player == null) return false;
+            var body = CompanionService.PlayerCell(world, player);
+            return companion.Position.ChebyshevDistanceTo(body) <= FightCells && Threat(world, body, companion.Position) != null;
+        }
+
+        public static bool AtHeel(WorldState world, ActorRecord companion, ActorRecord player)
+        {
+            if (InAFight(world, companion, player)) return true; // nobody is called to heel out of one
+            var trail = world.PlayerTrail;
+            if (trail.Count == 0) return companion.Position.ChebyshevDistanceTo(player.Position) <= HeelCells;
+            int heel = HeelIndex(world, companion.Id);
+            int at = trail.LastIndexOf(companion.Position);
+            return at >= 0 ? at >= heel
+                : heel < 0 && companion.Position.ChebyshevDistanceTo(trail[trail.Count - 1]) <= 3;
+        }
+
+        /// <summary>The next cell on the way to the player. Behind a body it steps only on cells the player
+        /// has crossed, so no wall or shut door can hold it.</summary>
+        public static MovementStepResult NextStep(WorldState world, ActorRecord companion, ActorRecord player)
+        {
+            var trail = world.PlayerTrail;
+            if (trail.Count == 0)
+                return MovementService.RouteToward(companion.Position, player.Position, world.NavView, HeelCells);
+            int heel = System.Math.Max(0, HeelIndex(world, companion.Id));
+            int at = trail.LastIndexOf(companion.Position);
+            if (at >= 0) return new MovementStepResult(MovementStepOutcome.Moved, trail[System.Math.Min(heel, at + StrideCells)]);
+
+            var goal = trail[heel];
+            var next = companion.Position;
+            if (next.ChebyshevDistanceTo(goal) <= CatchUpCells)
+                for (int i = 0; i < StrideCells && !next.Equals(goal); i++)
+                {
+                    var step = MovementService.RouteToward(next, goal, world.NavView);
+                    if (!step.Moved) break;
+                    next = step.Position;
+                }
+            return new MovementStepResult(MovementStepOutcome.Moved, next.Equals(companion.Position) ? goal : next);
+        }
 
         /// <summary>Decision-slot cleanup: fallen companions leave the roster loudly.</summary>
         public int SweepFallen(WorldState world)
@@ -96,6 +216,9 @@ namespace EmberCrpg.Simulation.Living
             WorldState world,
             GridPosition player,
             GridPosition companion)
+            => Threat(world, player, companion);
+
+        private static ActorRecord Threat(WorldState world, GridPosition player, GridPosition companion)
         {
             if (world?.Actors?.Records == null) return null;
             ActorRecord best = null;

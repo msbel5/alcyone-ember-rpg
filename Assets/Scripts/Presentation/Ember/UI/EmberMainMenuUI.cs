@@ -24,9 +24,6 @@ namespace EmberCrpg.Presentation.Ember.UI
         [SerializeField] private string _firstSceneName = EmberScenes.CharacterCreation;
 
         private IUiPanel _titlePanel;
-        private PauseMenu _optionsOwnerProxy;
-        private OptionsScreen _optionsScreen;
-        private Coroutine _optionsOwnerResetCoroutine;
 
         private void Awake()
         {
@@ -44,11 +41,8 @@ namespace EmberCrpg.Presentation.Ember.UI
             }
 
             MountUiToolkitTitleMenu();
-            // Fire-and-forget background generation for the remaining manifest entries
-            // (Boot capped at 3 critical assets; the rest get generated while the player
-            // reads the menu). Refresh decorations every couple seconds so newly produced
-            // PNGs appear next to the menu without a manual reload.
-            _ = RunBackgroundGenerationAsync();
+            // Refresh decorations every couple seconds so newly produced PNGs appear next to
+            // the menu without a manual reload.
             _decorationRefreshCoroutine = StartCoroutine(RefreshDecorationsLoop());
         }
 
@@ -97,34 +91,9 @@ namespace EmberCrpg.Presentation.Ember.UI
             ApplyGeneratedBackdrop();
         }
 
-        private static async System.Threading.Tasks.Task RunBackgroundGenerationAsync()
-        {
-            try
-            {
-                var options = EmberRuntimeOptionsProvider.Current;
-                ForgeRuntimeHelpers.EnsureForgeBootstrap();
-                // Yield until ForgeLocator.AssetForge is populated; otherwise we'd race ahead with
-                // a null forge (same trap Boot had).
-                await ForgeRuntimeHelpers.WaitForForgeAsync(options.Menu.ForgeWaitFrames);
-                var forge = ForgeLocator.AssetForge;
-                if (forge == null) return;
-
-                var root = ForgeRuntimeHelpers.ResolveRuntimeRoot();
-                var manifest = CoreAssetManifest.CreateDefault();
-                var failureLog = new GenerationFailureLog(System.IO.Path.Combine(root, "Logs", "generation-failures.json"));
-                var flow = new VisibleGenerationFlow(root, forge, StaticPromptCatalog.CreateDefault(), failureLog);
-                // No max cap — the manifest is finite (~34 entries) and the pipeline auto-skips
-                // cached entries, so the cost is bounded by the missing icons only.
-                await flow.RunCoreAssetTopUpAsync(manifest.Entries, System.Threading.CancellationToken.None);
-            }
-            catch (System.Exception ex)
-            {
-                Debug.LogWarning("[MainMenu] background asset top-up failed: " + ex.Message);
-            }
-        }
-
         private void OnDestroy()
         {
+            CloseLoadList();
             if (_titlePanel == null) return;
             UiSurfaceLocator.Current?.Unmount(_titlePanel);
             _titlePanel = null;
@@ -135,8 +104,9 @@ namespace EmberCrpg.Presentation.Ember.UI
             VisibleUiSurface.Ensure();
             _titlePanel = UiSurfaceLocator.Current?.Mount("TitleMenu");
             _titlePanel?.SetText("version", "Alcyone Ember — early build");
-            _titlePanel?.SetText("status", "Backend ready. Missing assets are generated visibly on New Game.");
+            _titlePanel?.SetText("status", "The Missing  ·  One town, a missing loved one and a secret below.");
             _titlePanel?.SetButtonHandler("new_game", NewGame);
+            _titlePanel?.SetButtonHandler("open_world", () => StartAdventure(false));
             _titlePanel?.SetButtonHandler("continue", Continue);
             _titlePanel?.SetButtonHandler("load", LoadGame);
             _titlePanel?.SetButtonHandler("options", OpenOptions);
@@ -146,98 +116,7 @@ namespace EmberCrpg.Presentation.Ember.UI
             PopulateDecorations();
         }
 
-        public void OpenOptions()
-        {
-            var owner = EnsureOptionsOwnerProxy();
-            var canvas = owner.GetComponentInParent<Canvas>();
-            if (_optionsScreen == null)
-            {
-                _optionsScreen = Object.FindFirstObjectByType<OptionsScreen>(FindObjectsInactive.Include);
-                if (_optionsScreen == null)
-                {
-                    var go = new GameObject("OptionsScreen", typeof(RectTransform), typeof(Image), typeof(CanvasGroup), typeof(OptionsScreen));
-                    go.transform.SetParent(canvas.transform, worldPositionStays: false);
-                    var rt = go.GetComponent<RectTransform>();
-                    rt.anchorMin = Vector2.zero;
-                    rt.anchorMax = Vector2.one;
-                    rt.offsetMin = Vector2.zero;
-                    rt.offsetMax = Vector2.zero;
-                    go.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.35f);
-                    _optionsScreen = go.GetComponent<OptionsScreen>();
-                }
-
-                _optionsScreen.Initialize(font: null, panelFrame: null);
-            }
-
-            if (_optionsOwnerResetCoroutine != null)
-                StopCoroutine(_optionsOwnerResetCoroutine);
-
-            HideOptionsOwnerProxy();
-            _optionsScreen.Open(owner);
-            _optionsOwnerResetCoroutine = StartCoroutine(ResetOptionsOwnerProxyWhenClosed());
-        }
-
-        private PauseMenu EnsureOptionsOwnerProxy()
-        {
-            if (_optionsOwnerProxy != null)
-                return _optionsOwnerProxy;
-
-            var canvas = Object.FindFirstObjectByType<Canvas>(FindObjectsInactive.Include);
-            if (canvas == null)
-            {
-                var canvasGo = new GameObject(
-                    "MainMenuOptionsCanvas",
-                    typeof(Canvas),
-                    typeof(CanvasScaler),
-                    typeof(GraphicRaycaster));
-                canvas = canvasGo.GetComponent<Canvas>();
-                var scaler = canvasGo.GetComponent<UnityEngine.UI.CanvasScaler>();
-                scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
-                scaler.referenceResolution = new UnityEngine.Vector2(1920f, 1080f);
-                scaler.screenMatchMode = UnityEngine.UI.CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-                scaler.matchWidthOrHeight = 0.5f;
-                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-                canvas.sortingOrder = 2000;
-            }
-
-            var proxy = new GameObject("MainMenuOptionsOwnerProxy", typeof(RectTransform), typeof(CanvasGroup), typeof(PauseMenu));
-            proxy.transform.SetParent(canvas.transform, worldPositionStays: false);
-            var rt = proxy.GetComponent<RectTransform>();
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.zero;
-            rt.sizeDelta = Vector2.zero;
-            rt.anchoredPosition = Vector2.zero;
-            _optionsOwnerProxy = proxy.GetComponent<PauseMenu>();
-
-            for (int i = proxy.transform.childCount - 1; i >= 0; i--)
-                Destroy(proxy.transform.GetChild(i).gameObject);
-
-            HideOptionsOwnerProxy();
-            return _optionsOwnerProxy;
-        }
-
-        private void HideOptionsOwnerProxy()
-        {
-            if (_optionsOwnerProxy == null)
-                return;
-
-            _optionsOwnerProxy.enabled = false;
-            if (_optionsOwnerProxy.TryGetComponent<CanvasGroup>(out var group))
-            {
-                group.alpha = 0f;
-                group.interactable = false;
-                group.blocksRaycasts = false;
-            }
-        }
-
-        private System.Collections.IEnumerator ResetOptionsOwnerProxyWhenClosed()
-        {
-            var screenGroup = _optionsScreen != null ? _optionsScreen.GetComponent<CanvasGroup>() : null;
-            while (screenGroup != null && screenGroup.interactable)
-                yield return null;
-            HideOptionsOwnerProxy();
-            _optionsOwnerResetCoroutine = null;
-        }
+        public void OpenOptions() => OptionsScreen.Show();
 
         private void ApplyGeneratedBackdrop()
         {

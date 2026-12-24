@@ -11,8 +11,10 @@ namespace EmberCrpg.Tests.PlayMode.Playability
     public sealed class CharacterCreationPlayableSceneTest
     {
         [UnityTest]
-        public IEnumerator CharacterCreationScene_HasCameraAndCanReachVisibleWorldgen()
+        public IEnumerator CharacterCreationScene_HasCameraAndStartsTheGeneratedWorld()
         {
+            // The arrival scene owns a save service: keep it off the player's real saves.
+            EmberCrpg.Presentation.Ember.Save.EmberSaveService.AuditSaveRootOverride = Application.temporaryCachePath;
             SceneManager.LoadScene("CharacterCreation");
             yield return null;
             yield return null;
@@ -23,12 +25,17 @@ namespace EmberCrpg.Tests.PlayMode.Playability
 
             DriveToDossier(controller);
             controller.Continue();
-            yield return null;
-            yield return null;
-
             Assert.That(LoadingScreen.IsVisibleLoading(), Is.True);
-            Assert.That(Object.FindFirstObjectByType<EmberCrpg.Presentation.Ember.Worldgen.WorldgenViewController>(), Is.Not.Null);
+
+            float deadline = Time.realtimeSinceStartup + 90f;
+            while ((SceneManager.GetActiveScene().name != "GeneratedWorld" || GameObject.Find("PlayerRig") == null)
+                && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("GeneratedWorld"));
+            Assert.That(GameObject.Find("PlayerRig"), Is.Not.Null);
         }
+
+        [TearDown]
+        public void RestoreSaveRoot() => EmberCrpg.Presentation.Ember.Save.EmberSaveService.AuditSaveRootOverride = null;
 
         [Test]
         public void PortraitJson_UsesInjectedLlmBeforeDeterministicFallback()
@@ -55,8 +62,6 @@ namespace EmberCrpg.Tests.PlayMode.Playability
             controller.SetPlayerCalling("survival");
             controller.SetFateBegins("crossroads");
             for (int i = 0; i < 10; i++) controller.SelectAnswerByIndex(i % 3);
-            controller.SkipHistoryReveal();
-            controller.Continue();
             controller.SelectBirthsign("the_ember");
             controller.Continue();
             controller.RollAllAttributes();
@@ -66,7 +71,9 @@ namespace EmberCrpg.Tests.PlayMode.Playability
             controller.SelectAlignment("neutral_good");
             controller.ToggleSkill("insight");
             controller.ToggleSkill("deception");
-            controller.Continue();
+            controller.Continue(); // portrait
+            controller.Continue(); // world history
+            controller.SkipHistoryReveal();
             controller.Continue();
             Assert.That(controller.CurrentStep, Is.EqualTo(CharacterCreationController.CreationStep.DossierLaunch));
         }

@@ -32,16 +32,22 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 return;
             }
 
-            if (Time.unscaledTime >= _nextPoll)
+            if (Time.time >= _nextPoll)
             {
-                _nextPoll = Time.unscaledTime + 0.3f;
+                _nextPoll = Time.time + 0.3f;
                 if (_player == null)
                 {
                     var rig = GameObject.Find("PlayerRig");
                     _player = rig != null ? rig.transform : null;
                 }
             }
-            if (_player == null) return;
+            if (_player == null || !(EmberDomainAdapterLocator.Current is DomainSimulationAdapter adapter)) return;
+            if (adapter.DelveDoorOpen)
+            {
+                transform.localPosition += Vector3.up * 2.6f; // opened on an earlier visit
+                enabled = false;
+                return;
+            }
             var delta = _player.position - transform.position;
             delta.y = 0f;
             float sqr = delta.sqrMagnitude;
@@ -52,19 +58,17 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             }
             if (sqr > ReachMeters * ReachMeters) return;
 
-            if (EmberDomainAdapterLocator.Current is DomainSimulationAdapter adapter)
+            if (adapter.TryOpenDelveDoor())
             {
-                if (adapter.TryConsumeDelveKey())
-                {
-                    _open = true;
-                    RuntimeAudioDirector.PlayDoorCreak(transform.position);
-                }
-                else if (!_lockedLineSaid)
-                {
-                    _lockedLineSaid = true;
-                    adapter.LogCombat("Locked. Somewhere in these halls lies its key.");
-                    Debug.Log("[Door] locked — no key in the pack.");
-                }
+                _open = true;
+                FindFirstObjectByType<EmberCrpg.Presentation.Ember.Views.EmberGeneratedActorSpawner>()?.SpawnMissingNearbyActors(); // behind the stone, before it lifts
+                RuntimeAudioDirector.PlayDoorCreak(transform.position);
+            }
+            else if (!_lockedLineSaid)
+            {
+                _lockedLineSaid = true;
+                adapter.ReadDelveSeal();
+                Debug.Log("[Door] locked, no key in the pack.");
             }
         }
     }

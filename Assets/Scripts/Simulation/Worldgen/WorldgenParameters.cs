@@ -74,6 +74,15 @@ namespace EmberCrpg.Simulation.Worldgen
         public int NpcCount { get; }
         public int HistoryYears { get; }
         public int WorldStartYear { get; }
+        public bool IsShortAdventure { get; private set; }
+
+        // The second site is the Warden's delve. Its one resident is spawned by
+        // the encounter system, never as a second copy in the town's NPC list.
+        public static WorldgenParameters ForShortAdventure(WorldStyle style, WorldGenre genre)
+            => new WorldgenParameters(
+                regionCount: 1, capitalCount: 0, cityCount: 0, townCount: 1, villageCount: 1,
+                factionCount: 3, npcCount: 16, historyYears: 72, worldStartYear: 1,
+                style: style, genre: genre, targetPopulation: 17) { IsShortAdventure = true };
 
         public int SettlementCount
         {

@@ -17,6 +17,15 @@ using System;
 namespace EmberCrpg.Data.Save
 {
     [Serializable]
+    public sealed class PlayerProfileSaveData
+    {
+        public string classId, birthsignId, alignmentId, backgroundId;
+        public string[] skillIds, attributeRolls, answers;
+        public uint worldSeed, portraitSeed;
+        public string portraitJson, portraitPngBase64;
+    }
+
+    [Serializable]
     public sealed partial class WorldSaveData
     {
         // EMB-012: explicit save schema version. Bump WorldSaveMapper.CurrentSchemaVersion when the
@@ -72,6 +81,8 @@ public DungeonRoomSaveData[] dungeonRooms;
         public int playerLevel;
         public int playerXp;
         public string playerClassName;
+        public PlayerProfileSaveData playerProfile;
+        public bool isShortAdventure;
         public int playerReputation; // F23
         public int playerBountyGold; // F23
         public ulong[] companionIds; // V3 YOLDAŞ: the party survives save/load
@@ -124,10 +135,21 @@ public DungeonRoomSaveData[] dungeonRooms;
         public long[] unrestLastDecayDays;
         public long[] unrestSweepCooldownUntilMinutes;
         // F31: the three-act main-quest spine.
+        public bool mainQuestHeardWitness;
+        public bool mainQuestOfferedPact;
+        public bool mainQuestKeptPact;
+        public bool mainQuestReturnedHome;
+        public bool mainQuestUnlockedDoor; // read-only since v3: delveSites carries the door
         public int mainQuestAct;
         public int mainQuestRequiredInscriptions;
         public ulong mainQuestFinalDelveId;
         public ulong[] mainQuestClaimedDelveIds;
+        public StoryEntrySaveData[] mainQuestStory; // v3
+        public ulong[] mainQuestWatchPassages; // v3: replaces the world-wide guardDoorAccessGranted
+        public string mainQuestReason; // absent in older saves: told anew when somebody is asked
+        public int mainQuestNightsOwed;
+        // v3: used chests, keys, seals and plates per delve. Null in older saves, see WorldSaveMapper.
+        public DelveSiteSaveData[] delveSites;
         public string[] playerKnownSpellIds;
         /// <summary>B20 W36-tail: presence flag. Old saves land as false → mapper falls back to the
         /// world's own list; new saves stamp true so an EXPLICITLY empty list survives roundtrip.</summary>
@@ -145,6 +167,20 @@ public DungeonRoomSaveData[] dungeonRooms;
         public int guardWarningCount;
         public bool encounterActive;
         public string lastNarrative;
+    }
+
+    [Serializable]
+    public sealed class StoryEntrySaveData
+    {
+        public long minutes;
+        public string text;
+    }
+
+    [Serializable]
+    public sealed class DelveSiteSaveData
+    {
+        public ulong settlementId;
+        public bool swordTaken, keyTaken, doorOpen, trapSprung;
     }
 
     [Serializable]

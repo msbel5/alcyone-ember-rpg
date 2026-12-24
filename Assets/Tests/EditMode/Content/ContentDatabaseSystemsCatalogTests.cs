@@ -1,3 +1,6 @@
+using System;
+using System.IO;
+using EmberCrpg.Data.Content;
 using NUnit.Framework;
 
 namespace EmberCrpg.Tests.EditMode.Content
@@ -26,6 +29,25 @@ namespace EmberCrpg.Tests.EditMode.Content
             Assert.That(db.CharacterCreation.question_groups.Count, Is.GreaterThan(0));
             Assert.That(db.NameBanks.Count, Is.GreaterThan(0));
             Assert.That(db.QuestConfig.reward_scales.Count, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void TheGame_NeedsOnlyTheTwoFilesThatShip()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "ember-goods-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                foreach (string file in new[] { "items.json", "economy_config.json" })
+                    File.Copy(Path.Combine(ContentDatabaseTestContext.FindContentRoot(), file), Path.Combine(folder, file));
+                var goods = ContentDatabase.LoadGoods(new FixedContentPathProvider(folder));
+                Assert.That(goods.Items["iron_ingot"].name, Is.EqualTo("Iron Ingot"));
+                Assert.That(goods.EconomyConfig.default_store_inventory, Is.Not.Empty);
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
         }
 
         [Test]

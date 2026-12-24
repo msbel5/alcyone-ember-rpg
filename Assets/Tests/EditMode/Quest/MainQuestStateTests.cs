@@ -11,6 +11,25 @@ namespace EmberCrpg.Tests.EditMode.Quest
     public sealed class MainQuestStateTests
     {
         [Test]
+        public void A_pact_requires_evidence_sage_and_a_visit_to_the_correct_vault()
+        {
+            var q = new MainQuestState();
+            q.Configure(1, 2);
+            Assert.That(q.TryOfferPact(true), Is.False);
+            Assert.That(q.TryFindInscription(2, out _), Is.True);
+            Assert.That(q.TryConsultSage(out _), Is.True);
+            Assert.That(q.TryOfferPact(false), Is.False);
+            q.HeardWitness = true;
+            Assert.That(q.TryOfferPact(false), Is.True);
+            Assert.That(q.TryKeepPact(1), Is.False);
+            Assert.That(q.TryKeepPact(2), Is.True);
+            Assert.That(q.TryFellFinalWarden(2, out _), Is.False);
+            Assert.That(q.TryReturnHome(2, 1), Is.False);
+            Assert.That(q.TryReturnHome(1, 1), Is.True);
+            Assert.That(q.TryReturnHome(1, 1), Is.False);
+        }
+
+        [Test]
         public void ThreeActs_RunEndToEnd_InOrder()
         {
             var quest = new MainQuestState();

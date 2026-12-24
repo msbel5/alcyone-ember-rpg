@@ -35,7 +35,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     spell.DisplayName,
                     spell.School.ToString(),
                     spell.ManaCost,
-                    DescribeSpell(spell)));
+                    EmberCrpg.Presentation.Ember.UI.InGame.SpellText.Effect(spell)));
             }
 
             return new LevelUpScreenState(player.Name, _world.PlayerLevel, PlayerLevelUpService.PointsPerLevel, stats, learnable);
@@ -53,14 +53,6 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 selection.SelectedSpellId);
             var success = _levelUpService.TryApply(_world, choice, out var message);
             return new LevelUpActionResult(success, message);
-        }
-
-        private static string DescribeSpell(EmberCrpg.Domain.Magic.SpellDefinition spell)
-        {
-            if (spell == null || spell.Effects == null || spell.Effects.Count == 0)
-                return "Unknown effect";
-            var effect = spell.Effects[0];
-            return effect.Magnitude + " " + effect.Kind.Code.Replace('_', ' ');
         }
     }
 }

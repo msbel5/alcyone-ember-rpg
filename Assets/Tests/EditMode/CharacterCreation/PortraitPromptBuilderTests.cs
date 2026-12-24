@@ -23,7 +23,7 @@ namespace EmberCrpg.Tests.EditMode.CharacterCreation
 
             Assert.That(
                 subject,
-                Is.EqualTo("humanoid male with scar, iron earring, wearing leather jerkin, talisman, wary expression, ember warm palette (hues 28/215)"));
+                Is.EqualTo("a man with scar, iron earring, wearing leather jerkin, talisman, wary expression"));
         }
     }
 }

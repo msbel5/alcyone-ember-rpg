@@ -10,11 +10,15 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
     public sealed class JournalView
     {
         private readonly VisualElement _overlay;
+        private readonly VisualElement _body;
 
         public JournalView(VisualElement stageCanvas, Action onClose)
         {
             _overlay = IgModal.Build("Journal", false, () => { Close(); onClose?.Invoke(); }, out var content);
             content.style.flexDirection = FlexDirection.Column;
+            content.style.paddingTop = 18; content.style.paddingBottom = 18;
+            content.style.paddingLeft = 28; content.style.paddingRight = 28;
+            _body = content;
 
             var chapters = IgJournalData.Chapters ?? Array.Empty<JournalChapterData>();
             if (chapters.Length == 0)
@@ -27,31 +31,35 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                 return;
             }
 
-            int chapterIndex = Mathf.Clamp(IgJournalData.CurrentChapter, 0, chapters.Length - 1);
-            var chapter = chapters[chapterIndex];
-            content.Add(BuildHeader(chapter, chapters.Length));
-            content.Add(BuildEntries(chapter));
             stageCanvas.Add(_overlay);
+            Show(chapters, Mathf.Clamp(IgJournalData.CurrentChapter, 0, chapters.Length - 1));
         }
 
         public void Close() { _overlay?.RemoveFromHierarchy(); }
 
-        private static VisualElement BuildHeader(JournalChapterData chapter, int chapterCount)
+        private void Show(JournalChapterData[] chapters, int index)
         {
-            var header = new VisualElement();
-            header.style.marginBottom = 18;
-            header.Add(Text(chapter.Title, Serif, 20, Parch, FontStyle.Bold));
-
-            var meta = Text(
-                "Chapter " + (chapter.ChapterIndex + 1).ToString() + " of " + chapterCount.ToString() + " · " + chapter.Entries.Length.ToString() + " entries",
-                Sans,
-                11,
-                Gold,
-                FontStyle.Bold);
-            meta.style.letterSpacing = 1.2f;
-            meta.style.marginTop = 4;
-            header.Add(meta);
-            return header;
+            _body.Clear();
+            var tabs = Row();
+            tabs.style.flexShrink = 0;
+            tabs.style.flexWrap = Wrap.Wrap;
+            tabs.style.marginBottom = 14;
+            for (int i = 0; i < chapters.Length; i++)
+            {
+                int chapter = i;
+                var tab = new Button(() => Show(chapters, chapter)) { text = chapters[i].Title };
+                ResetButton(tab);
+                tab.style.fontSize = Px(18);
+                tab.style.color = i == index ? Parch : PA(0.60f);
+                tab.style.marginRight = 24;
+                tab.style.paddingBottom = 6;
+                tab.style.borderBottomWidth = 2;
+                tab.style.borderBottomColor = i == index ? Gold : Color.clear;
+                ApplyFont(tab, Serif);
+                tabs.Add(tab);
+            }
+            _body.Add(tabs);
+            _body.Add(BuildEntries(chapters[index]));
         }
 
         private static ScrollView BuildEntries(JournalChapterData chapter)
@@ -71,26 +79,19 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                 else resolved.Add(entry);
             }
 
-            AddSection(scroll, "Active Quests", active);
-            AddSection(scroll, "Resolved Threads", resolved);
+            AddSection(scroll, "Now", active);
+            AddSection(scroll, "So far", resolved);
             return scroll;
         }
 
         private static void AddSection(ScrollView scroll, string title, IReadOnlyList<JournalEntryData> entries)
         {
-            var head = Text(title.ToUpperInvariant(), Sans, 10, Gold, FontStyle.Bold);
+            if (entries.Count == 0) return;
+            var head = Text(title.ToUpperInvariant(), Sans, 12, Gold, FontStyle.Bold);
             head.style.letterSpacing = 2.0f;
             head.style.marginBottom = 10;
             head.style.marginTop = scroll.childCount == 0 ? 0 : 18;
             scroll.Add(head);
-
-            if (entries == null || entries.Count == 0)
-            {
-                var note = Text("No entries.", Sans, 12, PA(0.34f), FontStyle.Italic);
-                note.style.marginBottom = 8;
-                scroll.Add(note);
-                return;
-            }
 
             for (int i = 0; i < entries.Count; i++)
                 scroll.Add(BuildEntry(entries[i]));
@@ -108,20 +109,23 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             Border(card, EntryBorder(entry.Status), 1);
             Radius(card, 10);
 
-            var top = Row();
-            top.style.alignItems = Align.Center;
-            top.Add(Text(entry.Title, Sans, 13, Parch, FontStyle.Bold));
-            var status = Text(entry.StatusLabel.ToUpperInvariant(), Sans, 10, EntryBorder(entry.Status), FontStyle.Bold);
-            status.style.marginLeft = StyleKeyword.Auto;
-            status.style.letterSpacing = 1f;
-            top.Add(status);
-            card.Add(top);
+            if (!string.IsNullOrEmpty(entry.Title)) // an event has no title and no status, it simply happened
+            {
+                var top = Row();
+                top.style.alignItems = Align.Center;
+                top.Add(Text(entry.Title, Sans, 16, Parch, FontStyle.Bold));
+                var status = Text(entry.StatusLabel.ToUpperInvariant(), Sans, 12, EntryBorder(entry.Status), FontStyle.Bold);
+                status.style.marginLeft = StyleKeyword.Auto;
+                status.style.letterSpacing = 1f;
+                top.Add(status);
+                card.Add(top);
+            }
 
-            var meta = Text(entry.DateLabel + " · " + entry.CategoryLabel, Sans, 10, PA(0.38f));
-            meta.style.marginTop = 4;
-            card.Add(meta);
+            card.Add(Text(entry.DateLabel, Sans, 12, PA(0.65f)));
+            if (entry.Picture != null)
+                card.Add(new PaintedPicture(entry.Picture, null, 420, 280) { style = { marginTop = 10 } });
 
-            var body = Text(entry.Body, Serif, 14, ParchDim);
+            var body = Text(entry.Body, Serif, 16, ParchDim);
             body.style.marginTop = 8;
             body.style.whiteSpace = WhiteSpace.Normal;
             card.Add(body);

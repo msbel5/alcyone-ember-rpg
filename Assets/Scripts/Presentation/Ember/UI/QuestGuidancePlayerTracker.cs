@@ -11,32 +11,19 @@ namespace EmberCrpg.Presentation.Ember.UI
     [DisallowMultipleComponent]
     public sealed class QuestGuidancePlayerTracker : MonoBehaviour
     {
-        private GridPosition _lastLocalTile;
-        private bool _hasLastLocalTile;
+        private void Start() => Push();
 
-        private void Start()
-        {
-            Push(force: true);
-        }
+        // Every frame, not only on a new tile: a load or a journey moves the origin under a body that stands still.
+        private void Update() => Push();
 
-        private void Update()
-        {
-            Push(force: false);
-        }
-
-        private void Push(bool force)
+        private void Push()
         {
             if (!(EmberDomainAdapterLocator.Current is IQuestGuidanceTracker tracker))
                 return;
 
             var p = transform.position;
-            var localTile = new GridPosition(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.z));
-            if (!force && _hasLastLocalTile && localTile.Equals(_lastLocalTile))
-                return;
-
-            _lastLocalTile = localTile;
-            _hasLastLocalTile = true;
-            tracker.UpdateQuestGuidancePlayerLocalPosition(localTile);
+            tracker.UpdateQuestGuidancePlayerLocalPosition(
+                new GridPosition(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.z)));
         }
     }
 }

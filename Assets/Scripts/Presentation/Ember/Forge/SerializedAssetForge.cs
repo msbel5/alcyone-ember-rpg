@@ -11,16 +11,19 @@ namespace EmberCrpg.Presentation.Ember.Forge
         private readonly IAssetForge _innerForge;
         private readonly GenerationManager _manager;
 
-        public SerializedAssetForge(IAssetForge innerForge, IResourceProbe resourceProbe)
+        public SerializedAssetForge(IAssetForge innerForge, IResourceProbe resourceProbe, Func<bool> holdBackground = null)
         {
             _innerForge = innerForge ?? throw new ArgumentNullException(nameof(innerForge));
-            _manager = new GenerationManager(_innerForge, resourceProbe: resourceProbe ?? new NullResourceProbe());
+            _manager = new GenerationManager(_innerForge, resourceProbe: resourceProbe ?? new NullResourceProbe(), holdBackground: holdBackground);
         }
 
         public Task<AssetGenerationResult> GenerateAsync(AssetGenerationRequest request, CancellationToken cancellationToken)
         {
-            return _manager.GenerateAsync(request, AssetForgePriority.Background, cancellationToken);
+            return _manager.GenerateAsync(request,
+                request != null && request.IsAwaited ? AssetForgePriority.PlayerFacing : AssetForgePriority.Background, cancellationToken);
         }
+
+        public void CancelAll() => _manager.CancelAll();
 
         public bool IsAvailable()
         {

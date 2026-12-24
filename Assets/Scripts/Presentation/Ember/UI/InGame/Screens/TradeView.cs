@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 using EmberCrpg.Presentation.Ember.UI;
@@ -11,6 +12,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         private readonly VisualElement _overlay;
         private readonly VisualElement _content;
         private readonly Action<TradeActionRequest> _onTrade;
+        private readonly Dictionary<string, int> _amounts = new Dictionary<string, int>();
 
         public TradeView(VisualElement stageCanvas, Action onClose, Action<TradeActionRequest> onTrade)
         {
@@ -24,55 +26,56 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
 
         public void Refresh()
         {
+            var places = new List<Vector2>();
+            _content.Query<ScrollView>().ForEach(list => places.Add(list.scrollOffset));
             _content.Clear();
             _content.style.flexDirection = FlexDirection.Column;
             var data = IgTradeData.Current ?? IgTradeData.Default;
-            _content.Add(BuildHeader(data));
+            _data = data;
 
             var body = Row();
             body.style.flexGrow = 1;
             body.style.minHeight = 0;
-            body.Add(BuildPane("Merchant Stock", data.MerchantName + " · " + data.SettlementName, data.MerchantOffers));
-            body.Add(BuildPane("Sell From Pack", "Your current carry stock", data.PlayerOffers));
+            body.Add(BuildPane(string.IsNullOrEmpty(data.SettlementName) ? data.MerchantName : data.MerchantName + " · " + data.SettlementName,
+                "Purse " + data.MerchantGold + " gp" + Room("shelf", data.ShelfUsed, data.ShelfRoom), data.MerchantOffers, first: true));
+            body.Add(BuildPane("Your pack", "Purse " + data.PlayerGold + " gp" + Room("pack", data.PackUsed, data.PackRoom), data.PlayerOffers, first: false));
             _content.Add(body);
 
-            var status = Text(data.StatusLine ?? string.Empty, Sans, 12, data.StatusLine?.StartsWith("Bought", StringComparison.Ordinal) == true || data.StatusLine?.StartsWith("Sold", StringComparison.Ordinal) == true ? Success : ParchDim);
+            var status = Text(data.StatusLine ?? string.Empty, Sans, 14, data.Done ? Success : Parch);
             status.style.whiteSpace = WhiteSpace.Normal;
+            status.style.flexShrink = 0;
             status.style.marginTop = 12;
+            status.style.marginBottom = 12;
+            status.style.marginLeft = 22;
             _content.Add(status);
+            int pane = 0;
+            _content.Query<ScrollView>().ForEach(list =>
+            {
+                if (pane >= places.Count) return;
+                var place = places[pane++];
+                list.contentContainer.RegisterCallbackOnce<GeometryChangedEvent>(_ => list.scrollOffset = place);
+            });
         }
 
-        private VisualElement BuildHeader(TradeScreenData data)
-        {
-            var header = Row();
-            header.style.alignItems = Align.Center;
-            header.style.paddingTop = 12;
-            header.style.paddingBottom = 12;
-            header.style.paddingLeft = 22;
-            header.style.paddingRight = 22;
-            header.style.borderBottomWidth = 1;
-            header.style.borderBottomColor = PA(0.10f);
-            header.Add(Text(data.MerchantName, Sans, 13, Parch, FontStyle.Bold));
-            var gold = Text("⊙ " + data.PlayerGold + " gp", Sans, 13, Amber, FontStyle.Bold);
-            gold.style.marginLeft = StyleKeyword.Auto;
-            header.Add(gold);
-            return header;
-        }
+        private TradeScreenData _data;
 
-        private VisualElement BuildPane(string title, string subtitle, TradeOfferData[] offers)
+        private static string Room(string what, int used, int room) => room <= 0 ? string.Empty : " · " + what + " " + used + " of " + room + " places";
+
+        private VisualElement BuildPane(string title, string subtitle, TradeOfferData[] offers, bool first)
         {
             var pane = new VisualElement();
             pane.style.flexGrow = 1;
+            pane.style.flexBasis = 0; // two equal halves, whatever they hold
             pane.style.minWidth = 0;
             pane.style.paddingTop = 18;
             pane.style.paddingBottom = 18;
             pane.style.paddingLeft = 18;
             pane.style.paddingRight = 18;
-            pane.style.borderRightWidth = title == "Merchant Stock" ? 1 : 0;
+            pane.style.borderRightWidth = first ? 1 : 0;
             pane.style.borderRightColor = PA(0.10f);
 
-            pane.Add(Text(title.ToUpperInvariant(), Sans, 10, Gold, FontStyle.Bold));
-            var note = Text(subtitle, Sans, 11, PA(0.42f));
+            pane.Add(Text(title, Sans, 15, Gold, FontStyle.Bold));
+            var note = Text(subtitle, Sans, 13, Parch);
             note.style.marginTop = 4;
             note.style.marginBottom = 12;
             pane.Add(note);
@@ -85,7 +88,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
 
             if (offers == null || offers.Length == 0)
             {
-                scroll.Add(EmptyState(title, "No entries are available.", "This ledger will fill when the underlying trade source exposes stock."));
+                scroll.Add(EmptyState(title, first ? "There is nothing for sale today." : "You carry nothing."));
                 return pane;
             }
 
@@ -108,32 +111,82 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
 
             var top = Row();
             top.style.alignItems = Align.Center;
-            top.Add(Text(offer.Name, Sans, 13, Parch, FontStyle.Bold));
-            var price = Text(offer.UnitPrice + " gp", Sans, 11, Amber, FontStyle.Bold);
+            top.Add(Text(offer.Name, Sans, 14, Parch, FontStyle.Bold));
+            var price = Text(offer.UnitPrice > 0 ? offer.UnitPrice + " gp each" : "no price", Sans, 13, Amber, FontStyle.Bold);
             price.style.marginLeft = StyleKeyword.Auto;
             top.Add(price);
             card.Add(top);
 
-            var meta = Text(offer.Category + " · qty " + offer.Quantity + (offer.Equipped ? " · equipped" : string.Empty), Sans, 10, PA(0.38f));
+            var meta = Text(offer.Category + " · " + offer.Quantity + (offer.ActionKind == TradeActionKind.Buy ? " in stock" : " carried")
+                + (offer.Equipped ? " · worn" : string.Empty), Sans, 12, ParchDim);
             meta.style.marginTop = 4;
             card.Add(meta);
 
-            var button = new Button(() => _onTrade?.Invoke(new TradeActionRequest(offer.ActionKind, offer.TemplateId)))
+            bool buys = offer.ActionKind == TradeActionKind.Buy;
+            string key = offer.ActionKind + offer.TemplateId + offer.ItemId;
+            _amounts.TryGetValue(key, out int amount);
+            amount = Mathf.Clamp(amount, 1, Mathf.Max(1, offer.Quantity));
+            _amounts[key] = amount;
+            long total = (long)offer.UnitPrice * amount;
+            string obstacle = offer.UnitPrice <= 0 ? "Nobody here will buy this"
+                : offer.Equipped ? "Take it off first"
+                : buys && _data.PlayerGold < total ? "You lack " + (total - _data.PlayerGold) + " gp"
+                : !buys && _data.MerchantGold < total ? "They cannot pay that much"
+                : null;
+
+            var act = Row();
+            act.style.alignItems = Align.Center;
+            act.style.marginTop = 10;
+            if (offer.Quantity > 1)
             {
-                text = offer.ActionKind == TradeActionKind.Buy ? "BUY" : "SELL"
+                act.Add(Step("-", -1, amount > 1));
+                var count = Text(amount.ToString(), Sans, 14, Parch, FontStyle.Bold);
+                count.style.minWidth = 34;
+                count.style.unityTextAlign = TextAnchor.MiddleCenter;
+                act.Add(count);
+                act.Add(Step("+", 1, amount < offer.Quantity));
+            }
+            card.Add(act);
+
+            Button Step(string sign, int by, bool possible)
+            {
+                var step = new Button(() =>
+                {
+                    _amounts[key] = amount + by;
+                    var list = card.parent; // only this card changes, so the list stays where it is
+                    list.Insert(list.IndexOf(card), BuildOffer(offer));
+                    card.RemoveFromHierarchy();
+                }) { text = sign };
+                ResetButton(step);
+                step.SetEnabled(possible);
+                step.style.width = 32;
+                step.style.height = 32;
+                step.style.fontSize = Px(16);
+                step.style.color = possible ? Parch : PA(0.3f);
+                step.style.backgroundColor = Dark(0.8f);
+                ApplyFont(step, Sans);
+                Border(step, PA(0.25f), 1);
+                Radius(step, 7);
+                return step;
+            }
+
+            var button = new Button(() => _onTrade?.Invoke(new TradeActionRequest(offer.ActionKind, offer.TemplateId, offer.ItemId, amount, offer.UnitPrice)))
+            {
+                text = obstacle ?? (buys ? "Buy " : "Sell ") + (amount > 1 ? amount + " " : string.Empty) + "for " + total + " gp"
             };
             ResetButton(button);
-            button.SetEnabled(offer.ActionKind == TradeActionKind.Sell ? !offer.Equipped : offer.CanAfford);
+            button.SetEnabled(obstacle == null);
             button.style.height = 32;
-            button.style.marginTop = 10;
+            button.style.flexGrow = 1;
+            button.style.marginLeft = offer.Quantity > 1 ? 10 : 0;
+            button.style.fontSize = Px(13);
             button.style.backgroundColor = button.enabledSelf ? Gold : Alpha(Panel, 0.62f);
             button.style.color = button.enabledSelf ? Ink : PA(0.55f);
             button.style.unityFontStyleAndWeight = FontStyle.Bold;
-            button.style.letterSpacing = 0.8f;
             ApplyFont(button, Sans);
             Border(button, button.enabledSelf ? Amber : PA(0.18f), 1);
             Radius(button, 7);
-            card.Add(button);
+            act.Add(button);
             return card;
         }
     }

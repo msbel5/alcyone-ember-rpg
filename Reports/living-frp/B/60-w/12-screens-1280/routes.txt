@@ -1,0 +1,22 @@
+ember-crpg-test, 1280x720, NVIDIA GeForce RTX 3070, Ultra, vsync 1, frame limit -1, W is key 17
+BEGIN ScreensFitTests.NoTextIsCut_AndNoButtonIsOutOfReach(1)
+  slow frame: 3394 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 443 ms, a page, GeneratedWorld, 0,8 s after the scene was loaded
+  slow frame: 1257 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+PASS ScreensFitTests.NoTextIsCut_AndNoButtonIsOutOfReach(1) in 20 s, 34 s of play
+  a page: 300 frames, half within 9,1 ms, 95 of 100 within 61,5 ms, slowest 3394 ms
+  a page, a model at work: 1 frames, half within 20,3 ms, 95 of 100 within 20,3 ms, slowest 20 ms
+  stand: 102 frames, half within 8,9 ms, 95 of 100 within 42,3 ms, slowest 1257 ms
+  walk: 776 frames, half within 8,7 ms, 95 of 100 within 27,8 ms, slowest 57 ms
+  memory 1047 MB, text by the game's own notes, pictures by none yet
+BEGIN MenuTests.FromTheMenu_ThroughElevenSteps_TheSameCharacterArrives
+  slow frame: 1066 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 912 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+arrived: Day 1   08:00   •   Vheashoudiolmhollow | 240 gold | Level 1 Diplomat | SE   |   S   |   · SW ·   |   W   |   NW | HP 52/52 | FAT 47/47 | MP 47/47 | 1 Flame Bolt | 8 m · 12 MP | 2 Mending Touch | Touch · 10 MP | 3 | 4 | 5 | I | C | M | J | K | R · DM | QUEST Grarae Crumaer · 9 m · south-west | DELVE Thynimioshvale Ossuary · 1 day · west · M to travel | Ask about Orren and the caravan. | ☰ SCREENS | Character | ✕ | Cinder Vey | LV 1 DIPLOMAT | The Kiln · Neutral Good | XP | 0 / 100 | HP 52/52 | FAT 47/47 | MP 47/47 | ATTRIBUTES | MIG | 35 | Roll 12 | AGI | 51 | Roll 15 | END | 44 | Roll 9 | MND | 55 | Roll 12 | INS | 58 | Roll 11 | PRE | 73 | Roll 11 | DERIVED | Accuracy | 19 | Dodge | 14 | Armor | 2 | Base damage | 5 | SKILLS | Arcana | Athletics | Trained | Deception | History | Insight | Trained | Intimidation | Investigation | Medicine | Perception | Persuasion | Trained | Religion | Sleight of hand | Stealth | Survival | LEVEL UP (0/100 XP)
+PASS MenuTests.FromTheMenu_ThroughElevenSteps_TheSameCharacterArrives in 13 s, 41 s of play
+  a page: 8 frames, half within 41,4 ms, 95 of 100 within 1066,3 ms, slowest 1066 ms
+  loading and menu: 1227 frames, half within 7,0 ms, 95 of 100 within 20,3 ms, slowest 224 ms
+  stand: 10 frames, half within 31,8 ms, 95 of 100 within 911,7 ms, slowest 912 ms
+  walk: 2 frames, half within 17,8 ms, 95 of 100 within 17,8 ms, slowest 18 ms
+  memory 1285 MB, text by the game's own notes, pictures by none yet
+ALL PASSED

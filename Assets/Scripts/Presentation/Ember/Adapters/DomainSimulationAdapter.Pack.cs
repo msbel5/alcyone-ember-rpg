@@ -1,0 +1,75 @@
+using System;
+using EmberCrpg.Data.Content;
+using EmberCrpg.Domain.Core;
+using EmberCrpg.Domain.Inventory;
+using EmberCrpg.Simulation.Inventory;
+
+namespace EmberCrpg.Presentation.Ember.Adapters
+{
+    public sealed record PackItem(ulong Id, string Name, string Type, float Weight, int Value, int Quantity,
+        bool Equipment, bool Equipped, int Accuracy, int Damage, string UseEffect, string Description)
+    {
+        /// <summary>Only the things the story hands out have a picture of their own.</summary>
+        public EmberCrpg.Domain.Forge.AssetGenerationRequest Picture { get; init; }
+    }
+
+    public sealed record PackSnapshot(PackItem[] Items, int Capacity, int Gold);
+
+    public interface IPlayerPack
+    {
+        PackSnapshot ReadPack();
+        string ApplyPackAction(PackItem selected);
+    }
+
+    public sealed partial class DomainSimulationAdapter : IPlayerPack
+    {
+        public PackSnapshot ReadPack()
+        {
+            var pack = _world?.PlayerInventory;
+            if (pack == null) return new PackSnapshot(Array.Empty<PackItem>(), 0, 0);
+            var rows = new PackItem[pack.Items.Count];
+            var content = ContentDatabaseProvider.Current;
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var item = pack.Items[i];
+                ItemDto meta = null;
+                content?.Items.TryGetValue(item.TemplateId, out meta);
+                var restorative = PackConsumable.For(item.TemplateId);
+                var type = item.IsEquipment ? "Weapon" : restorative.Type ?? HumanizeToken(meta?.type);
+                rows[i] = new PackItem(item.Id.Value, item.DisplayName, string.IsNullOrEmpty(type) ? "Item" : type,
+                    meta?.weight ?? 0f, ResolveTradeMeta(item.TemplateId).BasePrice, item.Quantity, item.IsEquipment,
+                    item.IsEquipment && _world.PlayerEquipment.IsEquipped(item.Id),
+                    item.AccuracyBonus, item.DamageBonus, restorative.Description, meta?.description)
+                    { Picture = EmberCrpg.Simulation.Forge.StoryPictures.Keepsake(_world, item.TemplateId) };
+            }
+            return new PackSnapshot(rows, pack.Capacity, _world.PlayerGold);
+        }
+
+        public string ApplyPackAction(PackItem selected)
+        {
+            if (selected == null || selected.Id == 0) return "Select an item first.";
+            var id = new ItemId(selected.Id);
+            var item = _world?.PlayerInventory?.FindById(id);
+            if (item == null || item.DisplayName != selected.Name || item.IsEquipment != selected.Equipment || item.Quantity != selected.Quantity)
+                return "Your pack has changed. Choose the item again.";
+            string message;
+            if (!item.IsEquipment)
+                message = PackConsumable.Consume(_world, id);
+            else
+            {
+                var gear = _world.PlayerEquipment;
+                if (gear.IsEquipped(id) != selected.Equipped) return "Your equipment has changed.";
+                var rules = new EquipmentService();
+                var result = selected.Equipped
+                    ? rules.TryUnequip(gear, item.EquipmentSlot)
+                    : rules.TrySwitch(_world.PlayerInventory, gear, id);
+                message = result.Message;
+            }
+            LogCombat(message);
+            return message;
+        }
+
+        public (bool Sword, bool Inscription) ReadDelveChest() =>
+            EmberCrpg.Simulation.World.DelveSiteRules.ReadChest(_world, CurrentSettlementKey);
+    }
+}

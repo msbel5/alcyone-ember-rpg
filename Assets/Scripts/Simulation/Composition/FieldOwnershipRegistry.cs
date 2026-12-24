@@ -20,21 +20,26 @@ namespace EmberCrpg.Simulation.Composition
         // remove rows as each direct writer is cut over to the action spine.
         public static readonly IReadOnlyList<string> PositionDebtAllowList = new[]
         {
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Combat.Spells.cs", 59, "player.MoveTo(liveCastPosition);"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Combat.Spells.cs", 143, "player.MoveTo(CenterOfSite(SettlementSiteId(CurrentSettlementOrStart)));"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 57, "player.MoveTo(CenterOfSite(SettlementSiteId(settlement.Id)));"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 276, "hostile.MoveTo(new GridPosition("),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 295, "hostile.MoveTo(new GridPosition(hostile.Position.X + dx, hostile.Position.Y + dy));"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 370, "player.MoveTo(CenterOfSite(SettlementSiteId(here)));"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 406, "outlaw.MoveTo(new GridPosition(player.Position.X + 1, player.Position.Y)); // the duel is adjacent"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 493, "dummy.MoveTo(new GridPosition(player.Position.X + 1, player.Position.Y));"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 665, "host.MoveTo(tavernGrid);"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 682, "player.MoveTo(new EmberCrpg.Domain.Actors.GridPosition(target.Position.X + 1, target.Position.Y));"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 1004, "target.MoveTo(new EmberCrpg.Domain.Actors.GridPosition(castFrom.X + 3, castFrom.Y));"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 1033, "actor.MoveTo(new EmberCrpg.Domain.Actors.GridPosition(center.X + (posted - 1) * 2, center.Y));"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Npcs.cs", 140, "worker.MoveTo(preferredSmithPosition);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 78, "player.MoveTo(CenterOfSite(SettlementSiteId(settlement.Id)));"),
+            // FRP-13: the party arrives with the player, and someone let go in another town is sent home.
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 88, "friend.MoveTo(_world.NavView.IsWalkable(player.Position) ? player.Position : CommunalSeat.For(player.Position, i));"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Dialog.Source.cs", 258, "actor.MoveTo(actor.Home);"),
+            // FRP-16: a dweller of an older save moves to where its room is now.
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Haunters.cs", 151, "known.MoveTo(grid);"),
+            // FRP-17: the live fight steps faster than the clock of the world.
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 98, "if (!next.Equals(hostile.Position)) hostile.MoveTo(next);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 258, "if (step.Moved) friend.MoveTo(step.Position);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 310, "dweller.MoveTo(dweller.Home);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 253, "player.MoveTo(CenterOfSite(SettlementSiteId(here)));"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 291, "outlaw.MoveTo(new GridPosition(player.Position.X + 1, player.Position.Y)); // the duel is adjacent"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 369, "dummy.MoveTo(new GridPosition(player.Position.X + 1, player.Position.Y));"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 556, "player.MoveTo(new EmberCrpg.Domain.Actors.GridPosition(target.Position.X + 1, target.Position.Y));"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 883, "target.MoveTo(new EmberCrpg.Domain.Actors.GridPosition(castFrom.X + 3, castFrom.Y));"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 912, "actor.MoveTo(new EmberCrpg.Domain.Actors.GridPosition(center.X + (posted - 1) * 2, center.Y));"),
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Player.cs", 45, "player.MoveTo(CenterOfSite(SettlementSiteId(StartingSettlement)));"),
-            Callsite("Assets/Scripts/Simulation/Living/ScheduleSystem.cs", 61, "actor.MoveTo(next);"),
+            Callsite("Assets/Scripts/Simulation/Living/ScheduleSystem.cs", 69, "actor.MoveTo(next);"),
+            // FRP-05: the people of a town move into its houses once, before the player sees it.
+            Callsite("Assets/Scripts/Simulation/Living/TownWorkplaces.cs", 76, "actor.MoveTo(ScheduleSystem.IsWorkHour(world.Time) ? place.Day : place.Home);"),
         };
 
         public static readonly IReadOnlyList<string> PositionActionSpineCallsites = new[]
@@ -48,7 +53,7 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Simulation/Living/Actions/MoveToWorksiteAdvancer.cs", 55, "actor.MoveTo(movement.Position);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/OnWatchAdvancer.cs", 57, "actor.MoveTo(movement.Position);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/PursueAdvancer.cs", 57, "actor.MoveTo(movement.Position);"),
-            Callsite("Assets/Scripts/Simulation/Living/Actions/ReportCrimeAdvancer.cs", 76, "actor.MoveTo(movement.Position);"),
+            Callsite("Assets/Scripts/Simulation/Living/Actions/ReportCrimeAdvancer.cs", 84, "actor.MoveTo(movement.Position);"),
         };
 
         public static readonly IReadOnlyList<string> AllowedMoveToCallsites =
@@ -56,17 +61,17 @@ namespace EmberCrpg.Simulation.Composition
 
         public static readonly IReadOnlyList<string> AllowedApplyVitalsCallsites = new[]
         {
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Combat.cs", 36, "player.ApplyVitals(player.Vitals.WithHealth(player.Vitals.Health.Damage(amount)));"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Combat.Melee.cs", 170, "target.ApplyVitals(target.Vitals.WithHealth(target.Vitals.Health.Damage(rawDamage)));"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 99, "player.ApplyVitals(EmberCrpg.Simulation.World.PlayerRestService.RestedVitals(player.Vitals, hoursSlept));"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 362, "player.ApplyVitals(new EmberCrpg.Domain.Actors.ActorVitals("),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 503, "dummy.ApplyVitals(new EmberCrpg.Domain.Actors.ActorVitals("),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 606, "player.ApplyVitals(new EmberCrpg.Domain.Actors.ActorVitals("),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 630, "player.ApplyVitals(new EmberCrpg.Domain.Actors.ActorVitals("),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 991, "player.ApplyVitals(player.Vitals.WithMana(new VitalStat(40, 40)));"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 1005, "target.ApplyVitals(target.Vitals.WithHealth(target.Vitals.Health.Restore(target.Vitals.Health.Max)));"),
-            Callsite("Assets/Scripts/Simulation/Combat/CombatActionResolver.cs", 61, "attacker.ApplyVitals(attacker.Vitals.WithFatigue(attacker.Vitals.Fatigue.Damage(action.StaminaCost)));"),
-            Callsite("Assets/Scripts/Simulation/Combat/CombatActionResolver.cs", 72, "defender.ApplyVitals(defender.Vitals.WithHealth(defender.Vitals.Health.Damage(damage)));"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Combat.cs", 37, "if (amount > 0) player.ApplyVitals(player.Vitals.WithHealth(player.Vitals.Health.Damage(amount)));"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 135, "player.ApplyVitals(EmberCrpg.Simulation.World.PlayerRestService.RestedVitals(player.Vitals, hoursSlept));"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 139, "friend.ApplyVitals(EmberCrpg.Simulation.World.PlayerRestService.RestedVitals(friend.Vitals, hoursSlept));"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 246, "player.ApplyVitals(new EmberCrpg.Domain.Actors.ActorVitals("),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 379, "dummy.ApplyVitals(new EmberCrpg.Domain.Actors.ActorVitals("),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 505, "player.ApplyVitals(new EmberCrpg.Domain.Actors.ActorVitals("),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 529, "player.ApplyVitals(new EmberCrpg.Domain.Actors.ActorVitals("),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 869, "player.ApplyVitals(player.Vitals.WithMana(new VitalStat(40, 40)));"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 884, "target.ApplyVitals(target.Vitals.WithHealth(target.Vitals.Health.Restore(target.Vitals.Health.Max)));"),
+            Callsite("Assets/Scripts/Simulation/Combat/CombatActionResolver.cs", 65, "attacker.ApplyVitals(attacker.Vitals.WithFatigue(attacker.Vitals.Fatigue.Damage(action.StaminaCost)));"),
+            Callsite("Assets/Scripts/Simulation/Combat/CombatActionResolver.cs", 82, "defender.ApplyVitals(defender.Vitals.WithHealth(defender.Vitals.Health.Damage(damage)));"),
             Callsite("Assets/Scripts/Simulation/Combat/CombatMathService.cs", 47, "defender.ApplyVitals(defender.Vitals.WithHealth(defender.Vitals.Health.Damage(mitigatedDamage)));"),
             Callsite("Assets/Scripts/Simulation/Combat/RealtimeDamageService.cs", 64, "defender.ApplyVitals(defender.Vitals.WithHealth(defender.Vitals.Health.Damage(mitigatedDamage)));"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/CombatOperations.cs", 75, "target.ApplyVitals(new ActorVitals("),
@@ -80,15 +85,21 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Simulation/Magic/SpellResolver.cs", 112, "context.TargetActor.ApplyVitals(context.TargetActor.Vitals.WithHealth(context.TargetActor.Vitals.Health.Damage(operation.Magnitude)));"),
             Callsite("Assets/Scripts/Simulation/Magic/SpellResolver.cs", 118, "context.TargetActor.ApplyVitals(context.TargetActor.Vitals.WithHealth(context.TargetActor.Vitals.Health.Restore(operation.Magnitude)));"),
             Callsite("Assets/Scripts/Simulation/Magic/SpellResolver.cs", 132, "context.TargetActor.ApplyVitals(context.TargetActor.Vitals.WithHealth(context.TargetActor.Vitals.Health.Damage(operation.Magnitude)));"),
+            // Player-issued one-shot commands, not tick writers.
+            Callsite("Assets/Scripts/Simulation/AiDm/PlayerActionRules.cs", 179, "target.ApplyVitals(target.Vitals.WithHealth(healed));"),
+            Callsite("Assets/Scripts/Simulation/Inventory/PackConsumable.cs", 69, "player.ApplyVitals(food ? vitals.WithFatigue(after)"),
         };
 
         public static readonly IReadOnlyList<string> AllowedApplyNeedsCallsites = new[]
         {
-            Callsite("Assets/Scripts/Simulation/Composition/DefaultTickSystems.cs", 406, "actor.ApplyNeeds(_needs.TickNeeds(actor.Role, actor.Needs));"),
+            Callsite("Assets/Scripts/Simulation/Composition/DefaultTickSystems.cs", 408, "actor.ApplyNeeds(_needs.TickNeeds(actor.Role, actor.Needs));"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/ConsumeFoodAdvancer.cs", 54, "actor.ApplyNeeds(fed);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/SleepAdvancer.cs", 66, "actor.ApplyNeeds(rested);"),
             Callsite("Assets/Scripts/Simulation/Living/NeedRecoverySystem.cs", 92, "actor.ApplyNeeds(nextNeeds);"),
             Callsite("Assets/Scripts/Simulation/Living/NeedsSystem.cs", 107, "actor.ApplyNeeds(nextNeeds);"),
+            // Player-issued one-shot commands, not tick writers.
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 140, "friend.ApplyNeeds(friend.Needs.WithFatigue(new NeedValue(friend.Needs.Fatigue.Value * System.Math.Max(0, 8 - hoursSlept) / 8)));"),
+            Callsite("Assets/Scripts/Simulation/Inventory/PackConsumable.cs", 71, "if (fed > 0) player.ApplyNeeds(player.Needs.WithHunger(hunger.Decrease(fed)));"),
         };
 
         public const string ActionStateAuthoritative = "authoritative-transition";
@@ -101,10 +112,10 @@ namespace EmberCrpg.Simulation.Composition
         public static readonly IReadOnlyDictionary<string, string> ActionStateCallsiteClassifications =
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
-                [Callsite("Assets/Scripts/Data/Save/ActorSaveMapper.cs", 171, "record.ApplyActionState(ActorActionStateSaveReader.Read(save));")] = ActionStateCopyOrRestore,
+                [Callsite("Assets/Scripts/Data/Save/ActorSaveMapper.cs", 173, "record.ApplyActionState(ActorActionStateSaveReader.Read(save));")] = ActionStateCopyOrRestore,
                 [Callsite("Assets/Scripts/Domain/Actors/ActorRecord.cs", 60, "ActionState = actionState;")] = ActionStateInitialization,
-                [Callsite("Assets/Scripts/Domain/Actors/ActorRecord.cs", 119, "copy.ApplyActionState(ActionState);")] = ActionStateCopyOrRestore,
-                [Callsite("Assets/Scripts/Domain/Actors/ActorRecord.cs", 178, "ActionState = actionState;")] = ActionStateMutatorBody,
+                [Callsite("Assets/Scripts/Domain/Actors/ActorRecord.cs", 129, "copy.ApplyActionState(ActionState);")] = ActionStateCopyOrRestore,
+                [Callsite("Assets/Scripts/Domain/Actors/ActorRecord.cs", 191, "ActionState = actionState;")] = ActionStateMutatorBody,
                 [Callsite("Assets/Scripts/Simulation/Living/Actions/ActionAdvancer.cs", 55, "actor.ApplyActionState(next);")] = ActionStateAuthoritative,
                 [Callsite("Assets/Scripts/Simulation/World/PlayerLevelUpService.cs", 152, "copy.ApplyActionState(source.ActionState);")] = ActionStateCopyOrRestore,
             };
@@ -113,27 +124,35 @@ namespace EmberCrpg.Simulation.Composition
         {
             Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.Economy.cs", 72, "stockpile.Add(entry.itemTag, entry.count);"),
             Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.Economy.cs", 74, "stockpiles.Add(stockpile);"),
-            Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.cs", 198, "world.Stockpiles = ToStockpiles(data.stockpiles);"),
+            Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.cs", 281, "world.Stockpiles = ToStockpiles(data.stockpiles);"),
             Callsite("Assets/Scripts/Domain/Process/StockpileRecipeInventory.cs", 25, "return _pile.Remove(itemTag, quantity) == quantity;"),
             Callsite("Assets/Scripts/Domain/Process/StockpileRecipeInventory.cs", 33, "_pile.Add(itemTag, quantity);"),
             Callsite("Assets/Scripts/Domain/World/WorldState.cs", 46, "public List<StockpileComponent> Stockpiles = new List<StockpileComponent>();"),
             Callsite("Assets/Scripts/Domain/World/WorldState.cs", 85, "Stockpiles ??= new List<StockpileComponent>();"),
-            Callsite("Assets/Scripts/Domain/World/WorldState.cs", 283, "Stockpiles = other.Stockpiles;"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 153, "larder.Add(\"wheat\", 150);"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 154, "_world.Stockpiles.Add(larder);"),
+            Callsite("Assets/Scripts/Domain/World/WorldState.cs", 302, "Stockpiles = other.Stockpiles;"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 121, "larder.Add(\"wheat\", 150);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 122, "_world.Stockpiles.Add(larder);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/ActionAdvancer.cs", 99, "FoodOperations.FindPile(world, row.SiteId)?.Add(row.ItemTag, 1);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/ActionAdvancer.cs", 141, "pile.Add(itemTag, state.CarriedUnits);"),
-            Callsite("Assets/Scripts/Simulation/Living/Actions/ActionLifecycleSystem.cs", 317, "pile.Add(input.ItemTag, input.Quantity);"),
-            Callsite("Assets/Scripts/Simulation/Living/Actions/FarmOperations.cs", 124, "world.Stockpiles.Add(pile);"),
+            Callsite("Assets/Scripts/Simulation/Living/Actions/ActionLifecycleSystem.cs", 332, "pile.Add(input.ItemTag, input.Quantity);"),
+            Callsite("Assets/Scripts/Simulation/Living/Actions/FarmOperations.cs", 153, "world.Stockpiles.Add(pile);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/HaulCropAdvancer.cs", 76, "pile.Add(cropTag, state.CarriedUnits);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/PlantSeedAdvancer.cs", 77, "FarmOperations.PlantIdFor(soil.Id), () => pile.Remove(seedTag, 1) == 1,"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/TakeFoodAdvancer.cs", 42, "pile.Remove(row.ItemTag, 1); // unit is physically in hand now (all-or-nothing)"),
+            Callsite("Assets/Scripts/Simulation/Living/TownWorkplaces.cs", 46, "pile.Add(\"wheat\", Math.Max(0, people.Count * FirstMeals - pile.Get(\"wheat\")));"),
+            Callsite("Assets/Scripts/Simulation/Living/TownWorkplaces.cs", 47, "pile.Add(\"iron_ore\", FirstOre);"),
+            Callsite("Assets/Scripts/Simulation/Living/TownWorkplaces.cs", 48, "pile.Add(\"fuel\", FirstFuel);"),
             Callsite("Assets/Scripts/Simulation/Living/AmbientLifeSystem.cs", 52, "var removed = pile.Remove(tag, 1);"),
+            Callsite("Assets/Scripts/Simulation/Inventory/SettlementTradeService.cs", 135, "if (fromTown > 0) stockpile.Remove(templateId, fromTown);"),
+            Callsite("Assets/Scripts/Simulation/Inventory/SettlementTradeService.cs", 169, "if (stockpile != null) stockpile.Add(templateId, quantity);"),
+            Callsite("Assets/Scripts/Simulation/Quest/Homecoming.cs", 46, "pile.Add(\"wheat\", LoadOfWheat);"),
+            Callsite("Assets/Scripts/Simulation/Quest/Homecoming.cs", 47, "pile.Add(\"iron_ore\", LoadOfOre);"),
+            Callsite("Assets/Scripts/Simulation/Quest/Homecoming.cs", 48, "pile.Add(\"fuel\", LoadOfFuel);"),
             Callsite("Assets/Scripts/Simulation/Magic/SpellResolver.cs", 129, "context.TerrainStockpile.Remove(requiredTag, 1);"),
             Callsite("Assets/Scripts/Simulation/Magic/SpellResolver.cs", 130, "context.TerrainStockpile.Add(context.ResultTerrainTag, 1);"),
             Callsite("Assets/Scripts/Simulation/World/CaravanSystem.cs", 50, "var loaded = origin?.Remove(route.ItemTag, route.QuantityPerCaravan) ?? 0;"),
             Callsite("Assets/Scripts/Simulation/World/CaravanSystem.cs", 92, "destination.Add(route.ItemTag, caravan.PayloadRemaining);"),
-            Callsite("Assets/Scripts/Simulation/World/RuntimeHistorySystem.cs", 103, "destination.Add(\"wheat\", quantity);"),
+            Callsite("Assets/Scripts/Simulation/World/RuntimeHistorySystem.cs", 106, "destination.Add(\"wheat\", quantity);"),
             Callsite("Assets/Scripts/Simulation/World/WorldFactory.cs", 129, "furnaceStock.Add(\"iron\", 8);"),
             Callsite("Assets/Scripts/Simulation/World/WorldFactory.cs", 131, "stallStock.Add(\"coin\", 100);"),
             Callsite("Assets/Scripts/Simulation/World/WorldFactory.cs", 135, "stallStock.Add(\"wheat\", 320) /* PLAYTEST maul-survivors eat too: 13 mouths x 5 gate days */;"),

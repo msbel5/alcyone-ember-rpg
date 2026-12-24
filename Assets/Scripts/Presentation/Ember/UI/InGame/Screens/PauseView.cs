@@ -42,7 +42,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             word.style.marginBottom = 32;
             panel.Add(word);
 
-            string[] items = { "Resume", "Inventory", "Character", "Save Game", "Load Game", "Settings", "Main Menu" };
+            string[] items = { "Resume", "Inventory", "Character", "Save / Load", "Settings", "Main Menu" };
             for (int i = 0; i < items.Length; i++)
                 panel.Add(BuildMenuButton(items[i], i == 0, i == items.Length - 1, onClose, onOpenScreen, onSettings, onMainMenu));
 
@@ -59,8 +59,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                 if (text == "Resume") onClose?.Invoke();
                 else if (text == "Inventory") onOpenScreen?.Invoke("inventory");
                 else if (text == "Character") onOpenScreen?.Invoke("character");
-                else if (text == "Save Game") onOpenScreen?.Invoke("savegame");
-                else if (text == "Load Game") onOpenScreen?.Invoke("savegame");
+                else if (text == "Save / Load") onOpenScreen?.Invoke("savegame");
                 else if (text == "Settings") onSettings?.Invoke();
                 else if (text == "Main Menu") onMainMenu?.Invoke();
             }) { text = text };
@@ -69,12 +68,12 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             button.style.height = 48;
             button.style.marginBottom = 6;
             button.style.backgroundColor = primary ? Alpha(Panel, 0.92f) : dim ? Alpha(InputBg, 0.50f) : Dark(0.50f);
-            button.style.color = primary ? Bone : dim ? PA(0.38f) : PA(0.60f);
+            button.style.color = primary ? Bone : dim ? PA(0.65f) : PA(0.85f);
             if (primary) button.style.backgroundColor = Gold;
             if (primary) button.style.color = Ink;
             Border(button, primary ? Amber : PA(0.10f), 1);
             Radius(button, 10);
-            button.style.fontSize = 16;
+            button.style.fontSize = Px(16);
             button.style.letterSpacing = 0.6f;
             button.style.unityFontStyleAndWeight = primary ? FontStyle.Bold : FontStyle.Normal;
             ApplyFont(button, Sans);

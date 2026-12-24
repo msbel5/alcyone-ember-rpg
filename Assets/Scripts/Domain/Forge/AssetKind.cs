@@ -9,6 +9,7 @@ namespace EmberCrpg.Domain.Forge
         Logo = 4,
         InventoryIcon = 5,
         EnvironmentProp = 6,
+        StoryScene = 7,
     }
 
     public static class AssetKindExtensions
@@ -29,6 +30,9 @@ namespace EmberCrpg.Domain.Forge
 
                 case AssetKind.EnvironmentProp:
                     return AssetSubjectKind.Region;
+
+                case AssetKind.StoryScene:
+                    return AssetSubjectKind.Splash;
 
                 default:
                     return AssetSubjectKind.Item;

@@ -1,0 +1,14 @@
+ember-crpg-test, 1280x720, NVIDIA GeForce RTX 3070, Ultra, vsync 0, frame limit 30, W is key 17
+BEGIN MenuTests.FromTheMenu_ThroughElevenSteps_TheSameCharacterArrives
+the player's portrait: Your likeness, painted by SDXL Turbo on the graphics card.
+  slow frame: 2663 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 903 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+arrived: Day 1   08:00   •   Gryavaevyaford | 240 gold | Level 1 Diplomat | W   |   NW   |   · N ·   |   NE   |   E | HP 49/49 | FAT 47/47 | MP 53/53 | 1 Flame Bolt | 8 m · 12 MP | 2 Mending Touch | Touch · 10 MP | 3 | 4 | 5 | I | C | M | J | K | R · DM | QUEST Skyathean Vhamiord · 13 m · north-west | DELVE Driothodaelhaven Ossuary · 1 day · west · M to travel | Ask about Orren and the caravan. | ☰ SCREENS | Character | ✕ | Cinder Vey | LV 1 DIPLOMAT | The Kiln · Neutral Good | XP | 0 / 100 | HP 49/49 | FAT 47/47 | MP 53/53 | ATTRIBUTES | MIG | 35 | Roll 12 | AGI | 47 | Roll 13 | END | 38 | Roll 6 | MND | 67 | Roll 18 | INS | 60 | Roll 12 | PRE | 71 | Roll 10 | DERIVED | Accuracy | 19 | Dodge | 14 | Armor | 2 | Base damage | 4 | SKILLS | Arcana | Athletics | Trained | Deception | History | Insight | Trained | Intimidation | Investigation | Medicine | Perception | Persuasion | Trained | Religion | Sleight of hand | Stealth | Survival | LEVEL UP (0/100 XP)
+PASS MenuTests.FromTheMenu_ThroughElevenSteps_TheSameCharacterArrives in 48 s, 43 s of play
+  a page: 8 frames, half within 33,3 ms, 95 of 100 within 2663,4 ms, slowest 2663 ms
+  loading and menu: 578 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 247 ms
+  loading and menu, a model at work: 710 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 47 ms
+  stand: 10 frames, half within 33,3 ms, 95 of 100 within 903,2 ms, slowest 903 ms
+  walk: 2 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 33 ms
+  memory 2574 MB, text by none yet, pictures by SDXL Turbo on the graphics card
+ALL PASSED

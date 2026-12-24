@@ -16,5 +16,6 @@ namespace EmberCrpg.Simulation.Magic
         WrongTargetForSelfSpell = 5,
         UnsupportedTargetKind = 6,
         TargetOutOfRange = 7,
+        NoClearView = 8,
     }
 }

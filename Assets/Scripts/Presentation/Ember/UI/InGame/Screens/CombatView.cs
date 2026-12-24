@@ -24,7 +24,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         private string _actionSignature = string.Empty;
         private bool _showingEmpty = true;
 
-        public CombatView(VisualElement stageCanvas, Action onClose, EmberCrpg.Presentation.Ember.UI.CombatScreenState state, Action<string> onAction = null, Action onFlee = null)
+        public CombatView(VisualElement stageCanvas, Action onClose, EmberCrpg.Presentation.Ember.UI.CombatScreenState state, Action<string> onAction = null)
         {
             _onAction = onAction;
             _overlay = new VisualElement();
@@ -36,7 +36,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             _overlay.style.backgroundColor = C(4, 3, 2, 0.72f);
             _overlay.pickingMode = PickingMode.Position;
 
-            _overlay.Add(BuildTopNav(onFlee ?? onClose));
+            _overlay.Add(BuildTopNav(onClose));
             _stateLabel = _overlay.Q<Label>("combat-state-label");
 
             _center = new VisualElement();
@@ -219,7 +219,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             close.style.paddingRight = 12;
             close.style.backgroundColor = C(8, 6, 4, 0.70f);
             close.style.color = PA(0.38f);
-            close.style.fontSize = 11;
+            close.style.fontSize = Px(11);
             ApplyFont(close, Sans);
             Border(close, PA(0.15f), 1);
             Radius(close, 7);

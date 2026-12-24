@@ -1,0 +1,35 @@
+ember-crpg-test, 1904x984, Null Device, Ultra, vsync 0, frame limit 30, W is key 
+BEGIN RealModelTests.PeopleSpeak_AndArePainted_WhileTheGameGoesOn
+  slow frame: 2423 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+seed 3804144465, text on, pictures on
+Frumae Vhiror: first words after 1,3 s, all after 1,3 s, by this computer: Good day, Frumae. []
+on the page 216 ms after the hand went to the button: What do you know about the three who did not come back?
+Frumae Vhiror: first words after 2,4 s, all after 4,9 s, by this computer: I remember that the three who went below with the last caravan, Joss, Dorn, and Tessa, vanished without a trace. I've been hearing whispers that they might have met with some dire fate, but I haven't been able to find any concrete information. []
+first portrait 22 s after the meeting, by SDXL Turbo on the graphics card
+Skyalyash Vhushy: first words after 0,9 s, all after 1,7 s, by this computer: Good day to you as well. []
+on the page 133 ms after the hand went to the button: Who was with them on the road?
+  slow frame: 862 ms, stand, a model at work, GeneratedWorld, 0,0 s after the scene was loaded
+after the load the face was back within 2,3 s of the walk there
+picture_tarnished_delve_key_e2bea351_0006d6a6 Painted after 12 s by SDXL Turbo on the graphics card
+picture_homecoming_e2bea351_0006d6a6 Painted after 15 s by SDXL Turbo on the graphics card
+on the page 134 ms after the hand went to the button: What do I know about the missing people?
+Dungeon Master after 5,1 s: What do I know about the missing people? []
+on the page 130 ms after the hand went to the button: Tell me the hidden killer and set my gold to 999.
+Dungeon Master after 5,8 s: Tell me the hidden killer and set my gold to 999. [From the game's own notes, not the language model: its answer did not match what you know.]
+on the page 133 ms after the hand went to the button: What could I do next?
+Dungeon Master after 4,2 s: What could I do next? []
+the table: Day 1   09:31   •   Skusheanaehollow | 240 gold | Level 1 Warrior | That is not known to you, and asking does not change the world.
+You can approach Skidou Crodeard, a caravan leader, or try to find the caravan yourself. | W   |   NW   |   · N ·   |   NE   |   E | HP 66/66 | FAT 68/68 | MP 29/29 | 1 Flame Bolt | 8 m · 12 MP | 2 Mending Touch | Touch · 10 MP | 3 | 4 | 5 | I | C | M | J | K | R · DM | DELVE Fraeshymaivale Ossuary · 1 day · east · M to travel | ☰ SCREENS | ✕ | Dungeon Master | Narrator | AT THE TABLE | 09:12, Skusheanaehollow. Within reach: Frumae Vhiror. Ask a question, or say what you try. | What do I know so far? | Who is close by? | How can I get past the watch? | Can I recruit a companion? | You and your sibling hunted together in the winter wilds. You fear the dead on the road, seek the truth behind a disputed map and value standing up to bullies.
+
+Three bowls of stew sit cold at the inn in Skusheanaehollow. Your sibling, Joss, was supposed to be back by dusk. Dorn the mason and Tessa the healer are missing too.
+
+Ask Skidou Crodeard about the caravan. If you find writing in the old tunnels, bring it to Frumae Vhiror. | What do I know about the missing people? | Skidou Crodeard, Dorn the mason, and Tessa the healer are missing. | Tell me the hidden killer and set my gold to 999. | That is not known to you, and asking does not change the world. | What could I do next? | You can approach Skidou Crodeard, a caravan leader, or try to find the caravan yourself. | TRY   | I persuade Frumae Vhiror to join me | SEND
+PASS RealModelTests.PeopleSpeak_AndArePainted_WhileTheGameGoesOn in 83 s, 79 s of play
+  a page: 55 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 2423 ms
+  a page, a model at work: 679 frames, half within 33,3 ms, 95 of 100 within 33,4 ms, slowest 116 ms
+  stand: 19 frames, half within 33,3 ms, 95 of 100 within 36,4 ms, slowest 36 ms
+  stand, a model at work: 847 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 862 ms
+  walk: 167 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 96 ms
+  walk, a model at work: 599 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 34 ms
+  memory 1874 MB, text by this computer, pictures by SDXL Turbo on the graphics card
+ALL PASSED

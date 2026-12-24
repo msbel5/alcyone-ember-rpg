@@ -47,10 +47,11 @@ namespace EmberCrpg.Data.Save
 
         /// <summary>Write payload+sidecar for a named slot. Payload publish is authoritative; sidecar
         /// write is best-effort so metadata failure cannot erase a valid payload slot.</summary>
-        public void Save(SaveSlotId id, string payloadJson, SaveSlotMetadata meta)
+        /// <param name="isGood">Asked about what was read back from the disk. The old file stays when it says no.</param>
+        public void Save(SaveSlotId id, string payloadJson, SaveSlotMetadata meta, Func<string, bool> isGood = null)
         {
             Directory.CreateDirectory(_savesDir);
-            WriteAtomically(SlotPath(id), payloadJson ?? string.Empty);
+            WriteAtomically(SlotPath(id), payloadJson ?? string.Empty, isGood);
 
             if (meta == null) return;
             var normalized = NormalizeMetadata(id, meta);
@@ -127,7 +128,7 @@ namespace EmberCrpg.Data.Save
             return slots;
         }
 
-        /// <summary>Deterministic slot list order: Quick, Auto, then Manual ascending.</summary>
+        /// <summary>Deterministic slot list order: Quick, Auto, Manual ascending, then the pre-slot file.</summary>
         public IReadOnlyList<SaveSlotMetadata> ListAll(int manualCap)
         {
             if (manualCap < 0) throw new ArgumentOutOfRangeException(nameof(manualCap), "manualCap must be >= 0.");
@@ -136,6 +137,7 @@ namespace EmberCrpg.Data.Save
             AddMetadataIfSlotExists(all, SaveSlotId.Auto);
             for (int i = 0; i < manualCap; i++)
                 AddMetadataIfSlotExists(all, SaveSlotId.Manual(i));
+            AddMetadataIfSlotExists(all, SaveSlotId.Legacy);
             return all;
         }
 
@@ -176,10 +178,20 @@ namespace EmberCrpg.Data.Save
             return true;
         }
 
-        private static void WriteAtomically(string path, string content)
+        private static void WriteAtomically(string path, string content, Func<string, bool> isGood = null)
         {
             var tmp = path + ".tmp";
             File.WriteAllText(tmp, content ?? string.Empty);
+            // The only good save is replaced by one that was read back, not by one that was merely written.
+            if (isGood != null)
+            {
+                var written = File.ReadAllText(tmp);
+                if (written != content || !isGood(written))
+                {
+                    TryDelete(tmp);
+                    throw new IOException("The new save could not be read back. The previous one was kept.");
+                }
+            }
             // DET-07: atomic publish. File.Replace swaps tmp into place in a single operation (atomic
             // on NTFS), so a crash can't leave the slot deleted-but-not-yet-moved (the old
             // Delete-then-Move had exactly that window). Move only when there is no existing slot.

@@ -39,8 +39,11 @@ namespace EmberCrpg.Tests.PlayMode.Playability
             var controller = CharacterCreationController.CreateForTests(77u, string.Empty);
             controller.SetCommanderIdentity("Cinder Vey", "77", "ember-smith");
             controller.Continue();
+            controller.SetWorldMood("grim");
+            controller.SetPlayerCalling("survival");
+            controller.SetFateBegins("tavern");
             for (int i = 0; i < 10; i++) controller.SelectAnswerByIndex(i % 3);
-            controller.SkipHistoryReveal();
+            controller.SelectBirthsign("the_ember");
             controller.Continue();
             controller.RollAllAttributes();
             controller.KeepThisRoll();
@@ -50,6 +53,9 @@ namespace EmberCrpg.Tests.PlayMode.Playability
             foreach (var skill in new[] { "insight", "religion" })
                 controller.ToggleSkill(skill);
             controller.ChooseBackground("smuggler");
+            controller.Continue(); // portrait
+            controller.Continue(); // world history
+            controller.SkipHistoryReveal();
             controller.Continue();
             controller.BeginYourStory();
 
@@ -64,7 +70,7 @@ namespace EmberCrpg.Tests.PlayMode.Playability
             Assert.That(intent.AttributeRolls.Length, Is.EqualTo(6));
             Assert.That(intent.WorldSeed, Is.EqualTo(77u));
             Assert.That(intent.PortraitSeed, Is.EqualTo(77u));
-            Assert.That(intent.Start, Is.EqualTo("GeneratedWorld"));
+            Assert.That(intent.Start, Is.EqualTo("tavern"));
 
             Object.DestroyImmediate(controller.gameObject);
             EmberWorldGenIntent.Pending = null;

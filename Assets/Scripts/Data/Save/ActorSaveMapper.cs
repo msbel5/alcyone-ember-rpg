@@ -52,6 +52,7 @@ namespace EmberCrpg.Data.Save
                 dodge = actor.Dodge,
                 armor = actor.Armor,
                 baseDamage = actor.BaseDamage,
+                wounds = actor.Wounds,
                 topicIds = actor.TopicIds?.ToArray(),
                 askedTopicIds = actor.AskedTopicIds?.ToArray(),
                 jobPreferences = actor.JobPreferences?.Select(p => new ActorJobPreferenceSaveData { kind = (int)p.Kind, priority = p.Priority.Value }).ToArray(),
@@ -161,6 +162,7 @@ namespace EmberCrpg.Data.Save
                 dayAnchor: save.hasHomeAnchor ? new GridPosition(save.dayAnchorX, save.dayAnchorY) : (GridPosition?)null);
 
             record.ReplaceAskedTopics(asked);
+            record.RestoreWounds(save.wounds);
 
             // W32: rebuild the mind. Defensive rule: an out-of-range enum or a violated
             // "None => all zero" invariant resets the WHOLE block to Idle (fail-safe).

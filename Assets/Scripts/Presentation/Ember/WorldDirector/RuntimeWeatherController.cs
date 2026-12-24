@@ -30,6 +30,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private const int PoolSize = 130;
 
         private BiomeKind _biome;
+        private bool _underground;
         private string _applied = "";
         private int _appliedDay = -1;
         private UnityEngine.Camera _camera;
@@ -40,12 +41,12 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private float _fallSpeed;
         private bool _precipOn;
 
-        public void Bind(BiomeKind biome) => _biome = biome;
+        public void Bind(BiomeKind biome, bool underground) => (_biome, _underground) = (biome, underground);
 
         private void Update()
         {
             int day = RuntimeFieldMirror.WorldDay;
-            string kind = s_proofForce ?? Pick(day);
+            string kind = _underground ? "clear" : s_proofForce ?? Pick(day);
             if (kind != _applied || day != _appliedDay)
             {
                 _applied = kind;
@@ -198,8 +199,19 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             float x = ((h % 3000u) / 100f) - 15f;
             float z = (((h >> 8) % 3000u) / 100f) - 15f;
             float y = scatterHeight ? ((h >> 16) % 200u) / 10f : 12f + ((h >> 16) % 30u) / 10f;
+            if (x * x + z * z < 4f) x += x < 0f ? -2f : 2f; // right before the eye a drop is a pillar
             var cam = _camera.transform.position;
-            _drops[i].position = new Vector3(cam.x + x, cam.y + y - 6f, cam.z + z);
+            var at = new Vector3(cam.x + x, cam.y + y - 6f, cam.z + z);
+            _drops[i].position = at;
+            _drops[i].gameObject.SetActive(!UnderARoof(at));
+        }
+
+        private static bool UnderARoof(Vector3 at)
+        {
+            var houses = BuildingAccessibilityVolume.All;
+            for (int i = 0; i < houses.Count; i++)
+                if (houses[i].Contains(at)) return true;
+            return false;
         }
 
         private void FollowCamera()
@@ -219,7 +231,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 var p = _drops[i].position;
                 p.y -= dy;
                 // Recycle below the eye line or when the camera outran the column.
-                if (p.y < cam.y - 8f || Mathf.Abs(p.x - cam.x) > 20f || Mathf.Abs(p.z - cam.z) > 20f)
+                float dx = p.x - cam.x, dz = p.z - cam.z;
+                if (p.y < cam.y - 8f || Mathf.Abs(dx) > 20f || Mathf.Abs(dz) > 20f || dx * dx + dz * dz < 1f)
                     Rehome(i, scatterHeight: false);
                 else
                     _drops[i].position = p;

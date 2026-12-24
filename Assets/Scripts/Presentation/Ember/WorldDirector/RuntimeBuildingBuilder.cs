@@ -10,8 +10,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     /// </summary>
     public static class RuntimeBuildingBuilder
     {
-        private const float WallThickness = 0.25f;
-        private const float DoorWidth = 1.6f;
+        private const float WallThickness = TownPlan.WallThickness;
+        private const float DoorWidth = TownPlan.DoorWidth; // people walk through the same gap
         private const float DoorHeight = 2.2f;
 
         public static GameObject Build(Transform parent, BuildingPlacement placement)
@@ -38,14 +38,11 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             // W31 ('odalar arasinda kapi yok'): the silhouette roll is HOISTED above the walls so
             // a winged house cuts a doorway through the shared wall AT BUILD TIME - the wing
             // stops being a sealed decorative cube and becomes a reachable room.
-            uint varRoll = unchecked(((uint)(placement.OriginX * 4f) * 2654435761u)
-                ^ ((uint)(placement.OriginZ * 4f) * 40503u)) | 1u;
-            float varPick = (varRoll % 100u) / 100f;
+            float varPick = (placement.Variation % 100u) / 100f;
             bool entranceOnXAxisVar = entrance == DoorSide.North || entrance == DoorSide.South;
-            float wingSide = ((varRoll >> 4) & 1u) == 0u ? 1f : -1f;
             // wing when: mid band, OR the storey band's footprint was too small (old fallthrough)
-            bool hasWing = (varPick >= 0.30f && varPick < 0.55f)
-                || (varPick < 0.30f && !(placement.SizeX > 4f && placement.SizeZ > 4f));
+            float wingSide = placement.WingSide;
+            bool hasWing = placement.WingSide != 0;
             DoorSide wingDoor = hasWing
                 ? (entranceOnXAxisVar
                     ? (wingSide > 0f ? DoorSide.East : DoorSide.West)
@@ -120,10 +117,10 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 float axisSize = alongX ? placement.SizeX : placement.SizeZ;
                 float latSize = alongX ? placement.SizeZ : placement.SizeX;
                 float nearEdge = axisSize * 0.5f;
-                float farEdge = axisSize * 1.04f;
+                float farEdge = axisSize * TownPlan.WingReach;
                 float axisCentre = wingSide * ((nearEdge + farEdge) / 2f);
                 float axisLen = farEdge - nearEdge;
-                float latSpan = latSize * 0.52f;
+                float latSpan = latSize * TownPlan.WingSpan;
                 float wingH = Mathf.Max(placement.Height * 0.62f, 2.4f); // never shorter than the doorway
                 Vector3 AxisVec(float along, float lateral) => alongX
                     ? new Vector3(along, 0f, lateral)
@@ -185,16 +182,16 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             // W31 DEAD-CODE AUTOPSY: generators emit 3.5-5.69m footprints, so the old >6f gate
             // meant NO house in the game ever got its partition - the doorway code was correct
             // and never ran. 4.8f puts two-room houses back in every town (~1 in 6).
-            bool partitioned = placement.SizeX > 4.8f && placement.SizeZ > 4.8f;
+            bool partitioned = placement.HasBackRoom;
             if (partitioned)
             {
                 bool entranceOnXWall = entrance == DoorSide.North || entrance == DoorSide.South;
-                const float innerDoorW = 1.2f;
+                const float innerDoorW = TownPlan.InnerDoorWidth;
                 const float innerDoorH = 2.0f;
                 if (entranceOnXWall)
                 {
                     // Partition runs along X at 30% depth from the back wall.
-                    float pz = (entrance == DoorSide.North ? -1f : 1f) * (placement.SizeZ * 0.20f);
+                    float pz = (entrance == DoorSide.North ? -1f : 1f) * (placement.SizeZ * TownPlan.BackRoomDepth);
                     float segW = (placement.SizeX - innerDoorW) / 2f;
                     float off = (innerDoorW + segW) / 2f;
                     AddWall(root.transform, new Vector3(-off, placement.Height / 2f, pz),
@@ -208,7 +205,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 }
                 else
                 {
-                    float px = (entrance == DoorSide.East ? -1f : 1f) * (placement.SizeX * 0.20f);
+                    float px = (entrance == DoorSide.East ? -1f : 1f) * (placement.SizeX * TownPlan.BackRoomDepth);
                     float segD = (placement.SizeZ - innerDoorW) / 2f;
                     float off = (innerDoorW + segD) / 2f;
                     AddWall(root.transform, new Vector3(px, placement.Height / 2f, -off),
@@ -222,7 +219,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 }
             }
 
-            Furnish(root.transform, placement, entrance, partitioned);
+            Furnish(root.transform, placement);
             AddHearthLight(root.transform, placement);
 
             // F5/facades (DFU recipe): a real hinged door in the entrance gap (proximity-opened, −90° over
@@ -301,66 +298,33 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             }
         }
 
-        // Deterministic interior dressing: 2-4 pieces against the wall OPPOSITE the door (never blocking the
-        // entrance), seeded from the building's position so re-realizing the town reproduces every room.
-        private static void Furnish(Transform root, BuildingPlacement placement, DoorSide entrance, bool partitioned)
+        // People walk round these, so the plan decides where they stand.
+        private static void Furnish(Transform root, BuildingPlacement placement)
         {
-            // Seed from QUANTIZED ints — casting a negative float product straight to uint is undefined
-            // behaviour in .NET (can collapse to 0), which would make every room identical or bare.
-            int qx = Mathf.RoundToInt(placement.OriginX * 10f);
-            int qz = Mathf.RoundToInt(placement.OriginZ * 10f);
-            uint seed = unchecked(((uint)qx * 73856093u) ^ ((uint)qz * 19349663u)) | 1u;
             var wood = RuntimeMaterialPalette.Solid(new Color(0.55f, 0.40f, 0.24f));   // lighter: readable in hearth-lit murk
-            var cloth = RuntimeMaterialPalette.Solid(new Color(0.62f, 0.45f, 0.42f));
-
-            // Back wall direction = opposite the entrance; the lateral axis spreads the pieces.
-            Vector3 back;
-            switch (entrance)
-            {
-                case DoorSide.North: back = new Vector3(0f, 0f, -1f); break;
-                case DoorSide.South: back = new Vector3(0f, 0f, 1f); break;
-                case DoorSide.East: back = new Vector3(-1f, 0f, 0f); break;
-                default: back = new Vector3(1f, 0f, 0f); break;
-            }
-            var side = new Vector3(back.z, 0f, -back.x);
-            float backDepth = ((Mathf.Abs(back.x) > 0.5f ? placement.SizeX : placement.SizeZ) / 2f) - 0.9f;
-            float lateralHalf = ((Mathf.Abs(back.x) > 0.5f ? placement.SizeZ : placement.SizeX) / 2f) - 0.9f;
-            if (backDepth <= 0.4f || lateralHalf <= 0.4f) return; // tiny shed: leave it bare
-
-            // PLAYTEST FIX ("iki kup, bazen ust uste"): pieces claim DISTINCT lateral slots
-            // along the back wall (no overlap possible) and each kind has a readable SHAPE -
-            // a bed is a frame with a blanket, a table stands on a leg, a crate is a crate.
             var woodDark = RuntimeMaterialPalette.Solid(new Color(0.36f, 0.26f, 0.15f));
             var blanket = RuntimeMaterialPalette.Solid(new Color(0.55f, 0.20f, 0.18f));
-            // partitioned: the centre slot IS the doorway corridor - furniture stays out of it,
-            // and the shallow back room cannot host a 1.8m bed (demoted below).
-            float[] slots = partitioned ? new[] { -0.66f, 0.66f } : new[] { -0.66f, 0f, 0.66f };
-            int firstSlot = (int)(Hash01(ref seed) * 3f) % 3;
-            int pieces = 2 + (int)(Hash01(ref seed) * 2f); // 2..3, one per slot
-            for (int i = 0; i < pieces && i < slots.Length; i++)
+            foreach (var piece in TownPlan.Furniture(placement))
             {
-                float lateral = slots[(firstSlot + i) % slots.Length] * lateralHalf;
-                float depth = backDepth - 0.15f;
-                var pos = (back * depth) + (side * lateral);
-                int kind = (int)(Hash01(ref seed) * 3f);
-                if (partitioned && kind == 0) kind = 2; // bed cannot fit the partitioned back room
-                switch (kind)
+                var pos = new Vector3(piece.X, 0f, piece.Z);
+                switch (piece.Thing)
                 {
-                    case 0:
-                        AddSlab(root, "BedFrame", pos + new Vector3(0f, 0.18f, 0f), new Vector3(0.95f, 0.36f, 1.8f), woodDark);
-                        AddSlab(root, "BedBlanket", pos + new Vector3(0f, 0.42f, back.z * -0.25f + back.x * -0.25f), new Vector3(0.88f, 0.14f, 1.2f), blanket);
+                    case HouseThing.Bed:
+                        var foot = piece.SizeX > piece.SizeZ ? new Vector3(0.25f, 0f, 0f) : new Vector3(0f, 0f, 0.25f); // the blanket leaves the pillow bare
+                        AddSlab(root, "BedFrame", pos + new Vector3(0f, 0.18f, 0f), new Vector3(piece.SizeX, 0.36f, piece.SizeZ), woodDark);
+                        AddSlab(root, "BedBlanket", pos + foot + new Vector3(0f, 0.42f, 0f),
+                            new Vector3(piece.SizeX - 0.07f - foot.x * 2.1f, 0.14f, piece.SizeZ - 0.07f - foot.z * 2.1f), blanket);
                         break;
-                    case 1:
-                        AddSlab(root, "TableTop", pos + new Vector3(0f, 0.72f, 0f), new Vector3(1.15f, 0.10f, 0.75f), wood);
+                    case HouseThing.Table:
+                        AddSlab(root, "TableTop", pos + new Vector3(0f, 0.72f, 0f), new Vector3(piece.SizeX, 0.10f, piece.SizeZ), wood);
                         AddSlab(root, "TableLeg", pos + new Vector3(0f, 0.34f, 0f), new Vector3(0.16f, 0.68f, 0.16f), woodDark);
                         break;
                     default:
-                        AddSlab(root, "Crate", pos + new Vector3(0f, 0.33f, 0f), new Vector3(0.66f, 0.66f, 0.66f), wood);
-                        AddSlab(root, "CrateLid", pos + new Vector3(0f, 0.69f, 0f), new Vector3(0.72f, 0.06f, 0.72f), woodDark);
+                        AddSlab(root, "Crate", pos + new Vector3(0f, 0.33f, 0f), new Vector3(piece.SizeX - 0.06f, 0.66f, piece.SizeZ - 0.06f), wood);
+                        AddSlab(root, "CrateLid", pos + new Vector3(0f, 0.69f, 0f), new Vector3(piece.SizeX, 0.06f, piece.SizeZ), woodDark);
                         break;
                 }
             }
-            Debug.Log($"[Building] furnished {pieces} pieces at ({placement.OriginX:0.#},{placement.OriginZ:0.#})");
         }
 
         private static void AddHearthLight(Transform root, BuildingPlacement placement)
@@ -396,11 +360,19 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             if (renderer != null) renderer.sharedMaterial = material;
         }
 
+        public static Vector3 Entrance(BuildingPlacement placement, out Vector3 outward)
+        {
+            var side = ChooseEntranceSide(placement);
+            outward = side == DoorSide.North ? Vector3.forward : side == DoorSide.South ? Vector3.back
+                : side == DoorSide.West ? Vector3.left : Vector3.right;
+            var center = new Vector3(placement.OriginX, 0f, placement.OriginZ);
+            return center + outward * (outward.x == 0f ? placement.SizeZ : placement.SizeX) * 0.5f;
+        }
+
         private static DoorSide ChooseEntranceSide(BuildingPlacement placement)
         {
-            if (Mathf.Abs(placement.OriginX) > Mathf.Abs(placement.OriginZ))
-                return placement.OriginX >= 0f ? DoorSide.West : DoorSide.East;
-            return placement.OriginZ >= 0f ? DoorSide.South : DoorSide.North;
+            if (placement.DoorX != 0) return placement.DoorX < 0 ? DoorSide.West : DoorSide.East;
+            return placement.DoorZ < 0 ? DoorSide.South : DoorSide.North;
         }
 
         private static void AddDoorstep(Transform parent, DoorSide side, float halfX, float halfZ, Material material)

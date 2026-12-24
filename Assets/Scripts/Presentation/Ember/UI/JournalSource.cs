@@ -17,8 +17,10 @@ namespace EmberCrpg.Presentation.Ember.UI
         public readonly string Body;
         public readonly string CategoryLabel;
         public readonly JournalEntryStatus Status;
+        public readonly EmberCrpg.Domain.Forge.AssetGenerationRequest Picture;
 
-        public JournalEntryRow(string entryId, string title, string dateLabel, string body, string categoryLabel, JournalEntryStatus status)
+        public JournalEntryRow(string entryId, string title, string dateLabel, string body, string categoryLabel, JournalEntryStatus status,
+            EmberCrpg.Domain.Forge.AssetGenerationRequest picture = null)
         {
             EntryId = entryId ?? string.Empty;
             Title = title ?? string.Empty;
@@ -26,6 +28,7 @@ namespace EmberCrpg.Presentation.Ember.UI
             Body = body ?? string.Empty;
             CategoryLabel = categoryLabel ?? string.Empty;
             Status = status;
+            Picture = picture;
         }
     }
 

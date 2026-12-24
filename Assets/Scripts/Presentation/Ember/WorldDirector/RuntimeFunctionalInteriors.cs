@@ -1,4 +1,5 @@
 using EmberCrpg.Presentation.Ember.Adapters;
+using EmberCrpg.Presentation.Ember.Interaction;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.WorldDirector
@@ -28,74 +29,120 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         public static string Consume() { var p = s_pending; s_pending = null; return p; }
     }
 
-    /// <summary>F26 TAVERN: E inside (≤2.6m of the hearth anchor) → sleep 8 hours for 5 gold —
-    /// vitals refill, the world clock walks forward hour-by-hour.</summary>
-    public sealed class RuntimeTavernView : MonoBehaviour
+    /// <summary>F26: a service offered inside one building, used within 2.6 m of its middle.</summary>
+    public abstract class RuntimeServiceRoom : InteractProp
     {
-        private Transform _player;
-        private float _nextPoll;
+        public override bool CanBeAimedAt => false; // the hearth, altar and counter have no body of their own
 
-        private void Update()
+        public override bool InReach(Vector3 player)
         {
-            if (!FunctionalInteriorTrigger.Poll(transform, ref _player, ref _nextPoll)) return;
-            if (EmberDomainAdapterLocator.Current is DomainSimulationAdapter adapter)
-            {
-                adapter.LogCombat(adapter.TrySleepAtTavern());
-                RuntimeAudioDirector.PlayUiClick();
-            }
-        }
-    }
-
-    /// <summary>F26 TEMPLE: E inside → the clergy mend your wounds for 8 gold (health only).</summary>
-    public sealed class RuntimeTempleView : MonoBehaviour
-    {
-        private Transform _player;
-        private float _nextPoll;
-
-        private void Update()
-        {
-            if (!FunctionalInteriorTrigger.Poll(transform, ref _player, ref _nextPoll)) return;
-            if (EmberDomainAdapterLocator.Current is DomainSimulationAdapter adapter)
-            {
-                adapter.LogCombat(adapter.TryTempleHeal());
-                RuntimeAudioDirector.PlayUiClick();
-            }
-        }
-    }
-
-    /// <summary>F26 SHOP: E at the counter → the trade screen opens (signal to the controller).</summary>
-    public sealed class RuntimeShopCounterView : MonoBehaviour
-    {
-        private Transform _player;
-        private float _nextPoll;
-
-        private void Update()
-        {
-            if (!FunctionalInteriorTrigger.Poll(transform, ref _player, ref _nextPoll)) return;
-            ScreenRequestSignal.Request("trade");
-            Debug.Log("[Shop] counter used — trade screen requested.");
-        }
-    }
-
-    /// <summary>Shared proximity + E trigger for the functional interiors (chest-view family).</summary>
-    internal static class FunctionalInteriorTrigger
-    {
-        public static bool Poll(Transform self, ref Transform player, ref float nextPoll)
-        {
-            if (Time.unscaledTime >= nextPoll)
-            {
-                nextPoll = Time.unscaledTime + 0.4f;
-                if (player == null)
-                {
-                    var rig = GameObject.Find("PlayerRig");
-                    player = rig != null ? rig.transform : null;
-                }
-            }
-            if (player == null) return false;
-            var delta = player.position - self.position;
+            var delta = player - transform.position;
             delta.y = 0f;
-            if (delta.sqrMagnitude > 2.6f * 2.6f) return false;
-            return EmberCrpg.Presentation.Ember.Inputs.EmberInput.Interact;
+            return delta.sqrMagnitude <= 2.6f * 2.6f
+                && (!TryGetComponent<BuildingAccessibilityVolume>(out var room) || room.Contains(player));
         }
+    }
+
+    /// <summary>F26 TAVERN: sleep 8 hours for 5 gold — vitals refill, the world clock walks forward hour-by-hour.</summary>
+    public sealed class RuntimeTavernView : RuntimeServiceRoom
+    {
+        public override string Prompt => "Sleep eight hours for 5 gold";
+
+        public override void Use()
+        {
+            if (!(EmberDomainAdapterLocator.Current is DomainSimulationAdapter adapter)) return;
+            adapter.LogCombat(adapter.TrySleepAtTavern());
+            RuntimeAudioDirector.PlayUiClick();
+        }
+    }
+
+    /// <summary>F26 TEMPLE: the clergy mend your wounds for 8 gold (health only).</summary>
+    public sealed class RuntimeTempleView : RuntimeServiceRoom
+    {
+        public override string Prompt => "Have your wounds mended for 8 gold";
+
+        public override void Use()
+        {
+            if (!(EmberDomainAdapterLocator.Current is DomainSimulationAdapter adapter)) return;
+            adapter.LogCombat(adapter.TryTempleHeal());
+            RuntimeAudioDirector.PlayUiClick();
+        }
+    }
+
+    /// <summary>The furnace and anvil the town's smith works at. The player may use them too.</summary>
+    public sealed class RuntimeForgeView : InteractProp
+    {
+        public override string Prompt => "Work at the forge";
+
+        public override bool InReach(Vector3 player)
+        {
+            var delta = player - transform.position;
+            delta.y = 0f;
+            return delta.sqrMagnitude <= 2.2f * 2.2f;
+        }
+
+        public override void Use() => ScreenRequestSignal.Request("crafting");
+
+        /// <summary>Fits into the one cell the plan keeps free for it. The fire faces the middle of the room.</summary>
+        public static void Build(Transform root, Vector3 at, Vector3 roomMiddle)
+        {
+            var forge = new GameObject("Forge");
+            forge.transform.SetParent(root, worldPositionStays: false);
+            forge.transform.localPosition = at;
+            var inward = roomMiddle - at;
+            forge.transform.localRotation = Mathf.Abs(inward.x) > Mathf.Abs(inward.z)
+                ? Quaternion.LookRotation(new Vector3(Mathf.Sign(inward.x), 0f, 0f))
+                : Quaternion.LookRotation(new Vector3(0f, 0f, inward.z < 0f ? -1f : 1f));
+            var stone = RuntimeMaterialPalette.Solid(new Color(0.30f, 0.29f, 0.28f));
+            var iron = RuntimeMaterialPalette.Solid(new Color(0.16f, 0.17f, 0.19f));
+            Part("Furnace", new Vector3(0f, 0.6f, -0.28f), new Vector3(0.95f, 1.2f, 0.42f), stone);
+            Part("FurnaceMouth", new Vector3(0f, 0.55f, -0.06f), new Vector3(0.42f, 0.36f, 0.04f),
+                RuntimeMaterialPalette.Solid(new Color(1f, 0.45f, 0.12f)));
+            Part("AnvilStump", new Vector3(0f, 0.24f, 0.26f), new Vector3(0.36f, 0.48f, 0.34f),
+                RuntimeMaterialPalette.Solid(new Color(0.36f, 0.26f, 0.15f)));
+            Part("Anvil", new Vector3(0f, 0.57f, 0.26f), new Vector3(0.66f, 0.18f, 0.24f), iron);
+            var fire = new GameObject("ForgeFire").AddComponent<Light>();
+            fire.transform.SetParent(forge.transform, worldPositionStays: false);
+            fire.transform.localPosition = new Vector3(0f, 0.7f, 0.1f);
+            fire.type = LightType.Point;
+            fire.color = new Color(1f, 0.55f, 0.22f);
+            fire.range = 4f;
+            fire.intensity = 1.6f;
+            fire.shadows = LightShadows.None;
+            forge.AddComponent<RuntimeForgeView>();
+
+            void Part(string name, Vector3 position, Vector3 size, Material material)
+            {
+                var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                part.name = name;
+                part.transform.SetParent(forge.transform, worldPositionStays: false);
+                part.transform.localPosition = position;
+                part.transform.localScale = size;
+                part.GetComponent<MeshRenderer>().sharedMaterial = material;
+            }
+        }
+    }
+
+    /// <summary>The way out of a delve. The road starts above, so it opens the map.</summary>
+    public sealed class RuntimeLadderView : InteractProp
+    {
+        public override string Prompt => "Climb out";
+
+        public override bool InReach(Vector3 player)
+        {
+            var delta = player - transform.position;
+            delta.y = 0f;
+            return delta.sqrMagnitude <= 1.8f * 1.8f;
+        }
+
+        public override void Use() => ScreenRequestSignal.Request("worldmap");
+    }
+
+    /// <summary>F26 SHOP: the counter opens the trade screen (signal to the controller).</summary>
+    public sealed class RuntimeShopCounterView : RuntimeServiceRoom
+    {
+        public override string Prompt => "Look at the wares";
+
+        public override void Use() => ScreenRequestSignal.Request("trade");
     }
 }

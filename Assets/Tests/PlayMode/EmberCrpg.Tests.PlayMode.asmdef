@@ -4,9 +4,12 @@
     "references": [
         "EmberCrpg.Domain",
         "EmberCrpg.Simulation",
+        "EmberCrpg.Infrastructure",
         "EmberCrpg.Presentation",
         "EmberCrpg.Ui.Foundation",
         "UnityEngine.TestRunner",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro",
         "Unity.InputSystem",
         "Unity.InputSystem.TestFramework"
     ],

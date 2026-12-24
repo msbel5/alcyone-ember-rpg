@@ -192,7 +192,9 @@ namespace EmberCrpg.Simulation.Composition
                             world.Events?.Append(new WorldEvent(context.Stamp, WorldEventKind.ChronicleEvent,
                                 default, freed.SiteId, "job_claim_released reason:claimant_dead"));
 
-                while (_jobAssignment.TryAssignNext(world.Actors, world.Jobs, world.Worksites, out var result))
+                var away = EmberCrpg.Simulation.Living.Actions.BlockedRoutes.Workers(world, context.Stamp);
+                away.UnionWith(world.CompanionIds);
+                while (_jobAssignment.TryAssignNext(world.Actors, world.Jobs, world.Worksites, out var result, away))
                 {
                     if (world.Actors.TryGet(result.ActorId, out var actor) && actor != null)
                     {

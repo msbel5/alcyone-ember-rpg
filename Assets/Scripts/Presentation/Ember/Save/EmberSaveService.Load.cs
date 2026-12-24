@@ -63,17 +63,19 @@ namespace EmberCrpg.Presentation.Ember.Save
             LoadJson(json, null);
         }
 
-        private void LoadJson(string json, EmberCrpg.Data.Save.SaveSlotId? migratedSlot)
+        /// <summary>False means nothing changed and the live game continues.</summary>
+        private bool LoadJson(string json, EmberCrpg.Data.Save.SaveSlotId? migratedSlot)
         {
             if (!SaveEnvelopeCodec.TryDecode(json, out var data, out var migratedFromLegacy))
             {
-                ShowStatus("Load failed: save corrupt.");
-                return;
+                ShowStatus(SaveEnvelopeCodec.IsFromNewerBuild(json)
+                    ? "This save was made by a newer version of Ember." : "Load failed: save corrupt.");
+                return false;
             }
-            if (data == null || string.IsNullOrEmpty(data.sceneName))
+            if (!IsRestorable(data))
             {
-                ShowStatus("Load failed: invalid save payload.");
-                return;
+                ShowStatus("Load failed: this save cannot be read.");
+                return false;
             }
 
             // E7-007: a legacy pre-envelope slot remains loadable, but when it is loaded from an
@@ -93,7 +95,10 @@ namespace EmberCrpg.Presentation.Ember.Save
                 }
             }
 
-            if (SceneManager.GetActiveScene().name != data.sceneName)
+            // Both a town and its dungeon use the GeneratedWorld shell. A quick
+            // load into another location must replace geometry and NPC views too.
+            if (SceneManager.GetActiveScene().name != data.sceneName
+                || (data.sceneName == EmberScenes.GeneratedWorld && !string.IsNullOrEmpty(data.domainStateJson)))
             {
                 // Codex audit (fourth pass F-P3): match the main-menu Continue
                 // path — validate against EditorBuildSettings before LoadScene
@@ -102,7 +107,7 @@ namespace EmberCrpg.Presentation.Ember.Save
                 if (!IsKnownBuildScene(data.sceneName))
                 {
                     ShowStatus("Load failed: scene not in build.");
-                    return;
+                    return false;
                 }
                 _pendingLoad = data;
                 SceneManager.LoadScene(data.sceneName);
@@ -127,6 +132,7 @@ namespace EmberCrpg.Presentation.Ember.Save
                 else
                     ShowStatus("Loaded.");
             }
+            return true;
         }
 
         /// <summary>
@@ -164,6 +170,9 @@ namespace EmberCrpg.Presentation.Ember.Save
             try
             {
                 adapter.RestoreStateJson(data.domainStateJson);
+                // The clock counts from the saved tick, as it counts from 0 in a new game. Without this the first step
+                // after a load is swallowed, and a journey begun at once would take no days.
+                adapter.AdvanceTick(data.tickIndex);
                 restored = true;
             }
             catch (System.Exception)
@@ -195,7 +204,9 @@ namespace EmberCrpg.Presentation.Ember.Save
                 var cc = player.GetComponent<CharacterController>();
                 if (cc != null) cc.enabled = false;
 
-                player.transform.position = data.playerPosition;
+                player.transform.position = EmberCrpg.Presentation.Ember.Adapters.EmberDomainAdapterLocator.Current
+                        is EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter adapter
+                    ? adapter.SafeSpot(data.playerPosition) : data.playerPosition;
                 player.transform.rotation = Quaternion.Euler(0, data.playerYaw, 0);
 
                 if (cc != null) cc.enabled = true;

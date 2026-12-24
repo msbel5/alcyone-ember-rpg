@@ -60,7 +60,7 @@ namespace EmberCrpg.Simulation.Forge
                 if (!refined.Accepted) continue;
 
                 stopwatch.Stop();
-                return new AssetGenerationResult(request.RequestId, refined.FinalPng, generated.MimeType, stopwatch.ElapsedMilliseconds, true, string.Empty);
+                return new AssetGenerationResult(request.RequestId, refined.FinalPng, generated.MimeType, stopwatch.ElapsedMilliseconds, true, string.Empty, source: generated.Source);
             }
 
             if (bestAttempt != null && _options.AllowBestEffortFallback)

@@ -19,7 +19,7 @@ namespace EmberCrpg.Simulation.Living.Actions
         /// <summary>"Hasat 2 tick sürer" — the single home of the constant (W33-01 §5).</summary>
         public const int HarvestDurationTicks = 2;
 
-        /// <summary>Verbatim the retired HarvestStep's "+2" — economy calibration unchanged.</summary>
+        /// <summary>What ordinary ground gives; a tended field gives more (FarmOperations.YieldOf).</summary>
         public const int HarvestYieldUnits = 2;
 
         private readonly IReadOnlyList<PlantSpeciesDef> _species;
@@ -67,12 +67,13 @@ namespace EmberCrpg.Simulation.Living.Actions
 
             // ATOMIC COMMIT — nothing was minted before this line, so every earlier failure
             // path is release-only (matter conservation is free, W33-02 §6.3).
+            int yield = FarmOperations.YieldOf(soil);
             world.Plants.Remove(plant.Id);
             world.Soils.Replace(soil.Id, soil.WithoutPlant());
             // Event grammar VERBATIM from the retired HarvestStep, now authored by real hands.
             world.Events?.Append(new WorldEvent(
                 stamp, WorldEventKind.PlantHarvested, actor.Id, plant.SiteId,
-                $"harvested species:{plant.SpeciesId} qty:{HarvestYieldUnits} by:{actor.Id.Value}"));
+                $"harvested species:{plant.SpeciesId} qty:{yield} by:{actor.Id.Value}"));
             // Row swap (W33-01 §6 step 4): release FIRST (one-row-per-actor rule), then the
             // carry row — both inside this step, so no system can observe the gap.
             world.Reservations.Release(row.Id);
@@ -87,7 +88,7 @@ namespace EmberCrpg.Simulation.Living.Actions
                     "HarvestCrop invariant: the carry row must be reservable right after the plot release.");
             var next = progressed
                 .WithReservation(new ReservationId(carryRowId))
-                .WithCarriedMatter(plant.SpeciesId, HarvestYieldUnits)
+                .WithCarriedMatter(plant.SpeciesId, yield)
                 .Succeeded();
             TransitionTo(world, actor, next, ActionLogReason.ProgressTicked, stamp);
         }

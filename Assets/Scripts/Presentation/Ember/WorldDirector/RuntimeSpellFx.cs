@@ -1,15 +1,19 @@
+using EmberCrpg.Presentation.Ember.Adapters;
+using EmberCrpg.Simulation.Magic;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.WorldDirector
 {
-    /// <summary>F28: the cast path publishes signature-spell state here; the rig-side view and the
-    /// bolt vfx consume it. Static channel (the field-mirror family).</summary>
+    /// <summary>What the player's spells do to the scene. Light and haste last as long as the game says, so a load
+    /// brings them back with the time they had left and a rest ends them.</summary>
     public static class RuntimeSpellFxMirror
     {
-        public static string LastCastTemplate = string.Empty; // bolt tint key
-        public static float LightUntilRealtime;               // lantern_glow orb window
-        public static float HasteUntilRealtime;               // wind_step (presentation PARTIAL)
-        public static bool RecallRequested;                   // recall_gate rig snap (one-shot)
+        public static bool LightIsOn => Works(WorldSpellCatalog.LanternGlowTemplateId);
+        public static bool HasteIsOn => Works(WorldSpellCatalog.WindStepTemplateId);
+        public static bool RecallRequested; // recall_gate moves the body once
+
+        private static bool Works(string spellId)
+            => EmberDomainAdapterLocator.Current is DomainSimulationAdapter adapter && adapter.SpellWorks(spellId);
     }
 
     /// <summary>
@@ -24,7 +28,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         private void Update()
         {
-            bool lightOn = Time.unscaledTime < RuntimeSpellFxMirror.LightUntilRealtime;
+            bool lightOn = RuntimeSpellFxMirror.LightIsOn;
             if (lightOn && _orb == null)
             {
                 _orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -43,7 +47,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 _orbLight.range = 16f;
                 _orbLight.intensity = 2.6f;
                 _orbLight.shadows = LightShadows.None;
-                Debug.Log("[Spell] lantern glow orb lit (60s).");
+                Debug.Log("[Spell] lantern glow orb lit.");
             }
             else if (!lightOn && _orb != null)
             {

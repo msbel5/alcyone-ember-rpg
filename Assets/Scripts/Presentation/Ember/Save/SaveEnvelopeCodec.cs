@@ -48,6 +48,13 @@ namespace EmberCrpg.Presentation.Ember.Save
             return false;
         }
 
+        /// <summary>A save this build cannot open but a later one can. It is not a broken file.</summary>
+        public static bool IsFromNewerBuild(string rawJson)
+        {
+            try { return JsonUtility.FromJson<SaveEnvelope>(rawJson)?.envelopeVersion > SaveEnvelope.CurrentVersion; }
+            catch (System.Exception) { return false; }
+        }
+
         private static bool TryDecodeCurrentEnvelope(string rawJson, out SaveData data)
         {
             data = null;

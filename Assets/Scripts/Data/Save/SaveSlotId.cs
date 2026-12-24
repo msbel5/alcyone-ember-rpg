@@ -29,6 +29,8 @@ namespace EmberCrpg.Data.Save
 
         public static SaveSlotId Quick => new SaveSlotId(SaveSlotKind.Quick, 0);
 
+        public static SaveSlotId Legacy => new SaveSlotId(SaveSlotKind.Legacy, 0);
+
         public string FileStem()
         {
             switch (Kind)
@@ -36,6 +38,7 @@ namespace EmberCrpg.Data.Save
                 case SaveSlotKind.Manual: return "manual_" + Index;
                 case SaveSlotKind.Auto: return "auto";
                 case SaveSlotKind.Quick: return "quick";
+                case SaveSlotKind.Legacy: return "slot_0";
                 default: throw new ArgumentOutOfRangeException(nameof(Kind), "Unsupported save slot kind.");
             }
         }

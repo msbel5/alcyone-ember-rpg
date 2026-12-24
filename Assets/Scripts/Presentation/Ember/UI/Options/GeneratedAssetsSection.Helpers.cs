@@ -8,7 +8,6 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
 {
     public sealed partial class GeneratedAssetsSection
     {
-        private static void TryDelete(string path) { try { if (File.Exists(path)) File.Delete(path); } catch { } }
 
         private static Texture2D TryLoad(string path)
         {

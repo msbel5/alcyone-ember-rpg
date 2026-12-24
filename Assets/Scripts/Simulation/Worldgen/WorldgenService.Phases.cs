@@ -288,7 +288,9 @@ namespace EmberCrpg.Simulation.Worldgen
             if (settlements.Count == 0)
                 return new List<NpcSeedRecord>(0);
 
-            var assignment = AllocateNpcCounts(parameters, settlements);
+            var assignment = parameters.IsShortAdventure
+                ? new[] { parameters.NpcCount, 0 }
+                : AllocateNpcCounts(parameters, settlements);
             int targetNpcCount = 0;
             for (int i = 0; i < assignment.Length; i++)
                 targetNpcCount += assignment[i];
@@ -317,7 +319,9 @@ namespace EmberCrpg.Simulation.Worldgen
                     // rare and not asserted by the brief.
 
                     var faction = factions[rng.NextInt(factions.Count)];
-                    var role = RollNpcRole(rng, settlement.Size, faction.Id);
+                    var role = parameters.IsShortAdventure
+                        ? TownRoles[n]
+                        : RollNpcRole(rng, settlement.Size, faction.Id);
                     int birthYear = parameters.WorldStartYear - 18 - rng.NextInt(48);
 
                     npcs.Add(new NpcSeedRecord(

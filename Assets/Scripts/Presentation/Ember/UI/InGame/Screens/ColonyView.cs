@@ -1,213 +1,96 @@
 using System;
 using System.Collections.Generic;
+using EmberCrpg.Presentation.Ember.Adapters;
+using EmberCrpg.Presentation.Ember.UI.InGame;
 using UnityEngine;
 using UnityEngine.UIElements;
-using EmberCrpg.Presentation.Ember.UI.InGame;
 using static EmberCrpg.Presentation.Ember.UI.InGame.IgDesign;
 
 namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
 {
+    /// <summary>What a visitor can see of the settlement they stand in. It gives no orders: nobody here takes them.</summary>
     public sealed class ColonyView
     {
         private readonly VisualElement _overlay;
 
-        public ColonyView(VisualElement stageCanvas, Action onClose, Action<string, string> onAssignTask = null)
+        public ColonyView(VisualElement stageCanvas, Action onClose, TownReport town = null)
         {
-            _overlay = IgModal.Build("Colony", true, () => { Close(); onClose?.Invoke(); }, out var content);
-            content.style.flexDirection = FlexDirection.Row;
-
-            var npcs = IgMockData.ColonyNpcs ?? Array.Empty<ColonyNpcData>();
-            if (npcs.Length == 0)
+            _overlay = IgModal.Build(string.IsNullOrEmpty(town?.Name) ? "Settlement" : town.Name, true,
+                () => { Close(); onClose?.Invoke(); }, out var content);
+            stageCanvas.Add(_overlay);
+            if (town == null || town.People.Count == 0)
             {
-                content.Add(EmptyState(
-                    "Colony",
-                    "No live colonists are available.",
-                    "The world has not projected needs, jobs, or schedules into this screen yet."));
-                stageCanvas.Add(_overlay);
+                content.Add(EmptyState("Settlement", "Nobody lives here."));
                 return;
             }
 
-            var selected = npcs[0];
-            content.Add(BuildNpcGrid(selected.Name));
-            content.Add(BuildTaskPane(selected, onAssignTask));
+            var head = Row();
+            head.style.flexShrink = 0;
+            head.style.flexWrap = Wrap.Wrap;
+            head.style.paddingTop = 14; head.style.paddingBottom = 14;
+            head.style.paddingLeft = 24; head.style.paddingRight = 24;
+            head.Add(Fact("People", town.People.Count + ", " + town.AtWork + " at work"));
+            head.Add(Fact("Food in store", town.Food == 0 ? "none" : town.Food + (town.Food == 1 ? " meal" : " meals")));
+            head.Add(Fact("Trouble", town.Trouble ?? "None that anybody speaks of."));
+            head.Add(Fact("Latest word", string.IsNullOrEmpty(town.News) ? "A quiet day." : town.News));
+            content.Add(head);
 
-            stageCanvas.Add(_overlay);
+            var list = new ScrollView();
+            list.style.flexGrow = 1;
+            list.style.paddingLeft = 24; list.style.paddingRight = 24; list.style.paddingBottom = 20;
+            list.contentContainer.style.flexDirection = FlexDirection.Row;
+            list.contentContainer.style.flexWrap = Wrap.Wrap;
+            foreach (var person in town.People) list.Add(BuildPerson(person));
+            content.Add(list);
         }
 
         public void Close() { _overlay?.RemoveFromHierarchy(); }
 
-        private static ScrollView BuildNpcGrid(string selectedName)
+        private static VisualElement Fact(string label, string value)
         {
-            var pane = new ScrollView();
-            pane.style.flexGrow = 1;
-            pane.style.paddingTop = 20;
-            pane.style.paddingBottom = 20;
-            pane.style.paddingLeft = 24;
-            pane.style.paddingRight = 24;
-
-            var wrap = new VisualElement();
-            wrap.style.flexDirection = FlexDirection.Row;
-            wrap.style.flexWrap = Wrap.Wrap;
-            pane.Add(wrap);
-
-            var npcs = IgMockData.ColonyNpcs ?? Array.Empty<ColonyNpcData>();
-            for (int i = 0; i < npcs.Length; i++)
-            {
-                var npc = npcs[i];
-                bool selected = npc.Name == selectedName;
-                var card = new VisualElement();
-                card.style.width = Length.Percent(48.8f);
-                card.style.marginRight = (i % 2) == 0 ? Length.Percent(2.4f) : 0;
-                card.style.marginBottom = 14;
-                card.style.paddingTop = 16;
-                card.style.paddingBottom = 16;
-                card.style.paddingLeft = 18;
-                card.style.paddingRight = 18;
-                card.style.backgroundColor = selected ? GA(0.09f) : Dark(0.65f);
-                Border(card, selected ? Gold : PA(0.12f), selected ? 2 : 1);
-                Radius(card, 14);
-
-                var top = Row();
-                top.style.marginBottom = 12;
-                var portrait = new VisualElement();
-                portrait.style.width = 42;
-                portrait.style.height = 52;
-                portrait.style.marginRight = 12;
-                portrait.style.backgroundColor = Alpha(Panel, 0.72f);
-                Border(portrait, PA(0.18f), 1);
-                Radius(portrait, 8);
-                portrait.style.alignItems = Align.Center;
-                portrait.style.justifyContent = Justify.Center;
-                portrait.Add(Text(npc.Name.Substring(0, 1), Serif, 18, PA(0.30f)));
-                top.Add(portrait);
-
-                var ident = new VisualElement();
-                ident.style.flexGrow = 1;
-                ident.Add(Text(npc.Name, Sans, 14, Parch, FontStyle.Bold));
-                var role = Text(npc.Role, Sans, 11, Amber);
-                role.style.letterSpacing = 0.6f;
-                ident.Add(role);
-                var mood = Row();
-                mood.style.marginTop = 4;
-                var dot = new VisualElement();
-                dot.style.width = 7;
-                dot.style.height = 7;
-                dot.style.marginRight = 5;
-                dot.style.backgroundColor = MoodColor(npc.Mood);
-                Radius(dot, 999);
-                mood.Add(dot);
-                mood.Add(Text(npc.Mood, Sans, 10, MoodColor(npc.Mood)));
-                ident.Add(mood);
-                top.Add(ident);
-
-                var hpWrap = new VisualElement();
-                hpWrap.style.alignItems = Align.FlexEnd;
-                hpWrap.Add(Text($"{npc.Hp}/{npc.HpMax}", Sans, 13, Health, FontStyle.Bold));
-                hpWrap.Add(Text("HP", Sans, 9, PA(0.35f)));
-                top.Add(hpWrap);
-                card.Add(top);
-
-                var needs = npc.Needs ?? Array.Empty<NeedData>();
-                for (int n = 0; n < needs.Length; n++)
-                    card.Add(BuildNeed(needs[n]));
-
-                var task = Text("⟶ " + npc.Task, Serif, 12, PA(0.50f), FontStyle.Italic);
-                task.style.marginTop = 8;
-                task.style.paddingTop = 8;
-                task.style.borderTopWidth = 1;
-                task.style.borderTopColor = PA(0.07f);
-                card.Add(task);
-
-                wrap.Add(card);
-            }
-
-            return pane;
+            var fact = new VisualElement();
+            fact.style.marginRight = 40;
+            fact.style.maxWidth = 700;
+            fact.Add(Text(label.ToUpperInvariant(), Sans, 12, Gold, FontStyle.Bold));
+            var body = Text(value, Sans, 15, Parch);
+            body.style.whiteSpace = WhiteSpace.Normal;
+            fact.Add(body);
+            return fact;
         }
 
-        private static VisualElement BuildTaskPane(ColonyNpcData npc, Action<string, string> onAssignTask)
+        private static VisualElement BuildPerson(TownPerson person)
         {
-            var pane = new VisualElement();
-            pane.style.width = 240;
-            pane.style.flexShrink = 0;
-            pane.style.borderLeftWidth = 1;
-            pane.style.borderLeftColor = PA(0.10f);
-            pane.style.paddingTop = 18;
-            pane.style.paddingBottom = 18;
-            pane.style.paddingLeft = 16;
-            pane.style.paddingRight = 16;
+            var card = new VisualElement();
+            card.style.width = Length.Percent(31.5f);
+            card.style.marginRight = Length.Percent(1.5f);
+            card.style.marginBottom = 12;
+            card.style.paddingTop = 12; card.style.paddingBottom = 12;
+            card.style.paddingLeft = 16; card.style.paddingRight = 16;
+            card.style.backgroundColor = Dark(0.65f);
+            Border(card, PA(0.12f), 1);
+            Radius(card, 12);
 
-            var label = Text($"ASSIGN: {npc.Name.Split(' ')[0]}".ToUpperInvariant(), Sans, 10, Gold, FontStyle.Bold);
-            label.style.letterSpacing = 1.8f;
-            label.style.marginBottom = 14;
-            pane.Add(label);
+            card.Add(Text(person.Name, Sans, 15, Parch, FontStyle.Bold));
+            card.Add(Text(person.Role, Sans, 13, Amber));
+            var doing = Text(person.Doing ?? "At leisure", Serif, 14, PA(0.75f), FontStyle.Italic);
+            doing.style.whiteSpace = WhiteSpace.Normal;
+            doing.style.marginTop = 6;
+            card.Add(doing);
 
-            string[] tasks =
-            {
-                "Rest", "Forage Food", "Fetch Water", "Guard Perimeter",
-                "Craft at Workbench", "Patrol Route", "Idle",
-            };
-            for (int i = 0; i < tasks.Length; i++)
-            {
-                bool active = npc.Task == tasks[i];
-                var row = new Button(() => onAssignTask?.Invoke(npc.Name, tasks[i]));
-                ResetButton(row);
-                row.style.flexDirection = FlexDirection.Row;
-                row.style.height = 38;
-                row.style.marginBottom = 6;
-                row.style.paddingLeft = 12;
-                row.style.paddingRight = 12;
-                row.style.justifyContent = Justify.Center;
-                row.style.backgroundColor = active ? GA(0.10f) : Dark(0.55f);
-                Border(row, active ? Gold : PA(0.10f), 1);
-                Radius(row, 8);
-                row.Add(Text(tasks[i], Sans, 12, active ? Parch : PA(0.55f)));
-                pane.Add(row);
-            }
-
-            return pane;
+            var needs = new List<string>();
+            AddNeed(needs, person.Hunger, "hungry", "starving");
+            AddNeed(needs, person.Thirst, "thirsty", "parched");
+            AddNeed(needs, person.Fatigue, "tired", "exhausted");
+            bool desperate = Mathf.Max(person.Hunger, person.Thirst, person.Fatigue) >= 85;
+            card.Add(Text(needs.Count == 0 ? "Well" : string.Join(", ", needs), Sans, 13,
+                needs.Count == 0 ? Success : desperate ? EmberGlow : ParchDim));
+            return card;
         }
 
-        private static VisualElement BuildNeed(NeedData need)
+        private static void AddNeed(List<string> words, int pressure, string mild, string grave)
         {
-            var row = Row();
-            row.style.alignItems = Align.Center;
-            row.style.marginBottom = 5;
-            var label = Text(need.Name.ToUpperInvariant(), Sans, 9, PA(0.38f));
-            label.style.letterSpacing = 0.6f;
-            label.style.width = 48;
-            row.Add(label);
-
-            var track = new VisualElement();
-            track.style.flexGrow = 1;
-            track.style.height = 5;
-            track.style.backgroundColor = C(0, 0, 0, 0.35f);
-            Radius(track, 3);
-            var fill = new VisualElement();
-            fill.style.width = Length.Percent(need.Value);
-            fill.style.height = 5;
-            fill.style.backgroundColor = need.Value > 75 ? NeedColor(need.Name) : need.Value > 40 ? Amber : Health;
-            Radius(fill, 3);
-            track.Add(fill);
-            row.Add(track);
-
-            var value = Text(need.Value.ToString(), Sans, 9, PA(0.35f));
-            value.style.width = 24;
-            value.style.unityTextAlign = TextAnchor.MiddleRight;
-            row.Add(value);
-            return row;
+            if (pressure >= 85) words.Add(grave);
+            else if (pressure >= 50) words.Add(mild);
         }
-
-        private static Color MoodColor(string mood)
-        {
-            switch (mood)
-            {
-                case "Content": return Success;
-                case "Anxious": return Amber;
-                case "Tired": return Fatigue;
-                default: return Violet;
-            }
-        }
-
-        private static Color NeedColor(string need) => need == "Hunger" ? Health : need == "Fatigue" ? Fatigue : Mana;
     }
 }

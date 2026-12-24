@@ -14,9 +14,15 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         /// <summary>M3b: stable key binding this conversation's speaker to a voice signature.</summary>
         ulong VoiceKey => 0UL;
 
+        /// <summary>Whether a woman's voice belongs to the face, or null when nobody can tell.</summary>
+        bool? SpeaksAsWoman => null;
+
         string GetCurrentLine();
         IReadOnlyList<string> GetTopics();
         void SelectTopic(string topicId);
+
+        /// <summary>The topic as the player would say it, or null when the id already is a sentence.</summary>
+        string GetTopicLabel(string topicId) => null;
         void AskFreeText(string question) { }
 
         /// <summary>
@@ -33,6 +39,18 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         /// Default false for sources that never block.
         /// </summary>
         bool IsThinking => false;
+
+        /// <summary>The actor to trade with when the speaker has wares, else 0.</summary>
+        ulong TraderId => 0UL;
+
+        /// <summary>Why the current line is the game's own and not the language model's, or null when it is not.</summary>
+        string AnswerNote => null;
+
+        /// <summary>Asks the model once more for the line it did not give.</summary>
+        void AskAgain() { }
+
+        /// <summary>Why the other side ended the talk (danger, death), or null while it may go on.</summary>
+        string BrokenOffBecause => null;
     }
 
     /// <summary>

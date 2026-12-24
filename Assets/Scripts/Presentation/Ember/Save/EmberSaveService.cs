@@ -13,38 +13,24 @@ namespace EmberCrpg.Presentation.Ember.Save
 
     public sealed partial class EmberSaveService : MonoBehaviour
     {
-        private const string SaveKey = "ember.save.v1";          // legacy single-blob (kept for back-compat)
-        private const string LastSlotKey = "ember.save.lastslot"; // EMB-011: PlayerPrefs pointer to the last file slot
+        // Both PlayerPrefs keys belong to old versions. They are read, never written: a large world is tens of
+        // megabytes, which does not belong in the registry.
+        private const string SaveKey = "ember.save.v1";
+        private const string LastSlotKey = "ember.save.lastslot";
         private const int DefaultSlot = 0;
-        private UnityEngine.UI.Text _statusText;
         private EmberCrpg.Data.Save.FileSaveRepository _repo;     // EMB-011: durable file-based slots
 
         private void Awake()
         {
             // EMB-011: durable saves live in files under persistentDataPath/saves/slot_N.json; the
             // PlayerPrefs blob is demoted to a legacy fallback so old saves still load.
-            _repo = new EmberCrpg.Data.Save.FileSaveRepository(Application.persistentDataPath);
-
-            var canvas = GameObject.Find("EmberHUD") ?? GameObject.FindAnyObjectByType<Canvas>()?.gameObject;
-            if (canvas == null) return;
-
-            var go = new GameObject("SaveStatus", typeof(RectTransform), typeof(UnityEngine.UI.Text));
-            go.transform.SetParent(canvas.transform, false);
-            var rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.5f, 0.5f);
-            rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = new Vector2(400, 100);
-            rt.anchoredPosition = Vector2.zero;
-            
-            _statusText = go.GetComponent<UnityEngine.UI.Text>();
-            _statusText.alignment = TextAnchor.MiddleCenter;
-            _statusText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            _statusText.fontSize = 32;
-            _statusText.color = new Color(1f, 1f, 1f, 0f);
+            _repo = new EmberCrpg.Data.Save.FileSaveRepository(SaveRoot);
         }
 
         private void Update()
         {
+            // An open screen also means dead, typing or on the road: none of those may be saved or replaced by a key.
+            if (EmberCrpg.Presentation.Ember.UI.InGame.InGameUiController.AnyScreenOpen) return;
             if (EmberInput.SaveQuick) Save();
             if (EmberInput.LoadQuick) Load();
         }
@@ -128,34 +114,23 @@ namespace EmberCrpg.Presentation.Ember.Save
         private void SaveInternal(SaveSlotId slot)
         {
             var player = GameObject.Find("PlayerRig");
-            if (player == null) return;
+            if (player == null) throw new InvalidOperationException("no player to save in this scene");
 
             int ticks = 0;
             string domainJson = string.Empty;
-            bool domainAvailable = false;
-            bool domainFailed = false;
+            string caption = null;
             var adapter = EmberCrpg.Presentation.Ember.Adapters.EmberDomainAdapterLocator.Current;
             if (adapter != null)
             {
-                domainAvailable = true;
                 ticks = adapter.TickIndex;
                 // Codex audit Batch 2 / Finding 3: bundle the full deterministic
                 // simulation state so F9 / Continue restores more than the player
                 // rig transform.
-                // Codex audit (second pass A-P1): previously we swallowed the
-                // export failure and persisted an empty domainStateJson,
-                // showing "Saved." even though the deterministic snapshot was
-                // lost. Track the failure and surface it via ShowStatus so the
-                // user knows the rig+tick saved but the world state did not.
-                try
-                {
-                    domainJson = adapter.ExportStateJson() ?? string.Empty;
-                }
-                catch (System.Exception)
-                {
-                    domainJson = string.Empty;
-                    domainFailed = true;
-                }
+                // FRP-20 step 2: an export failure aborts the save. Writing a world-less file here
+                // would replace the player's only good save with one that cannot restore the world.
+                domainJson = adapter.ExportStateJson();
+                if (string.IsNullOrEmpty(domainJson)) throw new InvalidOperationException("world export was empty");
+                caption = (adapter as EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter)?.SaveCaption;
             }
 
             var data = new SaveData
@@ -168,46 +143,48 @@ namespace EmberCrpg.Presentation.Ember.Save
             };
 
             var jsonStr = SaveEnvelopeCodec.Encode(data);
-            // DET-05: write the durable file slot FIRST; only mirror to the legacy PlayerPrefs blob +
-            // last-slot pointer AFTER it succeeds. Previously the blob was written unconditionally and
-            // the file slot in a swallowed try/catch — so a file-write failure left the NEW save in
-            // PlayerPrefs but the OLD save in the file slot, and Load (which prefers the file slot)
-            // silently returned stale state. Now file and blob update together or neither does, so the
-            // two stores can never diverge.
-            bool durableOk;
-            try
-            {
-                if (_repo == null) throw new System.InvalidOperationException("no save repository");
-                _repo.Save(slot, jsonStr, BuildMetadata(slot, data, domainJson));
-                durableOk = true;
-            }
-            catch (System.Exception)
-            {
-                durableOk = false;
-            }
+            // A failed write throws to the caller, which keeps the previous file and reports it.
+            if (_repo == null) throw new System.InvalidOperationException("no save repository");
+            _repo.Save(slot, jsonStr, BuildMetadata(slot, data, domainJson, caption), IsRestorable);
+            ShowStatus("Saved.");
+        }
 
-            if (durableOk)
-            {
-                PlayerPrefs.SetInt(LastSlotKey, slot.Kind == SaveSlotKind.Manual ? slot.Index : DefaultSlot);
-                PlayerPrefs.SetString(SaveKey, jsonStr); // legacy mirror, consistent with the file slot
-                PlayerPrefs.Save();
-                ShowStatus(domainAvailable && domainFailed ? "Save partial: domain export failed." : "Saved.");
-            }
-            else
-            {
-                // Durable write failed — keep the previous consistent (file + blob) save untouched
-                // and tell the player, rather than silently persisting a divergent blob.
-                ShowStatus("Save failed: could not write save slot.");
-            }
+        private static bool _autosaveOnArrival;
+
+        /// <summary>FRP-20 step 5: travel saves after the destination has placed the player, never from
+        /// the departure scene (whose coordinates mean nothing there). Uses Auto, not the player's Quick slot.</summary>
+        public static void RequestArrivalAutosave() => _autosaveOnArrival = true;
+
+        private static SaveData _restoredBeforeRealization;
+
+        // Continue must expose the saved town/delve, residents and tick to the
+        // scene director before it builds geometry. The rig only exists after
+        // realization, so defer its transform to Start as before.
+        internal static bool RestorePendingWorld()
+        {
+            if (_pendingLoad == null || _pendingLoad.sceneName != SceneManager.GetActiveScene().name)
+                return false;
+            if (_restoredBeforeRealization == _pendingLoad) return true;
+            if (ApplyDomainRestore(_pendingLoad) != DomainRestoreResult.Restored) return false;
+            _restoredBeforeRealization = _pendingLoad;
+            return true;
         }
 
         private void Start()
         {
+            if (_autosaveOnArrival)
+            {
+                _autosaveOnArrival = false;
+                if (_pendingLoad == null) SaveAuto();
+            }
             if (_pendingLoad != null && _pendingLoad.sceneName == SceneManager.GetActiveScene().name)
             {
                 RestorePosition(_pendingLoad);
-                var domainResult = ApplyDomainRestore(_pendingLoad);
+                var domainResult = _restoredBeforeRealization == _pendingLoad
+                    ? DomainRestoreResult.Restored : ApplyDomainRestore(_pendingLoad);
+                _restoredBeforeRealization = null;
                 _pendingLoad = null;
+                EmberCrpg.Presentation.Ember.WorldDirector.RuntimeAutosaveView.Restart();
                 // Codex audit (third pass A-P2): NoAdapter used to fall through
                 // to "Loaded." even though a non-empty domainStateJson payload
                 // was silently dropped. Treat both Failed AND NoAdapter as
@@ -222,7 +199,7 @@ namespace EmberCrpg.Presentation.Ember.Save
             }
         }
 
-        private static SaveSlotMetadata BuildMetadata(SaveSlotId slot, SaveData data, string domainJson)
+        private static SaveSlotMetadata BuildMetadata(SaveSlotId slot, SaveData data, string domainJson, string caption = null)
         {
             return new SaveSlotMetadata
             {
@@ -231,7 +208,7 @@ namespace EmberCrpg.Presentation.Ember.Save
                 schemaVersion = ExtractInt(domainJson, "\"schemaVersion\""),
                 slotKind = slot.Kind.ToString(),
                 slotIndex = slot.Kind == SaveSlotKind.Manual ? slot.Index : 0,
-                label = slot.Kind == SaveSlotKind.Manual ? "Manual " + (slot.Index + 1) : slot.Kind.ToString(),
+                label = caption ?? SaveSlotLabelFormatter.Title(slot),
                 sceneName = data?.sceneName ?? string.Empty,
                 playtimeMinutes = ExtractLong(domainJson, "\"totalMinutes\""),
                 savedAtUtcIso = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
@@ -259,25 +236,6 @@ namespace EmberCrpg.Presentation.Ember.Save
             return long.TryParse(json.Substring(cursor, end - cursor), out var parsed) ? parsed : 0L;
         }
 
-        private void ShowStatus(string msg)
-        {
-            StopAllCoroutines();
-            StartCoroutine(FadeStatus(msg));
-        }
-
-        private IEnumerator FadeStatus(string msg)
-        {
-            if (_statusText == null) yield break;
-            _statusText.text = msg;
-            float elapsed = 0;
-            while (elapsed < 2f)
-            {
-                elapsed += Time.unscaledDeltaTime;
-                float alpha = elapsed < 0.5f ? elapsed / 0.5f : (elapsed > 1.5f ? 1f - (elapsed - 1.5f) / 0.5f : 1f);
-                _statusText.color = new Color(1, 1, 1, alpha);
-                yield return null;
-            }
-            _statusText.color = new Color(1, 1, 1, 0);
-        }
+        private static void ShowStatus(string msg) => EmberCrpg.Presentation.Ember.UI.InGame.HudNotice.Show(msg);
     }
 }

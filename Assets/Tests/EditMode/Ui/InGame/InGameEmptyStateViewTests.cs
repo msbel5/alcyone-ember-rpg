@@ -1,6 +1,8 @@
 #if UNITY_EDITOR
 using System;
+using System.Collections.Generic;
 using EmberCrpg.Presentation.Ember.UI.InGame.Screens;
+using EmberCrpg.Simulation.Magic;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 
@@ -8,29 +10,26 @@ namespace EmberCrpg.Tests.EditMode.UI.InGame
 {
     public sealed class InGameEmptyStateViewTests
     {
-        [SetUp]
-        public void SetUp()
-        {
-            IgMockData.SpellSchools = Array.Empty<SpellSchoolData>();
-            IgMockData.SpellBar = Array.Empty<SpellBarSlotData>();
-            IgMockData.ColonyNpcs = Array.Empty<ColonyNpcData>();
-        }
-
-        [TearDown]
-        public void TearDown()
-        {
-            IgMockData.SpellSchools = IgMockData.DefaultSpellSchools;
-            IgMockData.SpellBar = IgMockData.DefaultSpellBar;
-            IgMockData.ColonyNpcs = IgMockData.DefaultColonyNpcs;
-        }
-
         [Test]
         public void SpellbookView_WithNoLiveSpells_RendersEmptyState()
         {
             var root = new VisualElement();
 
             Assert.DoesNotThrow(() => new SpellbookView(root, null));
-            Assert.That(ContainsLabel(root, "No known spells are available."), Is.True);
+            Assert.That(ContainsLabel(root, "You know no spells yet."), Is.True);
+        }
+
+        [Test]
+        public void SpellbookView_ShowsEverySchoolThePlayerKnows()
+        {
+            var root = new VisualElement();
+            new SpellbookView(root, null, new List<string>
+            {
+                WorldSpellCatalog.FlameBoltTemplateId, WorldSpellCatalog.MendingTouchTemplateId,
+            });
+
+            Assert.That(ContainsLabel(root, "Destruction"), Is.True);
+            Assert.That(ContainsLabel(root, "Restoration"), Is.True);
         }
 
         [Test]
@@ -39,7 +38,7 @@ namespace EmberCrpg.Tests.EditMode.UI.InGame
             var root = new VisualElement();
 
             Assert.DoesNotThrow(() => new ColonyView(root, null));
-            Assert.That(ContainsLabel(root, "No live colonists are available."), Is.True);
+            Assert.That(ContainsLabel(root, "Nobody lives here."), Is.True);
         }
 
         private static bool ContainsLabel(VisualElement root, string text)

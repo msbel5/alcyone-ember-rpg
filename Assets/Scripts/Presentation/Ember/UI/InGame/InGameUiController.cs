@@ -4,9 +4,10 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 using EmberCrpg.Domain.Configuration;
-using EmberCrpg.Domain.Magic;
+using EmberCrpg.Domain.CharacterCreation;
 using EmberCrpg.Presentation.Ember.Inputs;
 using EmberCrpg.Presentation.Ember.Adapters;
+using EmberCrpg.Presentation.Ember.Sprites;
 using EmberCrpg.Presentation.Ember.UI;
 using EmberCrpg.Presentation.Ember.UI.InGame.Screens;
 using EmberCrpg.Simulation.Magic;
@@ -20,11 +21,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
     /// live gameplay scene. Mounts its own <see cref="UIDocument"/> so it is independent of the menu/char-creation
     /// surface, builds the self-scaling stage + <see cref="WorldHudView"/>, and binds REAL values each frame
     /// (vitals from <see cref="ICombatHudSource"/>, location from the clock + starting settlement, spell slots +
-    /// recent world events). It renders ADDITIVELY over the existing uGUI HUD for now — the old HUD is only
-    /// retired once the full in-game UI is verified, so the game never breaks mid-migration.
-    ///
-    /// Gold / level / class are intentionally NOT shown: the simulation does not yet track them, and a fake
-    /// number is exactly the kind of player-facing lie we removed elsewhere. They light up once wired.
+    /// recent world events). It owns the screen keys: one screen at a time, and Esc goes back one step.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class InGameUiController : MonoBehaviour
@@ -37,17 +34,18 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                                                // (IgModal-named OR a bare Pause/Combat/LevelUp/Death/Dialog/DM/Loot
                                                // VisualElement) can be detected + closed, not just "IgModalOverlay"
         private CharacterView _activeCharacter;
-        private string _activePlayerPortraitKey;
         private int _playerPortraitVersion = -1;
         private IDialogSource _activeDialogSource;   // live NPC conversation behind the redesigned DialogView
         private DialogView _activeDialog;
         private string _activeDialogPortrait;        // portrait key, re-resolved each frame until the sprite loads
-        private string _tradeMerchantOverrideName;   // dialogue-driven trade reuses settlement stock but labels it with the NPC honestly
         private ConsulFateView _activeOracle;        // the open Oracle screen, polled for its async prophecy
         private TradeView _activeTrade;
         private CraftingView _activeCrafting;
         private SaveLoadView _activeSaveLoad;
         private CombatView _activeCombat;
+        private DeathView _activeDeath;
+        private string _activeScreenId;              // the id OpenScreen was called with; its own key closes it again
+        private bool _backToPause;                   // opened from the pause menu, so Esc and ✕ return there
         private bool _oraclePending;
         private bool _wasOpen;
         private bool _deathScreenShown; // F13: live combat can kill — route to the death screen exactly once
@@ -66,6 +64,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         private void OnDisable()
         {
             OwnsInput = false; AnyScreenOpen = false; TypingFocused = false;
+            ActiveOpeningDismiss = null; // static: must not outlive this scene's overlay
             if (Mathf.Approximately(Time.timeScale, 0f)) Time.timeScale = 1f;   // never leave the world paused
         }
 
@@ -83,11 +82,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             root.pickingMode = PickingMode.Ignore;   // the HUD must not eat world clicks
 
             _stage = new InGameStage(root);
-            _hud = new WorldHudView(_stage.Canvas)
-            {
-                OnOpenScreen = OpenScreen,
-                OnConsulDm = ConsulDm,
-            };
+            BuildHud();
             BuildScreenBrowser(_stage.Canvas);   // ☰ pill: every screen reachable for use + inspection
 
             // uGUI ScreenSpace-Overlay HUD renders OVER UI-Toolkit panels, so the redesigned HUD cannot sit on
@@ -104,6 +99,14 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             foreach (var pause in FindObjectsByType<PauseMenu>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 pause.gameObject.SetActive(false);
             Debug.Log("[InGameUI] World HUD mounted; legacy EmberHud + event log + pause menu retired.");
+        }
+
+        // Also runs when the options close, because text size and key letters may have changed.
+        private void BuildHud()
+        {
+            _hud?.Root.RemoveFromHierarchy();
+            _hud = new WorldHudView { OnOpenScreen = OpenScreen, OnConsulDm = ConsulDm };
+            _stage.Canvas.Insert(0, _hud.Root);
         }
 
         /// <summary>Wire the data + button host (the EmberWorldHost). Called by EmberWorldHost.EnsureInGameUi.</summary>
@@ -124,22 +127,40 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                     "The ember wakes, and the town speaks with many voices.");
             }
 
-            // Any key also turns the first page. MUST be the new Input System —
-            // legacy UnityEngine.Input throws here (project is InputSystem-only) and one
-            // throw at the top of Update() kills every feature below it, every frame.
+            // Enter does what the BEGIN button does; Esc also closes. Returning keeps the page modal for
+            // the rest of this frame, so the dismissing key cannot also attack, jump or open a screen.
+            // MUST be the new Input System: legacy UnityEngine.Input throws in this project.
             var openingKeyboard = UnityEngine.InputSystem.Keyboard.current;
-            if (ActiveOpeningDismiss != null && openingKeyboard != null && openingKeyboard.anyKey.wasPressedThisFrame)
+            if (ActiveOpeningDismiss != null && openingKeyboard != null
+                && (openingKeyboard.enterKey.wasPressedThisFrame || openingKeyboard.numpadEnterKey.wasPressedThisFrame
+                    || openingKeyboard.escapeKey.wasPressedThisFrame))
+            {
                 ActiveOpeningDismiss();
+                return;
+            }
 
             if (EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter.JustCreatedWorld)
             {
                 EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter.JustCreatedWorld = false;
-                ShowOpeningStory(EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter.OpeningHook);
+                string hook = EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter.OpeningHook;
+                ShowPage("THE EMBER WAKES", string.IsNullOrWhiteSpace(hook)
+                    ? "The world remembers what burned beneath it. Walk, ask, and listen — the road knows your name before you do." : hook,
+                    string.Join(" · ",
+                        "Move " + EmberKeys.Name("forward") + EmberKeys.Name("left") + EmberKeys.Name("back") + EmberKeys.Name("right"),
+                        "Talk and use " + EmberKeys.Name("interact"), "Map " + EmberKeys.Name("worldmap"),
+                        "Wait " + EmberKeys.Name("wait"), "Sleep " + EmberKeys.Name("rest"), "Ask the DM " + EmberKeys.Name("consul")), "BEGIN");
             }
 
             if (_hud == null) return;
             _stage?.Fit();
-            HandleScreenInput();
+            ShowEnding();
+            if (ActiveOpeningDismiss == null) HandleScreenInput();
+            var brokenOff = _activeDialogSource?.BrokenOffBecause;
+            if (brokenOff != null)
+            {
+                CloseScreen();
+                HudNotice.Show(brokenOff);
+            }
 
             // Free the cursor whenever any redesign-owned screen is open, but only PAUSE for menu-like screens.
             // Live conversation/oracle screens must keep the tick running so the adapter drains its async LLM
@@ -171,6 +192,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                     _activeDialogTopicsSig = topicsSig;
                     _activeDialog.SetTopics(liveTopics); // consumed options pop, followups grow in
                 }
+                _activeDialog.SetNote(_activeDialogSource.AnswerNote, DomainSimulationAdapter.ModelCanAnswer);
                 if (_activeDialogSource.IsThinking)
                     _activeDialog.UpdateLatestLoading(line); // M3a: the bubble streams too
                 // PLAYTEST FIX ("tts yok"): finished lines are spoken; the service dedupes on
@@ -188,12 +210,6 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 }
             }
 
-            if (_activeCharacter != null && !_activeCharacter.HasPortrait && !string.IsNullOrEmpty(_activePlayerPortraitKey) && _host is ISpriteByName playerSprites)
-            {
-                var sp = playerSprites.GetSprite(_activePlayerPortraitKey);
-                if (sp != null)
-                    _activeCharacter.SetPortrait(sp);
-            }
             if (_activeCharacter != null && PlayerPortraitHandoff.Version != _playerPortraitVersion)
             {
                 var sp = TryGetPlayerPortraitSprite(forceRefresh: true);
@@ -216,6 +232,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 {
                     _activeOracle.SetOracleLine(resolved);
                     _activeOracle.ResolveLatestAnswer(resolved);
+                    _activeOracle.SetNote(EmberDomainAdapterLocator.ConsultFateOracle.FateNote, DomainSimulationAdapter.ModelCanAnswer);
                     if (EmberDomainAdapterLocator.Current is EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter fateAdapter)
                         _activeOracle.AbsorbSuggestions(fateAdapter.ConsumePendingFateFollowups());
                     _oraclePending = false;
@@ -251,14 +268,16 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             if (!open && EmberDomainAdapterLocator.Current
                     is EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter aiAdapter)
             {
-                aiAdapter.TickHostileAi(Time.unscaledTime);
+                aiAdapter.TickHostileAi(Time.time);
                 // F18: chase steps land between world ticks — push fresh view targets at frame rate so
                 // the pursuit is VISIBLE at full speed (views otherwise jump only on the tick cadence).
                 if (_host is EmberCrpg.Presentation.Ember.Bootstrap.EmberWorldHost chaseHost)
                     chaseHost.ProjectWorldViewsNow();
                 // F26: world props (the shop counter) can request a screen — one flag, one consumer.
                 var requestedScreen = EmberCrpg.Presentation.Ember.WorldDirector.ScreenRequestSignal.Consume();
-                if (!string.IsNullOrEmpty(requestedScreen))
+                if (requestedScreen == EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter.NightWatchScreen)
+                    StartCoroutine(TimeSkipRoutine(aiAdapter, TimeSkip.Watch));
+                else if (!string.IsNullOrEmpty(requestedScreen))
                     OpenScreen(requestedScreen);
             }
 
@@ -275,10 +294,12 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                     d.EnemyName = cs.EnemyName;
                     d.EnemyHp = cs.EnemyHealth;
                     d.EnemyHpMax = cs.EnemyHealthMax;
-                    d.EventLine = cs.LastEventLine;
                     if (!open && EmberDomainAdapterLocator.Current
                             is EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter rtAdapter)
-                        rtAdapter.TickWorldEncounter(Time.unscaledTime);
+                    {
+                        rtAdapter.TickWorldEncounter(Time.time);
+                        d.Guarding = rtAdapter.PlayerGuards;
+                    }
                 }
             }
 
@@ -309,10 +330,20 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 _deathScreenShown = true;
                 OpenScreen("death");
             }
-            if (_host is ISpellBarSource spells)
-                d.SpellSlots = spells.GetSlots();
+            d.Spells = (EmberDomainAdapterLocator.Current as DomainSimulationAdapter)?.ReadSpells();
             if (_host is IEmberHudSource hud)
-                d.Location = hud.GetHudText();   // the real top-bar string (Tick/Day/mood/pop/settlement)
+                d.Location = hud.GetHudText();
+            if (_host is IPlayerSheetSource sheetSource)
+            {
+                var sheet = sheetSource.ReadPlayerSheet();
+                d.Gold = sheet.Gold;
+                d.Level = sheet.Level;
+                d.ClassName = sheet.ClassName;
+            }
+            d.ScreenOpen = open;
+            d.Notice = HudNotice.Read();
+            var under = EmberCrpg.Presentation.Ember.Interaction.EmberPlayerInteractRaycaster.Prompt;
+            if (!string.IsNullOrEmpty(under)) d.Prompt = "[" + EmberKeys.Name("interact") + "] " + under;
             var worldOptions = EmberRuntimeOptionsProvider.Current.WorldHost;
             if ((worldOptions.ShowQuestGuidance || worldOptions.ShowQuestCompass) && _host is IQuestGuidanceSource guidance)
             {
@@ -335,11 +366,15 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             _hud.Refresh(in d);
         }
 
-        private static string BuildCompassLine(QuestGuidanceRow row)
+        private static string BuildCompassLine(QuestGuidanceRow row) => "QUEST " + WhereTo(row, "nearby");
+
+        // One overland tile is one day on the road; inside a settlement the distance is in metres.
+        private static string WhereTo(QuestGuidanceRow row, string arrived)
         {
-            if (row.DistanceTiles <= 0)
-                return "QUEST " + row.TargetName + " · nearby";
-            return "QUEST " + row.TargetName + " · " + row.DistanceTiles + row.Unit + " · " + row.Direction; // "m" local, "tiles" overland
+            if (row.DistanceTiles <= 0) return row.TargetName + " · " + arrived;
+            string far = row.Unit == "m" ? row.DistanceTiles + " m"
+                : row.DistanceTiles == 1 ? "1 day" : row.DistanceTiles + " days";
+            return row.TargetName + " · " + far + " · " + row.Direction;
         }
 
         // F15 ölüm+respawn: the adapter pays the toll (20% gold, +8h, vitals refill, actor to plaza);
@@ -365,9 +400,8 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
 
         private static string BuildDelveLine(QuestGuidanceRow row)
         {
-            if (row.DistanceTiles <= 0)
-                return "DELVE " + row.TargetName + " · here";
-            return "DELVE " + row.TargetName + " · " + row.DistanceTiles + row.Unit + " · " + row.Direction + " · M to travel";
+            string line = "DELVE " + WhereTo(row, "here");
+            return row.DistanceTiles <= 0 || row.Unit == "m" ? line : line + " · " + EmberKeys.Name("worldmap") + " to travel";
         }
 
         // Every in-game screen, opened by id. One modal at a time: CloseScreen() drops any open IgModal overlay
@@ -379,47 +413,42 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         private void OpenScreen(string screenId)
         {
             EmberCrpg.Presentation.Ember.WorldDirector.RuntimeAudioDirector.PlayUiClick(); // F3/audio: every screen open clicks
+            bool fromPause = _activeScreenId == "pause";
             CloseScreen();
             CloseBrowser();
+            _activeScreenId = screenId;
+            _backToPause = fromPause;
             RefreshLivePlayer();   // feed the screens the REAL created character (name / stats / vitals)
             var c = _stage.Canvas;
             int before = c.childCount;
             switch (screenId)
             {
                 case "inventory":
-                    RefreshLiveInventory();
-                    new InventoryView(c, CloseScreen, TodoInventoryAction);
+                    new InventoryView(c, StepBack, EmberDomainAdapterLocator.Current as IPlayerPack);
                     break;
                 case "character":
-                    _activeCharacter = new CharacterView(c, CloseScreen, OpenScreen);
+                    _activeCharacter = new CharacterView(c, StepBack, OpenScreen);
                     var playerPortrait = TryGetPlayerPortraitSprite();
                     if (playerPortrait != null)
                         _activeCharacter.SetPortrait(playerPortrait);
-                    _activePlayerPortraitKey = ResolvePlayerPortraitKey();
-                    if (!_activeCharacter.HasPortrait && !string.IsNullOrEmpty(_activePlayerPortraitKey) && _host is ISpriteByName playerSprites)
-                    {
-                        var sp = playerSprites.GetSprite(_activePlayerPortraitKey);
-                        if (sp != null)
-                            _activeCharacter.SetPortrait(sp);
-                    }
                     break;
                 case "spellbook":
-                    RefreshLiveSpells();
-                    new SpellbookView(c, CloseScreen, TodoSpellbookAction);
+                    var book = EmberDomainAdapterLocator.Current as DomainSimulationAdapter;
+                    new SpellbookView(c, StepBack, book?.KnownSpells, CastFromBook, book == null ? null : book.AssignSpell,
+                        book == null ? null : book.ReadSpells, book == null ? null : book.SpellChance);
                     break;
                 case "journal":
                     RefreshLiveJournal();
-                    new JournalView(c, CloseScreen);
+                    new JournalView(c, StepBack);
                     break;
                 case "worldmap":
-                    new WorldMapView(c, CloseScreen, FastTravelAction);
+                    new WorldMapView(c, StepBack, EmberDomainAdapterLocator.Current?.CurrentSettlementKey ?? 0UL, FastTravelAction);
                     break;
                 case "colony":
-                    RefreshLiveColony();
-                    new ColonyView(c, CloseScreen, TodoColonyTaskAction);
+                    new ColonyView(c, StepBack, (EmberDomainAdapterLocator.Current as DomainSimulationAdapter)?.ReadTown());
                     break;
                 case "consul":
-                    _activeOracle = new ConsulFateView(c, CloseScreen, AskOracle);
+                    _activeOracle = new ConsulFateView(c, StepBack, AskOracle);
                     if (_host is ISpriteByName oracleSprites)
                     {
                         var sp = oracleSprites.GetSprite(DialogPortraitKey.DungeonMaster);
@@ -429,36 +458,31 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                     break;
                 case "dialog":    new DialogView(c, CloseScreen); break;
                 case "combat":
-                    RefreshLiveSpells();
-                    _activeCombat = new CombatView(c, CloseScreen, ReadCombatScreenState(), TodoCombatAction, TodoCombatFleeAction);
+                    _activeCombat = new CombatView(c, StepBack, ReadCombatScreenState(), CombatAction);
                     break;
                 case "loot":
-                    RefreshLiveInventory();
-                    new LootView(c, CloseScreen, TodoTakeAllLootAction);
+                    new LootView(c, StepBack, EmberCrpg.Presentation.Ember.WorldDirector.RuntimeChestView.Nearby());
                     break;
                 case "trade":
-                    _tradeMerchantOverrideName = null;
-                    RefreshLiveTrade();
-                    _activeTrade = new TradeView(c, CloseScreen, TodoTradeAction);
+                    OpenTrade(c, 0UL);
                     break;
                 case "crafting":
                     RefreshLiveCrafting();
-                    _activeCrafting = new CraftingView(c, CloseScreen, TodoCraftAction);
+                    _activeCrafting = new CraftingView(c, StepBack, CraftAction);
                     break;
                 case "pause":
-                    new PauseView(c, CloseScreen, OpenScreen, TodoSettingsAction, TodoMainMenuAction);
+                    new PauseView(c, CloseScreen, OpenScreen, OpenSettings, GoToMainMenu);
                     break;
                 case "levelup":
-                    RefreshLivePlayer();
-                    RefreshLiveSpells();
-                    new LevelUpView(c, CloseScreen, ReadLevelUpState(), TodoConfirmLevelUpAction);
+                    new LevelUpView(c, StepBack, ReadLevelUpState(), ConfirmLevelUp);
                     break;
                 case "death":
-                    new DeathView(c, CloseScreen, TodoLoadLastSaveAction, TodoMainMenuAction, AwakenAction);
+                    _activeDeath = new DeathView(c, (EmberDomainAdapterLocator.Current as DomainSimulationAdapter)?.RespawnTerms,
+                        AwakenAction, LoadLastSave, GoToMainMenu);
                     break;
                 case "savegame":
                     RefreshLiveSaveLoad();
-                    _activeSaveLoad = new SaveLoadView(c, CloseScreen, TodoSaveSlotAction, TodoLoadSlotAction);
+                    _activeSaveLoad = new SaveLoadView(c, StepBack, SaveSlot, LoadSlot);
                     break;
             }
             // Every view calls stageCanvas.Add(_overlay) exactly once, so the newly-added last child IS this
@@ -483,11 +507,13 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             if (_activeDialogSource != null)
             {
                 _activeDialogSource.EndConversation();
-                EmberCrpg.Presentation.Ember.Audio.SpeechDirector.StopConversationSpeech(); // 'cikinca konusmaya devam ediyor'
                 _activeDialogSource = null; _activeDialog = null; _activeDialogPortrait = null;
             }
-            _activeCharacter = null; _activePlayerPortraitKey = null;
+            if (_activeOracle != null) EmberDomainAdapterLocator.ConsultFateOracle?.EndConsult();
+            EmberCrpg.Presentation.Ember.Audio.SpeechDirector.StopConversationSpeech(); // 'cikinca konusmaya devam ediyor'
+            _activeCharacter = null;
             _activeOracle = null; _oraclePending = false; _activeTrade = null; _activeCrafting = null; _activeSaveLoad = null; _activeCombat = null;
+            _activeDeath = null; _activeScreenId = null; _backToPause = false;
             if (_activeScreen != null) { _activeScreen.RemoveFromHierarchy(); _activeScreen = null; }
             // Safety net for IgModal-based views in case the tracked element ever desyncs.
             for (var open = _stage.Canvas.Q("IgModalOverlay"); open != null; open = _stage.Canvas.Q("IgModalOverlay"))
@@ -507,9 +533,10 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
 
             var topics = BuildDialogTopics(src, out _activeDialogTopicsSig);
 
+            _activeScreenId = "dialog";
             _activeDialogSource = src;
             _activeDialogPortrait = portrait;
-            EmberCrpg.Presentation.Ember.Audio.SpeechDirector.SetSpeakerAnchor(src.VoiceKey, speakerAnchor);
+            EmberCrpg.Presentation.Ember.Audio.SpeechDirector.SetSpeaker(src.VoiceKey, src.SpeaksAsWoman, speakerAnchor);
             _activeDialog = new DialogView(
                 c, CloseScreen,
                 string.IsNullOrEmpty(npcName) ? "Stranger" : npcName,
@@ -518,10 +545,14 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 topics,
                 id => src.SelectTopic(id),
                 question => src.AskFreeText(question),
-                () => OpenTradeFromDialog(npcName),
-                CloseScreen);
+                src.TraderId == 0UL ? (Action)null : () => OpenTradeFromDialog(src.TraderId),
+                CloseScreen,
+                src.AskAgain);
             _activeScreen = c.childCount > before ? c.ElementAt(c.childCount - 1) : null;
-            if (!string.IsNullOrEmpty(portrait) && _host is ISpriteByName spriteLookup)
+            if (EmberDomainAdapterLocator.Current is DomainSimulationAdapter { SpeakerLikeness: { } speaker } && speaker.Key == portrait)
+                _activeDialog.ShowPortrait(new PaintedPicture(speaker.Portrait, () => NpcPortraitGallery.SketchOf(speaker), 120, 150,
+                    new Color(speaker.Tint.R, speaker.Tint.G, speaker.Tint.B)));
+            else if (!string.IsNullOrEmpty(portrait) && _host is ISpriteByName spriteLookup)
             {
                 var sp = spriteLookup.GetSprite(portrait);
                 if (sp != null) _activeDialog.SetPortrait(sp);
@@ -539,19 +570,10 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             var ids = src.GetTopics();
             if (ids != null)
                 foreach (var id in ids)
-                    topics.Add(new DialogTopicOption(id, NaturalTopicLabel(id)));
+                    topics.Add(new DialogTopicOption(id, src.GetTopicLabel(id)
+                        ?? EmberCrpg.Simulation.AiDm.DialogStreamText.NaturalQuestion(id)));
             signature = string.Join("\u0001", topics.ConvertAll(t => t.Id));
             return topics;
-        }
-
-        private string NaturalTopicLabel(string id)
-        {
-            if (string.IsNullOrEmpty(id)) return id;
-            if (id.Contains("?")) return id; // followups and "Any news?" are already questions
-            var natural = EmberCrpg.Simulation.AiDm.DialogStreamText.NaturalQuestion(id);
-            if (!string.Equals(natural, id, System.StringComparison.Ordinal)) return natural;
-            return EmberCrpg.Simulation.AiDm.DialogStreamText.NaturalQuestion(
-                "Ask about " + (HumanizeToken(id) ?? id));
         }
 
         private void ConsulDm() => OpenScreen("consul");
@@ -564,20 +586,15 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             var oracle = EmberDomainAdapterLocator.ConsultFateOracle;
             if (oracle == null) return;
             var trimmed = question == null ? string.Empty : question.Trim();
-            if (string.IsNullOrEmpty(trimmed) || _oraclePending) return;
+            if (string.IsNullOrEmpty(trimmed)) return;
 
-            if (EmberDomainAdapterLocator.Current
-                    is EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter oracleVoiceAdapter)
-                oracleVoiceAdapter.SpeakPlayerQuestion(trimmed); // M3b.3: the DM hears YOU ask
+            EmberCrpg.Presentation.Ember.Audio.SpeechDirector.Ask();
             _activeOracle?.BeginQuestion(trimmed);
             _activeOracle?.SetOracleLine(oracle.ConsultFate(trimmed));
             _oraclePending = true;
         }
 
-        // Feed the redesigned screens the REAL created character (name + six attributes + vitals) by overwriting
-        // the shared IgMockData.Player snapshot before a screen reads it. Fields the domain does not yet track
-        // (level/XP/class/birthsign/skills/gold) keep their mock values. No-op (mock kept) when there is no host
-        // or no player actor — proof + EditMode contexts — so the views still render.
+        // Only unbound preview screens use the sample character.
         private void RefreshLivePlayer()
         {
             if (!(_host is IPlayerSheetSource sheetSrc)) return;
@@ -592,147 +609,28 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 hp = v.Health; hpMax = v.HealthMax; ft = v.Stamina; ftMax = v.StaminaMax; mp = v.Mana; mpMax = v.ManaMax;
             }
 
+            var profile = sheet.Profile;
             IgMockData.Player = mock with
             {
-                Name = string.IsNullOrWhiteSpace(sheet.Name) ? mock.Name : sheet.Name,
-                ClassName = string.IsNullOrEmpty(sheet.ClassName) ? mock.ClassName : sheet.ClassName,
-                Level = sheet.Level > 0 ? sheet.Level : mock.Level,
-                Xp = sheet.XpNext > 0 ? sheet.Xp : mock.Xp,
-                XpNext = sheet.XpNext > 0 ? sheet.XpNext : mock.XpNext,
+                Name = string.IsNullOrWhiteSpace(sheet.Name) ? "Adventurer" : sheet.Name,
+                ClassName = string.IsNullOrEmpty(sheet.ClassName) ? "Adventurer" : sheet.ClassName,
+                Level = Math.Max(1, sheet.Level), Xp = sheet.Xp, XpNext = Math.Max(1, sheet.XpNext), Gold = sheet.Gold,
+                Birthsign = string.IsNullOrEmpty(profile?.BirthsignId) ? "Unknown" :
+                    CharacterCreationCatalog.GetBirthsign(profile.BirthsignId).Name,
+                Alignment = CharacterCreationCatalog.AlignmentName(profile?.AlignmentId),
+                Skills = profile?.SkillIds ?? Array.Empty<string>(),
+                Accuracy = sheet.Accuracy, Dodge = sheet.Dodge, Armor = sheet.Armor, BaseDamage = sheet.BaseDamage,
                 Hp = hp, HpMax = hpMax, Fatigue = ft, FatigueMax = ftMax, Mana = mp, ManaMax = mpMax,
                 Stats = new[]
                 {
-                    new StatData("MIG", sheet.Mig),
-                    new StatData("AGI", sheet.Agi),
-                    new StatData("END", sheet.End),
-                    new StatData("MND", sheet.Mnd),
-                    new StatData("INS", sheet.Ins),
-                    new StatData("PRE", sheet.Pre),
+                    new StatData("MIG", sheet.Mig, profile?.RollFor("MIG") ?? 0),
+                    new StatData("AGI", sheet.Agi, profile?.RollFor("AGI") ?? 0),
+                    new StatData("END", sheet.End, profile?.RollFor("END") ?? 0),
+                    new StatData("MND", sheet.Mnd, profile?.RollFor("MND") ?? 0),
+                    new StatData("INS", sheet.Ins, profile?.RollFor("INS") ?? 0),
+                    new StatData("PRE", sheet.Pre, profile?.RollFor("PRE") ?? 0),
                 },
             };
-        }
-
-        private void RefreshLiveInventory()
-        {
-            IgMockData.Inventory = Array.Empty<InventoryItemData>();
-            IgMockData.EquipSlots = Array.Empty<EquipmentSlotData>();
-            if (_host is ITradeSource tradeSrc)
-            {
-                var trade = tradeSrc.ReadTradeState();
-                IgMockData.Player = IgMockData.Player with { Gold = trade.PlayerGold };
-            }
-            if (!(_host is IInventorySource inventorySrc)) return;
-
-            var slots = inventorySrc.GetSlots();
-            if (slots == null) return;
-
-            var live = new InventoryItemData[slots.Count];
-            for (int i = 0; i < slots.Count; i++)
-                live[i] = MapInventorySlot(slots[i], i);
-            IgMockData.Inventory = live;
-
-            // TODO(real-data): IInventorySource exposes only flat slots; no live equipment read-model yet.
-        }
-
-        private void RefreshLiveSpells()
-        {
-            IgMockData.SpellBar = Array.Empty<SpellBarSlotData>();
-            IgMockData.SpellSchools = Array.Empty<SpellSchoolData>();
-            if (!(_host is ISpellBarSource spellSrc)) return;
-
-            var slots = spellSrc.GetSlots();
-            if (slots == null) return;
-
-            int slotCount = Mathf.Max(5, slots.Count);
-            int selected = spellSrc.GetSelectedSlot();
-            var liveBar = new SpellBarSlotData[slotCount];
-            var resolved = new List<SpellDefinition>();
-            for (int i = 0; i < slotCount; i++)
-            {
-                string templateId = i < slots.Count ? slots[i] : null;
-                var spell = TryResolveSpell(templateId);
-                if (spell != null && !resolved.Contains(spell))
-                    resolved.Add(spell);
-                liveBar[i] = new SpellBarSlotData(
-                    i + 1,
-                    spell != null ? spell.DisplayName : HumanizeToken(templateId),
-                    i == selected);
-            }
-
-            IgMockData.SpellBar = liveBar;
-            if (resolved.Count > 0)
-                IgMockData.SpellSchools = BuildSpellSchools(resolved);
-            // TODO(real-data): no dedicated spellbook host source yet; render only what maps from live spell ids.
-        }
-
-        private void RefreshLiveColony()
-        {
-            IgMockData.ColonyNpcs = Array.Empty<ColonyNpcData>();
-
-            var builders = new Dictionary<string, ColonyNpcProjection>(StringComparer.Ordinal);
-            if (_host is IColonyNeedsSource needsSrc)
-            {
-                var rows = needsSrc.GetRows();
-                if (rows != null)
-                {
-                    for (int i = 0; i < rows.Count; i++)
-                    {
-                        var row = rows[i];
-                        if (string.IsNullOrWhiteSpace(row.ActorName)) continue;
-                        var npc = GetOrCreateColonyNpc(builders, row.ActorName);
-                        npc.Needs = new[]
-                        {
-                            new NeedData("Hunger", row.Hunger),
-                            new NeedData("Fatigue", row.Fatigue),
-                            new NeedData("Thirst", row.Thirst),
-                        };
-                        npc.Mood = MoodLabel(row.Mood);
-                    }
-                }
-            }
-
-            if (_host is IJobQueueSource jobsSrc)
-            {
-                var rows = jobsSrc.GetRows();
-                if (rows != null)
-                {
-                    for (int i = 0; i < rows.Count; i++)
-                    {
-                        var row = rows[i];
-                        if (string.IsNullOrWhiteSpace(row.ActorName)) continue;
-                        var npc = GetOrCreateColonyNpc(builders, row.ActorName);
-                        if (!string.IsNullOrWhiteSpace(row.JobTag))
-                            npc.Role = HumanizeToken(row.JobTag);
-                        npc.Task = string.IsNullOrWhiteSpace(row.StatusCode)
-                            ? npc.Role
-                            : HumanizeToken(row.StatusCode);
-                    }
-                }
-            }
-
-            // TODO(real-data): FactionRow is world-level, not actor-keyed, so it does not project cleanly onto NPC cards.
-            if (_host is IFactionSource)
-            {
-            }
-
-            if (builders.Count == 0) return;
-
-            var live = new List<ColonyNpcData>(builders.Count);
-            foreach (var pair in builders)
-            {
-                var npc = pair.Value;
-                live.Add(new ColonyNpcData(
-                    npc.Name,
-                    string.IsNullOrWhiteSpace(npc.Role) ? "Colonist" : npc.Role,
-                    0,
-                    0,
-                    npc.Needs ?? Array.Empty<NeedData>(),
-                    string.IsNullOrWhiteSpace(npc.Mood) ? "Unknown" : npc.Mood,
-                    string.IsNullOrWhiteSpace(npc.Task) ? "Idle" : npc.Task));
-            }
-
-            live.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
-            IgMockData.ColonyNpcs = live.ToArray();
         }
 
         private void RefreshLiveJournal()
@@ -741,7 +639,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             IgJournalData.CurrentChapter = 0;
             IgJournalData.EmptyTitle = "Journal";
             IgJournalData.EmptyBody = "No active quests — the world has asked nothing of you yet.";
-            IgJournalData.EmptyDetail = "No live quest has been accepted.";
+            IgJournalData.EmptyDetail = string.Empty;
             if (EmberRuntimeOptionsProvider.Current.WorldHost.ShowQuestGuidance && _host is IQuestGuidanceSource guidance)
             {
                 var row = guidance.ReadQuestGuidance();
@@ -749,7 +647,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 {
                     IgJournalData.EmptyTitle = row.Title;
                     IgJournalData.EmptyBody = row.Line;
-                    IgJournalData.EmptyDetail = "This is guidance only; speak with the NPC to accept the quest.";
+                    IgJournalData.EmptyDetail = "Speak with them to accept it.";
                 }
             }
             var live = Array.Empty<JournalChapterData>();
@@ -774,7 +672,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                                 entry.Body,
                                 entry.CategoryLabel,
                                 JournalStatusLabel(entry.Status),
-                                entry.Status);
+                                entry.Status) { Picture = entry.Picture };
                         }
 
                         live[i] = new JournalChapterData(chapter.ChapterIndex, chapter.Title, rows);
@@ -818,7 +716,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             IgJournalData.Chapters = live;
         }
 
-        private void RefreshLiveTrade(string statusLine = null)
+        private void RefreshLiveTrade(string statusLine = null, bool done = false)
         {
             IgTradeData.Current = IgTradeData.Default;
             if (!(_host is ITradeSource tradeSrc)) return;
@@ -828,29 +726,38 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             for (int i = 0; i < state.MerchantItems.Count; i++)
             {
                 var row = state.MerchantItems[i];
-                merchant[i] = new TradeOfferData(row.TemplateId, row.Name, row.Category, row.Quantity, row.UnitPrice, row.CanAfford, row.Equipped, TradeActionKind.Buy);
+                merchant[i] = new TradeOfferData(row.TemplateId, row.Name, row.Category, row.Quantity, row.UnitPrice, row.CanAfford, row.Equipped, TradeActionKind.Buy, row.ItemId);
             }
 
             var player = new TradeOfferData[state.PlayerItems.Count];
             for (int i = 0; i < state.PlayerItems.Count; i++)
             {
                 var row = state.PlayerItems[i];
-                player[i] = new TradeOfferData(row.TemplateId, row.Name, row.Category, row.Quantity, row.UnitPrice, row.CanAfford, row.Equipped, TradeActionKind.Sell);
+                player[i] = new TradeOfferData(row.TemplateId, row.Name, row.Category, row.Quantity, row.UnitPrice, row.CanAfford, row.Equipped, TradeActionKind.Sell, row.ItemId);
             }
 
-            var line = statusLine ?? (merchant.Length == 0 ? "No merchant stock is available here yet." : "Choose an item to buy or sell.");
+            var line = statusLine ?? (merchant.Length == 0 ? "There is nothing for sale here today." : "Choose what to buy or sell. Nothing changes hands until you do.");
             IgMockData.Player = IgMockData.Player with { Gold = state.PlayerGold };
             IgTradeData.Current = new TradeScreenData(
-                string.IsNullOrWhiteSpace(_tradeMerchantOverrideName) ? state.MerchantName : _tradeMerchantOverrideName,
+                state.MerchantName,
                 state.SettlementName,
                 state.PlayerGold,
                 state.MerchantGold,
                 line,
                 merchant,
-                player);
+                player,
+                state.PackUsed, state.PackRoom, state.ShelfUsed, state.ShelfRoom,
+                done);
         }
 
-        private void OpenTradeFromDialog(string npcName)
+        private void OpenTrade(VisualElement canvas, ulong traderId)
+        {
+            (_host as ITradeSource)?.ChooseTrader(traderId);
+            RefreshLiveTrade();
+            _activeTrade = new TradeView(canvas, StepBack, TradeAction);
+        }
+
+        private void OpenTradeFromDialog(ulong traderId)
         {
             if (_stage == null)
                 return;
@@ -858,12 +765,11 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             CloseScreen();
             CloseBrowser();
 
-            _tradeMerchantOverrideName = string.IsNullOrWhiteSpace(npcName) ? null : npcName;
-            RefreshLiveTrade();
+            _activeScreenId = "trade";
 
             var canvas = _stage.Canvas;
             int before = canvas.childCount;
-            _activeTrade = new TradeView(canvas, CloseScreen, TodoTradeAction);
+            OpenTrade(canvas, traderId);
             _activeScreen = canvas.childCount > before ? canvas.ElementAt(canvas.childCount - 1) : null;
         }
 
@@ -887,7 +793,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                     row.CanCraft);
             }
 
-            var line = statusLine ?? (recipes.Length == 0 ? "No recipes are available here yet." : "Choose a recipe to craft.");
+            var line = statusLine ?? (recipes.Length == 0 ? "There is nothing to make here." : "The materials are used up when you start.");
             IgCraftingData.Current = new CraftingScreenData(state.StationName, line, recipes);
         }
 
@@ -896,13 +802,18 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             IgSaveLoadData.Current = IgSaveLoadData.Default;
             if (!(_host is ISaveLoadSource saveSrc)) return;
 
-            var state = saveSrc.ReadSaveLoadState();
+            IgSaveLoadData.Current = BuildSaveLoadData(saveSrc.ReadSaveLoadState(), statusLine ?? "Choose a slot to save or load.");
+        }
+
+        /// <summary>Slot rows for the in-game screen and the main menu's Load Game list.</summary>
+        public static SaveLoadScreenData BuildSaveLoadData(SaveLoadScreenState state, string statusLine)
+        {
             var lookup = new Dictionary<string, EmberCrpg.Data.Save.SaveSlotMetadata>(StringComparer.Ordinal);
             for (int i = 0; i < state.Slots.Count; i++)
             {
                 var meta = state.Slots[i];
                 if (meta == null) continue;
-                lookup[ToSlotId(meta).FileStem()] = meta;
+                lookup[EmberCrpg.Presentation.Ember.Save.EmberSaveService.SlotIdOf(meta).FileStem()] = meta;
             }
 
             var rows = new List<SaveSlotViewData>(state.ManualSlotCap + 2);
@@ -910,10 +821,10 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             AddSaveSlotRow(rows, lookup, EmberCrpg.Data.Save.SaveSlotId.Auto);
             for (int i = 0; i < state.ManualSlotCap; i++)
                 AddSaveSlotRow(rows, lookup, EmberCrpg.Data.Save.SaveSlotId.Manual(i));
+            if (lookup.ContainsKey(EmberCrpg.Data.Save.SaveSlotId.Legacy.FileStem()))
+                AddSaveSlotRow(rows, lookup, EmberCrpg.Data.Save.SaveSlotId.Legacy);
 
-            IgSaveLoadData.Current = new SaveLoadScreenData(
-                statusLine ?? "Choose a slot to save or load.",
-                rows.ToArray());
+            return new SaveLoadScreenData(statusLine, rows.ToArray());
         }
 
         private LevelUpScreenState ReadLevelUpState()
@@ -934,7 +845,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
 
             var choices = new List<LevelUpSpellRow>();
             foreach (var spell in WorldSpellCatalog.All)
-                choices.Add(new LevelUpSpellRow(spell.TemplateId, spell.DisplayName, spell.School.ToString(), spell.ManaCost, DescribeSpellEffect(spell)));
+                choices.Add(new LevelUpSpellRow(spell.TemplateId, spell.DisplayName, spell.School.ToString(), spell.ManaCost, SpellText.Effect(spell)));
             return new LevelUpScreenState(player.Name, player.Level, 5, stats, choices);
         }
 
@@ -943,153 +854,6 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             return _host is ICombatScreenSource combatSource
                 ? combatSource.ReadCombatScreenState()
                 : new CombatScreenState(false, "Unknown", 0, 0, 0, 0, 0, 0, string.Empty, 0, 0, string.Empty, System.Array.Empty<CombatSpellActionRow>());
-        }
-
-        private static InventoryItemData MapInventorySlot(InventorySlot slot, int index)
-        {
-            var fallback = FindDefaultInventoryItem(slot.IconName);
-            string name = fallback != null ? fallback.Name : HumanizeToken(slot.IconName);
-            string type = fallback != null ? fallback.Type : InferItemType(slot.IconName);
-            float weight = fallback != null ? fallback.Weight : 0f;
-            int value = fallback != null ? fallback.Value : 0;
-            bool equipped = fallback != null && fallback.Equipped;
-            int quantity = Mathf.Max(1, slot.Count);
-            return new InventoryItemData(index + 1, name, type, weight, value, quantity, equipped);
-        }
-
-        private static InventoryItemData FindDefaultInventoryItem(string templateId)
-        {
-            string key = NormalizeToken(templateId);
-            if (string.IsNullOrEmpty(key)) return null;
-            for (int i = 0; i < IgMockData.DefaultInventory.Length; i++)
-            {
-                var item = IgMockData.DefaultInventory[i];
-                if (NormalizeToken(item.Name) == key)
-                    return item;
-            }
-            return null;
-        }
-
-        private static SpellDefinition TryResolveSpell(string templateId)
-        {
-            if (string.IsNullOrWhiteSpace(templateId)) return null;
-            return WorldSpellCatalog.Find(templateId);
-        }
-
-        private static SpellSchoolData[] BuildSpellSchools(List<SpellDefinition> spells)
-        {
-            var bySchool = new Dictionary<string, List<SpellData>>(StringComparer.Ordinal);
-            for (int i = 0; i < spells.Count; i++)
-            {
-                var spell = spells[i];
-                string school = spell.School.ToString();
-                if (!bySchool.TryGetValue(school, out var list))
-                {
-                    list = new List<SpellData>();
-                    bySchool.Add(school, list);
-                }
-
-                list.Add(new SpellData(
-                    spell.DisplayName,
-                    spell.ManaCost,
-                    DescribeSpellEffect(spell),
-                    DescribeSpellRange(spell),
-                    DescribeSpellDuration(spell)));
-            }
-
-            var live = new List<SpellSchoolData>(bySchool.Count);
-            foreach (var pair in bySchool)
-                live.Add(new SpellSchoolData(pair.Key, pair.Value.ToArray()));
-            live.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
-            return live.ToArray();
-        }
-
-        private static string DescribeSpellEffect(SpellDefinition spell)
-        {
-            if (spell.Effects == null || spell.Effects.Count == 0) return "Unknown effect";
-            var effect = spell.Effects[0];
-            if (effect.Kind == SpellEffectCode.DirectDamage) return effect.Magnitude + " damage";
-            if (effect.Kind == SpellEffectCode.RestoreHealth) return "Restore " + effect.Magnitude + " HP";
-            if (effect.Kind == SpellEffectCode.RestoreFatigue) return "Restore " + effect.Magnitude + " FAT";
-            if (effect.Kind == SpellEffectCode.RestoreMana) return "Restore " + effect.Magnitude + " MP";
-            if (effect.Kind == SpellEffectCode.ShieldBuff) return "Ward +" + effect.Magnitude;
-            if (effect.Kind == SpellEffectCode.DirectMana) return effect.Magnitude + " mana drain";
-            if (effect.Kind == SpellEffectCode.DirectFatigue) return effect.Magnitude + " fatigue drain";
-            return HumanizeToken(effect.Kind.Code);
-        }
-
-        private static string DescribeSpellRange(SpellDefinition spell)
-        {
-            if (spell.TargetKind == SpellTargetKind.CasterSelf) return "Self";
-            if (spell.TargetKind == SpellTargetKind.Touch) return "Touch";
-            if (spell.RangeInTiles > 0) return spell.RangeInTiles + " tiles";
-            return "Single Target";
-        }
-
-        private static string DescribeSpellDuration(SpellDefinition spell)
-        {
-            if (spell.Effects == null || spell.Effects.Count == 0) return "Instant";
-            int duration = spell.Effects[0].DurationTicks;
-            return duration > 0 ? duration + " ticks" : "Instant";
-        }
-
-        private static ColonyNpcProjection GetOrCreateColonyNpc(Dictionary<string, ColonyNpcProjection> builders, string actorName)
-        {
-            if (!builders.TryGetValue(actorName, out var npc))
-            {
-                npc = new ColonyNpcProjection { Name = actorName };
-                builders.Add(actorName, npc);
-            }
-            return npc;
-        }
-
-        private static string MoodLabel(int mood)
-        {
-            if (mood >= 75) return "Content";
-            if (mood >= 55) return "Steady";
-            if (mood >= 35) return "Anxious";
-            return "Tired";
-        }
-
-        private static string InferItemType(string templateId)
-        {
-            string key = NormalizeToken(templateId);
-            if (key.Contains("sword") || key.Contains("dagger") || key.Contains("blade") || key.Contains("staff"))
-                return "Weapon";
-            if (key.Contains("armor") || key.Contains("shield") || key.Contains("mail") || key.Contains("jerkin"))
-                return "Armor";
-            if (key.Contains("potion") || key.Contains("tonic"))
-                return "Potion";
-            if (key.Contains("scroll"))
-                return "Scroll";
-            if (key.Contains("bread") || key.Contains("ration") || key.Contains("meat") || key.Contains("water"))
-                return "Food";
-            if (key.Contains("coin") || key.Contains("gold") || key.Contains("silver"))
-                return "Currency";
-            return "Tool";
-        }
-
-        private static string NormalizeToken(string value)
-        {
-            if (string.IsNullOrWhiteSpace(value)) return string.Empty;
-            return value.Trim().Replace(" ", "_").Replace("-", "_").ToLowerInvariant();
-        }
-
-        private static string HumanizeToken(string value)
-        {
-            if (string.IsNullOrWhiteSpace(value)) return null;
-            var parts = value.Trim().Replace("-", "_").Split(new[] { '_' }, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0) return value;
-
-            for (int i = 0; i < parts.Length; i++)
-            {
-                var part = parts[i];
-                parts[i] = part.Length == 1
-                    ? part.ToUpperInvariant()
-                    : char.ToUpperInvariant(part[0]) + part.Substring(1).ToLowerInvariant();
-            }
-
-            return string.Join(" ", parts);
         }
 
         private static string JournalStatusLabel(JournalEntryStatus status)
@@ -1108,80 +872,51 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             rows.Add(new SaveSlotViewData(
                 slot,
                 EmberCrpg.Presentation.Ember.Save.SaveSlotLabelFormatter.Title(slot),
-                DescribeSaveSlot(slot, meta),
+                EmberCrpg.Presentation.Ember.Save.SaveSlotLabelFormatter.Detail(slot, meta),
                 meta != null));
         }
 
-        private static string DescribeSaveSlot(EmberCrpg.Data.Save.SaveSlotId slot, EmberCrpg.Data.Save.SaveSlotMetadata meta)
+        private void OpenSettings()
         {
-            if (meta == null)
-                return EmberCrpg.Presentation.Ember.Save.SaveSlotLabelFormatter.Title(slot) + " · Empty slot";
-
-            var scene = string.IsNullOrWhiteSpace(meta.sceneName) ? "Unknown Scene" : HumanizeToken(meta.sceneName);
-            var minutes = meta.playtimeMinutes < 0 ? 0 : meta.playtimeMinutes;
-            var stamp = string.IsNullOrWhiteSpace(meta.savedAtUtcIso) ? "Unknown time" : meta.savedAtUtcIso;
-            return scene + " · " + minutes + "m · " + stamp;
+            CloseScreen();
+            EmberCrpg.Presentation.Ember.UI.Options.OptionsScreen.Show(() => { BuildHud(); OpenScreen("pause"); });
         }
 
-        private static EmberCrpg.Data.Save.SaveSlotId ToSlotId(EmberCrpg.Data.Save.SaveSlotMetadata meta)
-        {
-            if (meta == null || string.IsNullOrWhiteSpace(meta.slotKind))
-                return EmberCrpg.Data.Save.SaveSlotId.Manual(0);
-
-            if (string.Equals(meta.slotKind, EmberCrpg.Data.Save.SaveSlotKind.Quick.ToString(), StringComparison.OrdinalIgnoreCase))
-                return EmberCrpg.Data.Save.SaveSlotId.Quick;
-            if (string.Equals(meta.slotKind, EmberCrpg.Data.Save.SaveSlotKind.Auto.ToString(), StringComparison.OrdinalIgnoreCase))
-                return EmberCrpg.Data.Save.SaveSlotId.Auto;
-            return EmberCrpg.Data.Save.SaveSlotId.Manual(meta.slotIndex < 0 ? 0 : meta.slotIndex);
-        }
-
-        // TODO(host-action): human wires real save/load/quit/combat.
-        private void TodoSettingsAction() => LogTodoAndClose("open settings");
-        // Real action (Pause + Death "Main Menu"): unpause and load the menu scene.
-        private void TodoMainMenuAction()
+        private void GoToMainMenu()
         {
             Time.timeScale = 1f;
             UnityEngine.SceneManagement.SceneManager.LoadScene(EmberScenes.MainMenu);
         }
-        private void TodoLoadLastSaveAction()
+
+        private void LoadLastSave()
         {
-            if (!(_host is ISaveLoadCommandSink saveSink))
-            {
-                Debug.Log("[InGameUI] last-save load unavailable.");
-                CloseScreen();
-                return;
-            }
-
-            var result = saveSink.LoadLatestSave();
-            if (result.Success)
-            {
-                CloseScreen();
-                return;
-            }
-
-            RefreshLiveSaveLoad(result.Message);
-            _activeSaveLoad?.Refresh();
+            var result = _host is ISaveLoadCommandSink saveSink
+                ? saveSink.LoadLatestSave()
+                : new SaveLoadActionResult(false, "Loading is not available here.");
+            if (result.Success) CloseScreen();
+            else _activeDeath?.ShowMessage(result.Message);
         }
-        private void TodoCombatFleeAction() => LogTodoAndClose("combat flee");
-        private void TodoTakeAllLootAction() => LogTodoAndClose("take all loot");
-        private LevelUpActionResult TodoConfirmLevelUpAction(LevelUpSelection selection)
+
+        private void CastFromBook(int slot)
+        {
+            CloseAll(); // the target is whoever stands under the crosshair when the spell leaves the hand
+            UnityEngine.Object.FindFirstObjectByType<EmberCrpg.Presentation.Ember.Combat.EmberPlayerSpellCaster>()?.Cast(slot);
+        }
+
+        private LevelUpActionResult ConfirmLevelUp(LevelUpSelection selection)
         {
             if (!(_host is ILevelUpCommandSink levelSink))
                 return new LevelUpActionResult(false, "Level-up commands are unavailable.");
 
             var result = levelSink.ApplyLevelUp(selection);
             if (result.Success)
-            {
                 RefreshLivePlayer();
-                RefreshLiveSpells();
-            }
 
             Debug.Log("[InGameUI] level-up: " + result.Message);
             return result;
         }
-        private void TodoInventoryAction(string actionId) => LogTodoAndClose("inventory action: " + actionId);
-        private void TodoSpellbookAction(string spellName) => LogTodoAndClose("spell action: " + spellName);
-        private void TodoTradeAction(TradeActionRequest request)
+
+        private void TradeAction(TradeActionRequest request)
         {
             if (!(_host is ITradeCommandSink tradeSink))
             {
@@ -1191,11 +926,11 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             }
 
             var result = tradeSink.ExecuteTrade(request);
-            RefreshLiveInventory();
-            RefreshLiveTrade(result.Message);
+            RefreshLiveTrade(result.Message, result.Success);
             _activeTrade?.Refresh();
         }
-        private void TodoCraftAction(string recipeId)
+
+        private void CraftAction(string recipeId)
         {
             if (!(_host is ICraftingCommandSink craftSink))
             {
@@ -1205,57 +940,52 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             }
 
             var result = craftSink.ExecuteCraft(recipeId);
-            RefreshLiveInventory();
             RefreshLiveCrafting(result.Message);
             _activeCrafting?.Refresh();
         }
-        // REAL fast travel: the adapter moves the domain player actor to the destination settlement, then
-        // reloading the world scene re-runs the proven EmberWorldHost.Awake path — the locator-registered
-        // adapter survives the load, so WorldSceneDirector realizes the DESTINATION tile (its geography,
-        // its layout, its NPCs) with zero stale references. PARTIAL (honest): travel is instant; it does
-        // not yet advance world time by the real 40km/tile distance.
-        private void FastTravelAction(string settlementName)
+        // The adapter moves the player actor to the destination, the road is ticked behind an overlay, and the
+        // reload runs the proven EmberWorldHost.Awake path on the carried world, so the destination is realized
+        // with zero stale references. Returns why the journey did not start, or null when it did.
+        private string FastTravelAction(ulong settlementId)
         {
-            // F3/loading screen: travel is CHUNKED — one sim-day per frame behind a full-screen overlay, so
-            // the 14-day cap is gone and a cross-continent hop stays responsive while the world truly lives
-            // through every day of the road.
-            var adapter = EmberDomainAdapterLocator.Current as DomainSimulationAdapter;
             var hostMono = _host as MonoBehaviour;
-            if (adapter == null || hostMono == null)
-            {
-                LogTodoAndClose("fast travel unavailable: no live travel sink");
-                return;
-            }
-
-            if (!adapter.TryBeginTravelToSettlement(settlementName, out int days, out var message))
-            {
-                LogTodoAndClose(message);
-                return;
-            }
+            if (!(EmberDomainAdapterLocator.Current is DomainSimulationAdapter adapter) || hostMono == null)
+                return "Travel is not available here.";
+            if (_timeSkipRunning) return "You are already on the road.";
+            if (!adapter.TryBeginTravel(settlementId, out int days, out var message)) return message;
 
             CloseAll();
-            Debug.Log("[Travel] " + message + " (ticking " + days + " days behind the loading screen)");
+            _timeSkipRunning = true; // until the reload: no key, no second journey
+            Debug.Log("[Travel] " + message);
             hostMono.StartCoroutine(TravelRoutine(adapter, days));
+            return null;
         }
+
+        private const float TravelFrameSeconds = 0.05f;
 
         private System.Collections.IEnumerator TravelRoutine(DomainSimulationAdapter adapter, int days)
         {
-            BuildTravelOverlay("Fast Travel", out var dayLabel);
-            // PLAYTEST FIX ("fast travel yavas suruyor"): four sim-days per frame — a 58-day
-            // crossing settles in ~15 frames instead of a minute of heavy single-day frames.
-            for (int d = 1; d <= days; d++)
+            BuildTravelOverlay("On the road", out var dayLabel);
+            float started = Time.realtimeSinceStartup;
+            int firstTick = adapter.TickIndex;
+            int step = 0, steps = days * DomainSimulationAdapter.TravelStepsPerDay;
+            while (step < steps)
             {
-                dayLabel.text = $"On the road — day {d} of {days}";
-                adapter.AdvanceTravelDay();
-                if (d % 4 == 0 || d == days)
-                    yield return null;
+                dayLabel.text = $"Day {step / DomainSimulationAdapter.TravelStepsPerDay + 1} of {days}";
+                yield return null;
+                // As many steps as fit in one frame, so a long road neither freezes the window nor crawls.
+                float frame = Time.realtimeSinceStartup;
+                do { adapter.AdvanceTravelStep(); step++; }
+                while (step < steps && Time.realtimeSinceStartup - frame < TravelFrameSeconds);
             }
 
+            adapter.ArriveAtDestination();
             // PLAYTEST FIX ("auto save yok"): arriving anywhere is a checkpoint.
-            var saver = UnityEngine.Object.FindFirstObjectByType<EmberCrpg.Presentation.Ember.Save.EmberSaveService>();
-            if (saver != null) { saver.Save(); Debug.Log("[Travel] arrival autosave written."); }
+            EmberCrpg.Presentation.Ember.Save.EmberSaveService.RequestArrivalAutosave();
 
-            Debug.Log($"[Travel] arrival after {days} ticked days — re-realizing the world at the destination.");
+            int ticks = adapter.TickIndex - firstTick;
+            Debug.Log($"[Travel] planned {days} days, processed {ticks / (float)EmberCrpg.Simulation.Composition.WorldTickComposer.TicksPerGameDay:0.##} days "
+                + $"({ticks} ticks) in {Time.realtimeSinceStartup - started:0.00} s of wall clock.");
             // Carry the LIVE world across the reload: the old host's OnDestroy clears the locator mid-load,
             // and without this hand-off the new host would bootstrap a fresh default world (the bug where
             // travel ended in a black screen + "overland unavailable").
@@ -1267,56 +997,86 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         // unclicked across every scripted screenshot).
         public static System.Action ActiveOpeningDismiss;
 
-        private void ShowOpeningStory(string narrative)
+        private Label _ending;
+
+        // The adapter asks for this page when the story is over. The clock stands still while it is up, so the
+        // narrator's last words are fetched here.
+        private void ShowEnding()
+        {
+            if (!(EmberDomainAdapterLocator.Current is DomainSimulationAdapter teller)) return;
+            if (ActiveOpeningDismiss == null) _ending = null;
+            if (_ending != null)
+            {
+                teller.AdvanceTick(teller.TickIndex);
+                _ending.text = teller.LatestStory;
+                EmberCrpg.Presentation.Ember.Audio.SpeechDirector.FeedFinal(EmberCrpg.Presentation.Ember.Audio.SpeechDirector.Narrator, _ending.text);
+            }
+            else if (EmberCrpg.Presentation.Ember.WorldDirector.RuntimeMainQuestMirror.FinaleRequested && !IsAnyOpen())
+            {
+                EmberCrpg.Presentation.Ember.WorldDirector.RuntimeMainQuestMirror.FinaleRequested = false;
+                _ending = ShowPage(teller.World.IsShortAdventure ? "HOME AGAIN" : "THE WARDEN FALLS", teller.LatestStory,
+                    "Design and code by msbel", "CONTINUE");
+                if (teller.EndingPicture is { } ending)
+                    _ending.parent.Insert(_ending.parent.IndexOf(_ending), new PaintedPicture(ending, null, 540, 360) { style = { marginTop = 16 } });
+                Debug.Log("[MainQuest] finale overlay raised — credits on screen.");
+            }
+        }
+
+        // The page a story opens and closes on.
+        private Label ShowPage(string heading, string body, string footer, string button)
         {
             var overlay = new VisualElement();
             overlay.style.position = Position.Absolute;
             overlay.style.left = 0; overlay.style.top = 0; overlay.style.right = 0; overlay.style.bottom = 0;
             overlay.style.backgroundColor = new Color(0.05f, 0.04f, 0.04f, 0.96f);
+            IgDesign.ApplyFont(overlay, IgDesign.Serif);
             overlay.style.justifyContent = Justify.Center;
             overlay.style.alignItems = Align.Center;
 
-            var title = new Label("THE EMBER WAKES");
-            title.style.fontSize = 34;
+            var title = new Label(heading);
+            title.style.fontSize = IgDesign.Px(34);
             title.style.color = new Color(0.85f, 0.72f, 0.45f);
             overlay.Add(title);
 
-            var story = new Label(string.IsNullOrWhiteSpace(narrative)
-                ? "The world remembers what burned beneath it. Walk, ask, and listen — the road knows your name before you do."
-                : narrative);
-            story.style.fontSize = 18;
+            var story = new Label(body);
+            story.style.fontSize = IgDesign.Px(18);
             story.style.color = new Color(0.82f, 0.79f, 0.74f);
             story.style.maxWidth = 640;
             story.style.whiteSpace = WhiteSpace.Normal; // PLAYTEST: long lines WRAP, never truncate
             story.style.marginTop = 16;
             overlay.Add(story);
 
-            var hint = new Label("Talk with E · Map M · Wait T · Rest H · The Consul (DM) answers any question");
-            hint.style.fontSize = 14;
+            var hint = new Label(footer);
+            hint.style.fontSize = IgDesign.Px(14);
             hint.style.color = new Color(0.62f, 0.60f, 0.55f);
             hint.style.marginTop = 14;
             overlay.Add(hint);
 
-            // LIVE-PLAYTEST FIX (Windows-MCP session): the FPS mouselook LOCKS the cursor to
-            // centre the moment the world loads — BEGIN was pixel-perfect yet unclickable.
-            // Free the cursor while the story is up; restore the lock on dismiss.
-            var priorLock = UnityEngine.Cursor.lockState;
-            bool priorVisible = UnityEngine.Cursor.visible;
-            UnityEngine.Cursor.lockState = UnityEngine.CursorLockMode.None;
-            UnityEngine.Cursor.visible = true;
+            // While this is set IsAnyOpen is true, so Update frees the cursor and pauses like any screen.
             System.Action dismiss = () =>
             {
                 overlay.RemoveFromHierarchy();
                 ActiveOpeningDismiss = null;
-                UnityEngine.Cursor.lockState = priorLock;
-                UnityEngine.Cursor.visible = priorVisible;
+                HudNotice.Clear();
+                EmberCrpg.Presentation.Ember.Audio.SpeechDirector.StopConversationSpeech();
             };
             ActiveOpeningDismiss = dismiss;
-            var begin = new Button(() => dismiss()) { text = "BEGIN" };
+            var begin = new Button(() => dismiss()) { text = button };
+            IgDesign.ResetButton(begin);
             begin.style.marginTop = 22;
-            begin.style.fontSize = 18;
+            begin.style.paddingTop = begin.style.paddingBottom = 12;
+            begin.style.paddingLeft = begin.style.paddingRight = 38;
+            begin.style.backgroundColor = IgDesign.Gold;
+            begin.style.color = IgDesign.Ink;
+            begin.style.fontSize = IgDesign.Px(16);
+            begin.style.letterSpacing = 2f;
+            begin.style.unityFontStyleAndWeight = FontStyle.Bold;
+            IgDesign.ApplyFont(begin, IgDesign.Serif);
+            IgDesign.Radius(begin, 10);
             overlay.Add(begin);
             _stage?.Canvas?.Add(overlay); // same canvas the travel overlay rides
+            EmberCrpg.Presentation.Ember.Audio.SpeechDirector.FeedFinal(EmberCrpg.Presentation.Ember.Audio.SpeechDirector.Narrator, body);
+            return story;
         }
 
         private VisualElement BuildTravelOverlay(string title, out Label dayLabel)
@@ -1325,16 +1085,17 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             overlay.style.position = Position.Absolute;
             overlay.style.left = 0; overlay.style.top = 0; overlay.style.right = 0; overlay.style.bottom = 0;
             overlay.style.backgroundColor = new Color(0.05f, 0.04f, 0.04f, 0.97f);
+            IgDesign.ApplyFont(overlay, IgDesign.Serif);
             overlay.style.justifyContent = Justify.Center;
             overlay.style.alignItems = Align.Center;
 
             var titleLabel = new Label(title);
-            titleLabel.style.fontSize = 30;
+            titleLabel.style.fontSize = IgDesign.Px(30);
             titleLabel.style.color = new Color(0.85f, 0.72f, 0.45f);
             overlay.Add(titleLabel);
 
             dayLabel = new Label("...");
-            dayLabel.style.fontSize = 18;
+            dayLabel.style.fontSize = IgDesign.Px(18);
             dayLabel.style.color = new Color(0.78f, 0.75f, 0.70f);
             dayLabel.style.marginTop = 10;
             overlay.Add(dayLabel);
@@ -1387,35 +1148,48 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             if (_timeSkipRunning || _activeDialog != null) return;
             var adapter = EmberDomainAdapterLocator.Current as DomainSimulationAdapter;
             if (adapter == null) return;
-            StartCoroutine(TimeSkipRoutine(adapter, rest));
+            if (adapter.IsPursued(out var pursuit))
+            {
+                adapter.LogCombat(pursuit);
+                return;
+            }
+            StartCoroutine(TimeSkipRoutine(adapter, rest ? TimeSkip.Rest : TimeSkip.Wait));
         }
 
-        private System.Collections.IEnumerator TimeSkipRoutine(DomainSimulationAdapter adapter, bool rest)
+        private enum TimeSkip { Wait, Rest, Watch }
+
+        private System.Collections.IEnumerator TimeSkipRoutine(DomainSimulationAdapter adapter, TimeSkip kind)
         {
             _timeSkipRunning = true;
-            int hours = rest ? adapter.RestHoursUntilDawn() : 1;
-            var overlay = BuildTravelOverlay(rest ? "Rest" : "Wait", out var label);
+            int hours = kind == TimeSkip.Wait ? 1 : adapter.RestHoursUntilDawn();
+            var overlay = BuildTravelOverlay(kind == TimeSkip.Watch ? "The Night Watch" : kind.ToString(), out var label);
             for (int h = 1; h <= hours; h++)
             {
-                label.text = rest ? $"You sleep - hour {h} of {hours}" : "An hour passes...";
+                label.text = kind == TimeSkip.Rest ? $"You sleep - hour {h} of {hours}"
+                    : kind == TimeSkip.Watch ? $"You walk the wall. Hour {h} of {hours}" : "An hour passes...";
                 adapter.WaitHours(1);
                 yield return null;
             }
-            if (rest)
+            if (kind == TimeSkip.Watch)
+            {
+                label.text = adapter.FinishNightWatch();
+                yield return new WaitForSecondsRealtime(3f);
+            }
+            else if (kind == TimeSkip.Rest)
             {
                 adapter.ApplyRest(hours);
                 label.text = "Day breaks. You feel mended.";
-                yield return new WaitForSeconds(0.9f);
+                yield return new WaitForSecondsRealtime(0.9f);
             }
             else
             {
-                yield return new WaitForSeconds(0.4f);
+                yield return new WaitForSecondsRealtime(0.4f);
             }
             overlay.RemoveFromHierarchy();
             _timeSkipRunning = false;
         }
-        private void TodoConsulAskAction(string prompt) => LogTodoAndClose("consult fate: " + prompt);
-        private void TodoCombatAction(string actionId)
+
+        private void CombatAction(string actionId)
         {
             var commands = EmberDomainAdapterLocator.PlayerCommandSink;
             if (commands == null)
@@ -1424,24 +1198,22 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 return;
             }
 
-            bool handled = false;
+            // Whatever comes of it, the command has said so itself.
             if (string.Equals(actionId, "attack", StringComparison.Ordinal))
             {
-                handled = commands.TryMeleeStrike(string.Empty, EmberRuntimeOptionsProvider.Current.Combat.MeleeRawDamage);
+                commands.TryMeleeStrike(string.Empty, EmberRuntimeOptionsProvider.Current.Combat.MeleeRawDamage);
             }
             else if (!string.IsNullOrEmpty(actionId) && actionId.StartsWith("cast:", StringComparison.Ordinal))
             {
                 var indexText = actionId.Substring("cast:".Length);
                 if (int.TryParse(indexText, out var slotIndex))
-                    handled = commands.TryCastSpell(slotIndex);
+                    commands.TryCastSpell(slotIndex);
             }
-
-            if (!handled && !string.IsNullOrEmpty(actionId))
-                commands.LogCombat("Combat action refused: " + actionId);
 
             _activeCombat?.Refresh(ReadCombatScreenState());
         }
-        private void TodoSaveSlotAction(EmberCrpg.Data.Save.SaveSlotId slot)
+
+        private void SaveSlot(EmberCrpg.Data.Save.SaveSlotId slot)
         {
             if (!(_host is ISaveLoadCommandSink saveSink))
             {
@@ -1455,7 +1227,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             _activeSaveLoad?.Refresh();
         }
 
-        private void TodoLoadSlotAction(EmberCrpg.Data.Save.SaveSlotId slot)
+        private void LoadSlot(EmberCrpg.Data.Save.SaveSlotId slot)
         {
             if (!(_host is ISaveLoadCommandSink saveSink))
             {
@@ -1474,44 +1246,42 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             RefreshLiveSaveLoad(result.Message);
             _activeSaveLoad?.Refresh();
         }
-        private void TodoColonyTaskAction(string actorName, string taskId) =>
-            LogTodoAndClose("colony task: " + actorName + " -> " + taskId);
-
-        private void LogTodoAndClose(string action)
-        {
-            Debug.Log("[InGameUI] TODO action: " + action);
-            CloseScreen();
-        }
-
-        private sealed class ColonyNpcProjection
-        {
-            public string Name;
-            public string Role;
-            public string Task;
-            public string Mood;
-            public NeedData[] Needs;
-        }
-
-        // ── input: Tab toggles the ☰ browser; the letter keys open a screen; Esc closes. The legacy host
-        // handlers yield (OwnsInput), so these REPLACE the old uGUI panels. The cursor is locked in FPS play, so
-        // the ☰ pill can't be clicked until a key opens a screen — that is why Tab is the entry point.
+        // ── input. The keys come from EmberKeys, so a rebind changes them here and on every hint. A screen's own
+        // key closes it again. The death screen, the options, a journey and a night's sleep take no screen keys.
         private void HandleScreenInput()
         {
-            // While the user is typing in a text field (the Oracle's Ask box, NPC free-text, etc.) the letter
-            // hotkeys (R/C/M/…) and Tab must NOT fire — otherwise typing "r" reopens the screen. Esc still closes.
-            bool typing = IsTextInputFocused();
-            if (EmberInput.KeyDown(KeyCode.Escape)) { if (IsAnyOpen()) CloseAll(); else OpenScreen("pause"); return; }
-            if (typing) return;
-            if (EmberInput.KeyDown(KeyCode.Tab))    { ToggleBrowser(); return; }
-            if (EmberInput.KeyDown(KeyCode.C))      OpenScreen("character");
-            else if (EmberInput.KeyDown(KeyCode.I)) OpenScreen("inventory");
-            else if (EmberInput.KeyDown(KeyCode.M)) OpenScreen("worldmap");
-            else if (EmberInput.KeyDown(KeyCode.J)) OpenScreen("journal");
-            else if (EmberInput.KeyDown(KeyCode.K)) OpenScreen("colony");
-            else if (EmberInput.KeyDown(KeyCode.R)) OpenScreen("consul");
-            else if (EmberInput.KeyDown(KeyCode.B)) OpenScreen("crafting"); // W31: the forge screen gets a key
-            else if (EmberInput.KeyDown(KeyCode.T)) BeginTimeSkip(rest: false); // PLAYTEST: wait an hour
-            else if (EmberInput.KeyDown(KeyCode.H)) BeginTimeSkip(rest: true);  // PLAYTEST: sleep to dawn
+            if (_deathScreenShown || _timeSkipRunning || EmberCrpg.Presentation.Ember.UI.Options.OptionsScreen.IsOpen) return;
+            if (EmberInput.PauseDown) { StepBack(); return; }
+            if (IsTextInputFocused()) return; // typing "r" must not reopen the screen
+            if (_activeDialog != null && EmberInput.NumberKeyDown() > 0)
+            {
+                _activeDialog.ChooseTopic(EmberInput.NumberKeyDown());
+                return;
+            }
+            foreach (var row in EmberKeys.All)
+            {
+                if (!EmberInput.Pressed(row.Id)) continue;
+                switch (row.Id)
+                {
+                    case "character": case "inventory": case "worldmap": case "journal":
+                    case "colony": case "consul": case "crafting":
+                        if (_activeScreenId == row.Id) CloseScreen(); else OpenScreen(row.Id);
+                        return;
+                    case "screens": ToggleBrowser(); return;
+                    case "wait": case "rest":
+                        if (!IsAnyOpen()) BeginTimeSkip(rest: row.Id == "rest");
+                        return;
+                }
+            }
+        }
+
+        // One step: a screen opened from the pause menu returns to it, any other closes, and with nothing open
+        // the pause menu opens.
+        private void StepBack()
+        {
+            if (_backToPause) OpenScreen("pause");
+            else if (IsAnyOpen()) CloseAll();
+            else OpenScreen("pause");
         }
 
         // True when a TextField (or its inner text input) holds focus — suppresses screen hotkeys while typing.
@@ -1523,7 +1293,10 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         }
 
         private bool IsAnyOpen() =>
+            ActiveOpeningDismiss != null ||
             _activeScreen != null ||
+            _timeSkipRunning ||
+            EmberCrpg.Presentation.Ember.UI.Options.OptionsScreen.IsOpen ||
             (_dropdown != null && _dropdown.style.display == DisplayStyle.Flex) ||
             (_stage != null && _stage.Canvas.Q("IgModalOverlay") != null);
 
@@ -1578,30 +1351,25 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 return _playerPortraitSprite;
             _playerPortraitResolved = true;
 
+            if (_playerPortraitSprite != null)
+            {
+                Destroy(_playerPortraitSprite.texture);
+                Destroy(_playerPortraitSprite);
+            }
             _playerPortraitSprite = PlayerPortraitHandoff.TryCreateSprite();
             _playerPortraitVersion = version;
             return _playerPortraitSprite;
         }
 
-        private string ResolvePlayerPortraitKey()
-        {
-            // TODO(player-portrait-runtime): character creation currently persists PortraitJson but does not
-            // register a stable gameplay sprite key for the player's forged portrait. Keep the Character screen
-            // glyph fallback until that handoff exists, instead of guessing a key and showing the wrong sprite.
-            return string.Empty;
-        }
-
         private static readonly (string id, string label)[] AllScreens =
         {
             ("inventory", "Inventory"), ("character", "Character"), ("spellbook", "Spellbook"),
-            ("journal", "Journal"), ("worldmap", "World Map"), ("colony", "Colony"), ("consul", "Consul · DM"),
-            ("dialog", "NPC Dialog"), ("combat", "Combat"), ("loot", "Loot"), ("trade", "Trade"),
-            ("crafting", "Crafting"), ("pause", "Pause"), ("levelup", "Level Up"), ("death", "Death"),
-            ("savegame", "Save / Load"),
+            ("journal", "Journal"), ("worldmap", "World Map"), ("colony", "Settlement"), ("consul", "Ask the DM"),
+            ("crafting", "Crafting"), ("savegame", "Save / Load"), ("pause", "Pause"),
         };
 
-        // A ☰ pill at top-centre (like the design's ScreenBrowser) that drops down every screen — so all 16 are
-        // reachable + inspectable while the per-key/per-trigger wiring is migrated off the legacy panels.
+        // A ☰ pill at top-centre with every screen the player may open anywhere. Talk, loot, trade, combat,
+        // level-up and death open from the world, so they are not listed.
         private void BuildScreenBrowser(VisualElement canvas)
         {
             var wrap = new VisualElement();
@@ -1624,7 +1392,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 var sid = id;
                 var b = new Button(() => { OpenScreen(sid); dropdown.style.display = DisplayStyle.None; }) { text = label };
                 IgDesign.ResetButton(b);
-                b.style.fontSize = 11; b.style.color = IgDesign.ParchDim; IgDesign.ApplyFont(b, IgDesign.Sans);
+                b.style.fontSize = IgDesign.Px(11); b.style.color = IgDesign.ParchDim; IgDesign.ApplyFont(b, IgDesign.Sans);
                 b.style.backgroundColor = IgDesign.C(22, 17, 10, 0.65f); IgDesign.Border(b, IgDesign.PA(0.14f), 1);
                 IgDesign.Radius(b, 7); b.style.marginRight = 6; b.style.marginTop = 6;
                 b.style.paddingLeft = 12; b.style.paddingRight = 12; b.style.paddingTop = 7; b.style.paddingBottom = 7;
@@ -1635,7 +1403,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 dropdown.style.display = dropdown.style.display == DisplayStyle.None ? DisplayStyle.Flex : DisplayStyle.None)
             { text = "☰ SCREENS" };
             IgDesign.ResetButton(pill);
-            pill.style.fontSize = 11; pill.style.letterSpacing = 1.3f; pill.style.color = IgDesign.Gold;
+            pill.style.fontSize = IgDesign.Px(11); pill.style.letterSpacing = 1.3f; pill.style.color = IgDesign.Gold;
             IgDesign.ApplyFont(pill, IgDesign.Sans); pill.style.unityFontStyleAndWeight = FontStyle.Bold;
             pill.style.backgroundColor = IgDesign.C(6, 5, 3, 0.88f); IgDesign.Border(pill, IgDesign.PA(0.30f), 1);
             IgDesign.Radius(pill, 999); pill.style.paddingLeft = 20; pill.style.paddingRight = 20;

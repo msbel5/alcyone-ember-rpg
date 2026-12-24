@@ -1,0 +1,22 @@
+ember-crpg-test, 1600x1200, NVIDIA GeForce RTX 3070, Ultra, vsync 1, frame limit -1, W is key 17
+BEGIN ScreensFitTests.NoTextIsCut_AndNoButtonIsOutOfReach(1)
+  slow frame: 3185 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 319 ms, a page, GeneratedWorld, 0,8 s after the scene was loaded
+  slow frame: 1315 ms, walk, GeneratedWorld, 0,1 s after the scene was loaded
+PASS ScreensFitTests.NoTextIsCut_AndNoButtonIsOutOfReach(1) in 20 s, 35 s of play
+  a page: 301 frames, half within 7,0 ms, 95 of 100 within 62,6 ms, slowest 3185 ms
+  a page, a model at work: 1 frames, half within 31,1 ms, 95 of 100 within 31,1 ms, slowest 31 ms
+  stand: 97 frames, half within 7,8 ms, 95 of 100 within 47,0 ms, slowest 108 ms
+  walk: 784 frames, half within 7,0 ms, 95 of 100 within 26,8 ms, slowest 1315 ms
+  memory 1031 MB, text by the game's own notes, pictures by none yet
+BEGIN MenuTests.FromTheMenu_ThroughElevenSteps_TheSameCharacterArrives
+  slow frame: 888 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 610 ms, stand, GeneratedWorld, 0,1 s after the scene was loaded
+arrived: Day 1   08:00   •   Craimunaeford | 240 gold | Level 1 Diplomat | SE   |   S   |   · SW ·   |   W   |   NW | HP 58/58 | FAT 44/44 | MP 43/43 | 1 Flame Bolt | 8 m · 12 MP | 2 Mending Touch | Touch · 10 MP | 3 | 4 | 5 | I | C | M | J | K | R · DM | QUEST Crorya Skeathya · 11 m · south-west | DELVE Fraelylabridge Ossuary · 1 day · west · M to travel | Ask about Ilya and the caravan. | ☰ SCREENS | Character | ✕ | Cinder Vey | LV 1 DIPLOMAT | The Kiln · Neutral Good | XP | 0 / 100 | HP 58/58 | FAT 44/44 | MP 43/43 | ATTRIBUTES | MIG | 29 | Roll 9 | AGI | 55 | Roll 17 | END | 56 | Roll 15 | MND | 47 | Roll 8 | INS | 66 | Roll 15 | PRE | 73 | Roll 11 | DERIVED | Accuracy | 21 | Dodge | 16 | Armor | 2 | Base damage | 5 | SKILLS | Arcana | Athletics | Trained | Deception | History | Insight | Trained | Intimidation | Investigation | Medicine | Perception | Persuasion | Trained | Religion | Sleight of hand | Stealth | Survival | LEVEL UP (0/100 XP)
+PASS MenuTests.FromTheMenu_ThroughElevenSteps_TheSameCharacterArrives in 12 s, 41 s of play
+  a page: 8 frames, half within 13,8 ms, 95 of 100 within 888,1 ms, slowest 888 ms
+  loading and menu: 1228 frames, half within 6,9 ms, 95 of 100 within 13,9 ms, slowest 209 ms
+  stand: 10 frames, half within 6,9 ms, 95 of 100 within 610,4 ms, slowest 610 ms
+  walk: 2 frames, half within 6,9 ms, 95 of 100 within 6,9 ms, slowest 7 ms
+  memory 1236 MB, text by the game's own notes, pictures by none yet
+ALL PASSED

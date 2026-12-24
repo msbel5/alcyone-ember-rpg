@@ -11,13 +11,21 @@ namespace EmberCrpg.Presentation.Ember.Audio
 
         private void Awake()
         {
+            // The generated world has its own wind, birds and rain. Two beds at once are only noise.
+            if (gameObject.scene.name == EmberScenes.GeneratedWorld)
+            {
+                enabled = false;
+                return;
+            }
             _source = gameObject.AddComponent<AudioSource>();
             _source.loop = true;
             _source.playOnAwake = true;
-            _source.volume = 0.12f;
+            Update();
             _source.clip = CreateAmbientBed(_type == AmbientType.Indoors);
             _source.Play();
         }
+
+        private void Update() => _source.volume = 0.12f * UI.Options.RuntimePlayerSettings.AmbienceVolume;
 
         // A pure sine wave reads as a tuning-fork "ringing" (the çınlama the player heard). The
         // ambient bed is now soft low-passed noise — a gentle wind / room-tone rumble with no

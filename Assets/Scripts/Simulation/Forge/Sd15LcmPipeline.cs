@@ -9,12 +9,15 @@ using Microsoft.ML.OnnxRuntime;
 
 namespace EmberCrpg.Simulation.Forge
 {
+    // The name is older than the files: they are the plain weights, not the distilled LCM ones. Run on a schedule for
+    // those they gave nothing but noise, so they are sampled the ordinary way (see DpmSolver).
     internal sealed class Sd15LcmPipeline : IDiffusionPipeline
     {
         private const int ClipTokenLength = 77;
         private const int ClipBosId = 49406;
         private const int ClipEosId = 49407;
-        private const float SigmaMax = 1.0f;
+        private const int Steps = 12;
+        private const float Guidance = 7f;
         private const float VaeScale = 0.18215f;
 
         private readonly OnnxModelBundle _models;
@@ -63,8 +66,12 @@ namespace EmberCrpg.Simulation.Forge
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            int width = ClampDimension(request.Width);
-            int height = ClampDimension(request.Height);
+            // 768 x 512 no longer fits on an 8 GB card. And a step at 512 x 512 costs a six-core processor eight
+            // seconds: there a portrait after a minute is worth more than a sharper one after two.
+            float most = _sessionFactory.ProviderPreference == OnnxExecutionProviderPreference.CpuOnly ? 448f * 448f : 512f * 512f;
+            float shrink = (float)Math.Min(1.0, Math.Sqrt(most / ((float)request.Width * request.Height)));
+            int width = ClampDimension((int)(request.Width * shrink) / 64 * 64);
+            int height = ClampDimension((int)(request.Height * shrink) / 64 * 64);
             int latentWidth = Math.Max(1, width / 8);
             int latentHeight = Math.Max(1, height / 8);
             int latentLength = 4 * latentWidth * latentHeight;
@@ -73,41 +80,26 @@ namespace EmberCrpg.Simulation.Forge
             var promptTokens = ToIntTokens(tokenizer.Tokenize(request.Prompt, ClipTokenLength, ClipBosId, ClipEosId));
             var negativeTokens = ToIntTokens(tokenizer.Tokenize(request.NegativePrompt, ClipTokenLength, ClipBosId, ClipEosId));
 
-            var promptHidden = EncodeText(promptTokens);
-            var negativeHidden = EncodeText(negativeTokens);
-            var latents = LatentNoiseSampler.SampleGaussian(request.Seed, latentLength, SigmaMax);
-
-            // 9 sigmas paired with 8 timesteps so the loop's sigmas[step+1] lookup stays in range.
-            // (4-step path used 5 sigmas; 8-step path needs 9.) Evenly-spaced over the noise range.
-            var sigmas = new[] { 1.0f, 0.875f, 0.75f, 0.625f, 0.5f, 0.375f, 0.25f, 0.125f, 0.0f };
-            // 8 evenly-spaced LCM timesteps (was 4). LCM is calibrated for 1-8 steps; 8 produces
-            // noticeably better composition + colour without the 16-step law of diminishing returns.
-            // Generation time roughly doubles vs 4-step but stays under the 300s timeout.
-            var timesteps = new[] { 999f, 874f, 749f, 624f, 499f, 374f, 249f, 124f };
-            const float guidanceScale = 7.5f;
-
-            using (var unet = _sessionFactory.CreateSession(_models.Unet))
+            float[] promptHidden, negativeHidden;
+            using (var session = _sessionFactory.CreateSession(_models.TextEncoder))
             {
-                for (int step = 0; step < timesteps.Length; step++)
+                promptHidden = EncodeText(session, promptTokens);
+                negativeHidden = EncodeText(session, negativeTokens);
+            }
+
+            float[] latents;
+            using (var unet = _sessionFactory.CreateSession(_models.Unet))
+                latents = DpmSolver.Sample(LatentNoiseSampler.SampleGaussian(request.Seed, latentLength, 1f), Steps, (sample, timestep) =>
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-
-                    float sigma = sigmas[step];
-                    float sigmaNext = sigmas[step + 1];
-                    float timestep = timesteps[step];
-                    var scaled = ScaleLatentsForSchedulerInput(latents, sigma);
-
-                    var epsUncond = RunUnet(unet, scaled, latentHeight, latentWidth, timestep, negativeHidden);
-                    var epsCond = RunUnet(unet, scaled, latentHeight, latentWidth, timestep, promptHidden);
-
-                    for (int i = 0; i < latents.Length; i++)
-                    {
-                        float eps = epsUncond[i] + guidanceScale * (epsCond[i] - epsUncond[i]);
-                        float x0 = latents[i] - sigma * eps;
-                        latents[i] = x0 + sigmaNext * eps;
-                    }
-                }
-            }
+                    var plain = RunUnet(unet, sample, latentHeight, latentWidth, timestep, negativeHidden);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var noise = RunUnet(unet, sample, latentHeight, latentWidth, timestep, promptHidden);
+                    for (int i = 0; i < noise.Length; i++)
+                        noise[i] = plain[i] + Guidance * (noise[i] - plain[i]);
+                    return noise;
+                });
+            cancellationToken.ThrowIfCancellationRequested();
 
             for (int i = 0; i < latents.Length; i++)
                 latents[i] /= VaeScale;
@@ -116,9 +108,8 @@ namespace EmberCrpg.Simulation.Forge
             return OnnxPngEncoder.EncodeRgba(width, height, DecodedNchwToRgba(decoded, width, height));
         }
 
-        private float[] EncodeText(int[] tokens)
+        private float[] EncodeText(InferenceSession session, int[] tokens)
         {
-            using (var session = _sessionFactory.CreateSession(_models.TextEncoder))
             using (var outputs = session.Run(new[] { _sessionFactory.CreateTokenInput(session, tokens) }))
             {
                 return OnnxSessionFactory.ReadFloatTensor(outputs, "last_hidden_state");
@@ -163,15 +154,6 @@ namespace EmberCrpg.Simulation.Forge
             using (_sessionFactory.CreateSession(modelPath))
             {
             }
-        }
-
-        private static float[] ScaleLatentsForSchedulerInput(float[] latents, float sigma)
-        {
-            float scale = 1.0f / MathF.Sqrt((sigma * sigma) + 1.0f);
-            var scaled = new float[latents.Length];
-            for (int i = 0; i < latents.Length; i++)
-                scaled[i] = latents[i] * scale;
-            return scaled;
         }
 
         private static int[] ToIntTokens(long[] tokens)

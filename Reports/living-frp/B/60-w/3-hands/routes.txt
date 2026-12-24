@@ -1,0 +1,116 @@
+ember-crpg-test, 1280x720, NVIDIA GeForce RTX 3070, Ultra, vsync 0, frame limit 30, W is key 17
+BEGIN LiveInputTests.EveryPixelTurnsTheSame_AndADiagonalIsNoShortcut
+  slow frame: 2304 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+metres a second: forward 4,50, forward and sideways 4,50, running 7,20
+PASS LiveInputTests.EveryPixelTurnsTheSame_AndADiagonalIsNoShortcut in 27 s, 25 s of play
+  a page: 3 frames, half within 65,9 ms, 95 of 100 within 2304,3 ms, slowest 2304 ms
+  stand: 525 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 40 ms
+  walk: 219 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 38 ms
+  memory 817 MB, text by none yet, pictures by none yet
+BEGIN LiveInputTests.EachKeyGoesItsOwnWay_AndWithoutAKeyNothingMoves
+  slow frame: 634 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+PASS LiveInputTests.EachKeyGoesItsOwnWay_AndWithoutAKeyNothingMoves in 23 s, 22 s of play
+  a page: 5 frames, half within 33,3 ms, 95 of 100 within 633,9 ms, slowest 634 ms
+  stand: 408 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 33 ms
+  walk: 248 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 60 ms
+  memory 840 MB, text by none yet, pictures by none yet
+BEGIN LiveInputTests.TheHeadTurnsAllFourWays_AlsoAfterThreePages
+  slow frame: 625 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+PASS LiveInputTests.TheHeadTurnsAllFourWays_AlsoAfterThreePages in 20 s, 18 s of play
+  a page: 29 frames, half within 33,3 ms, 95 of 100 within 230,4 ms, slowest 625 ms
+  stand: 546 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 34 ms
+  walk: 3 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 33 ms
+  memory 908 MB, text by none yet, pictures by none yet
+BEGIN LiveInputTests.TypingToTheDungeonMaster_IsNoShortcut_AndTheGameTakesOverAgain
+  slow frame: 592 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+PASS LiveInputTests.TypingToTheDungeonMaster_IsNoShortcut_AndTheGameTakesOverAgain in 5 s, 4 s of play
+  a page: 51 frames, half within 33,3 ms, 95 of 100 within 33,6 ms, slowest 592 ms
+  stand: 39 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 33 ms
+  walk: 34 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 33 ms
+  memory 922 MB, text by the game's own notes, pictures by none yet
+BEGIN LiveInputTests.ALongTalk_ByNumberByMouseAndTyped_KeepsTheLastAnswerInView
+  slow frame: 594 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+12 lines, by number, by mouse and typed
+PASS LiveInputTests.ALongTalk_ByNumberByMouseAndTyped_KeepsTheLastAnswerInView in 24 s, 23 s of play
+  a page: 543 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 594 ms
+  stand: 49 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 33 ms
+  walk: 111 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 34 ms
+  memory 965 MB, text by the game's own notes, pictures by none yet
+BEGIN LiveInputTests.AnotherWindowInFront_StopsTheWalk_AndTheGameComesBackAsItWas
+  slow frame: 629 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+PASS LiveInputTests.AnotherWindowInFront_StopsTheWalk_AndTheGameComesBackAsItWas in 7 s, 7 s of play
+  a page: 7 frames, half within 33,3 ms, 95 of 100 within 629,5 ms, slowest 629 ms
+  stand: 147 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 33 ms
+  walk: 50 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 33 ms
+  memory 957 MB, text by the game's own notes, pictures by none yet
+BEGIN LiveInputTests.TheMouseMoveThatClosesAScreen_DoesNotTurnTheHead
+  slow frame: 598 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+PASS LiveInputTests.TheMouseMoveThatClosesAScreen_DoesNotTurnTheHead in 3 s, 2 s of play
+  a page: 7 frames, half within 33,3 ms, 95 of 100 within 598,0 ms, slowest 598 ms
+  stand: 55 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 33 ms
+  walk: 3 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 33 ms
+  memory 973 MB, text by the game's own notes, pictures by none yet
+BEGIN LiveInputTests.TypingToSomeone_MovesNothing_AndOneQuestionHasOneAnswer
+  slow frame: 603 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+PASS LiveInputTests.TypingToSomeone_MovesNothing_AndOneQuestionHasOneAnswer in 7 s, 6 s of play
+  a page: 106 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 603 ms
+  stand: 14 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 33 ms
+  walk: 62 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 33 ms
+  memory 974 MB, text by the game's own notes, pictures by none yet
+BEGIN LiveInputTests.TwoPeopleAndAProp_AreOneTarget_AndOneTalk
+  slow frame: 627 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+PASS LiveInputTests.TwoPeopleAndAProp_AreOneTarget_AndOneTalk in 4 s, 3 s of play
+  a page: 15 frames, half within 33,3 ms, 95 of 100 within 626,8 ms, slowest 627 ms
+  stand: 13 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 33 ms
+  walk: 79 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 33 ms
+  memory 974 MB, text by the game's own notes, pictures by none yet
+BEGIN LiveInputTests.ASecondPressWhileTheHandsGather_AndAKeyHeldThroughTheCooldown_PayForOneSpell
+  slow frame: 724 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+mana 29 -> 19, health 46 -> 52: Mending Touch gives you back 6 health.
+mana 19 -> 9, health 52 -> 58: Mending Touch gives you back 6 health.
+PASS LiveInputTests.ASecondPressWhileTheHandsGather_AndAKeyHeldThroughTheCooldown_PayForOneSpell in 12 s, 11 s of play
+  a page: 5 frames, half within 33,3 ms, 95 of 100 within 724,1 ms, slowest 724 ms
+  stand: 325 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 34 ms
+  walk: 3 frames, half within 33,3 ms, 95 of 100 within 33,5 ms, slowest 33 ms
+  memory 975 MB, text by the game's own notes, pictures by none yet
+BEGIN LiveFightTests.OnePress_IsOneBlow_AndAWallStopsIt
+  slow frame: 610 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 1019 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+7 clicks, 3 hits, 0 of them while it walked, Bandit of Breathudihollow Ossuary 0/22, player 66/66
+FAIL LiveFightTests.OnePress_IsOneBlow_AndAWallStopsIt in 57 s, 55 s of play: none was struck while it walked
+  Expected: greater than 0
+  But was:  0
+  at NUnit.Framework.Assert.That[TActual] (TActual actual, NUnit.Framework.Constraints.IResolveConstraint expression, System.String message, System.Object[] args) [0x00039] in <f577cd9686154d6ab10efd7e65e64366>:0 
+  at EmberCrpg.Tests.PlayMode.Adventure.LiveFightTests+<OnePress_IsOneBlow_AndAWallStopsIt>d__0.MoveNext () [0x00749] in <5c7f6c4a010b456da259fa5eb3d30528>:0 
+  at EmberCrpg.Tests.PlayMode.Adventure.PlayerRoutes+<Walk>d__15.MoveNext () [0x00044] in <5c7f6c4a010b456da259fa5eb3d30528>:0 
+  a page: 14 frames, half within 33,3 ms, 95 of 100 within 610,3 ms, slowest 610 ms
+  fight: 1019 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 34 ms
+  stand: 390 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 1019 ms
+  walk: 245 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 33 ms
+  memory 1031 MB, text by the game's own notes, pictures by none yet
+BEGIN LiveFightTests.TwoSpellKeysInOneFrame_PayForOne_AndStrikeOnce
+  slow frame: 599 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 882 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+mana 29 -> 17, Bandit of Breathudihollow Ossuary 14/22: You and your sibling hunted together in the winter wilds. You fear the dead on the road, seek the truth behind a disputed map and value standing up to bullies.
+
+Three bowls of stew sit cold at the inn in Grashethyshstead. Your sibling, Joss, was supposed to be back by dusk. Dorn the mason and Tessa the healer are missing too.
+
+Ask Freneash Fraerea about the caravan. If you find writing in the old tunnels, bring it to Skodior Draere. / Flame Bolt strikes Bandit of Breathudihollow Ossuary for 8.
+PASS LiveFightTests.TwoSpellKeysInOneFrame_PayForOne_AndStrikeOnce in 13 s, 11 s of play
+  a page: 15 frames, half within 33,3 ms, 95 of 100 within 598,9 ms, slowest 599 ms
+  fight: 208 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 33 ms
+  stand: 40 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 882 ms
+  walk: 72 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 42 ms
+  memory 1059 MB, text by the game's own notes, pictures by none yet
+BEGIN LiveFightTests.ADeathCostsOnce_ALevelIsSpentOnce_AndASaveKeepsBoth
+  slow frame: 802 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 798 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 536 ms, walk, GeneratedWorld, 0,0 s after the scene was loaded
+toll 48 of 240 gold once, 8 hours; 12 s of fighting, 9 swings, 3 hits for 25, 6 misses; 21 health lost, 0 blows dodged, 1 caught; 0 times mended for 0 mana, 0 nights slept, 1 foes down; level 2, 0 XP, 267 gold before and after the load
+PASS LiveFightTests.ADeathCostsOnce_ALevelIsSpentOnce_AndASaveKeepsBoth in 52 s, 47 s of play
+  a page: 81 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 802 ms
+  fight: 1016 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 34 ms
+  stand: 300 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 798 ms
+  walk: 104 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 536 ms
+  memory 1150 MB, text by the game's own notes, pictures by none yet
+1 FAILED

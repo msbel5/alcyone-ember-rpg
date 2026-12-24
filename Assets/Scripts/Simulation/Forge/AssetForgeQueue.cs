@@ -51,22 +51,25 @@ namespace EmberCrpg.Simulation.Forge
             _items.Release();
         }
 
-        public async Task<AssetGenerationRequest> DequeueAsync(CancellationToken cancellationToken)
+        /// <summary>The most urgent request. Decoration stays in the queue while <paramref name="holdBackground"/> says so.</summary>
+        public async Task<AssetGenerationRequest> DequeueAsync(CancellationToken cancellationToken, Func<bool> holdBackground = null)
         {
-            await _items.WaitAsync(cancellationToken).ConfigureAwait(false);
-            lock (_gate)
+            while (true)
             {
-                for (int i = 0; i < _queues.Length; i++)
+                await _items.WaitAsync(cancellationToken).ConfigureAwait(false);
+                lock (_gate)
                 {
-                    if (_queues[i].Count == 0) continue;
-                    _count--;
-                    _slots.Release();
-                    return _queues[i].Dequeue();
+                    int first = Array.FindIndex(_queues, queue => queue.Count > 0);
+                    if (first < (int)AssetForgePriority.Background || holdBackground == null || !holdBackground())
+                    {
+                        _count--;
+                        _slots.Release();
+                        return _queues[first].Dequeue();
+                    }
                 }
+                _items.Release();
+                await Task.Delay(200, cancellationToken).ConfigureAwait(false);
             }
-
-            _slots.Release();
-            throw new InvalidOperationException("Queue semaphore and queue state diverged.");
         }
     }
 }

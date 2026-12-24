@@ -1,4 +1,3 @@
-#if USE_ONNX_RUNTIME
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -307,4 +306,3 @@ namespace EmberCrpg.Simulation.Forge
         }
     }
 }
-#endif

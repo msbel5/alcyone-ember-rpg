@@ -82,6 +82,22 @@ namespace EmberCrpg.Tests.EditMode.Actions
         }
 
         [Test]
+        public void AChasedEnemy_StartsNoHunt_AndLeavesTheLogAlone()
+        {
+            var world = HuntSliceWorld.Build();
+            var enemy = HuntSliceWorld.Enemy(id: 100, x: 0, y: 0);
+            world.Actors.Add(enemy);
+            world.Actors.Add(HuntSliceWorld.Prey(id: 200, x: 3, y: 0, hp: 10));
+            world.GuardPursuits.Add(new PursuitRecord { GuardId = 300, TargetId = enemy.Id.Value, UntilMinutes = world.Time.TotalMinutes + 60 });
+            long before = world.Events.TotalAppended;
+
+            Pump(world, Lifecycle(), ticks: 30);
+
+            Assert.That(world.HuntTargets.Count, Is.EqualTo(0));
+            Assert.That(world.Events.TotalAppended, Is.EqualTo(before));
+        }
+
+        [Test]
         public void EnemyWithNoPreyInRangeStaysIdleAndOpensNoRow()
         {
             var world = HuntSliceWorld.Build();

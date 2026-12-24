@@ -13,16 +13,22 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             // F2/encounters: a bound WORLD opponent (E on an outlaw) takes precedence over the authored
             // slice's room-based Enemy actor; victory settles spoils and unbinds.
             var worldEnemy = WorldEncounterEnemy();
-            SettleWorldEncounterIfOver(worldEnemy);
+            if (worldEnemy != null && !worldEnemy.IsAlive) // the world itself struck the last blow
+            {
+                FoeFell(worldEnemy);
+                worldEnemy = null;
+            }
             // F8/music: the BATTLE slot follows the live world encounter.
             EmberCrpg.Presentation.Ember.WorldDirector.RuntimeBattleMirror.Active =
                 worldEnemy != null && worldEnemy.IsAlive;
             // F30: the BOSS fight carries extra weight — the music director lays a percussion
             // loop over the BATTLE slot while the bound enemy is the delve's Warden.
             EmberCrpg.Presentation.Ember.WorldDirector.RuntimeBattleMirror.BossActive =
-                worldEnemy != null && worldEnemy.IsAlive && worldEnemy.Name != null
-                && worldEnemy.Name.StartsWith("Warden of", System.StringComparison.Ordinal);
+                worldEnemy != null && IsWarden(worldEnemy.Id);
             var enemy = worldEnemy ?? _world.Actors?.FirstByRole(ActorRole.Enemy);
+            if (worldEnemy != null && _world.Actors.TryGet(_shownFoeId, out var struck) && struck.IsAlive
+                && struck.Position.ChebyshevDistanceTo(worldEnemy.Position) <= EmberCrpg.Simulation.Living.HostilePursuit.SightCells)
+                enemy = struck;
             bool hasEncounter = player != null
                 && enemy != null
                 && enemy.IsAlive

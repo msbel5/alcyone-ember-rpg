@@ -99,6 +99,7 @@ namespace EmberCrpg.Data.Save
         public int dodge;
         public int armor;
         public int baseDamage;
+        public int wounds; // v3
         public string[] topicIds;
         public string[] askedTopicIds;
         public ActorJobPreferenceSaveData[] jobPreferences;

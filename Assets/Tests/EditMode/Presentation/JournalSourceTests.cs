@@ -30,8 +30,8 @@ namespace EmberCrpg.Tests.EditMode.Presentation
 
             var chapters = ((IJournalSource)adapter).GetChapters();
 
-            Assert.That(chapters, Has.Count.EqualTo(1));
-            Assert.That(chapters[0].Entries, Has.Count.EqualTo(1));
+            Assert.That(chapters.Count, Is.EqualTo(1));
+            Assert.That(chapters[0].Entries.Count, Is.EqualTo(1));
             Assert.That(chapters[0].Entries[0].Title, Is.EqualTo("Forge an Iron Ingot"));
             StringAssert.Contains("Year 1", chapters[0].Entries[0].DateLabel);
             Assert.That(chapters[0].Entries[0].Status, Is.EqualTo(JournalEntryStatus.Active));
@@ -50,6 +50,32 @@ namespace EmberCrpg.Tests.EditMode.Presentation
             Assert.That(chapters, Is.Not.Empty);
             Assert.That(chapters[0].Entries, Is.Not.Empty);
             StringAssert.Contains(adapter.StartingSettlementName, chapters[0].Entries[0].Body);
+        }
+
+        // FRP-15: the journal keeps what was learned in order. The narrator's last sentence must not replace it.
+        [Test]
+        public void ShortAdventure_ListsTheStoryInOrder_AndIgnoresTheNarratorsLastLine()
+        {
+            var world = new WorldFactory().Create(roomSeed: 1);
+            var adapter = new DomainSimulationAdapter(world);
+            adapter.SeedWorld("grim", "survival", "crossroads", 7u);
+            world.IsShortAdventure = true;
+            world.MainQuest.Story.Add(new StoryEntry { Minutes = 480, Text = "Mira told you about the caravan." });
+            world.MainQuest.Story.Add(new StoryEntry { Minutes = 1980, Text = "You found the copper roll." });
+            world.LastNarrative = "The wind carries a sound like breathing.";
+
+            var chapters = ((IJournalSource)adapter).GetChapters();
+
+            Assert.That(chapters.Count, Is.EqualTo(1));
+            var rows = chapters[0].Entries;
+            Assert.That(rows.Count, Is.EqualTo(3));
+            Assert.That(rows[0].Status, Is.EqualTo(JournalEntryStatus.Active));
+            StringAssert.Contains("Next:", rows[0].Body);
+            Assert.That(rows[1].Body, Is.EqualTo("Mira told you about the caravan."));
+            StringAssert.Contains("Day 1", rows[1].DateLabel);
+            Assert.That(rows[2].Body, Is.EqualTo("You found the copper roll."));
+            StringAssert.Contains("Day 2", rows[2].DateLabel);
+            foreach (var row in rows) StringAssert.DoesNotContain("breathing", row.Body);
         }
     }
 }

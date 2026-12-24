@@ -8,7 +8,7 @@ namespace EmberCrpg.Presentation.Ember.Worldgen
     /// Director + managers ask "what world are we in" here instead of regenerating). The spherical planet +
     /// its mapped <see cref="GeneratedWorld"/> are deterministic but a few seconds to build, so we generate
     /// ONCE per seed (during the char-creation reveal, or lazily in SeedWorld) and cache the result; SeedWorld,
-    /// the overland map, and save/load all read the same instance. Keyed by seed so a different New Game
+    /// the overland map, and save/load all read the same instance. Keyed by seed, style and genre so a different New Game
     /// transparently regenerates.
     /// </summary>
     public sealed class PlanetWorldContext
@@ -23,12 +23,16 @@ namespace EmberCrpg.Presentation.Ember.Worldgen
         public PlanetField Field { get; private set; }
         public GeneratedWorld World { get; private set; }
 
-        /// <summary>True when the active world for this exact seed is already built and cached.</summary>
-        public bool Has(uint seed) => Seed.HasValue && Seed.Value == seed && World != null;
+        private WorldgenParameters _parameters;
 
-        public void Set(uint seed, PlanetField field, GeneratedWorld world)
+        /// <summary>True when this exact seed, style and genre is already built and cached.</summary>
+        public bool Has(uint seed, WorldgenParameters parameters) => Seed == seed && World != null
+            && _parameters?.Style == parameters?.Style && _parameters?.Genre == parameters?.Genre;
+
+        public void Set(uint seed, WorldgenParameters parameters, PlanetField field, GeneratedWorld world)
         {
             Seed = seed;
+            _parameters = parameters;
             Field = field;
             World = world;
         }

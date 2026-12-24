@@ -1,3 +1,5 @@
+using System;
+
 namespace EmberCrpg.Simulation.WorldDirector
 {
     /// <summary>
@@ -24,5 +26,27 @@ namespace EmberCrpg.Simulation.WorldDirector
         public float SizeZ { get; }
         public float Height { get; }
         public int MaterialIndex { get; }
+
+        /// <summary>The door looks toward the middle of the settlement: one of these is 1 or -1, the other 0.</summary>
+        public int DoorX => Math.Abs(OriginX) > Math.Abs(OriginZ) ? (OriginX >= 0f ? -1 : 1) : 0;
+        public int DoorZ => DoorX != 0 ? 0 : OriginZ >= 0f ? -1 : 1;
+
+        /// <summary>Big enough for an inner wall with a doorway and a back room behind it.</summary>
+        public bool HasBackRoom => SizeX > 4.8f && SizeZ > 4.8f;
+
+        /// <summary>Which silhouette the house gets, stable for its spot. Through int, because casting a negative
+        /// float straight to uint is undefined.</summary>
+        public uint Variation => unchecked(((uint)(int)(OriginX * 4f) * 2654435761u) ^ ((uint)(int)(OriginZ * 4f) * 40503u)) | 1u;
+
+        /// <summary>0 without a side room, else the end of the side axis (across the door) it stands on.</summary>
+        public int WingSide
+        {
+            get
+            {
+                uint pick = Variation % 100u;
+                bool wing = pick >= 30u && pick < 55u || pick < 30u && !(SizeX > 4f && SizeZ > 4f);
+                return !wing ? 0 : ((Variation >> 4) & 1u) == 0u ? 1 : -1;
+            }
+        }
     }
 }

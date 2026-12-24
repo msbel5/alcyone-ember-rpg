@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using EmberCrpg.Domain.Actors;
+using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.Magic;
 using EmberCrpg.Simulation.Rng;
 
@@ -87,9 +88,11 @@ namespace EmberCrpg.Simulation.Magic
             IReadOnlyCollection<string> knownSpellIds,
             ActorRecord requestedTarget,
             IDeterministicRng rng,
-            SpellCooldownState cooldownState)
+            SpellCooldownState cooldownState,
+            GridPosition? castFrom = null,
+            IWorldNavigability nav = null)
         {
-            return TryExecuteInternal(caster, spellTemplateId, knownSpellIds, requestedTarget, cooldownState, rng, useRoll: true);
+            return TryExecuteInternal(caster, spellTemplateId, knownSpellIds, requestedTarget, cooldownState, rng, useRoll: true, castFrom, nav);
         }
 
         private SpellExecutionResult TryExecuteInternal(
@@ -99,7 +102,9 @@ namespace EmberCrpg.Simulation.Magic
             ActorRecord requestedTarget,
             SpellCooldownState cooldownState,
             IDeterministicRng rng,
-            bool useRoll)
+            bool useRoll,
+            GridPosition? castFrom = null,
+            IWorldNavigability nav = null)
         {
             var preparedCast = _castingService.TryPrepareCast(caster, spellTemplateId, knownSpellIds, cooldownState);
             if (!preparedCast.Success)
@@ -113,7 +118,7 @@ namespace EmberCrpg.Simulation.Magic
                     null,
                     preparedCast.Message);
 
-            var targetValidation = _targetValidator.Validate(preparedCast.Spell, caster, requestedTarget);
+            var targetValidation = _targetValidator.Validate(preparedCast.Spell, caster, requestedTarget, castFrom, nav);
             if (!targetValidation.Success)
                 return SpellExecutionResult.Fail(
                     SpellExecutionError.TargetRejected,

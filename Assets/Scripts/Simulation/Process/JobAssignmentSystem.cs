@@ -29,7 +29,8 @@ namespace EmberCrpg.Simulation.Process
         /// and job insertion order. Returns false without mutation when no pair can
         /// work right now.
         /// </summary>
-        public bool TryAssignNext(ActorStore actors, JobBoard board, WorksiteStore worksites, out JobAssignmentResult result)
+        public bool TryAssignNext(ActorStore actors, JobBoard board, WorksiteStore worksites, out JobAssignmentResult result,
+            ICollection<ActorId> away = null)
         {
             if (actors == null)
                 throw new ArgumentNullException(nameof(actors));
@@ -44,7 +45,7 @@ namespace EmberCrpg.Simulation.Process
 
             foreach (var actor in actors.Records)
             {
-                if (ActorAlreadyHasPendingClaim(actor, board))
+                if (ActorAlreadyHasPendingClaim(actor, board) || away != null && away.Contains(actor.Id))
                 {
                     actorOrder++;
                     continue;

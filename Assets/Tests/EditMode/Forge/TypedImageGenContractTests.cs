@@ -13,7 +13,7 @@ namespace EmberCrpg.Tests.EditMode.Forge
                 Assert.DoesNotThrow(() => ImageGenKindTemplate.For(kind));
             }
 
-            Assert.That(ImageGenKindTemplate.AllKinds, Has.Count.EqualTo(7));
+            Assert.That(ImageGenKindTemplate.AllKinds.Count, Is.EqualTo(8));
         }
 
         [Test]
@@ -36,7 +36,7 @@ namespace EmberCrpg.Tests.EditMode.Forge
         {
             var template = ImageGenKindTemplate.For(AssetKind.Portrait);
             const string expectedScaffold =
-                "a single centered head-and-shoulders portrait of {subject}, one person, facing forward, symmetrical, plain dark studio background, dark fantasy, painterly, sharp focus";
+                "a head-and-shoulders portrait of {subject}, one person, facing forward, plain dark background, dark fantasy, painterly";
 
             Assert.That(template.PromptScaffold, Is.EqualTo(expectedScaffold));
             Assert.That(template.NegativePrompt, Does.Contain("multiple"));

@@ -50,6 +50,8 @@ namespace EmberCrpg.Presentation.Ember.Views
                     : _worldView.TryReadActor(actor.DomainActorKey, out state);
                 if (resolved)
                     actor.SetTarget(state);
+                else
+                    actor.Leave();
             }
 
             for (int i = 0; i < _worksiteViews.Length; i++)

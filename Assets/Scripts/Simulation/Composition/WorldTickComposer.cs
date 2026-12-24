@@ -290,7 +290,7 @@ namespace EmberCrpg.Simulation.Composition
             }
 
             double totalMs = advanceWatch.Elapsed.TotalMilliseconds;
-            if (totalMs > SlowTickMs)
+            if (totalMs > SlowTickMs * delta) // a long road or a night's sleep is many ticks, not a slow one
             {
                 var report = new System.Text.StringBuilder(160);
                 report.Append("slow tick ").Append(tickIndex).Append(": ").Append(totalMs.ToString("0.0")).Append("ms —");

@@ -1,152 +1,127 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
 using EmberCrpg.Domain.Actors;
-using EmberCrpg.Domain.AiDm;
-using EmberCrpg.Domain.CharacterCreation;
-using EmberCrpg.Domain.Combat;
 using EmberCrpg.Domain.Core;
-using EmberCrpg.Domain.Narrative;
-using EmberCrpg.Domain.Process;
+using EmberCrpg.Domain.Magic;
 using EmberCrpg.Domain.World;
-using EmberCrpg.Domain.Worldgen;
-using EmberCrpg.Presentation.Ember.Forge;
-using EmberCrpg.Presentation.Ember.UI;
-using EmberCrpg.Presentation.Ember.Views;
+using EmberCrpg.Presentation.Ember.WorldDirector;
+using EmberCrpg.Simulation.Magic;
 
 namespace EmberCrpg.Presentation.Ember.Adapters
 {
+    /// <summary>
+    /// The player's spells. The rules decide who can be reached, what it costs and what it does. Here they meet the
+    /// live body, the person under the crosshair and the words the player reads. A refusal and a fizzle cost nothing.
+    /// </summary>
     public sealed partial class DomainSimulationAdapter
     {
-        public bool TryCastSpell(int spellSlotIndex)
+        private static readonly SpellTargetValidator SpellTargets = new SpellTargetValidator();
+        private static readonly SpellExecutionService Spells = new SpellExecutionService(
+            new SpellCastingService(), SpellTargets, new SpellEffectResolutionService(), new SpellCastRollService());
+        private static readonly ShieldBuffService TimedSpells = new ShieldBuffService();
+
+        private readonly List<SpellStatus> _spellStatus = new List<SpellStatus>();
+
+        /// <summary>The known spells in the order of their keys.</summary>
+        public IReadOnlyList<SpellStatus> ReadSpells()
         {
-            var knownIds = _world.PlayerKnownSpellIds != null && _world.PlayerKnownSpellIds.Count > 0
-                ? new List<string>(_world.PlayerKnownSpellIds)
-                : new List<string>(EmberCrpg.Simulation.Magic.WorldSpellCatalog.All.Select(s => s.TemplateId));
-            if (spellSlotIndex < 0 || spellSlotIndex >= knownIds.Count)
-            {
-                LogCombat("No such spell slot.");
-                return false;
-            }
+            _spellStatus.Clear();
+            foreach (var id in _world.PlayerKnownSpellIds) _spellStatus.Add(SpellBar.Status(_world, id));
+            return _spellStatus;
+        }
 
-            var spell = EmberCrpg.Simulation.Magic.WorldSpellCatalog.Find(knownIds[spellSlotIndex]);
-            if (spell == null)
-            {
-                LogCombat("Unknown spell slot.");
-                return false;
-            }
+        /// <summary>Whether what this spell left behind still works.</summary>
+        public bool SpellWorks(string spellId) => _world?.PlayerShieldBuffs?.IsActive(spellId) == true;
 
+        /// <summary>How many casts in a hundred succeed.</summary>
+        public int SpellChance(SpellDefinition spell)
+            => new SpellSuccessChanceService().Calculate(_world.Actors?.FirstByRole(ActorRole.Player), spell).ChancePercent;
+
+        /// <summary>Whether the gesture may begin. If not, the player reads why and when.</summary>
+        public bool SpellIsReady(int slot)
+        {
+            var player = _world.Actors?.FirstByRole(ActorRole.Player);
+            if (player == null || !player.IsAlive) return false;
+            if (slot < 0 || slot >= _world.PlayerKnownSpellIds.Count) return Refuse("There is no spell on that key.");
+            var status = SpellBar.Status(_world, _world.PlayerKnownSpellIds[slot]);
+            if (status.Spell == null) return Refuse("You have forgotten how that spell goes.");
+            if (status.ReadyIn > 0)
+                return Refuse($"{status.Spell.DisplayName} is ready again in {status.ReadyIn} minute{(status.ReadyIn == 1 ? "" : "s")}.");
+            return status.Affordable
+                || Refuse($"{status.Spell.DisplayName} needs {status.Spell.ManaCost} mana. You have {player.Vitals.Mana.Current}.");
+        }
+
+        /// <summary>For the combat screen and the old action bar: they show one opponent, and that one is the target.</summary>
+        public bool TryCastSpell(int spellSlotIndex) => TryCastSpell(spellSlotIndex, _worldEncounterId);
+
+        /// <summary>Authored scenes name their people instead of numbering them.</summary>
+        public ActorId ActorNamed(string name)
+            => _world.Actors.Records.FirstOrDefault(actor => string.Equals(actor.Name, name, StringComparison.Ordinal))?.Id ?? default;
+
+        /// <summary>
+        /// Casts at the one under the crosshair. Nobody else is ever chosen: a spell that harms is refused without
+        /// one. A touch that heals goes to the friend in front of the player, or to the player when there is none.
+        /// </summary>
+        public bool TryCastSpell(int slot, ActorId aimed)
+        {
+            if (!SpellIsReady(slot)) return false;
             var player = _world.Actors.FirstByRole(ActorRole.Player);
-            if (player == null)
-            {
-                LogCombat("No caster.");
-                return false;
-            }
-            // Mana gate: pure read; if insufficient mana, refusal.
-            if (player.Vitals.Mana.Current < spell.ManaCost)
-            {
-                LogCombat($"{spell.DisplayName ?? spell.TemplateId}: insufficient mana.");
-                return false;
-            }
-            // F28 ROOT FIX: the executor's pure validator measures range from the ACTOR's recorded
-            // cell, but the player's live body is the RIG. F14 moved target SELECTION to the live
-            // position; the validator still saw the parked plaza cell, so every ranged cast away
-            // from the parked spot refused with "cannot reach" — silently, in live play too. Sync
-            // the record to the live body at cast time: the record IS the body. (No tracker → the
-            // helper returns player.Position and this is a no-op.)
-            var liveCastPosition = PlayerCombatPosition(player);
-            if (!player.Position.Equals(liveCastPosition))
-                player.MoveTo(liveCastPosition);
-            // Codex audit (seventh pass A-P1 #2): the previous pass routed
-            // only TryPrepareCast + CommitPreparedCast, so mana/cooldown
-            // updated but the spell's actual effects (damage, heal, buff)
-            // never landed on a target. Switch to SpellExecutionService,
-            // which composes Cast → Target → Effect → CastRoll, so the live
-            // command performs real domain mutation. Target picker selects
-            // the closest hostile actor (or the caster for self-buffs); if
-            // no hostile target exists, fall back to the caster so single-
-            // target effects still resolve.
-            var requestedTarget = SelectSpellTarget(spell, player);
-            if (requestedTarget == null)
-            {
-                // Hostile spell with no enemy in range — refuse honestly instead of torching the caster.
-                LogCombat($"{spell.DisplayName ?? spell.TemplateId}: no target in range.");
-                return false;
-            }
+            var spell = WorldSpellCatalog.Find(_world.PlayerKnownSpellIds[slot]);
+            bool harms = SpellBar.Harms(spell);
+            if (!_world.Actors.TryGet(aimed, out var target) || !target.IsAlive) target = null;
+            if (harms && target == null) return Refuse($"{spell.DisplayName} needs a target. Aim at someone within {spell.RangeInTiles} m.");
+            if (!harms && (target == null || target.Role == ActorRole.Enemy || spell.TargetKind != SpellTargetKind.Touch)) target = player;
+            bool onSelf = target.Id.Equals(player.Id);
 
-            var executionService = new EmberCrpg.Simulation.Magic.SpellExecutionService(
-                new EmberCrpg.Simulation.Magic.SpellCastingService(_ => spell),
-                new EmberCrpg.Simulation.Magic.SpellTargetValidator(),
-                new EmberCrpg.Simulation.Magic.SpellEffectResolutionService(),
-                new EmberCrpg.Simulation.Magic.SpellCastRollService());
-            // B12: the live cast used TryExecute (no-roll) so every spell that cleared mana +
-            // target + cooldown landed at 100%. Route through TryExecuteWithRoll with a
-            // deterministic seed shaped the same way as melee (world time + strike serial +
-            // caster id) so SpellCastRollService + SpellSuccessChanceService gate the cast
-            // honestly. Same-tick rolls stay distinct via the shared strike serial; save/load
-            // replay stays consistent because the seed only depends on world time, caster id,
-            // and the session-local serial melee already resets on load.
-            _meleeStrikeSerial++;
-            uint timeSeed = (uint)(_world.Time.TotalMinutes & 0xFFFFFFFFL);
-            uint casterSeed = (uint)(player.Id.Value & 0xFFFFFFFFUL);
-            var castRng = new EmberCrpg.Simulation.Rng.XorShiftRng(
-                (timeSeed * 2654435761u) ^ (casterSeed * 40503u) ^ (_meleeStrikeSerial * 0x9E3779B9u) ^ 0x5EE1_CA57u);
-            var executed = executionService.TryExecuteWithRoll(
-                player, spell.TemplateId, knownIds, requestedTarget, castRng, _world.PlayerSpellCooldowns);
-            if (!executed.Success)
-            {
-                LogCombat(executed.Message ?? $"{spell.DisplayName ?? spell.TemplateId}: failed.");
-                return false;
-            }
+            var at = PlayerCombatPosition(player);
+            var reach = SpellTargets.Validate(spell, player, target, at, _world.NavView);
+            if (!reach.Success)
+                return Refuse(reach.Error == SpellTargetValidationError.NoClearView
+                    ? $"Something stands between you and {target.Name}." : $"{target.Name} is out of reach for {spell.DisplayName}.");
+            if (spell.Effects.All(effect => effect.Kind == SpellEffectCode.RestoreHealth) && target.Vitals.Health.Current >= target.Vitals.Health.Max)
+                return Refuse(onSelf ? "You are not hurt." : $"{target.Name} is not hurt.");
+            if (harms && Spares(target, "Cast it again to hurt them anyway.")) return false;
 
-            _world.Events?.Append(new WorldEvent(
-                _world.Time,
-                WorldEventKind.SpellResolved,
-                player.Id,
-                ResolveCombatSiteId(player, requestedTarget),
-                $"slice_spell_cast id:{spell.TemplateId} mana:{executed.ManaSpent}"));
-            LogCombat(executed.Message);
-            // F10/F13 hit feel: a landed hostile spell flashes the target billboard like a melee hit.
-            // F29: the feed carries the struck material so the impact variant matches the monster.
-            if (!requestedTarget.Id.Equals(player.Id))
-                EmberCrpg.Presentation.Ember.WorldDirector.WorldCombatFeedbackFeed.RaiseHit(
-                    requestedTarget.Id.Value, HitMaterialFor(requestedTarget));
+            var cast = Spells.TryExecuteWithRoll(player, spell.TemplateId, _world.PlayerKnownSpellIds, target,
+                BlowRng(0x5EE1CA57u), _world.PlayerSpellCooldowns, at, _world.NavView);
+            if (cast.Error == SpellExecutionError.CastFizzled)
+            {
+                WorldCombatFeedbackFeed.RaiseMyBlow(Blow.Fizzled);
+                return Refuse($"{spell.DisplayName} slips from your hands. It works {cast.RollThreshold} times in 100, and a failure costs no mana.");
+            }
+            if (!cast.Success) return Refuse(cast.Message);
 
-            // F28 WARD: a committed cast with timed ShieldBuff rows writes them into the player's
-            // ward bag — the tick decays it, the enemy-strike mitigation seam consumes it, the
-            // save round-trips it. (Before F28 the execution service REJECTED timed spells, so
-            // ember_ward never even committed in live play.)
-            if (executed.CastResult != null)
+            int lasts = TimedSpells.Record(spell, _world.PlayerShieldBuffs);
+            _world.Events?.Append(new WorldEvent(_world.Time, WorldEventKind.SpellResolved, player.Id,
+                ResolveCombatSiteId(player, target), $"slice_spell_cast id:{spell.TemplateId} mana:{cast.ManaSpent}"));
+            if (spell.TemplateId == WorldSpellCatalog.RecallGateTemplateId) RuntimeSpellFxMirror.RecallRequested = true;
+            if (harms)
             {
-                var wardApplication = new EmberCrpg.Simulation.Magic.SpellEffectResolutionService()
-                    .ApplyShieldBuffs(executed.CastResult, _world.PlayerShieldBuffs);
-                if (wardApplication.Success && wardApplication.AppliedBuffCount > 0)
-                    UnityEngine.Debug.Log($"[Spell] ward recorded: {spell.TemplateId} x{wardApplication.AppliedBuffCount}");
+                WorldCombatFeedbackFeed.RaiseHit(target.Id.Value, HitMaterialFor(target));
+                WorldCombatFeedbackFeed.RaiseMyBlow(Blow.Hit, cast.TotalDamage, target.Id.Value);
+                if (target.IsAlive) DrawInto(target);
             }
-
-            // F28: SIGNATURE world effects — the pure resolver consumed the mana; the open-set codes
-            // ("light"/"haste"/"recall") land here, keyed by template id. The bolt tint mirror lets
-            // the vfx colour the flight by damage type.
-            EmberCrpg.Presentation.Ember.WorldDirector.RuntimeSpellFxMirror.LastCastTemplate = spell.TemplateId;
-            if (spell.TemplateId == EmberCrpg.Simulation.Magic.WorldSpellCatalog.LanternGlowTemplateId)
-            {
-                EmberCrpg.Presentation.Ember.WorldDirector.RuntimeSpellFxMirror.LightUntilRealtime =
-                    UnityEngine.Time.unscaledTime + 60f;
-            }
-            else if (spell.TemplateId == EmberCrpg.Simulation.Magic.WorldSpellCatalog.WindStepTemplateId)
-            {
-                EmberCrpg.Presentation.Ember.WorldDirector.RuntimeSpellFxMirror.HasteUntilRealtime =
-                    UnityEngine.Time.unscaledTime + 30f;
-            }
-            else if (spell.TemplateId == EmberCrpg.Simulation.Magic.WorldSpellCatalog.RecallGateTemplateId)
-            {
-                player.MoveTo(CenterOfSite(SettlementSiteId(CurrentSettlementOrStart)));
-                EmberCrpg.Presentation.Ember.WorldDirector.RuntimeSpellFxMirror.RecallRequested = true;
-                LogCombat("The gate folds the road — you stand at the settlement's heart.");
-                UnityEngine.Debug.Log("[Spell] recall gate: player returned to the settlement centre.");
-            }
+            LogCombat(CastLine(spell, cast, target, onSelf, lasts));
+            if (!harms) return true;
+            if (!target.IsAlive) FoeFell(target);
+            JudgeBlow(target); // after the blow, because a dead victim tells nobody
             return true;
         }
 
+        private bool Refuse(string why)
+        {
+            LogCombat(why);
+            return false;
+        }
+
+        private static string CastLine(SpellDefinition spell, SpellExecutionResult cast, ActorRecord target, bool onSelf, int lasts)
+        {
+            if (cast.TotalDamage > 0) return $"{spell.DisplayName} strikes {target.Name} for {cast.TotalDamage}.";
+            if (cast.TotalHealing > 0) return $"{spell.DisplayName} gives {(onSelf ? "you" : target.Name)} back {cast.TotalHealing} health.";
+            if (spell.TemplateId == WorldSpellCatalog.RecallGateTemplateId) return "The gate folds the road. You stand where you arrived.";
+            string gain = cast.TotalRestoredFatigue > 0 ? $" You feel {cast.TotalRestoredFatigue} fatigue lighter." : "";
+            return $"{spell.DisplayName}: {EmberCrpg.Presentation.Ember.UI.InGame.SpellText.Lasting(spell)} for {lasts} minutes.{gain}";
+        }
     }
 }

@@ -16,6 +16,10 @@ namespace EmberCrpg.Simulation.World
     {
         public const int ShortageThreshold = 4;
         private const ulong RestockJobIdBase = 7_700_000UL;
+        private const ulong FieldJobIdBase = 10_000_000_000UL;
+        private const ulong ForgeJobIdBase = 20_000_000_000UL;
+        private const int IngotsPerDay = 2;
+        private const int EnoughPerPlot = 20; // about a week of meals in the larder, more would only rot
 
         /// <summary>Returns jobs posted this sweep (proof metric). STATELESS by design: the step
         /// instance is shared across worlds in the registry — any instance state leaks between
@@ -61,6 +65,53 @@ namespace EmberCrpg.Simulation.World
                         stamp, WorldEventKind.JobAssigned, default, pile.SiteId,
                         "restock_job_posted reason:shortage"));
                 }
+            }
+            return posted + PostDailyWork(world, stamp);
+        }
+
+        /// <summary>A town that lives off tended fields does not wait for hunger: freed plots are sown again until
+        /// the larder is full, and the forge gets its order for the day while there is ore and fuel for it.</summary>
+        public static int PostDailyWork(WorldState world, GameTime stamp)
+        {
+            if (world.Soils == null || world.Worksites == null) return 0;
+            ulong dayIndex = (ulong)(stamp.TotalMinutes / 1440L);
+            var requester = FirstCivilianId(world);
+            if (requester.IsEmpty) return 0;
+            var towns = new Dictionary<ulong, int>(); // plots by town
+            var busy = new HashSet<(ulong, EmberCrpg.Domain.Actors.GridPosition)>();
+            foreach (var job in world.Jobs.Requests) busy.Add((job.SiteId.Value, job.WorksitePosition));
+            int posted = 0;
+            foreach (var row in world.Soils.Rows)
+            {
+                var soil = row.Value;
+                if (!EmberCrpg.Simulation.Living.Actions.FarmOperations.IsKept(soil)) continue;
+                towns.TryGetValue(soil.SiteId.Value, out int plots);
+                towns[soil.SiteId.Value] = plots + 1;
+            }
+            foreach (var row in world.Soils.Rows)
+            {
+                var soil = row.Value;
+                if (soil.HasPlant || !EmberCrpg.Simulation.Living.Actions.FarmOperations.IsKept(soil)) continue;
+                var larder = EmberCrpg.Simulation.Living.Actions.FoodOperations.FindPile(world, soil.SiteId.Value);
+                if (larder != null && larder.Get("wheat") >= towns[soil.SiteId.Value] * EnoughPerPlot) continue;
+                if (!busy.Add((soil.SiteId.Value, soil.Position))) continue;
+                world.Jobs.Add(FarmingJobRequestFactory.CreatePlantingJob(new JobId(FieldJobIdBase + soil.Id.Value),
+                    soil.SiteId, soil.Position, requester, JobPriority.Active(1)));
+                posted++;
+            }
+            if (towns.Count == 0) return posted;
+            var smelt = EmberCrpg.Data.Recipes.ProductionRecipeRegistry.Resolve(EmberCrpg.Data.Recipes.ProductionRecipeRegistry.SmeltIronIngotId);
+            foreach (var bench in world.Worksites.Records)
+            {
+                if (bench.Kind != WorksiteKind.Furnace || !bench.IsActive || !towns.ContainsKey(bench.SiteId.Value)) continue;
+                var pile = EmberCrpg.Simulation.Living.Actions.FoodOperations.FindPile(world, bench.SiteId.Value);
+                if (pile == null || !busy.Add((bench.SiteId.Value, bench.Position))) continue;
+                int batches = IngotsPerDay;
+                foreach (var input in smelt.Inputs) batches = System.Math.Min(batches, pile.Get(input.ItemTag) / input.Quantity);
+                if (batches <= 0) continue; // a cold forge: the town screen says what is missing
+                world.Jobs.Add(new JobRequest(new JobId(ForgeJobIdBase + bench.SiteId.Value * 512UL + dayIndex % 512UL), smelt.Id,
+                    bench.SiteId, bench.Position, WorksiteKind.Furnace, JobKind.Smith, JobPriority.Active(1), batches, requester));
+                posted++;
             }
             return posted;
         }

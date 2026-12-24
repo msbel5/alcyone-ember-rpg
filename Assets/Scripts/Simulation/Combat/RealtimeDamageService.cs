@@ -79,7 +79,7 @@ namespace EmberCrpg.Simulation.Combat
             return defender.Armor * 4 + defender.Stats.Agi / 5 + node.ArmorClassModifier + GetDefenseArmorClass(defenseIntent, defender);
         }
 
-        private static int GetDefenseArmorClass(CombatDefenseIntent defenseIntent, ActorRecord defender)
+        public static int GetDefenseArmorClass(CombatDefenseIntent defenseIntent, ActorRecord defender)
         {
             switch (defenseIntent)
             {
@@ -89,7 +89,7 @@ namespace EmberCrpg.Simulation.Combat
             }
         }
 
-        private static int GetDefenseMitigation(CombatDefenseIntent defenseIntent, ActorRecord defender)
+        public static int GetDefenseMitigation(CombatDefenseIntent defenseIntent, ActorRecord defender)
         {
             return defenseIntent == CombatDefenseIntent.Blocking ? 2 + defender.Stats.End / 20 : 0;
         }

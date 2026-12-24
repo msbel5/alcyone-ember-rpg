@@ -74,6 +74,17 @@ namespace EmberCrpg.Data.Content
             return LoadFromRoot(pathProvider.ContentRootPath);
         }
 
+        /// <summary>
+        /// What the game itself reads: names, weights and prices of goods. The rest of the catalogue belongs to an older
+        /// game, is slow to read and does not ship (see tools/release_packages.py).
+        /// </summary>
+        public static ContentDatabase LoadGoods(IContentPathProvider pathProvider)
+        {
+            if (pathProvider == null) throw new ArgumentNullException(nameof(pathProvider));
+            string root = pathProvider.ContentRootPath;
+            return new ContentDatabase(new ContentDatabaseState { Items = LoadItems(root), EconomyConfig = LoadEconomy(root) });
+        }
+
         public static ContentDatabase LoadFromRoot(string contentRootPath)
         {
             if (string.IsNullOrWhiteSpace(contentRootPath))
@@ -81,6 +92,12 @@ namespace EmberCrpg.Data.Content
 
             return new ContentDatabase(LoadState(contentRootPath));
         }
+
+        private static IReadOnlyDictionary<string, ItemDto> LoadItems(string root)
+            => Index(ContentJson.Deserialize<ItemsDocumentDto>(Read(root, "items.json")).items, row => row.id);
+
+        private static EconomyConfigDto LoadEconomy(string root)
+            => ContentJson.Deserialize<EconomyConfigDocumentDto>(Read(root, "economy_config.json")).economy_config;
 
         private static string Read(string root, string fileName)
         {

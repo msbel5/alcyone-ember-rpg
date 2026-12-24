@@ -1,5 +1,17 @@
 # 17-forge-assets
 
+## Güncel durum (24 Aralık 2026, FRP-21 ve FRP-23)
+
+Aşağıdaki bölümler Temmuz 2026'yı anlatır. Bu notla çeliştikleri yerde bu not geçerlidir.
+
+- **Model sırası** (`LocalPictureForge`, ilk istekte): ekran kartında SDXL Turbo, ekran kartında SD 1.5, işlemcide SD 1.5. Kart yolu CUDA 12 dosyalarını ister; bunlar oyunla gelmez, bu yüzden temiz bir bilgisayarda gerçek yol işlemcideki SD 1.5'tir.
+- **SD 1.5 artık gerçek resim yapar.** Eski `Sd15LcmPipeline` adımları damıtılmış ağırlıklar içindi ve düz SD 1.5 dosyalarıyla yalnız gürültü veriyordu. Şimdi `DpmSolver` 12 adımla çözer.
+- **Kişi:** `NpcLikeness` sokakta görünen figürü (`FigureLooks`), memleketin iklimini ve dünyanın üslubunu tarif eder. İstek kimliği dünya, mizaç ve kişi numarasıdır; gün, sıra ve sağlayıcı kimliği değiştirmez. Oyuncunun görünüşü seçimlerinden gelir (`PlayerLikeness`).
+- **Uzunluk:** Model bir tarifin ilk 77 parçasını okur. `PictureTests.NoDescription_IsLongerThanThePainterReads` bütün türlerin bu sınırda kaldığını oyunun kendi sözcük bölücüsüyle ölçer.
+- **Galeri** (`NpcPortraitGallery`): bir kişi bir istek; sonra diskten okunur. Durumlar Waiting, Painted, NoModel, Failed, Damaged. Bozuk veya başarısız resim yalnız oyuncu "DRAW AGAIN" derse yeniden istenir. Bellekte en çok 24 resim kalır.
+- **Önemli nesne ve hikâye resmi:** `StoryPictures.Keepsake` ve `StoryPictures.Ending`; çanta, günlük ve kapanış sayfası gösterir.
+- **Kayıt:** `forge-cache/<özet>.png` yanında `<özet>.png.txt` modeli ve tarihi söyler; anahtar veya özel metin yazılmaz. Yer tutucu gri kare resim sayılmaz, diske yazılmaz.
+
 ## HLD - Ne ve Neden
 
 Görsel forge, dünyayı boyayan üretim boru hattıdır: NPC portresi, canavar billboard'u, item ikonu, bölge estetiği - hepsi bu sistemden geçer. Neden: oyun ilk açılışta 100+ el-boyalı asset ile gelmesin; SDXL/SD1.5 modelleri kendi assetlerini üretsin, disk cache'e yazsın, sonraki oturumlarda saniyeler içinde yüklensin. Neden native ONNX: Unity Sentis kaldırıldı (W23), pure C# / `Microsoft.ML.OnnxRuntime` + `LlamaSharp` stack'i bir seçim değil, tek geçerli yol - CUDA varsa SDXL-Turbo (GPU), yoksa SD1.5-LCM (CPU), o da yoksa deterministic 8x8 gri placeholder. Neden decorator zinciri (`Serialized -> SingleFigureRefining -> Onnx`): eşzamanlı üretim GPU'yu tek başına OOM eder, iki başlı NPC ürerse gate reject edip yeniden dener, cache hit varsa hiç modele gitmez. W33-C'de iki eski yara kapatıldı: **B17** - placeholder'lar canonical stamp almıyor (üretici model gelince otomatik retry); **B18** - cache key W/H/negative/steps içeriyor artık, "v2\|" schema prefix ile eski hit'ler temiz miss'e dönüyor.

@@ -23,13 +23,14 @@ namespace EmberCrpg.Domain.Forge
                     TurboGuidance,
                     "full-body {subject}, flat front view, dark fantasy, plain background",
                     SharedNegativePrompt),
+                // Short on purpose: the model reads 77 pieces of a prompt, and the person needs about fifty of them.
                 [AssetKind.Portrait] = new ImageGenKindTemplate(
                     AssetKind.Portrait,
                     512,
                     512,
                     TurboSteps,
                     TurboGuidance,
-                    "a single centered head-and-shoulders portrait of {subject}, one person, facing forward, symmetrical, plain dark studio background, dark fantasy, painterly, sharp focus",
+                    "a head-and-shoulders portrait of {subject}, one person, facing forward, plain dark background, dark fantasy, painterly",
                     SharedNegativePrompt),
                 [AssetKind.Item] = new ImageGenKindTemplate(
                     AssetKind.Item,
@@ -71,6 +72,15 @@ namespace EmberCrpg.Domain.Forge
                     TurboGuidance,
                     "{subject} establishing shot, dark fantasy",
                     SharedNegativePrompt),
+                // More than one person may stand in a scene, so the words that forbid a group do not belong here.
+                [AssetKind.StoryScene] = new ImageGenKindTemplate(
+                    AssetKind.StoryScene,
+                    768,
+                    512,
+                    TurboSteps,
+                    TurboGuidance,
+                    "{subject}, one clear scene, dark fantasy, muted painterly oil, soft light",
+                    "text, watermark, blurry, lowres, deformed, extra limbs, frame, border, photograph, modern clothes, modern objects, skeletons, monsters, blood"),
             };
 
         private static readonly IReadOnlyList<AssetKind> Kinds = new[]
@@ -82,6 +92,7 @@ namespace EmberCrpg.Domain.Forge
             AssetKind.Logo,
             AssetKind.InventoryIcon,
             AssetKind.EnvironmentProp,
+            AssetKind.StoryScene,
         };
 
         public ImageGenKindTemplate(

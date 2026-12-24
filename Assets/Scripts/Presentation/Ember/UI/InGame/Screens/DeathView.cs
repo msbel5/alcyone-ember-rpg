@@ -10,9 +10,11 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
     public sealed class DeathView
     {
         private readonly VisualElement _overlay;
+        private readonly Label _message;
 
-        public DeathView(VisualElement stageCanvas, Action onClose, Action onLoadLastSave = null, Action onMainMenu = null,
-            Action onAwaken = null)
+        /// <param name="terms">What waking up costs. The player reads it before choosing.</param>
+        public DeathView(VisualElement stageCanvas, string terms = null, Action onAwaken = null,
+            Action onLoadLastSave = null, Action onMainMenu = null)
         {
             _overlay = new VisualElement();
             _overlay.style.position = Position.Absolute;
@@ -26,34 +28,33 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             _overlay.pickingMode = PickingMode.Position;
 
             var wrap = new VisualElement();
-            wrap.style.maxWidth = 620;
+            wrap.style.maxWidth = 900;
             wrap.style.paddingLeft = 40;
             wrap.style.paddingRight = 40;
             wrap.style.alignItems = Align.Center;
             _overlay.Add(wrap);
 
-            var top = Text("YOU HAVE FALLEN.", Serif, 11, Alpha(Health, 0.60f), FontStyle.Bold);
+            var top = Text("YOU HAVE FALLEN.", Serif, 20, Health, FontStyle.Bold);
             top.style.letterSpacing = 8f;
             top.style.unityTextAlign = TextAnchor.MiddleCenter;
             top.style.marginBottom = 28;
             wrap.Add(top);
 
-            var p1 = Text(IgMockData.Player.Name + " lies still. The path from here belongs to memory alone.", Serif, 24, PA(0.62f), FontStyle.Italic);
+            var p1 = Text(IgMockData.Player.Name + " lies still.", Serif, 24, PA(0.80f), FontStyle.Italic);
             p1.style.whiteSpace = WhiteSpace.Normal;
             p1.style.unityTextAlign = TextAnchor.MiddleCenter;
             wrap.Add(p1);
 
-            var p2 = Text("What remains of your choices waits in the embers.", Serif, 16, PA(0.38f));
+            var p2 = Text(terms, Serif, 18, Parch);
             p2.style.whiteSpace = WhiteSpace.Normal;
             p2.style.unityTextAlign = TextAnchor.MiddleCenter;
             p2.style.marginTop = 14;
-            p2.style.marginBottom = 40;
+            p2.style.marginBottom = 34;
             wrap.Add(p2);
 
             var actions = Row();
 
-            // F15 ölüm+respawn: the PRIMARY path — no save needed; the adapter pays the 20% gold toll,
-            // refills vitals, advances the clock 8h, and the body wakes at the settlement plaza.
+            // F15 ölüm+respawn: the PRIMARY path, no save needed. The adapter takes the price in the terms line.
             if (onAwaken != null)
             {
                 var awaken = new Button(() => onAwaken.Invoke()) { text = "AWAKEN AT THE LAST SETTLEMENT" };
@@ -63,7 +64,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                 awaken.style.paddingRight = 32;
                 awaken.style.backgroundColor = Health;
                 awaken.style.color = Ink;
-                awaken.style.fontSize = 13;
+                awaken.style.fontSize = Px(13);
                 awaken.style.letterSpacing = 1.2f;
                 awaken.style.unityFontStyleAndWeight = FontStyle.Bold;
                 ApplyFont(awaken, Sans);
@@ -79,11 +80,12 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             load.style.paddingRight = 32;
             load.style.backgroundColor = Gold;
             load.style.color = Ink;
-            load.style.fontSize = 13;
+            load.style.fontSize = Px(13);
             load.style.letterSpacing = 1.2f;
             load.style.unityFontStyleAndWeight = FontStyle.Bold;
             ApplyFont(load, Sans);
             Radius(load, 10);
+            load.style.marginRight = 14;
             actions.Add(load);
 
             var menu = new Button(() => onMainMenu?.Invoke()) { text = "MAIN MENU" };
@@ -92,8 +94,8 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             menu.style.paddingLeft = 32;
             menu.style.paddingRight = 32;
             menu.style.backgroundColor = Alpha(InputBg, 0.70f);
-            menu.style.color = PA(0.45f);
-            menu.style.fontSize = 13;
+            menu.style.color = PA(0.80f);
+            menu.style.fontSize = Px(13);
             menu.style.letterSpacing = 1f;
             ApplyFont(menu, Sans);
             Border(menu, PA(0.18f), 1);
@@ -101,8 +103,16 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             actions.Add(menu);
             wrap.Add(actions);
 
+            _message = Text(string.Empty, Sans, 15, Amber);
+            _message.style.whiteSpace = WhiteSpace.Normal;
+            _message.style.marginTop = 20;
+            wrap.Add(_message);
+
             stageCanvas.Add(_overlay);
         }
+
+        /// <summary>Says why the last choice did not work. The screen stays open.</summary>
+        public void ShowMessage(string text) => _message.text = text;
 
         public void Close() { _overlay?.RemoveFromHierarchy(); }
     }

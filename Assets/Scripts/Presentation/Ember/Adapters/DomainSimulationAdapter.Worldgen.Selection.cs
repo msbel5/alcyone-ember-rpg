@@ -45,6 +45,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             SettlementSize preferredSize,
             string startLocation)
         {
+            if (generated.IsShortAdventure)
+                return generated.Settlements[0].Id;
+
             if (!string.IsNullOrWhiteSpace(startLocation))
             {
                 foreach (var settlement in generated.Settlements)

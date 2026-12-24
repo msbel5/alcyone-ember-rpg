@@ -13,6 +13,8 @@ namespace EmberCrpg.Presentation.Ember.UI
     public sealed class EmberWorldGenIntent
     {
         public static EmberWorldGenIntent Pending { get; set; }
+        public static bool ShortAdventureSelected { get; set; }
+        public bool IsShortAdventure { get; set; }
 
         // Session-durable copy of the player's approved portrait PNG. Stamped at the worldgen-launch
         // handoff and intentionally NOT cleared when Pending is consumed/nulled by the host after
@@ -148,7 +150,7 @@ namespace EmberCrpg.Presentation.Ember.UI
                 WorldSeed,
                 PortraitSeed,
                 answerChoiceIds,
-                PortraitJson);
+                PortraitJson) { IsShortAdventure = IsShortAdventure, PortraitPng = PortraitPng };
         }
 
         public EmberWorldGenIntent WithPortraitJson(string portraitJson)
@@ -167,7 +169,7 @@ namespace EmberCrpg.Presentation.Ember.UI
                 WorldSeed,
                 PortraitSeed,
                 AnswerChoiceIds,
-                portraitJson);
+                portraitJson) { IsShortAdventure = IsShortAdventure, PortraitPng = PortraitPng };
         }
     }
 }

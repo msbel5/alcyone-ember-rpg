@@ -1,0 +1,6 @@
+ember-crpg-test, 1280x720, NVIDIA GeForce RTX 3070, Ultra, vsync 0, frame limit 30, W is key 17
+BEGIN RealModelTests.PeopleSpeak_AndArePainted_WhileTheGameGoesOn
+  slow frame: 2157 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+seed 3804144160, text on, pictures on
+Fralu Thothea: first words after 1,3 s, all after 1,3 s, by this computer: Good day to you as well. []
+on the page 133 ms after the hand went to the button: What do you know about the three who did not come back?

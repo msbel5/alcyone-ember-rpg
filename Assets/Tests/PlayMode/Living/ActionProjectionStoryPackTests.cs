@@ -151,12 +151,14 @@ namespace EmberCrpg.Tests.PlayMode.Living
             world.Actors.Add(guard);
             world.Actors.Add(hunter);
             world.Actors.Add(prey);
+            var quarry = Actor(46, "Cutpurse", ActorRole.Enemy, new GridPosition(0, 8)); // whoever is hunted starts no hunt of its own
+            world.Actors.Add(quarry);
             world.Actors.Add(Actor(44, "Player", ActorRole.Player, new GridPosition(100, 100)));
             world.Actors.Add(Actor(45, "Trader", ActorRole.Merchant, new GridPosition(100, 101)));
             world.GuardPursuits.Add(new PursuitRecord
             {
                 GuardId = guard.Id.Value,
-                TargetId = hunter.Id.Value,
+                TargetId = quarry.Id.Value,
                 UntilMinutes = 600,
             });
 

@@ -66,10 +66,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 {
                     if (contract == null || contract.Completed || contract.Failed) continue;
                     var outcome = TryTurnInGeneratedQuest(contract.Id);
-                    if (string.IsNullOrEmpty(outcome)) continue;
-                    if (outcome.Contains("Paid") || outcome.Contains("concluded")
-                        || outcome.Contains("done") || outcome.Contains("complete"))
-                        return outcome;
+                    if (contract.Completed) return outcome;
                     blocked = blocked ?? outcome; // honest path: "you are not there", "still draws breath"...
                 }
                 if (blocked != null) return blocked;
@@ -79,28 +76,12 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 + (ulong)(contracts?.Count ?? 0);
             var minted = AcceptGeneratedQuest(seed);
             return minted != null
-                ? $"\"There is work.\" {minted.Title} - {minted.RewardGold} gold, day {minted.DeadlineDay} latest. It is in your journal."
-                : "\"Nothing today. Ask again when the roads change.\"";
+                ? $"There is work. {minted.Title}. {minted.RewardGold} gold, by day {minted.DeadlineDay}. I wrote it down for you."
+                : "Nothing today. Ask again when the roads change.";
         }
 
         private NpcSeedRecord ResolveActiveQuestNpc()
-        {
-            if (_conversation != null && !_conversation.NpcId.IsEmpty)
-            {
-                foreach (var npc in _world.NpcSeeds)
-                {
-                    if (npc.Id.Equals(_conversation.NpcId))
-                        return npc;
-                }
-            }
-
-            foreach (var npc in _world.NpcSeeds)
-            {
-                if (string.Equals(npc.Name, _activeDialogActor, System.StringComparison.Ordinal))
-                    return npc;
-            }
-
-            return null;
-        }
+            => _conversation == null ? null : SeedOf(_conversation.NpcId)
+                ?? (Speaker != null ? ResolveNpcForActor(Speaker) : null);
     }
 }

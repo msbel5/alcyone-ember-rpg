@@ -329,6 +329,8 @@ namespace EmberCrpg.Simulation.Process
                 return false;
             if (!TryGetActiveMatchingWorksite(request, worksites, out _))
                 return false;
+            if (actor.Position.ChebyshevDistanceTo(request.WorksitePosition) > MovementService.RouteRadiusBudget)
+                return false; // another town's work
 
             // refusal check: hungry or low-mood actors do not become candidates
             if (IsRefusing(actor))

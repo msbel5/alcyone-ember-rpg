@@ -26,6 +26,8 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         {
             _content.Clear();
             _content.style.flexDirection = FlexDirection.Column;
+            _content.style.paddingTop = 16; _content.style.paddingBottom = 16;
+            _content.style.paddingLeft = 24; _content.style.paddingRight = 24;
             var data = IgCraftingData.Current ?? IgCraftingData.Default;
             _content.Add(BuildHeader(data));
 
@@ -37,7 +39,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
 
             if (data.Recipes == null || data.Recipes.Length == 0)
             {
-                scroll.Add(EmptyState("Crafting", "No recipes are available here yet.", "A live crafting source has not been exposed to this in-game UI."));
+                scroll.Add(EmptyState("Crafting", "There is nothing to make here."));
             }
             else
             {
@@ -56,7 +58,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             var header = new VisualElement();
             header.style.marginBottom = 12;
             header.Add(Text(data.StationName, Sans, 14, Parch, FontStyle.Bold));
-            var sub = Text("AVAILABLE RECIPES", Sans, 10, Gold, FontStyle.Bold);
+            var sub = Text("WHAT YOU CAN MAKE", Sans, 12, Gold, FontStyle.Bold);
             sub.style.marginTop = 4;
             sub.style.letterSpacing = 1.4f;
             header.Add(sub);
@@ -77,23 +79,19 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
 
             var top = Row();
             top.style.alignItems = Align.Center;
-            top.Add(Text(recipe.Name, Sans, 13, Parch, FontStyle.Bold));
-            var tag = Text(recipe.CanCraft ? "READY" : "LOCKED", Sans, 10, recipe.CanCraft ? Success : Gold, FontStyle.Bold);
-            tag.style.marginLeft = StyleKeyword.Auto;
-            tag.style.letterSpacing = 1f;
-            top.Add(tag);
+            top.Add(Text(recipe.Name, Sans, 14, Parch, FontStyle.Bold));
             card.Add(top);
 
-            var meta = Text(recipe.Station + " · " + recipe.Outputs, Sans, 10, PA(0.38f));
+            var meta = Text("Makes " + recipe.Outputs + " · needs a " + recipe.Station.ToLowerInvariant(), Sans, 13, ParchDim);
             meta.style.marginTop = 4;
             card.Add(meta);
 
-            var ingredients = Text(recipe.Ingredients, Serif, 13, ParchDim);
+            var ingredients = Text("Uses " + recipe.Ingredients, Sans, 13, ParchDim);
             ingredients.style.marginTop = 8;
             ingredients.style.whiteSpace = WhiteSpace.Normal;
             card.Add(ingredients);
 
-            var availability = Text(recipe.Availability, Sans, 11, recipe.CanCraft ? Success : Gold, FontStyle.Italic);
+            var availability = Text(recipe.Availability, Sans, 13, recipe.CanCraft ? Success : Gold, FontStyle.Bold);
             availability.style.marginTop = 8;
             card.Add(availability);
 

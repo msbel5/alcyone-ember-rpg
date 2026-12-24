@@ -1,0 +1,76 @@
+ember-crpg-test, 1280x720, NVIDIA GeForce RTX 3070, Ultra, vsync 1, frame limit -1, W is key 17
+BEGIN JourneyTests.TheSavePage_BringsAWorldBack_AndTheLastSaveUndoesADeath
+  slow frame: 2055 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 676 ms, walk, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 666 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+PASS JourneyTests.TheSavePage_BringsAWorldBack_AndTheLastSaveUndoesADeath in 6 s, 2 s of play
+  a page: 50 frames, half within 7,0 ms, 95 of 100 within 36,0 ms, slowest 2055 ms
+  stand: 164 frames, half within 7,0 ms, 95 of 100 within 7,7 ms, slowest 666 ms
+  walk: 13 frames, half within 7,1 ms, 95 of 100 within 676,2 ms, slowest 676 ms
+  memory 897 MB, text by none yet, pictures by none yet
+BEGIN JourneyTests.ThereAndBack_TakesADayEachWay_AndTheArrivalOpensCold
+  slow frame: 673 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 870 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 701 ms, walk, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 700 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+PASS JourneyTests.ThereAndBack_TakesADayEachWay_AndTheArrivalOpensCold in 4 s, 0 s of play
+  a page: 35 frames, half within 7,0 ms, 95 of 100 within 216,9 ms, slowest 673 ms
+  stand: 12 frames, half within 7,0 ms, 95 of 100 within 870,5 ms, slowest 870 ms
+  walk: 20 frames, half within 7,2 ms, 95 of 100 within 46,3 ms, slowest 701 ms
+  memory 1011 MB, text by none yet, pictures by none yet
+BEGIN JourneyTests.TheLargeWorldAndTheSmallOne_AreNeverMixed
+  slow frame: 1677 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 2764 ms, a page, GeneratedWorld, 0,1 s after the scene was loaded
+  slow frame: 1281 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 253 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 303 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 253 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 306 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 293 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 305 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 325 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 297 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 441 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 350 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 325 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 288 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 383 ms, stand, GeneratedWorld, 4,2 s after the scene was loaded
+  slow frame: 738 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 389 ms, walk, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 1063 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+103 places, 905 people, 1 days on the road to Vheasharistead; the same person after the load: Cinder Vey, come closer. Forgive me, it has been a hard day.
+PASS JourneyTests.TheLargeWorldAndTheSmallOne_AreNeverMixed in 24 s, 5 s of play
+  a page: 339 frames, half within 7,0 ms, 95 of 100 within 243,4 ms, slowest 2764 ms
+  stand: 450 frames, half within 7,0 ms, 95 of 100 within 7,2 ms, slowest 1281 ms
+  walk: 113 frames, half within 7,0 ms, 95 of 100 within 19,2 ms, slowest 389 ms
+  memory 1359 MB, text by the game's own notes, pictures by none yet
+BEGIN JourneyTests.QuickSaveAndLoad_BringBackTheSpotTheViewAndTheHour
+  slow frame: 656 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 658 ms, walk, GeneratedWorld, 0,0 s after the scene was loaded
+PASS JourneyTests.QuickSaveAndLoad_BringBackTheSpotTheViewAndTheHour in 12 s, 10 s of play
+  a page: 6 frames, half within 14,4 ms, 95 of 100 within 656,2 ms, slowest 656 ms
+  stand: 748 frames, half within 7,0 ms, 95 of 100 within 7,1 ms, slowest 38 ms
+  walk: 738 frames, half within 6,9 ms, 95 of 100 within 7,1 ms, slowest 658 ms
+  memory 1372 MB, text by the game's own notes, pictures by none yet
+BEGIN JourneyTests.TheMap_AsksBeforeItSendsAnyoneAnywhere
+  slow frame: 743 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+PASS JourneyTests.TheMap_AsksBeforeItSendsAnyoneAnywhere in 1 s, 0 s of play
+  a page: 17 frames, half within 7,0 ms, 95 of 100 within 743,5 ms, slowest 743 ms
+  stand: 6 frames, half within 7,0 ms, 95 of 100 within 7,0 ms, slowest 7 ms
+  walk: 13 frames, half within 6,9 ms, 95 of 100 within 26,2 ms, slowest 26 ms
+  memory 1359 MB, text by the game's own notes, pictures by none yet
+BEGIN TownWalkTests.TheHost_AnswersInTheRoom_NotFromTheDoor
+  slow frame: 663 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+PASS TownWalkTests.TheHost_AnswersInTheRoom_NotFromTheDoor in 8 s, 7 s of play
+  a page: 25 frames, half within 7,0 ms, 95 of 100 within 30,7 ms, slowest 663 ms
+  stand: 453 frames, half within 7,0 ms, 95 of 100 within 7,1 ms, slowest 42 ms
+  walk: 553 frames, half within 6,9 ms, 95 of 100 within 7,2 ms, slowest 32 ms
+  memory 1360 MB, text by the game's own notes, pictures by none yet
+BEGIN TownWalkTests.NobodyBarsTheWay
+  slow frame: 609 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+PASS TownWalkTests.NobodyBarsTheWay in 10 s, 9 s of play
+  a page: 7 frames, half within 7,1 ms, 95 of 100 within 608,5 ms, slowest 609 ms
+  stand: 599 frames, half within 6,9 ms, 95 of 100 within 7,1 ms, slowest 11 ms
+  walk: 693 frames, half within 6,9 ms, 95 of 100 within 7,2 ms, slowest 164 ms
+  memory 1346 MB, text by the game's own notes, pictures by none yet
+ALL PASSED

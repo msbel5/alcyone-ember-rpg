@@ -26,15 +26,15 @@ namespace EmberCrpg.Presentation.Ember.Adapters
     /// <summary>Second one-shot for the AUDIO sting (the UI consumes WorldEncounterSignal — one flag, one consumer).</summary>
     public static class WorldEncounterStingFeed
     {
-        private static bool _pending;
-        public static void Raise() => _pending = true;
-        public static bool Consume() { if (!_pending) return false; _pending = false; return true; }
+        private static ulong _enemy;
+        public static void Raise(ulong enemyId) => _enemy = enemyId;
+        /// <summary>Who has drawn steel since the last call, 0 for nobody.</summary>
+        public static ulong Consume() { ulong enemy = _enemy; _enemy = 0UL; return enemy; }
     }
 
     public sealed partial class DomainSimulationAdapter
     {
         private ActorId _worldEncounterId;
-        private bool _worldEncounterLootGranted;
 
         // B26 (Doc 03 §6.2/§6.3): MAX-CONCURRENT peaks across the run — snapshots of
         // `CurrentAction` alone catch nothing between chunks, so meals=6195/eatingNow=0
@@ -68,22 +68,28 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         /// </summary>
         private bool TryBeginWorldEncounter(ActorRecord actor, EmberCrpg.Domain.Worldgen.NpcSeedRecord npc)
         {
-            if (actor == null || !actor.IsAlive) return false;
-            // REVIEW FIX: a bounty-hunting guard could chase but never BIND (only outlaws were
-            // accepted), leaving the watch standing beside a criminal forever. With a standing
-            // bounty the guard binds as a real combat opponent — the bounty finally has teeth.
-            bool bountyGuard = npc != null && npc.Role == EmberCrpg.Domain.Worldgen.NpcRole.Guard
-                && _world != null && _world.PlayerBountyGold > 0;
-            if (npc == null || (npc.Role != EmberCrpg.Domain.Worldgen.NpcRole.Outlaw && !bountyGuard)) return false;
+            if (actor == null || !actor.IsAlive || !IsHostile(actor, npc)) return false;
 
+            EndEncounter(); // one fight at a time, and this one starts with its own rhythm
             _worldEncounterId = actor.Id;
-            _worldEncounterLootGranted = false;
             _lastCombatLine = $"{actor.Name} draws steel!";
             WorldEncounterSignal.Raise();
-            WorldEncounterStingFeed.Raise();
+            WorldEncounterStingFeed.Raise(actor.Id.Value);
             UnityEngine.Debug.Log($"[Encounter] world encounter begun vs '{actor.Name}' (outlaw).");
             return true;
         }
+
+        // REVIEW FIX: a bounty-hunting guard could chase but never BIND (only outlaws were
+        // accepted), leaving the watch standing beside a criminal forever. With a standing
+        // bounty the guard binds as a real combat opponent — the bounty finally has teeth.
+        private bool IsHostile(ActorRecord actor, EmberCrpg.Domain.Worldgen.NpcSeedRecord npc)
+            => npc != null && (npc.Role == EmberCrpg.Domain.Worldgen.NpcRole.Outlaw || WantsFine(actor));
+
+        /// <summary>True when the interact key would start a fight with this person instead of a talk. A guard who
+        /// wants a fine still talks first.</summary>
+        public bool WouldFight(ActorId id)
+            => _world?.Actors != null && _world.Actors.TryGet(id, out var actor)
+                && ResolveNpcForActor(actor)?.Role == EmberCrpg.Domain.Worldgen.NpcRole.Outlaw;
 
         // ----- F2-DoD LOOP PROOF (--ember-looptest) ----------------------------------------------------
         // Proof-only entry points that run the loop's legs through the EXACT production paths (encounter
@@ -185,7 +191,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             {
                 if (npc == null || !seen.Add(npc.Role)) continue;
                 sb.Append("\n  [").Append(npc.Role).Append("] ")
-                  .Append(DeterministicGreeting(npc.Name, npc, null));
+                  .Append(LocalGreeting(npc));
                 if (seen.Count >= 3) break;
             }
             return sb.ToString();
@@ -200,16 +206,13 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         {
             var outlawSeed = _world?.NpcSeeds?.FirstOrDefault(n => n != null && n.Role == EmberCrpg.Domain.Worldgen.NpcRole.Outlaw);
             if (outlawSeed == null) return "LOOP-PROOF: no outlaw to bind for the music proof.";
-            var actorId = new ActorId(GeneratedNpcActorOffset + outlawSeed.Id.Value);
+            var actorId = ActorIdOf(outlawSeed.Id);
             if (_world.Actors == null || !_world.Actors.TryGet(actorId, out var outlaw) || outlaw == null)
                 return "LOOP-PROOF: outlaw actor missing for the music proof.";
             TryBeginWorldEncounter(outlaw, outlawSeed);
             ReadCombatScreenState(); // publishes the battle mirror
             return "LOOP-PROOF: encounter bound for the BATTLE-music transition window.";
         }
-
-        private float _nextEnemyStrikeAt;
-        private float _nextHostileAiAt;
 
         /// <summary>F17 XP: kills (+40) and world-quest completions (+60) feed the level gate. The
         /// HUD pump watches <see cref="LevelUpReady"/> and opens the level-up screen once per crossing.</summary>
@@ -227,125 +230,6 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 >= EmberCrpg.Simulation.World.PlayerLevelUpService.XpForNextLevel(_world.PlayerLevel);
 
         /// <summary>
-        /// F14 ENEMY MOVEMENT ("düşman kovalasın"): hostiles that SEE the player (12 cells ≈ 12m) give
-        /// chase — one grid cell per 0.45s ≈ 2.2 m/s, the DFU street speed — and STOP adjacent (≤2
-        /// cells ≈ 1.6m) to fight. Reaching aggro range (≤3) auto-binds the world encounter, so walking
-        /// into a delve chamber starts the fight without pressing E. Positions move through the SAME
-        /// ActorRecord.MoveTo the ScheduleSystem uses; the id-keyed sync carries billboards along.
-        /// Honest limit: only ONE enemy binds at a time (multi-enemy melee is F18's chamber fight).
-        /// </summary>
-        public void TickHostileAi(float unscaledNow)
-        {
-            if (unscaledNow < _nextHostileAiAt) return;
-            _nextHostileAiAt = unscaledNow + 0.45f;
-            if (_world?.NpcSeeds == null || _world.Actors == null) return;
-            var player = _world.Actors.FirstByRole(ActorRole.Player);
-            if (player == null || !player.IsAlive) return;
-            var target = PlayerCombatPosition(player); // the LIVE body, not the parked actor
-            var here = CurrentSettlementOrStart;
-
-            for (int i = 0; i < _world.NpcSeeds.Count; i++)
-            {
-                var seed = _world.NpcSeeds[i];
-                if (seed == null || !seed.Home.Equals(here))
-                    continue;
-                // F23: outlaws always hunt; GUARDS hunt only while a bounty stands on the player.
-                bool hunts = seed.Role == EmberCrpg.Domain.Worldgen.NpcRole.Outlaw
-                    || (seed.Role == EmberCrpg.Domain.Worldgen.NpcRole.Guard && _world.PlayerBountyGold > 0);
-                if (!hunts)
-                    continue;
-                var actorId = new ActorId(GeneratedNpcActorOffset + seed.Id.Value);
-                if (!_world.Actors.TryGet(actorId, out var hostile) || hostile == null || !hostile.IsAlive)
-                    continue;
-
-                int dist = hostile.Position.ChebyshevDistanceTo(target);
-                if (dist <= 2) continue; // already at melee reach
-
-                // F18 LAIR LEASH (pinned guards only — home == dayAnchor, the dungeon-dweller
-                // contract): a dweller hunts its own halls (10 cells of home), the BOSS never
-                // leaves the hoard (3). Past the leash, or with the player out of sight (18 —
-                // the 16m room lattice needs more than the old 12), it stalks BACK to its post;
-                // ScheduleSystem deliberately ignores pinned guards, so this is its only way home.
-                bool pinned = hostile.Home.Equals(hostile.DayAnchor);
-                bool lairBoss = seed.Id.Value >= HaunterNpcIdBase
-                    && (seed.Id.Value - HaunterNpcIdBase) % 16UL == 15UL;
-                int homeDist = hostile.Position.ChebyshevDistanceTo(hostile.Home);
-                if (dist > 18 || (pinned && homeDist >= (lairBoss ? 3 : 10)))
-                {
-                    if (pinned && homeDist > 0)
-                        hostile.MoveTo(new GridPosition(
-                            hostile.Position.X + System.Math.Sign(hostile.Home.X - hostile.Position.X),
-                            hostile.Position.Y + System.Math.Sign(hostile.Home.Y - hostile.Position.Y)));
-                    continue;
-                }
-
-                // TOWN SAFETY (timelapse finding: an IDLE player died at the plaza within
-                // ~3 game hours): settlements are guarded ground — roaming hostiles do not
-                // INITIATE inside the safe radius, matching the genre rule (Daggerfall towns
-                // are safe; danger begins in the wilds). Lair dwellers (pinned) still defend
-                // their delve, and a player-started fight binds normally via TryInteract.
-                // (Review fix: guards are EXEMPT — settlements are safe FROM outlaws, not from
-                // the watch; the F23 bounty hunt must keep working exactly where crimes happen.)
-                if (!pinned && seed.Role != EmberCrpg.Domain.Worldgen.NpcRole.Guard
-                    && target.ChebyshevDistanceTo(BillboardOrigin()) <= 30)
-                    continue;
-
-                int dx = System.Math.Sign(target.X - hostile.Position.X);
-                int dy = System.Math.Sign(target.Y - hostile.Position.Y);
-                hostile.MoveTo(new GridPosition(hostile.Position.X + dx, hostile.Position.Y + dy));
-
-                if (hostile.Position.ChebyshevDistanceTo(target) <= 3 && WorldEncounterEnemy() == null)
-                    TryBeginWorldEncounter(hostile, seed); // aggro: music flips, panel appears, sting plays
-            }
-        }
-
-        /// <summary>
-        /// F13 REAL-TIME COMBAT ("savaş ekranında pause olmamalı"): the bound enemy fights BACK on its
-        /// own ~2.4s cadence while alive and in reach — Daggerfall/DOOM feel, no modal, no pause. The HUD
-        /// pump calls this every unpaused frame with unscaled time; the same CombatActionResolver dice as
-        /// the player's swing keep it honest (accuracy vs dodge, armor mitigation, event-logged).
-        /// </summary>
-        public void TickWorldEncounter(float unscaledNow)
-        {
-            var enemy = WorldEncounterEnemy();
-            if (enemy == null || !enemy.IsAlive || _world?.Events == null) return;
-            if (unscaledNow < _nextEnemyStrikeAt) return;
-            _nextEnemyStrikeAt = unscaledNow + 2.4f;
-
-            var player = _world.Actors?.FirstByRole(ActorRole.Player);
-            if (player == null || !player.IsAlive) return;
-            if (PlayerCombatPosition(player).ChebyshevDistanceTo(enemy.Position) > 6)
-            {
-                _lastCombatLine = $"{enemy.Name} stalks closer...";
-                return;
-            }
-
-            var action = new EmberCrpg.Domain.Combat.CombatActionDef(
-                id: new EmberCrpg.Domain.Combat.CombatActionId("enemy_swing"),
-                staminaCost: 0,
-                hitFormulaKey: "accuracy_vs_dodge",
-                damageFormulaKey: "base_minus_armor",
-                animationTag: "enemy_swing");
-            _meleeStrikeSerial++; // shares the player's strike serial so same-tick rolls stay distinct
-            uint timeSeed = (uint)(_world.Time.TotalMinutes & 0xFFFFFFFFL);
-            uint eventSeed = (uint)((_world.Events.Events?.Count ?? 0) & 0xFFFFFFFFL);
-            var rng = new EmberCrpg.Simulation.Rng.XorShiftRng(
-                (timeSeed * 2654435761u) ^ (eventSeed * 1597334677u) ^ (_meleeStrikeSerial * 0x9E3779B9u) ^ 0x5EEDBEEFu);
-            var resolver = new EmberCrpg.Simulation.Combat.CombatActionResolver(
-                new EmberCrpg.Simulation.Combat.CombatHitRollService(),
-                new EmberCrpg.Simulation.Combat.CombatDamageService());
-            var outcome = resolver.Resolve(action, enemy, player,
-                damageBandWidth: System.Math.Max(1, enemy.BaseDamage / 2),
-                rng: rng, now: _world.Time, siteId: ResolveCombatSiteId(enemy, player), events: _world.Events,
-                defenderMitigation: AbsorbWithPlayerWard); // F28: ember_ward finally guards for real
-            _lastCombatLine = outcome.Hit
-                ? $"{enemy.Name} hits you for {outcome.Damage}!"
-                : $"{enemy.Name} misses you.";
-            // F14 attack feel: the striking billboard lunges (the view consumes this stamp).
-            EmberCrpg.Presentation.Ember.WorldDirector.WorldCombatFeedbackFeed.RaiseEnemyStrike(enemy.Id.Value);
-        }
-
-        /// <summary>
         /// F15 ÖLÜM+RESPAWN: dying is a toll, not a wall — 20% of the purse pays for your care, vitals
         /// refill, the world clock walks forward 8 HOURS (hour-by-hour: a single tick-jump skips hourly
         /// cadences — the banked shipcheck-6 gotcha), the encounter unbinds, and the body wakes at the
@@ -357,27 +241,28 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             if (player == null) return "No player to awaken.";
             if (player.IsAlive) return "You are not dead.";
 
-            int lost = _world.PlayerGold / 5;
+            int lost = RespawnToll;
             _world.PlayerGold -= lost;
             player.ApplyVitals(new EmberCrpg.Domain.Actors.ActorVitals(
                 player.Vitals.Health.Refill(), player.Vitals.Fatigue.Refill(), player.Vitals.Mana.Refill()));
-            _worldEncounterId = default;
-            _worldEncounterLootGranted = false;
-            EmberCrpg.Presentation.Ember.WorldDirector.RuntimeBattleMirror.Active = false;
-            ProofAdvanceHours(8);
+            EndEncounter();
+            SendDwellersHome();
+            ProofAdvanceHours(RespawnHours);
 
             var here = CurrentSettlementOrStart;
             player.MoveTo(CenterOfSite(SettlementSiteId(here)));
-            string settlementName = "the last settlement";
-            var map = _world.Overland;
-            if (map != null)
-                for (int i = 0; i < map.Settlements.Count; i++)
-                    if (map.Settlements[i].Id.Equals(here)) { settlementName = map.Settlements[i].Name; break; }
-
-            _lastCombatLine = $"You awaken at {settlementName}. {lost} gold paid for your care; 8 hours pass.";
+            _lastCombatLine = $"You awaken at {RespawnPlace}. {lost} gold paid for your care; {RespawnHours} hours pass.";
             UnityEngine.Debug.Log("[Respawn] " + _lastCombatLine);
             return _lastCombatLine;
         }
+
+        private const int RespawnHours = 8;
+        private int RespawnToll => _world.PlayerGold / 5;
+        private string RespawnPlace => _world.Overland != null
+            && _world.Overland.TryGetSettlement(CurrentSettlementOrStart, out var here) ? here.Name : "the last settlement";
+
+        /// <summary>What waking up costs, for the death screen to say before the player chooses it.</summary>
+        public string RespawnTerms => $"You can wake at {RespawnPlace}. It costs {RespawnToll} of your {_world.PlayerGold} gold and {RespawnHours} hours.";
 
         /// <summary>F15-DoD: lose to the bound enemy ON PURPOSE (AFK duel — the enemy is placed adjacent
         /// so its real strike cadence connects), then respawn and report the full toll honestly.</summary>
@@ -390,7 +275,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 foreach (var seed in _world.NpcSeeds)
                 {
                     if (seed == null || seed.Role != EmberCrpg.Domain.Worldgen.NpcRole.Outlaw) continue;
-                    var candidateId = new ActorId(GeneratedNpcActorOffset + seed.Id.Value);
+                    var candidateId = ActorIdOf(seed.Id);
                     if (_world.Actors.TryGet(candidateId, out var candidate) && candidate != null && candidate.IsAlive)
                     {
                         outlawSeed = seed;
@@ -408,13 +293,10 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             long minutesBefore = _world.Time.TotalMinutes;
 
             float t = 100000f;
-            int swings = 0;
-            while (player.IsAlive && swings < 200)
-            {
+            int swings = 0, beats = EmberCrpg.Presentation.Ember.WorldDirector.WorldCombatFeedbackFeed.EnemyStrikeStamp;
+            for (int i = 0; player.IsAlive && i < 2400; i++, t += 0.2f) // eight minutes of standing still
                 TickWorldEncounter(t);
-                t += 2.5f;
-                swings++;
-            }
+            swings = EmberCrpg.Presentation.Ember.WorldDirector.WorldCombatFeedbackFeed.EnemyStrikeStamp - beats;
             if (player.IsAlive)
                 return $"LOOP-PROOF: BROKEN — player survived {swings} enemy strikes (balance drifted?).";
 
@@ -427,8 +309,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         /// <summary>
         /// F16 CHEST LOOT: the delve chamber's chest yields the tier-up weapon (Worn Iron Sword,
         /// +8 acc/+5 dmg vs the starting blade's +5/+2) and AUTO-EQUIPS it when it beats the current
-        /// hand. One sword per world (template-guarded — looting twice finds the chest empty).
-        /// Honest limit: chest-opened state itself isn't save-persisted yet (F22 alanı).
+        /// hand. One sword per delve, tracked on the world by settlement id.
         /// </summary>
         public string LootDungeonChest()
         {
@@ -448,24 +329,19 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                         if (questMap.Settlements[i].Kind == EmberCrpg.Domain.Overland.SettlementKind.Dungeon
                             && _world.MainQuest.TryFindInscription(hereForQuest.Value, out var inscriptionLine))
                         {
-                            _world.LastNarrative = inscriptionLine;
+                            if (_world.IsShortAdventure)
+                                inscriptionLine = "Three names on a strip of copper. " + (StoryContact(EmberCrpg.Domain.Worldgen.NpcRole.Sage) != null
+                                    ? $"Take it to the sage in {HomeName}." : $"Somebody in {HomeName} must be able to read it.");
+                            NarrateStory(inscriptionLine);
                             UnityEngine.Debug.Log($"[MainQuest] inscription: {inscriptionLine} (act={_world.MainQuest.Act})");
                         }
                         break;
                     }
 
-            foreach (var item in inventory.Items)
-                if (item != null && string.Equals(item.TemplateId,
-                        EmberCrpg.Simulation.Inventory.WorldItemCatalog.WornIronSwordTemplateId, System.StringComparison.Ordinal))
-                {
-                    _lastCombatLine = "The chest is empty — you already took its sword.";
-                    return _lastCombatLine;
-                }
-
-            var sword = EmberCrpg.Simulation.Inventory.WorldItemCatalog.CreateWornIronSword();
-            if (!inventory.TryAdd(sword))
+            if (!EmberCrpg.Simulation.World.DelveSiteRules.TryTakeSword(
+                    _world, hereForQuest.Value, out var sword, out var refusal))
             {
-                _lastCombatLine = "Your pack is full — the sword stays in the chest.";
+                _lastCombatLine = refusal;
                 return _lastCombatLine;
             }
 
@@ -535,7 +411,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 var seed = _world.NpcSeeds[i];
                 if (seed == null || seed.Role != EmberCrpg.Domain.Worldgen.NpcRole.Outlaw || !seed.Home.Equals(here))
                     continue;
-                var actorId = new ActorId(GeneratedNpcActorOffset + seed.Id.Value);
+                var actorId = ActorIdOf(seed.Id);
                 if (!_world.Actors.TryGet(actorId, out var hostile) || hostile == null || !hostile.IsAlive)
                     continue;
                 sb.Append($" | {hostile.Name} pos=({hostile.Position.X},{hostile.Position.Y}) cheb={hostile.Position.ChebyshevDistanceTo(target)}");
@@ -543,39 +419,61 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             return sb.ToString();
         }
 
-        /// <summary>F20: pick up the delve key. One in the pack at a time — the boss door's lock
-        /// consumes it, so the id stays reusable across delves.</summary>
-        public string PickUpDelveKey()
+        /// <summary>F20: the key on its pedestal. False leaves it standing there.</summary>
+        public bool TryPickUpDelveKey(out string line)
         {
-            var inventory = _world?.PlayerInventory;
-            if (inventory == null) return "No pack for the key.";
-            foreach (var item in inventory.Items)
-                if (item != null && string.Equals(item.TemplateId,
-                        EmberCrpg.Simulation.Inventory.WorldItemCatalog.TarnishedKeyTemplateId, System.StringComparison.Ordinal))
-                {
-                    _lastCombatLine = "You already carry the tarnished key.";
-                    return _lastCombatLine;
-                }
-            _lastCombatLine = inventory.TryAdd(EmberCrpg.Simulation.Inventory.WorldItemCatalog.CreateTarnishedKey())
-                ? "You take the Tarnished Key — somewhere below, a lock waits."
-                : "Your pack is full — the key stays on its pedestal.";
-            UnityEngine.Debug.Log("[Key] " + _lastCombatLine);
-            return _lastCombatLine;
+            bool taken = EmberCrpg.Simulation.World.DelveSiteRules.TryTakeKey(_world, CurrentSettlementKey, out line);
+            LogCombat(line);
+            UnityEngine.Debug.Log("[Key] " + line);
+            return taken;
         }
 
-        /// <summary>F20: the boss door's lock — consumes the key when the pack holds one.</summary>
-        public bool TryConsumeDelveKey()
+        public bool DelveKeyWaits => EmberCrpg.Simulation.World.DelveSiteRules.KeyWaits(_world, CurrentSettlementKey);
+
+        /// <summary>F20: the boss door. Opens for the sworn pact or for the key, and stays open.</summary>
+        public bool TryOpenDelveDoor()
         {
-            var inventory = _world?.PlayerInventory;
-            if (inventory == null) return false;
-            bool unlocked = inventory.TryRemove(
-                EmberCrpg.Simulation.Inventory.WorldItemCatalog.TarnishedKeyTemplateId, 1);
-            if (unlocked)
+            bool sworn = _world?.MainQuest?.KeptPact == true;
+            if (!EmberCrpg.Simulation.World.DelveSiteRules.TryOpenDoor(_world, CurrentSettlementKey, out var line)) return false;
+            if (line == null) return true;
+            OpenTown(); // the way into the last room can be walked now
+            WakeTheWarden();
+            if (!sworn && _world.MainQuest.KeptPact)
             {
-                _lastCombatLine = "The Tarnished Key turns — the boss door grinds open.";
-                UnityEngine.Debug.Log("[Door] " + _lastCombatLine);
+                RememberWithParty("we stood at the sealed door when you swore");
+                NarrateStory(line);
             }
-            return unlocked;
+            _lastCombatLine = line;
+            UnityEngine.Debug.Log("[Door] " + line);
+            return true;
+        }
+
+        /// <summary>Said once per visit at the closed seal. What moves the story goes into the journal.</summary>
+        public void ReadDelveSeal()
+        {
+            var quest = _world.MainQuest;
+            int act = quest.Act;
+            bool heard = quest.HeardWitness;
+            string line = EmberCrpg.Simulation.World.DelveSiteRules.ReadSeal(_world, CurrentSettlementKey,
+                StoryContact(EmberCrpg.Domain.Worldgen.NpcRole.Sage) != null);
+            if (quest.Act != act || quest.HeardWitness != heard) NarrateStory(line);
+            else LogCombat(line);
+        }
+
+        public bool DelveDoorOpen => EmberCrpg.Simulation.World.DelveSiteRules.Read(_world, CurrentSettlementKey).DoorOpen;
+
+        public bool DelveTrapArmed => !EmberCrpg.Simulation.World.DelveSiteRules.Read(_world, CurrentSettlementKey).TrapSprung;
+
+        public bool TrySpringDelveTrap()
+        {
+            if (!EmberCrpg.Simulation.World.DelveSiteRules.TrySpringTrap(_world, CurrentSettlementKey)) return false;
+            var player = _world.Actors.FirstByRole(ActorRole.Player);
+            int before = player?.Vitals.Health.Current ?? 0;
+            TakePlayerDamage(EmberCrpg.Simulation.World.DelveSiteRules.TrapDamage);
+            int hurt = before - (player?.Vitals.Health.Current ?? 0);
+            LogCombat(hurt > 0 ? $"The crushing plate slams into your legs. {hurt} damage. It stays down now."
+                : "The crushing plate slams into your ward. It stays down now.");
+            return true;
         }
 
         /// <summary>F19 proof: every Dungeon-kind settlement name in map order — the variety leg
@@ -597,6 +495,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         {
             var player = _world?.Actors?.FirstByRole(ActorRole.Player);
             if (player == null || !player.IsAlive) return "No one to put to bed.";
+            if (IsPursued(out var pursuit)) return pursuit;
             if (_world.PlayerGold < 5)
             {
                 _lastCombatLine = "A bed costs 5 gold — your purse is too light.";
@@ -634,37 +533,12 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             return _lastCombatLine;
         }
 
-        /// <summary>F26: seat the settlement's Innkeeper (else a Merchant) inside the tavern. MoveTo
-        /// only — the daily schedule may walk them out over hours (persistent re-homing is v2).</summary>
-        public string PinHostInsideTavern(UnityEngine.Vector3 tavernWorld)
+        /// <summary>Tells the lunch proof where the inn is. Its keeper lives and works there, nobody is moved.</summary>
+        public void PublishTavern(UnityEngine.Vector3 tavernWorld)
         {
-            var here = CurrentSettlementOrStart;
-            if (_world?.NpcSeeds == null || _world.Actors == null) return "no world";
-            ActorRecord host = null;
-            for (int pass = 0; pass < 2 && host == null; pass++)
-            {
-                var wanted = pass == 0
-                    ? EmberCrpg.Domain.Worldgen.NpcRole.Innkeeper
-                    : EmberCrpg.Domain.Worldgen.NpcRole.Merchant;
-                for (int i = 0; i < _world.NpcSeeds.Count; i++)
-                {
-                    var seed = _world.NpcSeeds[i];
-                    if (seed == null || seed.Role != wanted || !seed.Home.Equals(here)) continue;
-                    var actorId = new ActorId(GeneratedNpcActorOffset + seed.Id.Value);
-                    if (_world.Actors.TryGet(actorId, out var actor) && actor != null && actor.IsAlive)
-                    { host = actor; break; }
-                }
-            }
             var origin = BillboardOrigin();
-            var tavernGrid = new GridPosition(
-                origin.X + UnityEngine.Mathf.RoundToInt(tavernWorld.x),
-                origin.Y + UnityEngine.Mathf.RoundToInt(tavernWorld.z));
-            // F27: publish the communal LUNCH SPOT — ScheduleSystem routes civilians here 12:00-13:59.
-            _world.TavernCell = tavernGrid;
-            if (host == null) return "no host NPC here";
-            host.MoveTo(tavernGrid);
-            UnityEngine.Debug.Log($"[Tavern] host seated inside: {host.Name}.");
-            return host.Name;
+            _world.TavernCell = new GridPosition(
+                origin.X + UnityEngine.Mathf.RoundToInt(tavernWorld.x), origin.Y + UnityEngine.Mathf.RoundToInt(tavernWorld.z));
         }
 
         /// <summary>F27-DoD proof: how many civilians sit within 6 cells of the lunch spot right now.</summary>
@@ -823,7 +697,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 if (seed == null || !seed.Home.Equals(here)) continue;
                 if (seed.Role == EmberCrpg.Domain.Worldgen.NpcRole.Outlaw
                     || seed.Role == EmberCrpg.Domain.Worldgen.NpcRole.Guard) continue;
-                var actorId = new ActorId(GeneratedNpcActorOffset + seed.Id.Value);
+                var actorId = ActorIdOf(seed.Id);
                 if (!_world.Actors.TryGet(actorId, out var actor) || actor == null || !actor.IsAlive) continue;
                 int dist = from.ChebyshevDistanceTo(actor.Position);
                 if (dist >= victimDist) continue;
@@ -854,7 +728,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 var seed = _world.NpcSeeds[i];
                 if (seed == null || seed.Role != EmberCrpg.Domain.Worldgen.NpcRole.Guard || !seed.Home.Equals(here))
                     continue;
-                var actorId = new ActorId(GeneratedNpcActorOffset + seed.Id.Value);
+                var actorId = ActorIdOf(seed.Id);
                 if (!_world.Actors.TryGet(actorId, out var actor) || actor == null || !actor.IsAlive) continue;
                 int dist = from.ChebyshevDistanceTo(actor.Position);
                 if (dist >= guardDist) continue;
@@ -875,7 +749,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 if (seed == null || seed.Role != EmberCrpg.Domain.Worldgen.NpcRole.Outlaw || !seed.Home.Equals(here))
                     continue;
                 if (!seed.Name.StartsWith("Warden of")) continue;
-                var actorId = new ActorId(GeneratedNpcActorOffset + seed.Id.Value);
+                var actorId = ActorIdOf(seed.Id);
                 if (!_world.Actors.TryGet(actorId, out var warden) || warden == null || !warden.IsAlive)
                     continue;
                 TryBeginWorldEncounter(warden, seed);
@@ -903,7 +777,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 if (seed == null || seed.Role != EmberCrpg.Domain.Worldgen.NpcRole.Outlaw || !seed.Home.Equals(here))
                     continue;
                 if (seed.Name.StartsWith("Warden of")) continue;
-                var actorId = new ActorId(GeneratedNpcActorOffset + seed.Id.Value);
+                var actorId = ActorIdOf(seed.Id);
                 if (!_world.Actors.TryGet(actorId, out var actor) || actor == null || !actor.IsAlive)
                     continue;
                 int dist = player != null ? PlayerCombatPosition(player).ChebyshevDistanceTo(actor.Position) : 0;
@@ -939,7 +813,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var outlawSeed = _world?.NpcSeeds?.FirstOrDefault(n => n != null && n.Role == EmberCrpg.Domain.Worldgen.NpcRole.Outlaw);
             if (outlawSeed == null) return "LOOP-PROOF: no outlaw in this world — encounter leg skipped.";
 
-            var actorId = new ActorId(GeneratedNpcActorOffset + outlawSeed.Id.Value);
+            var actorId = ActorIdOf(outlawSeed.Id);
             if (_world.Actors == null || !_world.Actors.TryGet(actorId, out var outlaw) || outlaw == null)
                 return "LOOP-PROOF: BROKEN — outlaw seed has no actor.";
 
@@ -974,6 +848,10 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         /// bolts have a legal target. Idempotent: the driver calls it before each cast (mana and
         /// the target's health are topped up every time, so earlier bolts cannot starve later ones).
         /// </summary>
+        public ActorId ProofSpellTarget { get; private set; }
+
+        public void ProofSnuffLight() => _world.PlayerShieldBuffs.Clear(EmberCrpg.Simulation.Magic.WorldSpellCatalog.LanternGlowTemplateId);
+
         public string ProofArmSpellSchool()
         {
             if (_world == null) return "LOOP-PROOF: no world to arm the spell school.";
@@ -1000,6 +878,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             if (target == null)
                 return $"LOOP-PROOF: spell school armed (known={_world.PlayerKnownSpellIds.Count}) — no living enemy to post.";
 
+            ProofSpellTarget = target.Id;
             var castFrom = PlayerCombatPosition(player);
             target.MoveTo(new EmberCrpg.Domain.Actors.GridPosition(castFrom.X + 3, castFrom.Y));
             target.ApplyVitals(target.Vitals.WithHealth(target.Vitals.Health.Restore(target.Vitals.Health.Max)));
@@ -1053,32 +932,5 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             return $"LOOP-PROOF: buy '{first.TemplateId}' success={result.Success}, purse {before}->{_world.PlayerGold} gold.";
         }
 
-        /// <summary>Victory closes the loop: spoils to the purse, encounter unbinds. Called per combat read.</summary>
-        private void SettleWorldEncounterIfOver(ActorRecord worldEnemy)
-        {
-            if (worldEnemy == null || worldEnemy.IsAlive || _worldEncounterLootGranted) return;
-
-            _worldEncounterLootGranted = true;
-            const int spoils = 25;
-            if (_world != null) _world.PlayerGold += spoils;
-            GrantXp(40, "kill"); // F17: a felled foe teaches (40 + quest 60 = exactly one level)
-            _lastCombatLine = $"{worldEnemy.Name} falls. You take {spoils} gold in spoils.";
-            _worldEncounterId = default;
-            // F10 death feel: the world billboard lies down instead of standing through its own death.
-            EmberCrpg.Presentation.Ember.WorldDirector.WorldCombatFeedbackFeed.RaiseFelled(worldEnemy.Id.Value);
-            UnityEngine.Debug.Log($"[Encounter] '{worldEnemy.Name}' felled — {spoils} gold looted, encounter closed.");
-            CompleteWorldQuest(OutlawBountyQuestId, 50, "Bounty fulfilled"); // the KILL quest rides any outlaw victory
-
-            // F31 ACT 3: the FINAL delve's Warden closes the spine — the finale overlay rises.
-            if (worldEnemy.Name != null
-                && worldEnemy.Name.StartsWith("Warden of", System.StringComparison.Ordinal)
-                && _world?.MainQuest != null
-                && _world.MainQuest.TryFellFinalWarden(CurrentSettlementOrStart.Value, out var finaleLine))
-            {
-                _world.LastNarrative = finaleLine;
-                EmberCrpg.Presentation.Ember.WorldDirector.RuntimeMainQuestMirror.FinaleRequested = true;
-                UnityEngine.Debug.Log($"[MainQuest] FINAL: {finaleLine}");
-            }
-        }
     }
 }

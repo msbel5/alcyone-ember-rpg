@@ -3,7 +3,9 @@ using EmberCrpg.Presentation.Ember.Loading;
 using EmberCrpg.Tests.PlayMode.Support;
 using EmberCrpg.Ui.Foundation;
 using NUnit.Framework;
+#if UNITY_EDITOR
 using UnityEditor.SceneManagement;
+#endif
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -50,8 +52,11 @@ namespace EmberCrpg.Tests.PlayMode.Loading
             Assert.That(LoadingScreen.IsVisibleLoading(), Is.False);
             LoadingScreen.Show("Loading", "Again");
             Assert.That(Object.FindObjectsByType<LoadingScreenController>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
-            if (Application.isPlaying) SceneManager.CreateScene("LoadingScreenApiContractTest");
-            else EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+#if UNITY_EDITOR
+            if (!Application.isPlaying) EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            else
+#endif
+                SceneManager.CreateScene("LoadingScreenApiContractTest");
             yield return null;
         }
 

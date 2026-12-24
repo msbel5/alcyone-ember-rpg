@@ -8,11 +8,59 @@ using System.Collections.Generic;
 // Out-of-order calls REFUSE instead of silently advancing — the acts are a spine, not a checklist.
 namespace EmberCrpg.Domain.Quest
 {
+    public sealed class StoryEntry
+    {
+        public long Minutes;
+        public string Text;
+    }
+
     /// <summary>The three-act main quest spine. Acts: 1 = inscriptions, 2 = the sage,
     /// 3 = the final Warden, 4 = complete.</summary>
     public sealed class MainQuestState
     {
+        /// <summary>What the player learned or did, oldest first. The journal reads it.</summary>
+        public List<StoryEntry> Story = new List<StoryEntry>();
+        /// <summary>Towns whose watch lets the player through. A passage opens nothing anywhere else.</summary>
+        public List<ulong> WatchPassages = new List<ulong>();
         public int Act = 1;
+        public bool HeardWitness;
+        public bool OfferedPact;
+        public bool KeptPact;
+        public bool ReturnedHome;
+        /// <summary>Why the three were sent below, in one sentence. Fixed the first time somebody tells it.</summary>
+        public string Reason = string.Empty;
+        /// <summary>Nights of watch still owed for the lives the oath freed.</summary>
+        public int NightsOwed;
+
+        public bool TryKeepWatch()
+        {
+            if (NightsOwed < 1) return false;
+            NightsOwed--;
+            return true;
+        }
+
+        public bool TryOfferPact(bool hasPassage)
+        {
+            if (Act != 3 || OfferedPact || (!HeardWitness && !hasPassage)) return false;
+            OfferedPact = true;
+            return true;
+        }
+
+        public bool TryKeepPact(ulong settlement)
+        {
+            if (!OfferedPact || Act != 3 || settlement == 0 || settlement != FinalDelveId) return false;
+            KeptPact = true;
+            Act = 4;
+            return true;
+        }
+
+        public bool TryReturnHome(ulong settlement, ulong home)
+        {
+            if (Act != 4 || ReturnedHome || home == 0 || settlement != home || settlement == FinalDelveId)
+                return false;
+            ReturnedHome = true;
+            return true;
+        }
         public int RequiredInscriptions = 3;
         public ulong FinalDelveId;
         /// <summary>Settlement ids of delves that already yielded their piece (one each).</summary>
@@ -24,6 +72,10 @@ namespace EmberCrpg.Domain.Quest
         public void EnsureInvariants()
         {
             ClaimedDelveIds ??= new List<ulong>();
+            Story ??= new List<StoryEntry>();
+            WatchPassages ??= new List<ulong>();
+            Reason ??= string.Empty;
+            if (NightsOwed < 0) NightsOwed = 0;
             if (Act < 1) Act = 1;
             if (Act > 4) Act = 4;
             if (RequiredInscriptions < 1) RequiredInscriptions = 1;

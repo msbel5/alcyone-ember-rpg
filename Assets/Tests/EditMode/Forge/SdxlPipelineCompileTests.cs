@@ -64,6 +64,8 @@ namespace EmberCrpg.Tests.EditMode.Forge
                 var sig = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 };
                 for (int i = 0; i < sig.Length; i++)
                     Assert.That(result.ImageBytes[i], Is.EqualTo(sig[i]), "PNG signature mismatch at byte " + i);
+                int Side(int at) => (result.ImageBytes[at] << 8) | result.ImageBytes[at + 1]; // the low half of the header's four bytes
+                Assert.That((Side(18), Side(22)), Is.EqualTo((256, 256)));
             }
 #endif
         }

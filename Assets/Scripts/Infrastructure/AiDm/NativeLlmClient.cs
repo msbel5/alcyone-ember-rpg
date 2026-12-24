@@ -4,11 +4,12 @@
 // assembly that actually owns the type.
 using System;
 using System.IO;
-using System.Collections.Generic;
-using System.Net.Http;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using EmberCrpg.Domain.AiDm;
+using EmberCrpg.Simulation.Diagnostics;
+using EmberCrpg.Simulation.Forge;
 #if USE_LLAMASHARP
 using LLama;
 using LLama.Common;
@@ -17,20 +18,24 @@ using LLama.Common;
 namespace EmberCrpg.Infrastructure.AiDm
 {
     /// <summary>
-    /// Native LLM client using LLamaSharp for local GGUF inference.
-    /// Lazy-downloads the model on first use if DownloadUrl is provided.
-    /// Falls back to another client (e.g. LocalQwenClient) if native is unavailable.
+    /// The local text model: one copy of a GGUF file, loaded by the first request and used by one request at
+    /// a time. It never downloads anything. Without a usable file, or after a failure, the answer is empty and
+    /// the caller keeps what the game itself knows.
     /// </summary>
     public sealed class NativeLlmClient : IDisposable
     {
-        public const string DefaultModelFileName = "qwen2.5-1.5b-instruct-q4_k_m.gguf";
-        public const string DefaultDownloadUrl = "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf";
+        public const string DefaultModelFileName = ModelPacks.Text;
 
         private readonly string _modelPath;
         private readonly LocalQwenClient _fallback;
-        private readonly string _downloadUrl;
-        private readonly SemaphoreSlim _inferenceLock = new SemaphoreSlim(1, 1);
-        private readonly object _loadLock = new object();
+        // Loading, answering and freeing take turns, so the memory never goes away under a running answer.
+        private readonly SemaphoreSlim _turn = new SemaphoreSlim(1, 1);
+        private volatile CancellationTokenSource _stop = new CancellationTokenSource();
+        private volatile bool _suspended;
+
+        private int _answers;
+        private double _lastSeconds;
+        private string _failure;
 
         private const uint NativeContextTokens = 2048;
         private const uint NativeBatchTokens = 512;
@@ -40,44 +45,27 @@ namespace EmberCrpg.Infrastructure.AiDm
 #if USE_LLAMASHARP
         private LLamaWeights _weights;
         private StatelessExecutor _executor;
+        private bool Loaded => _weights != null;
+#else
+        private bool Loaded => false;
 #endif
-#pragma warning disable CS0649 // _isInitialised is only written under USE_LLAMASHARP — that's intentional.
-        private bool _isInitialised;
-#pragma warning restore CS0649
 
-        /// <summary>
-        /// Constructs a NativeLlmClient with a concrete on-disk model path.
-        /// Caller is responsible for choosing the model file (e.g. via ModelManifest).
-        /// </summary>
-        public NativeLlmClient(string modelDirectory, LocalQwenClient fallback, string downloadUrl = DefaultDownloadUrl)
-            : this(BuildDefaultPath(modelDirectory), fallback, downloadUrl, modelPathIsFile: false)
+        public NativeLlmClient(string modelDirectory, LocalQwenClient fallback = null)
+            : this(fallback, Path.Combine(modelDirectory ?? throw new ArgumentNullException(nameof(modelDirectory)), DefaultModelFileName))
         {
         }
 
-        /// <summary>
-        /// Explicit overload: caller passes the full path to the .gguf file directly.
-        /// Use this when the model filename is resolved via ModelManifest at startup
-        /// (e.g. switching between the 3B primary and 1.5B low-VRAM fallback).
-        /// </summary>
-        public static NativeLlmClient FromModelFile(string modelFilePath, LocalQwenClient fallback, string downloadUrl = DefaultDownloadUrl)
+        /// <summary>Uses exactly this .gguf file.</summary>
+        public static NativeLlmClient FromModelFile(string modelFilePath, LocalQwenClient fallback = null)
         {
-            return new NativeLlmClient(modelFilePath, fallback, downloadUrl, modelPathIsFile: true);
+            if (string.IsNullOrEmpty(modelFilePath)) throw new ArgumentNullException(nameof(modelFilePath));
+            return new NativeLlmClient(fallback, modelFilePath);
         }
 
-        private NativeLlmClient(string modelPath, LocalQwenClient fallback, string downloadUrl, bool modelPathIsFile)
+        private NativeLlmClient(LocalQwenClient fallback, string modelPath)
         {
-            if (string.IsNullOrEmpty(modelPath)) throw new ArgumentNullException(nameof(modelPath));
             _modelPath = modelPath;
             _fallback = fallback;
-            _downloadUrl = downloadUrl;
-            // modelPathIsFile is a marker — both constructors normalize to a full path.
-            _ = modelPathIsFile;
-        }
-
-        private static string BuildDefaultPath(string modelDirectory)
-        {
-            if (string.IsNullOrEmpty(modelDirectory)) throw new ArgumentNullException(nameof(modelDirectory));
-            return Path.Combine(modelDirectory, DefaultModelFileName);
         }
 
         public string ModelPath => _modelPath;
@@ -108,7 +96,35 @@ namespace EmberCrpg.Infrastructure.AiDm
             }
         }
 
-        public bool IsAvailable => _isInitialised || IsUsableModelFile(_modelPath);
+        public bool IsAvailable => Loaded || IsUsableModelFile(_modelPath);
+
+        /// <summary>What is really known about this model, and why or how fast.</summary>
+        public (ModelStage Stage, string Detail) Status()
+        {
+            if (!IsAvailable) return (ModelStage.NotInstalled, string.Empty);
+            if (_failure != null) return (ModelStage.Failed, _failure);
+            if (_answers > 0) return (ModelStage.Working, _lastSeconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s");
+            return (Loaded ? ModelStage.Started : ModelStage.Installed, string.Empty);
+        }
+
+        /// <summary>
+        /// The text channel went elsewhere: ends the running answer and gives the memory back on a worker, as soon
+        /// as that answer has really stopped. Until <see cref="Resume"/> every answer is empty.
+        /// </summary>
+        public void Suspend()
+        {
+            if (_suspended) return;
+            _suspended = true;
+            _stop.Cancel();
+            Task.Run(FreeWhenIdle);
+        }
+
+        public void Resume()
+        {
+            if (!_suspended) return;
+            _stop = new CancellationTokenSource();
+            _suspended = false;
+        }
 
         // The runtime LLM proof (docs/proofs) showed llama.cpp's AntiPrompt stops generation only AFTER
         // emitting the "User:" turn-marker, so a trailing "User:"/"<|im…"/"Memory:" can leak into the raw
@@ -130,95 +146,155 @@ namespace EmberCrpg.Infrastructure.AiDm
             return raw.Substring(0, cut).TrimEnd(' ', '\t', '\r', '\n');
         }
 
-        public LlmResponse Complete(LlmRequest request)
+        public LlmResponse Complete(LlmRequest request, Action<string> onPartial = null)
         {
-            return SyncTaskBridge.Run(() => CompleteAsync(request, CancellationToken.None));
+            return CompleteAsync(request, CancellationToken.None, onPartial).GetAwaiter().GetResult();
         }
 
-        /// <summary>M3a streaming: same completion, but the ACCUMULATED text is pushed through
-        /// onPartial after every decoded token - the UI can show the answer as it forms.</summary>
-        public LlmResponse Complete(LlmRequest request, Action<string> onPartial)
+        /// <summary>
+        /// M3a streaming: the ACCUMULATED text goes to onPartial after every decoded token, on a WORKER thread.
+        /// Loading and answering both run on a worker, whoever calls.
+        /// </summary>
+        public Task<LlmResponse> CompleteAsync(LlmRequest request, CancellationToken cancellationToken, Action<string> onPartial = null)
         {
-            return SyncTaskBridge.Run(() => CompleteAsync(request, CancellationToken.None, onPartial));
-        }
-
-        public async Task<LlmResponse> CompleteAsync(LlmRequest request, CancellationToken cancellationToken, Action<string> onPartial = null)
-        {
+            return Task.Run(async () =>
+            {
 #if USE_LLAMASHARP
-            if (!_isInitialised)
-            {
-                if (!IsUsableModelFile(_modelPath))
+                if (_suspended) return EmptyResponse();
+                if (IsAvailable)
                 {
-                    return _fallback != null
-                        ? await _fallback.CompleteAsync(request, cancellationToken).ConfigureAwait(false)
-                        : EmptyResponse();
-                }
-
-                await Task.Run(() => LoadModelSync(), cancellationToken).ConfigureAwait(false);
-            }
-
-            try
-            {
-                var prompt = BuildPrompt(request);
-                if (string.IsNullOrWhiteSpace(prompt)) return EmptyResponse();
-                // LLamaSharp 0.27 API: InferenceParams.Seed removed (now lives
-                // on the SamplingPipeline), and InteractiveExecutor.Infer()
-                // renamed to InferAsync() returning IAsyncEnumerable<string>.
-                var inferenceParams = new InferenceParams()
-                {
-                    MaxTokens = Math.Min(request.MaxTokens, MaxNativeGenerationTokens),
-                    AntiPrompts = new[] { "User:", "Memory" },
-                    OverflowStrategy = ContextOverflowStrategy.TruncateAndReprefill,
-                    ContextTruncationPercentage = 0.5f,
-                    SamplingPipeline = new LLama.Sampling.DefaultSamplingPipeline
+                    try
                     {
-                        Seed = (uint)request.Seed,
-                        Temperature = 0.7f
+                        return new LlmResponse(await AnswerAsync(request, cancellationToken, onPartial).ConfigureAwait(false), null, 0);
                     }
-                };
+                    catch (OperationCanceledException)
+                    {
+                        return EmptyResponse(); // nobody waits for it any more
+                    }
+                    catch (Exception e)
+                    {
+                        _failure = e.GetType().Name;
+                        EmberLog.For("TextModel").Warn("no answer: " + _failure);
+                    }
+                }
+#endif
+                return _fallback == null ? EmptyResponse()
+                    : await _fallback.CompleteAsync(request, cancellationToken).ConfigureAwait(false);
+            });
+        }
 
-                string resultText = "";
-                await _inferenceLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+#if USE_LLAMASHARP
+        private async Task<string> AnswerAsync(LlmRequest request, CancellationToken cancel, Action<string> onPartial)
+        {
+            var clock = Stopwatch.StartNew();
+            var stop = _stop.Token;
+            using (var bound = CancellationTokenSource.CreateLinkedTokenSource(cancel, stop))
+            {
+                await _turn.WaitAsync(bound.Token).ConfigureAwait(false);
                 try
                 {
-                    // DET-04: bound native generation with a timeout so a stalled inference can't pin the
-                    // calling (worker) thread forever. The serial lock keeps llama.cpp context use single-file.
-                    using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+                    double loaded = 0, firstWord = 0;
+                    if (!Loaded)
                     {
-                        timeout.CancelAfter(TimeSpan.FromSeconds(60));
-                        var enumerator = _executor.InferAsync(prompt, inferenceParams, timeout.Token)
-                            .GetAsyncEnumerator(timeout.Token);
-                        try
+                        double before = clock.Elapsed.TotalSeconds;
+                        Load();
+                        loaded = clock.Elapsed.TotalSeconds - before;
+                        bound.Token.ThrowIfCancellationRequested();
+                    }
+
+                    // DET-04: a stalled answer cannot hold the turn forever.
+                    bound.CancelAfter(TimeSpan.FromSeconds(60));
+                    // LLamaSharp 0.27 API: InferenceParams.Seed removed (now lives
+                    // on the SamplingPipeline), and InteractiveExecutor.Infer()
+                    // renamed to InferAsync() returning IAsyncEnumerable<string>.
+                    var inferenceParams = new InferenceParams()
+                    {
+                        MaxTokens = Math.Min(request.MaxTokens, MaxNativeGenerationTokens),
+                        AntiPrompts = new[] { "User:", "Memory" },
+                        OverflowStrategy = ContextOverflowStrategy.TruncateAndReprefill,
+                        ContextTruncationPercentage = 0.5f,
+                        SamplingPipeline = new LLama.Sampling.DefaultSamplingPipeline
                         {
-                            while (await enumerator.MoveNextAsync().AsTask().ConfigureAwait(false))
-                            {
-                                resultText += enumerator.Current;
-                                onPartial?.Invoke(resultText); // M3a: worker thread - receiver must marshal
-                            }
+                            Seed = (uint)request.Seed,
+                            Temperature = 0.7f
                         }
-                        finally
+                    };
+
+                    string text = "";
+                    int pieces = 0;
+                    var answer = _executor.InferAsync(BuildPrompt(request), inferenceParams, bound.Token).GetAsyncEnumerator(bound.Token);
+                    try
+                    {
+                        while (await answer.MoveNextAsync().AsTask().ConfigureAwait(false))
                         {
-                            await enumerator.DisposeAsync().AsTask().ConfigureAwait(false);
+                            if (pieces++ == 0) firstWord = clock.Elapsed.TotalSeconds;
+                            text += answer.Current;
+                            onPartial?.Invoke(text); // M3a: worker thread - receiver must marshal
                         }
                     }
+                    finally
+                    {
+                        await answer.DisposeAsync().AsTask().ConfigureAwait(false);
+                    }
+                    bound.Token.ThrowIfCancellationRequested(); // the library ends quietly on a cancel: half a line is no answer
+
+                    text = StripTrailingTurnMarkers(text);
+                    if (string.IsNullOrWhiteSpace(text)) return string.Empty; // silence does not count as an answer
+                    _failure = null;
+                    _answers++;
+                    _lastSeconds = clock.Elapsed.TotalSeconds;
+                    EmberLog.For("TextModel").Info(FormattableString.Invariant(
+                        $"local {request.SystemPromptId}: first word {firstWord:0.0} s, {pieces} pieces in {_lastSeconds:0.0} s, loaded in {loaded:0.0} s, memory {ProcessMemory.MegaBytes()} MB"));
+                    return text;
+                }
+                catch (OperationCanceledException) when (bound.IsCancellationRequested
+                    && !cancel.IsCancellationRequested && !stop.IsCancellationRequested)
+                {
+                    throw new TimeoutException(); // nobody called it off, the minute ran out
                 }
                 finally
                 {
-                    _inferenceLock.Release();
+                    _turn.Release();
+                    FreeWhenIdle();
                 }
+            }
+        }
 
-                return new LlmResponse(StripTrailingTurnMarkers(resultText), null, 0);
-            }
-            catch (Exception ex)
+        private void Load()
+        {
+            var parameters = new ModelParams(_modelPath)
             {
-                return _fallback != null
-                    ? await _fallback.CompleteAsync(request, cancellationToken).ConfigureAwait(false)
-                    : EmptyResponse();
+                ContextSize = NativeContextTokens,
+                BatchSize = NativeBatchTokens,
+                UBatchSize = NativeBatchTokens,
+                GpuLayerCount = -1
+            };
+            _weights = LLamaWeights.LoadFromFile(parameters);
+            _executor = new StatelessExecutor(_weights, parameters);
+        }
+#endif
+
+        // Called by whoever suspends and by whoever ends an answer, so the last of the two frees the memory.
+        private void FreeWhenIdle()
+        {
+            if (!_suspended || !_turn.Wait(0)) return;
+            try
+            {
+                if (_suspended) Free();
             }
-#else
-            return _fallback != null
-                ? await _fallback.CompleteAsync(request, cancellationToken).ConfigureAwait(false)
-                : EmptyResponse();
+            finally
+            {
+                _turn.Release();
+            }
+        }
+
+        private void Free()
+        {
+#if USE_LLAMASHARP
+            _executor?.Context?.Dispose();
+            _executor = null;
+            _weights?.Dispose();
+            _weights = null;
 #endif
         }
 
@@ -239,100 +315,13 @@ namespace EmberCrpg.Infrastructure.AiDm
             return ClampPrompt(sb.ToString());
         }
 
-        // E7-016: on-demand model download is opt-in only. Returns true exclusively when the user has set
-        // EMBER_ALLOW_MODEL_DOWNLOAD to 1/true — so the default build never pulls a multi-GB file silently.
-        private static bool IsModelDownloadAllowed()
-        {
-            var v = Environment.GetEnvironmentVariable("EMBER_ALLOW_MODEL_DOWNLOAD");
-            return v == "1" || string.Equals(v, "true", StringComparison.OrdinalIgnoreCase);
-        }
-
-        public async Task EnsureModelReady(Action<float> progressCallback)
-        {
-            // LEFT-005: only short-circuit when a *usable* model (real GGUF, not an LFS pointer/truncated
-            // stub) is already on disk; otherwise fall through and re-fetch real bytes over _downloadUrl.
-            if (IsUsableModelFile(_modelPath))
-            {
-                await LoadModelAsync();
-                progressCallback?.Invoke(1f);
-                return;
-            }
-
-            // E7-016: a multi-GB GGUF fetch must be an EXPLICIT opt-in, never a silent first-run/loading
-            // background pull. Default = NO download — the clearly-labelled fallback client answers until a
-            // real GGUF is present. The user enables the on-demand download by setting
-            // EMBER_ALLOW_MODEL_DOWNLOAD=1 (documented in docs/AI_STACK.md). Without it, report ready and
-            // let availability stay false so Complete() degrades to the fallback instead of stalling.
-            if (!IsModelDownloadAllowed())
-            {
-                progressCallback?.Invoke(1f);
-                return;
-            }
-
-            string dir = Path.GetDirectoryName(_modelPath);
-            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
-
-            using (var client = new HttpClient())
-            {
-                using (var response = await client.GetAsync(_downloadUrl, HttpCompletionOption.ResponseHeadersRead))
-                {
-                    response.EnsureSuccessStatusCode();
-                    var totalBytes = response.Content.Headers.ContentLength;
-
-                    using (var contentStream = await response.Content.ReadAsStreamAsync())
-                    using (var fileStream = new FileStream(_modelPath, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true))
-                    {
-                        var buffer = new byte[8192];
-                        long totalRead = 0;
-                        int read;
-                        while ((read = await contentStream.ReadAsync(buffer, 0, buffer.Length)) > 0)
-                        {
-                            await fileStream.WriteAsync(buffer, 0, read);
-                            totalRead += read;
-                            if (totalBytes.HasValue)
-                                progressCallback?.Invoke((float)totalRead / totalBytes.Value);
-                        }
-                    }
-                }
-            }
-
-            await LoadModelAsync();
-            progressCallback?.Invoke(1f);
-        }
-
-        private void LoadModelSync()
-        {
-#if USE_LLAMASHARP
-            lock (_loadLock)
-            {
-                if (_isInitialised) return;
-                var parameters = new ModelParams(_modelPath)
-                {
-                    ContextSize = NativeContextTokens,
-                    BatchSize = NativeBatchTokens,
-                    UBatchSize = NativeBatchTokens,
-                    GpuLayerCount = -1
-                };
-                _weights = LLamaWeights.LoadFromFile(parameters);
-                _executor = new StatelessExecutor(_weights, parameters);
-                _isInitialised = true;
-            }
-#endif
-        }
-
-        private async Task LoadModelAsync()
-        {
-            if (_isInitialised) return;
-            await Task.Run(() => LoadModelSync());
-        }
-
+        /// <summary>Ends the running answer and waits for it. Memory still in use after that is left to the closing process.</summary>
         public void Dispose()
         {
-#if USE_LLAMASHARP
-            _executor?.Context?.Dispose();
-            _weights?.Dispose();
-#endif
-            _inferenceLock.Dispose();
+            Suspend();
+            if (!_turn.Wait(TimeSpan.FromSeconds(5))) return;
+            Free();
+            _turn.Release();
         }
 
         private static LlmResponse EmptyResponse()

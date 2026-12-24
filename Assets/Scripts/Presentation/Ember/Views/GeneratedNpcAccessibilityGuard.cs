@@ -1,46 +1,45 @@
-using EmberCrpg.Presentation.Ember.WorldDirector;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.Views
 {
     /// <summary>
-    /// Keeps generated NPC billboards outside temporary building shells, so quest givers remain clickable
-    /// before the project has real doors/interiors. Presentation-only: simulation positions are untouched.
+    /// Keep a narrow standing space clear around a civilian, including inside
+    /// accessible rooms. This adjusts the display pose only.
     /// </summary>
-    [DisallowMultipleComponent]
+    [DisallowMultipleComponent, DefaultExecutionOrder(-30)]
     public sealed class GeneratedNpcAccessibilityGuard : MonoBehaviour
     {
-        private BuildingAccessibilityVolume[] _volumes = System.Array.Empty<BuildingAccessibilityVolume>();
-        private float _nextRefreshTime;
+        private static readonly Collider[] Nearby = new Collider[24];
+        private static readonly Vector3 Torso = new Vector3(0f, 0.95f, 0f);
+        private static readonly Vector3 Extents = new Vector3(0.44f, 0.72f, 0.44f);
 
         private void LateUpdate()
         {
-            RefreshVolumesIfNeeded();
-            if (_volumes.Length == 0) return;
-
             var pos = transform.position;
-            bool moved = false;
-            for (int i = 0; i < _volumes.Length; i++)
+            // Avoid the actual solid footprints, not whole houses. A house-wide
+            // exclusion used to eject even the innkeeper from the tavern.
+            int count = Physics.OverlapBoxNonAlloc(pos + Torso, Extents, Nearby, Quaternion.identity,
+                Physics.AllLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
             {
-                var volume = _volumes[i];
-                if (volume != null && volume.TryPushOutside(pos, out var adjusted))
-                {
-                    pos = adjusted;
-                    moved = true;
-                }
+                var other = Nearby[i];
+                Nearby[i] = null;
+                if (other.transform == transform || other is TerrainCollider) continue;
+                pos = KeepClear(pos, other.bounds);
             }
-
-            if (moved)
-                transform.position = pos;
+            if (pos != transform.position) transform.position = pos;
         }
 
-        private void RefreshVolumesIfNeeded()
+        public static Vector3 KeepClear(Vector3 feet, Bounds solid)
         {
-            if (Time.time < _nextRefreshTime && _volumes.Length > 0) return;
-            _nextRefreshTime = Time.time + 1f;
-            _volumes = FindObjectsByType<BuildingAccessibilityVolume>(
-                FindObjectsInactive.Exclude,
-                FindObjectsSortMode.None);
+            var delta = feet + Torso - solid.center;
+            var separation = Extents + solid.extents;
+            var x = separation.x - Mathf.Abs(delta.x);
+            var z = separation.z - Mathf.Abs(delta.z);
+            if (x <= 0f || z <= 0f || Mathf.Abs(delta.y) >= separation.y) return feet;
+            if (x < z) feet.x += Mathf.Sign(delta.x) * x;
+            else feet.z += Mathf.Sign(delta.z) * z;
+            return feet;
         }
     }
 }

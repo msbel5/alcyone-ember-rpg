@@ -1,4 +1,5 @@
 using System;
+using EmberCrpg.Domain.World;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.UI
@@ -12,6 +13,18 @@ namespace EmberCrpg.Presentation.Ember.UI
     {
         private static readonly object Gate = new object();
         private static int _version;
+        private static WeakReference<WorldState> _boundWorld;
+
+        // A Forge request can finish after the creation scene is unloaded. Bind only
+        // the new game's world. A save load/new game invalidates pending writes.
+        public static void Bind(WorldState world)
+        {
+            lock (Gate)
+            {
+                _boundWorld = new WeakReference<WorldState>(world);
+                EmberWorldGenIntent.PlayerPortraitPng = world.PlayerProfile?.PortraitPng;
+            }
+        }
 
         public static int Version
         {
@@ -42,7 +55,9 @@ namespace EmberCrpg.Presentation.Ember.UI
             }
         }
 
-        public static bool PublishPng(byte[] png)
+        public static bool PublishPng(byte[] png) => PublishPng(png, null);
+
+        public static bool PublishPng(byte[] png, int? expectedVersion)
         {
             if (png == null || png.Length == 0)
                 return false;
@@ -51,12 +66,27 @@ namespace EmberCrpg.Presentation.Ember.UI
             Buffer.BlockCopy(png, 0, copy, 0, png.Length);
             lock (Gate)
             {
+                if (expectedVersion.HasValue && expectedVersion.Value != _version)
+                    return false;
+                if (_boundWorld != null && _boundWorld.TryGetTarget(out var world) && world.PlayerProfile != null)
+                    world.PlayerProfile = world.PlayerProfile.WithPortraitPng(copy);
                 EmberWorldGenIntent.PlayerPortraitPng = copy;
                 if (EmberWorldGenIntent.Pending != null)
                     EmberWorldGenIntent.Pending.PortraitPng = copy;
                 _version++;
             }
             return true;
+        }
+
+        // Loading a save must also clear the previous character's portrait when the save predates it.
+        public static void Restore(byte[] png)
+        {
+            lock (Gate)
+            {
+                _boundWorld = null;
+                EmberWorldGenIntent.PlayerPortraitPng = png == null || png.Length == 0 ? null : (byte[])png.Clone();
+                _version++;
+            }
         }
 
         public static bool CopyCurrentToPending()

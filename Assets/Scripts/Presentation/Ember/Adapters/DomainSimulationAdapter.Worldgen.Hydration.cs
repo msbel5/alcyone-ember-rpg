@@ -23,7 +23,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 {
     public sealed partial class DomainSimulationAdapter
     {
-        private void HydrateGeneratedWorld(EmberCrpg.Simulation.Worldgen.GeneratedWorld generated, SettlementSize preferredSize)
+        private void HydrateGeneratedWorld(EmberCrpg.Simulation.Worldgen.GeneratedWorld generated)
         {
             HydrateSites(generated);
             HydrateFactions(generated);
@@ -31,79 +31,47 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             HydrateHistory(generated);
             SeedWorldQuests(); // F2/quest variety: kill + visit quests join the forge errand
             MovePlayerToStartingSettlement();
-            // B10 §A6: sim-blocker projection. Wrap-catch is LOAD-BEARING - a broken layout strategy
-            // used to silently kill the adapter register (marathon-FAIL 2026-07-26). Over-blocking is
-            // a UX regression; a nulled adapter is a crash. Always keep the sim on its feet.
-            try { HydrateBlockedCells(generated); }
-            catch (System.Exception ex) { UnityEngine.Debug.LogError($"[B10] HydrateBlockedCells failed: {ex.Message}"); }
+            OpenTown();
         }
 
         /// <summary>
-        /// B10 §A6: sim-blocked-cell hydration. For each generated settlement, ask the deterministic
-        /// layout strategy for its building plan and project each building's XZ metre box into integer
-        /// sim cells around the site centre. Pure integer math against deterministic float inputs, so
-        /// the same seed yields the same blocker set every run (chunking-invariance holds).
-        ///
-        /// CONSTRAINT (docs risk §UX): worksite bench cells are NOT added — the action strip TARGETS
-        /// those cells, and blocking them would freeze the worker on approach. Building footprints only.
-        /// DERIVED — never serialized; rehydrated after every load via the same call path.
+        /// The place the player is in becomes solid: people there walk round the walls the scene is built from,
+        /// live in those houses and work the fields between them. Never saved, so it runs after every load and
+        /// arrival too. A failure costs walls, not the session (marathon-FAIL 2026-07-26).
+        /// shortcut: every other town is walked as open ground until the player is there, give each its own
+        /// blocked cells when somebody can watch one from afar.
         /// </summary>
-        private void HydrateBlockedCells(EmberCrpg.Simulation.Worldgen.GeneratedWorld generated)
+        private void OpenTown()
         {
-            if (_world == null || _world.Sites == null || generated == null) return;
             _world.Blocked ??= new BlockedCellSet();
-            _world.Blocked.Clear(); // idempotent — re-realize / reload must not accumulate stale cells.
-
-            foreach (var settlement in generated.Settlements)
+            _world.Blocked.Clear();
+            try
             {
-                if (settlement == null) continue;
-                var siteId = SettlementSiteId(settlement.Id);
-                if (!_world.Sites.TryGet(siteId, out var site) || site == null) continue;
-
-                var kind = SettlementSizeToKind(settlement.Size);
-                // Deterministic per-settlement seed: SettlementId is unique + stable, so the layout
-                // never differs between runs. Non-zero (SettlementContext expects seed > 0 conceptually).
-                uint seed = unchecked((uint)((settlement.Id.Value * 2654435761UL + 17UL) | 1UL));
-                var context = new SettlementContext(settlement.Name ?? string.Empty, kind,
-                    EmberCrpg.Domain.Overland.BiomeKind.Plains, seed);
-                SettlementLayout layout;
-                try { layout = SettlementLayoutStrategyFactory.For(kind).Plan(context); }
-                catch { continue; } // a broken strategy for one settlement must not kill hydration.
-                if (layout?.Buildings == null) continue;
-
-                // Site centre in sim-grid coords (site.MinBound is the origin corner; MaxBound is
-                // the opposite corner). Buildings are LOCAL metre offsets centred at (0,0).
-                int centreX = (site.MinBound.X + site.MaxBound.X) / 2;
-                int centreY = (site.MinBound.Y + site.MaxBound.Y) / 2;
-
-                foreach (var b in layout.Buildings)
-                {
-                    // XZ metre box → integer cell rectangle. Floor/Ceil so partial-cell overlaps
-                    // still block (safer to over-block than to leave a walkable slit through a wall).
-                    int xMin = (int)System.Math.Floor(centreX + b.OriginX - (b.SizeX * 0.5f));
-                    int xMax = (int)System.Math.Ceiling(centreX + b.OriginX + (b.SizeX * 0.5f));
-                    int yMin = (int)System.Math.Floor(centreY + b.OriginZ - (b.SizeZ * 0.5f));
-                    int yMax = (int)System.Math.Ceiling(centreY + b.OriginZ + (b.SizeZ * 0.5f));
-                    for (int y = yMin; y < yMax; y++)
-                        for (int x = xMin; x < xMax; x++)
-                            _world.Blocked.Add(new GridPosition(x, y));
-                }
+                var plan = TownPlan.At(_world.Overland, ResolvePlayerOverlandTile());
+                plan?.BlockWalls(BillboardOrigin(), _world.Blocked);
+                if (plan?.Kind == EmberCrpg.Domain.Overland.SettlementKind.Dungeon)
+                    EmberCrpg.Simulation.World.DelveGround.For(plan.Seed).BlockWalls(BillboardOrigin(), _world.Blocked, DelveDoorOpen, _world.IsShortAdventure);
+                EmberCrpg.Simulation.Living.TownWorkplaces.Ensure(_world, CurrentSettlementOrStart);
+                if (_world.IsShortAdventure && _world.MainQuest.ReturnedHome && AtHome) // a game finished before the three had bodies
+                    EmberCrpg.Simulation.Quest.Homecoming.MoveIn(_world, StartingSettlement);
+                ListTownPrices();
             }
+            catch (System.Exception ex) { UnityEngine.Debug.LogError("[Town] laying out the place failed: " + ex); }
         }
 
-        // SettlementSize → SettlementKind: deterministic, and independent of Overland (which is set
-        // AFTER hydration). Capital falls to City for layout purposes (both use the Streets strategy).
-        private static EmberCrpg.Domain.Overland.SettlementKind SettlementSizeToKind(SettlementSize size)
+        /// <summary>Where a load may put the player. A delve has one floor and no outside, and its rooms stood
+        /// elsewhere in older versions, so a spot that does not lead to its first room becomes the entrance.</summary>
+        public UnityEngine.Vector3 SafeSpot(UnityEngine.Vector3 saved)
         {
-            switch (size)
-            {
-                case SettlementSize.Capital:
-                case SettlementSize.City: return EmberCrpg.Domain.Overland.SettlementKind.City;
-                case SettlementSize.Town: return EmberCrpg.Domain.Overland.SettlementKind.Town;
-                case SettlementSize.Village: return EmberCrpg.Domain.Overland.SettlementKind.Village;
-                case SettlementSize.Hamlet: return EmberCrpg.Domain.Overland.SettlementKind.Hamlet;
-                default: return EmberCrpg.Domain.Overland.SettlementKind.Village;
-            }
+            if (_world.Overland == null
+                || TownPlan.At(_world.Overland, ResolvePlayerOverlandTile())?.Kind != EmberCrpg.Domain.Overland.SettlementKind.Dungeon) return saved;
+            var spawn = EmberCrpg.Presentation.Ember.WorldDirector.RuntimePlayerSpawn.Position;
+            var origin = BillboardOrigin();
+            var cell = origin.Translate(UnityEngine.Mathf.RoundToInt(saved.x), UnityEngine.Mathf.RoundToInt(saved.z));
+            var way = MovementService.RouteToward(cell, origin, _world.NavView);
+            if (way.Outcome == MovementStepOutcome.NoRoute) return spawn;
+            if (_world.NavView.IsWalkable(cell)) return new UnityEngine.Vector3(saved.x, spawn.y, saved.z);
+            return new UnityEngine.Vector3(way.Position.X - origin.X, spawn.y, way.Position.Y - origin.Y); // off the wall, onto the floor
         }
 
         private void HydrateSites(EmberCrpg.Simulation.Worldgen.GeneratedWorld generated)
@@ -153,8 +121,6 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 larder.Add("wheat", 150);
                 _world.Stockpiles.Add(larder);
             }
-
-            SeedStartingProductionSites();
         }
 
         private void HydrateFactions(EmberCrpg.Simulation.Worldgen.GeneratedWorld generated)

@@ -1,47 +1,70 @@
 using EmberCrpg.Presentation.Ember.Adapters;
-using EmberCrpg.Presentation.Ember.Inputs;
+using EmberCrpg.Presentation.Ember.Interaction;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.WorldDirector
 {
     /// <summary>
-    /// F16: the delve chest opens like the doors do — proximity + E (no raycaster/dialog coupling).
-    /// Pressing E within reach grants the chest loot through the adapter, swings the lid open, and
-    /// plays the door-creak (a hinged lid IS a hinge). One open per realize; the adapter's template
-    /// guard keeps the reward once-per-world even across re-realizes.
+    /// F16: the delve chest, used with the interact key.
+    /// Opening the sheet does not grant loot. Taking it checks reach again and leaves any
+    /// sword that could not fit in the backpack available on the next interaction.
     /// </summary>
-    public sealed class RuntimeChestView : MonoBehaviour
+    public sealed class RuntimeChestView : InteractProp
     {
         private const float ReachMeters = 2.4f;
-        private Transform _player;
         private Transform _lid;
         private bool _opened;
-        private float _nextPoll;
 
         public void Bind(Transform lid) => _lid = lid;
 
-        private void Update()
-        {
-            if (_opened) return;
-            if (Time.unscaledTime >= _nextPoll)
-            {
-                _nextPoll = Time.unscaledTime + 0.5f;
-                if (_player == null)
-                {
-                    var rig = GameObject.Find("PlayerRig");
-                    _player = rig != null ? rig.transform : null;
-                }
-            }
-            if (_player == null) return;
-            if (Vector3.Distance(_player.position, transform.position) > ReachMeters) return;
-            if (!EmberInput.Interact) return;
+        public override string Prompt => "Open the chest";
 
-            _opened = true;
-            if (EmberDomainAdapterLocator.Current is DomainSimulationAdapter adapter)
-                Debug.Log("[Chest] " + adapter.LootDungeonChest());
-            if (_lid != null)
-                _lid.localRotation = Quaternion.Euler(-62f, 0f, 0f); // lid swings back
-            RuntimeAudioDirector.PlayDoorCreak(transform.position);
+        public override void Use() => ScreenRequestSignal.Request("loot");
+
+        public override bool InReach(Vector3 player)
+            => !_opened && isActiveAndEnabled && Vector3.Distance(player, transform.position) <= ReachMeters;
+
+        private bool PlayerInReach
+        {
+            get
+            {
+                var rig = GameObject.Find("PlayerRig");
+                return rig != null && InReach(rig.transform.position);
+            }
+        }
+
+        public static RuntimeChestView Nearby()
+        {
+            foreach (var chest in FindObjectsByType<RuntimeChestView>(FindObjectsSortMode.None))
+                if (chest.PlayerInReach) return chest;
+            return null;
+        }
+
+        public (bool Sword, bool Inscription) Contents()
+        {
+            if (!PlayerInReach || !(EmberDomainAdapterLocator.Current is DomainSimulationAdapter adapter))
+                return default;
+            return adapter.ReadDelveChest();
+        }
+
+        public string TakeAll()
+        {
+            var before = Contents();
+            if ((!before.Sword && !before.Inscription) ||
+                !(EmberDomainAdapterLocator.Current is DomainSimulationAdapter adapter))
+                return "There is nothing in reach.";
+            var result = adapter.LootDungeonChest();
+            var after = Contents();
+            if (!after.Sword && !after.Inscription)
+            {
+                _opened = true;
+                if (_lid != null) _lid.localRotation = Quaternion.Euler(-62f, 0f, 0f);
+                RuntimeAudioDirector.PlayDoorCreak(transform.position);
+            }
+            if (before.Inscription && !after.Inscription)
+                result = adapter.LatestStory + (before.Sword ? " " + result : "");
+            Debug.Log("[Chest] " + result);
+            return result;
         }
 
         /// <summary>Proof hook: open programmatically (the driver can't press E).</summary>

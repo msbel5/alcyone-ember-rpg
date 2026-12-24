@@ -33,9 +33,9 @@ namespace EmberCrpg.Simulation.Inventory
         public const string WornIronSwordTemplateId = "worn_iron_sword";
 
         /// <summary>F16: the dungeon chest's tier-up reward — one tier above the starting blade.</summary>
-        public static InventoryItem CreateWornIronSword()
+        public static InventoryItem CreateWornIronSword(InventoryState pack = null)
         {
-            return new InventoryItem(new ItemId(3002), WornIronSwordTemplateId, "Worn Iron Sword", 1, EquipmentSlot.Weapon, 8, 5);
+            return new InventoryItem(FreeId(pack, 3002), WornIronSwordTemplateId, "Worn Iron Sword", 1, EquipmentSlot.Weapon, 8, 5);
         }
 
         public const string ForgedIronSwordTemplateId = "forged_iron_sword";
@@ -51,9 +51,16 @@ namespace EmberCrpg.Simulation.Inventory
 
         /// <summary>F20: the delve key — found in a middle room, CONSUMED by the boss door's lock.
         /// One in the pack at a time; the id is reusable because the lock removes the item.</summary>
-        public static InventoryItem CreateTarnishedKey()
+        public static InventoryItem CreateTarnishedKey(InventoryState pack = null)
         {
-            return new InventoryItem(new ItemId(3003), TarnishedKeyTemplateId, "Tarnished Key", 1);
+            return new InventoryItem(FreeId(pack, 3003), TarnishedKeyTemplateId, "Tarnished Key", 1);
+        }
+
+        // A trade or smith commission may have minted the usual quest item id already.
+        private static ItemId FreeId(InventoryState pack, ulong preferred)
+        {
+            var id = new ItemId(preferred);
+            return pack?.FindById(id) == null ? id : pack.NextItemId();
         }
     }
 }

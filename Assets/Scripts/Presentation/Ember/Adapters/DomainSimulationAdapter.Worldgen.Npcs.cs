@@ -28,7 +28,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             _world.NpcSeeds = generated.Npcs.ToList();
             foreach (var npc in generated.Npcs)
             {
-                var actorId = new ActorId(GeneratedNpcActorOffset + npc.Id.Value);
+                var actorId = ActorIdOf(npc.Id);
                 if (_world.Actors.Contains(actorId)) continue;
 
                 // LIVING WORLD: every NPC gets a HOME cell (spread across its settlement) + a daytime ANCHOR
@@ -63,8 +63,6 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
                 _world.Actors.Add(actor);
             }
-
-            GrantStartingJobPreference();
         }
 
         // A deterministic HOME cell spread across the NPC's home-settlement site, so the crowd doesn't stack on
@@ -96,70 +94,6 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 return new GridPosition(site.MinBound.X + (int)(k % (ulong)w), site.MinBound.Y + (int)((k / (ulong)w) % (ulong)h));
             }
             return CenterOfSite(siteId);
-        }
-
-        /// <summary>
-        /// SOUL-01: give exactly one deterministic worker an active Smith preference so the pending
-        /// smelting job seeded in <see cref="SeedStartingProductionSites"/> actually gets claimed and
-        /// worked by JobAssignmentSystem in the live game. The first generated NPC homed at the
-        /// starting settlement is chosen; falls back to the first NPC overall. Idle, alive NPCs only.
-        /// </summary>
-        private void GrantStartingJobPreference()
-        {
-            if (_world.Actors == null) return;
-
-            ActorRecord worker = null;
-            GridPosition preferredSmithPosition = default;
-            var hasPreferredPosition = false;
-            var preferredHomePosition = default(GridPosition);
-            if (TryGetStartingProductionAnchor(out var anchor, out var anchorSite))
-            {
-                preferredHomePosition = CenterOfSite(anchor);
-                preferredSmithPosition = anchorSite.MinBound.Translate(1, 1);
-                hasPreferredPosition = true;
-            }
-
-            foreach (var actor in _world.Actors.Records)
-            {
-                if (actor == null || !actor.IsAlive || actor.Id.Value < GeneratedNpcActorOffset)
-                    continue;
-                if (worker == null)
-                    worker = actor; // deterministic fallback: first generated NPC, by insertion order
-                if (hasPreferredPosition && actor.Position.Equals(preferredHomePosition))
-                {
-                    worker = actor;
-                    break;
-                }
-            }
-
-            if (worker == null)
-                return;
-
-            worker.ApplyJobPreferences(new[] { new ActorJobPreference(JobKind.Smith, JobPriority.Active(1)) });
-            if (hasPreferredPosition)
-                worker.MoveTo(preferredSmithPosition);
-        }
-
-        private bool TryGetStartingProductionAnchor(out SiteId anchor, out SiteRecord anchorSite)
-        {
-            anchorSite = default; // CS0177: assign on every path; the success branch overwrites via TryGet below.
-            anchor = StartingSettlement.IsEmpty ? default : SettlementSiteId(StartingSettlement);
-            if (anchor.IsEmpty || !_world.Sites.TryGet(anchor, out _))
-            {
-                foreach (var site in _world.Sites.Records)
-                {
-                    if (site.Kind == SiteKind.Settlement)
-                    {
-                        anchor = site.Id;
-                        break;
-                    }
-                }
-            }
-
-            if (anchor.IsEmpty || !_world.Sites.TryGet(anchor, out _))
-                anchor = FirstSiteId();
-
-            return !anchor.IsEmpty && _world.Sites.TryGet(anchor, out anchorSite);
         }
 
     }

@@ -22,7 +22,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
     public sealed partial class DomainSimulationAdapter
     {
         // ----- IPlayerCommandSink -----
-        public void LogCombat(string message) => _lastCombatLine = message ?? string.Empty;
+        public void LogCombat(string message) => _lastCombatLine = message;
 
         public void TakePlayerDamage(int amount)
         {
@@ -33,8 +33,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             // preserves the damage and other systems see the new HP.
             var player = _world.Actors.FirstByRole(ActorRole.Player);
             if (player == null) return;
-            player.ApplyVitals(player.Vitals.WithHealth(player.Vitals.Health.Damage(amount)));
-            _lastCombatLine = $"You take {amount} damage!";
+            amount = AbsorbWithPlayerWard(amount);
+            if (amount > 0) player.ApplyVitals(player.Vitals.WithHealth(player.Vitals.Health.Damage(amount)));
+            _lastCombatLine = amount > 0 ? $"You take {amount} damage!" : "Your ward takes it all.";
         }
 
     }

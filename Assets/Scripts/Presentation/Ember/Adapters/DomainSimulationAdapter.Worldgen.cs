@@ -36,7 +36,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var style = ParseStyle(mood);
             var genre = ParseGenre(mood, calling, startLocation);
             var preferredSize = ParsePreferredSettlementSize(startLocation);
-            var parameters = EmberCrpg.Simulation.Worldgen.WorldgenParameters.For(style, genre);
+            var parameters = _world.IsShortAdventure
+                ? EmberCrpg.Simulation.Worldgen.WorldgenParameters.ForShortAdventure(style, genre)
+                : EmberCrpg.Simulation.Worldgen.WorldgenParameters.For(style, genre);
 
             // Spherical-planet worldgen (PRD_planetary_worldgen): the deterministic planet pipeline + the
             // PlanetToWorldMapper produce the SAME GeneratedWorld shape the rest of SeedWorld consumes. Cached
@@ -49,6 +51,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             StartingRegion = SelectStartingRegion(generated, startLocation);
             StartingSettlement = SelectStartingSettlement(generated, preferredSize, startLocation);
             StartingFaction = SelectStartingFaction(generated, calling);
+            _currentSettlement = default;
             _billboardOriginResolved = false; // re-resolve the billboard grid->world origin for this world's starting settlement (lazily, once its site is hydrated)
 
             _world.WorldProfile = new WorldProfile(
@@ -62,8 +65,6 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 mood,
                 calling,
                 startLocation);
-            HydrateGeneratedWorld(generated, preferredSize);
-
             // W1: project the deterministic open-world overland map (PRD_overland_map_v1) from the SAME
             // generated world (not a separate Default regen), so the map's settlements ARE the ones the
             // history simulated + NPCs are homed to (fixes the reveal/map settlement-count mismatch and the
@@ -75,6 +76,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             _world.Overland = EmberCrpg.Simulation.Overland.OverlandWorldgen.Generate(
                 generated,
                 new EmberCrpg.Domain.Overland.OverlandParameters(overlandGeo.Width, overlandGeo.Height));
+            HydrateGeneratedWorld(generated); // after the map: a town is laid out by the tile it stands on
 
             UnityEngine.Debug.Log(
                 $"Domain Seeded: seed={seed} style={style} genre={genre} mood='{mood}' calling='{calling}' start='{startLocation}' " +
@@ -87,13 +89,20 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         }
 
         public void ApplyCharacterCreation(string playerName, string classId, string birthsignId)
+            => ApplyCharacterCreation(new EmberWorldGenIntent("", "", "", playerName, classId, birthsignId, null));
+
+        public void ApplyCharacterCreation(EmberWorldGenIntent intent)
         {
-            if (_world.Actors == null || !_world.Actors.TryFirstByRole(ActorRole.Player, out var player) || player == null)
+            if (intent == null || _world.Actors == null || !_world.Actors.TryFirstByRole(ActorRole.Player, out var player) || player == null)
                 return;
 
-            var klass = CharacterCreationCatalog.GetClass(classId);
-            var sign = CharacterCreationCatalog.GetBirthsign(birthsignId);
-            var stats = sign.ApplyTo(klass.PrimaryStats);
+            var playerName = intent.PlayerName;
+            var klass = CharacterCreationCatalog.GetClass(intent.CharacterClassId);
+            var sign = CharacterCreationCatalog.GetBirthsign(intent.BirthsignId);
+            var profile = new PlayerCreationProfile(klass.Id, sign.Id, intent.AlignmentId, intent.BackgroundId,
+                intent.SkillIds, intent.AttributeRolls, intent.AnswerChoiceIds, intent.WorldSeed, intent.PortraitSeed,
+                intent.PortraitJson, intent.PortraitPng);
+            var stats = PlayerCreationProfile.StartingStats(klass, sign, profile.AttributeRolls);
             var vitals = new ActorVitals(
                 new VitalStat(30 + stats.End / 2, 30 + stats.End / 2),
                 new VitalStat(30 + stats.Mig / 2, 30 + stats.Mig / 2),
@@ -119,6 +128,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 mood: player.Mood,
                 memory: player.Memory);
             _world.PlayerClassName = klass.Name; // persists through saves; the character sheet reads it back
+            _world.PlayerProfile = profile;
+            PlayerPortraitHandoff.Bind(_world);
             _world.ReplaceActorView(ActorRole.Player, replacement);
             _lastCombatLine = $"{replacement.Name} begins as {klass.Name} under {sign.Name}.";
         }

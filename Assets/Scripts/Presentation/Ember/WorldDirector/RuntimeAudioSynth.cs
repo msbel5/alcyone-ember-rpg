@@ -298,6 +298,44 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             return data;
         }
 
+        /// <summary>What one hears from an inn: the fire crackles, a mug is set down, a stool is pushed back.</summary>
+        public static float[] RenderInn(uint seed)
+        {
+            const int count = Rate * 9, seam = Rate / 4;
+            var data = new float[count + seam];
+            var rng = Rng(seed);
+            var embers = new Svf(); embers.Set(170f, 0.7f);
+            var crackle = new Svf(); crackle.Set(2100f, 1.1f);
+            float spark = 0f;
+            for (int i = 0; i < data.Length; i++)
+            {
+                float noise = rng() * 2f - 1f;
+                if (rng() < 9f / Rate) spark = 0.25f + rng() * 0.75f; // about nine a second, no two alike
+                spark *= 0.9965f;
+                embers.Tick(noise);
+                crackle.Tick(noise * spark);
+                data[i] = embers.Lp * 0.5f + crackle.Bp * 1.1f;
+            }
+            for (int m = 0; m < 6; m++)
+            {
+                bool mug = rng() < 0.6f;
+                int from = (int)((m + rng()) * (count - Rate) / 6f);
+                float hz = mug ? 1500f + rng() * 700f : 140f + rng() * 60f;
+                float decay = mug ? 0.045f : 0.07f, loud = mug ? 0.16f : 0.3f;
+                for (int i = 0; i < Rate / 3; i++)
+                {
+                    float t = i / (float)Rate;
+                    data[from + i] += (Mathf.Sin(2f * Mathf.PI * hz * t) + 0.5f * Mathf.Sin(2f * Mathf.PI * hz * 2.63f * t))
+                        * Mathf.Exp(-t / decay) * loud;
+                }
+            }
+            var loop = new float[count];
+            for (int i = 0; i < count; i++) // the end runs into the beginning, so that nobody hears the loop turn
+                loop[i] = i < seam ? Mathf.Lerp(data[count + i], data[i], i / (float)seam) : data[i];
+            Normalize(loop, 0.5f);
+            return loop;
+        }
+
         /// <summary>Snow ground: a soft compressing crunch — lowpassed noise, squashy two-stage
         /// decay, no modal ring (powder, not stone).</summary>
         public static float[] RenderFootstepSnow(uint seed)

@@ -1,53 +1,43 @@
 using System.Collections.Generic;
+using EmberCrpg.Domain.World;
+using EmberCrpg.Simulation.World;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.WorldDirector
 {
     /// <summary>
-    /// F18 MULTI-ROOM DELVE: the single barrow chamber grows into the deterministic 5-10 room graph the
-    /// domain's MultiRoomDungeonGenerator has produced since Sprint 4 — finally realized. Rooms sit on a
-    /// 16m lattice behind the mouth (grid +X = deeper, grid +Y = sideways); shared walls open a 2.6m gap
-    /// at the generator's mid-wall door cells and a corridor connector bridges the lattice gap. The LAST
-    /// room is the BOSS room: bigger chest, hotter light. Same primitive + Solid() construction as ever
-    /// (banked rule: no runtime alpha-clip materials). The whole footprint crest-floats on the hillside.
+    /// F18 MULTI-ROOM DELVE: draws the rooms, corridors and things <see cref="DelveGround"/> lays out. It holds no
+    /// plan of its own, because creatures walk on that same plan. Each place has its own mark: daylight and a ladder
+    /// at the way out, a red lamp over the crushing plate, a golden light round the key and three glowing cuts in
+    /// the seal of the last room. Same primitive + Solid() construction as ever (banked rule: no runtime alpha-clip
+    /// materials). The whole footprint floats on the highest ground under it.
     /// </summary>
     public static class RuntimeDungeonBuilder
     {
-        private const float Pitch = 16f;        // lattice spacing (max room 12 + breathing room)
         private const float WallHeight = 4.6f;  // skirts ~1m below the floor AND seals the roof line —
                                                 // 3.8 left a 0.35m daylight band under every roof slab
                                                 // (proof frames read as outdoors, not a delve)
-        private const float DoorGap = 2.6f;
-        private const float Room0Z = -14f;      // room 0 centre, behind the entry corridor
+        private const float DoorGap = DelveGround.DoorGap;
 
-        public static GameObject Build(Transform parent, float distance, float angleDeg, int dungeonSeed)
+        public static GameObject Build(Transform parent, DelveGround ground, bool shortAdventure)
         {
             var root = new GameObject("DungeonInterior");
             root.transform.SetParent(parent, worldPositionStays: false);
-            float rad = angleDeg * Mathf.Deg2Rad;
-            root.transform.localPosition = new Vector3(Mathf.Cos(rad) * distance, 0f, Mathf.Sin(rad) * distance);
-            root.transform.localRotation = Quaternion.Euler(0f, -angleDeg + 90f, 0f); // +Z runs from mouth into the hill
+            root.transform.localRotation = Quaternion.Euler(0f, 90f - ground.AngleDeg, 0f); // the turn of DelveGround.ToTown
+            var rooms = ground.Layout.Rooms;
+            Vector3 At((float X, float Z) spot) => new Vector3(spot.X, 0f, spot.Z);
+            Vector3 World((float X, float Z) spot) => root.transform.TransformPoint(At(spot));
 
-            var layout = new EmberCrpg.Simulation.World.MultiRoomDungeonGenerator().Generate(dungeonSeed);
-            var rooms = layout.Rooms;
-
-            // Local centre of a room's lattice cell: grid +X digs deeper (-Z), grid +Y slides east (+X).
-            Vector3 CellCenter(EmberCrpg.Domain.World.DungeonRoom r) =>
-                new Vector3(r.GridY * Pitch, 0f, Room0Z - (r.GridX * Pitch));
-
-            // HILLSIDE CONFORM: sample the ground across the WHOLE footprint and float on the crest.
+            Physics.SyncTransforms(); // the terrain under us was moved into place in this same frame
             float crest = 0f;
-            foreach (var room in rooms)
-            {
-                var c = CellCenter(room);
-                crest = Mathf.Max(crest, SampleGroundY(root.transform.TransformPoint(c)));
-            }
-            crest = Mathf.Max(crest, SampleGroundY(root.transform.TransformPoint(new Vector3(0f, 0f, 1.5f))));
-            var rootPos = root.transform.position;
-            root.transform.position = new Vector3(rootPos.x, crest + 0.05f, rootPos.z);
+            foreach (var room in rooms) crest = Mathf.Max(crest, HighestGround(root.transform, At(ground.Middle(room)), room.Width, room.Height));
+            foreach (var passage in ground.Passages)
+                crest = Mathf.Max(crest, HighestGround(root.transform, new Vector3(passage.X, 0f, passage.Z),
+                    passage.Deeper ? DoorGap : passage.Span, passage.Deeper ? passage.Span : DoorGap));
+            root.transform.position += Vector3.up * (crest + 0.05f);
 
             // F19: archetype palette — Mağara/Kripta/Harabe from the same seed that shaped the graph.
-            var archetype = RuntimeDungeonArchetype.For(dungeonSeed);
+            var archetype = RuntimeDungeonArchetype.For((int)ground.Seed);
             // F29: the bestiary reads the archetype from the layout info (single-writer rule).
             RuntimeDungeonLayoutInfo.RecordArchetype(archetype.Name);
             // SATILABILIRLIK: flat Solid() walls read as an unfinished blockout. The shipped
@@ -55,60 +45,22 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             // as the tint, so delve families keep their identity. Textured() falls back to the
             // old flat tint when the texture is missing — never worse than before.
             var rock = RuntimeMaterialPalette.Textured("wall_combatdungeon", archetype.Rock, tiling: 0.5f);
-            var floor = RuntimeMaterialPalette.Textured("wall_ritualhall", archetype.Floor, tiling: 0.5f);
-
-            // Mouth ramp up onto the floated floor (same recipe as the barrow).
-            float mouthGround = SampleGroundY(root.transform.TransformPoint(new Vector3(0f, 0f, 1.5f)));
-            float rise = root.transform.position.y - mouthGround;
-            if (rise > 0.25f)
-            {
-                float run = Mathf.Max(rise * 1.6f, 2.2f);
-                var ramp = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                ramp.name = "MouthRamp";
-                ramp.transform.SetParent(root.transform, worldPositionStays: false);
-                ramp.transform.localPosition = new Vector3(0f, -rise * 0.5f, run * 0.5f + 0.2f);
-                ramp.transform.localScale = new Vector3(3.4f, 0.25f, Mathf.Sqrt(run * run + rise * rise) + 0.6f);
-                ramp.transform.localRotation = Quaternion.Euler(-Mathf.Atan2(rise, run) * Mathf.Rad2Deg, 0f, 0f);
-                ramp.GetComponent<MeshRenderer>().sharedMaterial = floor;
-            }
-
-            // Entry corridor: from the mouth to room 0's south wall.
-            var room0 = layout.FindRoom(layout.StartRoomId);
-            float room0SouthZ = Room0Z + (room0.Height * 0.5f);
-            float entryLen = -(-1f) + room0SouthZ; // spans z = -1 .. room0 south wall
-            float entryMidZ = (-1f + room0SouthZ) * 0.5f;
-            Slab(root.transform, "EntryWallL", new Vector3(-1.6f, 0.9f, entryMidZ), new Vector3(0.4f, WallHeight, Mathf.Abs(entryLen) + 0.4f), rock);
-            Slab(root.transform, "EntryWallR", new Vector3(1.6f, 0.9f, entryMidZ), new Vector3(0.4f, WallHeight, Mathf.Abs(entryLen) + 0.4f), rock);
-            Slab(root.transform, "EntryRoof", new Vector3(0f, 2.9f, entryMidZ), new Vector3(3.6f, 0.3f, Mathf.Abs(entryLen) + 0.4f), rock);
-            Slab(root.transform, "EntryFloor", new Vector3(0f, 0.05f, entryMidZ), new Vector3(3.2f, 0.1f, Mathf.Abs(entryLen) + 0.4f), floor);
-
-            // Door sides per room (grid deltas → wall sides), plus room 0's forced entry gap (south).
-            var dwellerSpots = new List<Vector3>();
-            int bossRoomId = rooms[rooms.Count - 1].Id;
-            uint spotHash = (uint)dungeonSeed * 2654435761u;
-            int firstConnectedToStart = -1;
-            foreach (var door in layout.Doors)
-                if (door.FromRoomId == layout.StartRoomId || door.ToRoomId == layout.StartRoomId)
-                {
-                    firstConnectedToStart = door.FromRoomId == layout.StartRoomId ? door.ToRoomId : door.FromRoomId;
-                    break;
-                }
+            var floor = RuntimeMaterialPalette.Textured("env_combatdungeon", archetype.Floor, tiling: 0.5f); // flagstones: one must see where the plate is
 
             foreach (var room in rooms)
             {
-                var c = CellCenter(room);
+                var c = At(ground.Middle(room));
                 float w = room.Width, h = room.Height;
-
-                bool gapNorth = false, gapSouth = room.Id == layout.StartRoomId, gapEast = false, gapWest = false;
-                foreach (var door in layout.Doors)
+                bool gapNorth = false, gapSouth = false, gapEast = false, gapWest = false;
+                foreach (var door in ground.Layout.Doors)
                 {
                     int otherId = door.FromRoomId == room.Id ? door.ToRoomId
                         : door.ToRoomId == room.Id ? door.FromRoomId : -1;
                     if (otherId < 0) continue;
-                    var other = layout.FindRoom(otherId);
+                    var other = ground.Layout.FindRoom(otherId);
                     int dx = other.GridX - room.GridX, dy = other.GridY - room.GridY;
                     if (dx > 0) gapNorth = true;      // deeper
-                    else if (dx < 0) gapSouth = true; // back toward the mouth
+                    else if (dx < 0) gapSouth = true;
                     else if (dy > 0) gapEast = true;
                     else if (dy < 0) gapWest = true;
                 }
@@ -120,167 +72,163 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 WallWithGap(root.transform, $"R{room.Id}E", c + new Vector3(w * 0.5f, 0.9f, 0f), h, alongX: false, gapEast, rock);
                 WallWithGap(root.transform, $"R{room.Id}W", c + new Vector3(-w * 0.5f, 0.9f, 0f), h, alongX: false, gapWest, rock);
 
-                bool isBoss = room.Id == bossRoomId;
-                Torch(root.transform, c + new Vector3(0f, 2.6f, 0f), isBoss ? 16f : 11f,
-                    isBoss ? archetype.BossTorch : archetype.Torch,
-                    isBoss ? archetype.TorchIntensity + 0.8f : archetype.TorchIntensity);
-
-                // Dwellers: 0-2 per non-start room (deterministic); the room adjacent to the start is
-                // guaranteed one so the chase proof always has a pursuer in sight.
-                if (room.Id != layout.StartRoomId && !isBoss)
-                {
-                    int count = (int)((spotHash >> (room.Id % 16)) % 3u);
-                    if (room.Id == firstConnectedToStart && count == 0) count = 1;
-                    for (int k = 0; k < count && dwellerSpots.Count < 9; k++)
-                    {
-                        var offset = new Vector3((k == 0 ? -1f : 1f) * (w * 0.25f), 0f, (k == 0 ? 1f : -1f) * (h * 0.25f));
-                        dwellerSpots.Add(root.transform.TransformPoint(c + offset));
-                    }
-                }
+                bool isLast = room.Id == ground.Last.Id;
+                Torch(root.transform, c + new Vector3(0f, 2.6f, 0f), isLast ? 16f : 11f,
+                    isLast ? archetype.BossTorch : room.Id == ground.KeyRoom.Id ? new Color(1f, 0.80f, 0.34f) : archetype.Torch,
+                    isLast ? archetype.TorchIntensity + 0.8f : archetype.TorchIntensity);
             }
 
-            // Corridor connectors across the lattice gaps (one per door).
-            // F20: the connector touching the BOSS room gets the LOCKED DOOR; the first other
-            // connector gets the crushing-plate TRAP (visible, on the floor, mid-passage).
-            Vector3 trapLocal = Vector3.zero, bossDoorLocal = Vector3.zero;
-            bool trapPlaced = false, bossDoorPlaced = false;
-            foreach (var door in layout.Doors)
+            Vector3 trapWorld = Vector3.zero, sealWorld = Vector3.zero;
+            foreach (var passage in ground.Passages)
             {
-                var a = layout.FindRoom(door.FromRoomId);
-                var b = layout.FindRoom(door.ToRoomId);
-                var ca = CellCenter(a);
-                var cb = CellCenter(b);
-                var mid = (ca + cb) * 0.5f;
-                bool deeper = a.GridX != b.GridX; // connector runs along Z
-                float aHalf = deeper ? a.Height * 0.5f : a.Width * 0.5f;
-                float bHalf = deeper ? b.Height * 0.5f : b.Width * 0.5f;
-                float span = Pitch - aHalf - bHalf + 0.6f;
-                var size = deeper ? new Vector3(DoorGap, 0.1f, span) : new Vector3(span, 0.1f, DoorGap);
-                Slab(root.transform, $"C{door.Id}Floor", mid + new Vector3(0f, 0.05f, 0f), size, floor);
-                var roofSize = deeper ? new Vector3(DoorGap + 0.8f, 0.3f, span) : new Vector3(span, 0.3f, DoorGap + 0.8f);
-                Slab(root.transform, $"C{door.Id}Roof", mid + new Vector3(0f, 2.9f, 0f), roofSize, rock);
-                if (deeper)
-                {
-                    Slab(root.transform, $"C{door.Id}WallL", mid + new Vector3(-(DoorGap * 0.5f + 0.2f), 0.9f, 0f), new Vector3(0.4f, WallHeight, span), rock);
-                    Slab(root.transform, $"C{door.Id}WallR", mid + new Vector3(DoorGap * 0.5f + 0.2f, 0.9f, 0f), new Vector3(0.4f, WallHeight, span), rock);
-                }
-                else
-                {
-                    Slab(root.transform, $"C{door.Id}WallN", mid + new Vector3(0f, 0.9f, -(DoorGap * 0.5f + 0.2f)), new Vector3(span, WallHeight, 0.4f), rock);
-                    Slab(root.transform, $"C{door.Id}WallS", mid + new Vector3(0f, 0.9f, DoorGap * 0.5f + 0.2f), new Vector3(span, WallHeight, 0.4f), rock);
-                }
+                // Built along z, turned when it runs sideways.
+                var corridor = new GameObject($"C{passage.Id}").transform;
+                corridor.SetParent(root.transform, worldPositionStays: false);
+                corridor.localPosition = new Vector3(passage.X, 0f, passage.Z);
+                corridor.localRotation = Quaternion.Euler(0f, passage.Deeper ? 0f : 90f, 0f);
+                float length = passage.Span + 0.6f; // into both walls
+                // A hair lower than the rooms: two floors on one height flicker where they overlap.
+                Slab(corridor, $"C{passage.Id}Floor", new Vector3(0f, 0.045f, 0f), new Vector3(DoorGap, 0.1f, length), floor);
+                Slab(corridor, $"C{passage.Id}Roof", new Vector3(0f, 3f, 0f), new Vector3(DoorGap + 0.8f, 0.5f, length), rock);
+                Slab(corridor, $"C{passage.Id}WallL", new Vector3(-(DoorGap * 0.5f + 0.2f), 0.9f, 0f), new Vector3(0.4f, WallHeight, length), rock);
+                Slab(corridor, $"C{passage.Id}WallR", new Vector3(DoorGap * 0.5f + 0.2f, 0.9f, 0f), new Vector3(0.4f, WallHeight, length), rock);
 
-                bool touchesBoss = door.FromRoomId == bossRoomId || door.ToRoomId == bossRoomId;
-                if (touchesBoss && !bossDoorPlaced)
+                if (passage.Sealed) // every way into the last room carries the same seal
                 {
-                    bossDoorPlaced = true;
-                    bossDoorLocal = mid;
-                    var doorSlab = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    doorSlab.name = "BossDoor";
-                    doorSlab.transform.SetParent(root.transform, worldPositionStays: false);
-                    doorSlab.transform.localPosition = mid + new Vector3(0f, 1.35f, 0f);
-                    doorSlab.transform.localScale = deeper
-                        ? new Vector3(DoorGap + 0.5f, 2.7f, 0.35f)  // block the Z passage
-                        : new Vector3(0.35f, 2.7f, DoorGap + 0.5f); // block the X passage
-                    doorSlab.GetComponent<MeshRenderer>().sharedMaterial =
-                        RuntimeMaterialPalette.Solid(new Color(0.30f, 0.28f, 0.24f));
-                    doorSlab.AddComponent<RuntimeLockedDoorView>();
+                    sealWorld = corridor.position;
+                    var last = At(ground.Middle(ground.Last)) - corridor.localPosition;
+                    float outside = -Mathf.Sign(passage.Deeper ? last.z : last.x);
+                    BuildSeal(corridor, outside, archetype.BossTorch);
                 }
-                else if (!trapPlaced)
+                else if (passage.Id == ground.Trapped.Id)
                 {
-                    trapPlaced = true;
-                    trapLocal = mid;
-                    var plate = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    plate.name = "CrushingPlate";
-                    plate.transform.SetParent(root.transform, worldPositionStays: false);
-                    plate.transform.localPosition = mid + new Vector3(0f, 0.13f, 0f);
-                    plate.transform.localScale = new Vector3(1.5f, 0.07f, 1.5f);
-                    plate.GetComponent<MeshRenderer>().sharedMaterial =
-                        RuntimeMaterialPalette.Solid(new Color(0.45f, 0.14f, 0.10f)); // rust-blood metal reads DANGER
+                    // Hug one wall: the free lane beside the plate is wider than the player's capsule.
+                    float width = DoorGap - RuntimeTrapView.ClearLaneMeters;
+                    var plate = Slab(corridor, "CrushingPlate", new Vector3((DoorGap - width) * 0.5f, 0.13f, 0f), new Vector3(width, 0.07f, 1.5f),
+                        RuntimeMaterialPalette.Solid(new Color(0.45f, 0.14f, 0.10f))); // rust-blood metal reads DANGER
                     plate.AddComponent<RuntimeTrapView>();
+                    trapWorld = plate.transform.position;
+                    Torch(corridor, new Vector3(0f, 2.35f, 0f), 4f, new Color(1f, 0.26f, 0.16f), 2f);
                 }
             }
-            if (!trapPlaced) // degenerate two-room graphs: the entry hall carries the plate
-            {
-                trapLocal = new Vector3(0f, 0f, entryMidZ);
-                var plate = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                plate.name = "CrushingPlate";
-                plate.transform.SetParent(root.transform, worldPositionStays: false);
-                plate.transform.localPosition = trapLocal + new Vector3(0f, 0.13f, 0f);
-                plate.transform.localScale = new Vector3(1.5f, 0.07f, 1.5f);
-                plate.GetComponent<MeshRenderer>().sharedMaterial =
-                    RuntimeMaterialPalette.Solid(new Color(0.45f, 0.14f, 0.10f));
-                plate.AddComponent<RuntimeTrapView>();
-            }
 
-            // F20 KEY: a pedestal in a deterministic MIDDLE room (never start, never boss).
-            var keyEligible = new List<EmberCrpg.Domain.World.DungeonRoom>();
-            foreach (var room in rooms)
-                if (room.Id != layout.StartRoomId && room.Id != bossRoomId)
-                    keyEligible.Add(room);
-            var keyRoom = keyEligible.Count > 0
-                ? keyEligible[(int)(spotHash % (uint)keyEligible.Count)]
-                : layout.FindRoom(layout.StartRoomId);
-            var keyC = CellCenter(keyRoom);
-            var keyLocal = keyC + new Vector3(-keyRoom.Width * 0.25f, 0f, -keyRoom.Height * 0.25f);
-            var pedestal = new GameObject("KeyPedestal");
-            pedestal.transform.SetParent(root.transform, worldPositionStays: false);
-            pedestal.transform.localPosition = keyLocal;
-            Slab(pedestal.transform, "PedestalBase", new Vector3(0f, 0.25f, 0f), new Vector3(0.4f, 0.5f, 0.4f),
-                RuntimeMaterialPalette.Solid(new Color(0.30f, 0.30f, 0.33f)));
-            Slab(pedestal.transform, "KeyGlint", new Vector3(0f, 0.62f, 0f), new Vector3(0.2f, 0.1f, 0.34f),
-                RuntimeMaterialPalette.Solid(new Color(0.88f, 0.74f, 0.28f))); // tarnished gold catches the torch
-            pedestal.AddComponent<RuntimeKeyView>();
+            BuildWayOut(root.transform, At(ground.Ladder));
+            var key = BuildKey(root.transform, At(ground.Key));
+            // The copper names are a lead, and must be obtainable before entering the sealed vault.
+            var chestRoom = At(shortAdventure ? ground.Middle(ground.First) : ground.Middle(ground.Last));
+            var chest = BuildChest(root.transform, At(ground.Chest(shortAdventure)), chestRoom);
 
-            // BOSS room: the big chest at the back + the boss spot beside it.
-            var bossRoom = layout.FindRoom(bossRoomId);
-            var bossC = CellCenter(bossRoom);
-            var chestLocal = bossC + new Vector3(0f, 0f, -(bossRoom.Height * 0.5f) + 1.6f);
-            var chestRoot = new GameObject("DungeonChest");
-            chestRoot.transform.SetParent(root.transform, worldPositionStays: false);
-            chestRoot.transform.localPosition = chestLocal;
-            chestRoot.transform.localScale = Vector3.one * 1.4f; // the boss hoard reads BIGGER
-            Slab(chestRoot.transform, "ChestBody", new Vector3(0f, 0.35f, 0f), new Vector3(1.2f, 0.7f, 0.8f),
-                RuntimeMaterialPalette.Solid(new Color(0.36f, 0.24f, 0.13f)));
-            var lid = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            lid.name = "ChestLid";
-            lid.transform.SetParent(chestRoot.transform, worldPositionStays: false);
-            lid.transform.localPosition = new Vector3(0f, 0.78f, -0.43f);
-            lid.transform.localScale = new Vector3(1.26f, 0.18f, 0.86f);
-            var lidRenderer = lid.GetComponent<MeshRenderer>();
-            if (lidRenderer != null) lidRenderer.sharedMaterial = RuntimeMaterialPalette.Solid(new Color(0.30f, 0.20f, 0.11f));
-            Slab(chestRoot.transform, "ChestBand", new Vector3(0f, 0.5f, 0.41f), new Vector3(0.25f, 0.5f, 0.06f),
-                RuntimeMaterialPalette.Solid(new Color(0.78f, 0.62f, 0.22f)));
-            chestRoot.AddComponent<RuntimeChestView>().Bind(lid.transform);
+            FellTrees(parent, root.transform, ground);
 
             // Footprint bounds for the proof topdown camera.
-            float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
-            foreach (var room in rooms)
-            {
-                var c = CellCenter(room);
-                minX = Mathf.Min(minX, c.x - room.Width * 0.5f); maxX = Mathf.Max(maxX, c.x + room.Width * 0.5f);
-                minZ = Mathf.Min(minZ, c.z - room.Height * 0.5f); maxZ = Mathf.Max(maxZ, c.z + room.Height * 0.5f);
-            }
-            var footprintCenter = root.transform.TransformPoint(new Vector3((minX + maxX) * 0.5f, 0f, (minZ + maxZ) * 0.5f));
-            float extent = Mathf.Max(maxX - minX, maxZ - minZ);
+            var footprint = new Bounds(Vector3.zero, Vector3.zero);
+            foreach (var room in rooms) footprint.Encapsulate(new Bounds(At(ground.Middle(room)), new Vector3(room.Width, 0f, room.Height)));
 
-            RuntimeDungeonLayoutInfo.Record(
-                rooms.Count,
-                root.transform.TransformPoint(new Vector3(0f, 0f, 1.5f)),
-                root.transform.TransformPoint(CellCenter(room0)),
-                root.transform.TransformPoint(bossC),
-                chestRoot.transform.position,
-                footprintCenter,
-                extent,
-                dwellerSpots,
-                root.transform.TransformPoint(chestLocal + new Vector3(1.8f, 0f, 1.2f)),
-                root.transform.TransformPoint(trapLocal),
-                pedestal.transform.position,
-                root.transform.TransformPoint(bossDoorLocal));
+            var dwellers = new List<Vector3>();
+            foreach (var spot in ground.Dwellers()) dwellers.Add(World(spot));
+            RuntimeDungeonLayoutInfo.Record(rooms.Count, World(ground.Middle(ground.First)), World(ground.Middle(ground.Last)),
+                chest.position, root.transform.TransformPoint(footprint.center), Mathf.Max(footprint.size.x, footprint.size.z),
+                dwellers, World(ground.Warden), trapWorld, key.position, sealWorld);
 
             Debug.Log($"[WorldDirector] multi-room delve realized: archetype={archetype.Name} rooms={rooms.Count} " +
-                      $"doors={layout.Doors.Count} dwellerSpots={dwellerSpots.Count} bossRoom=R{bossRoomId} seed={dungeonSeed}.");
+                      $"doors={ground.Passages.Count} dwellerSpots={dwellers.Count} bossRoom=R{ground.Last.Id} keyRoom=R{ground.KeyRoom.Id} " +
+                      $"seed={ground.Seed} floor={crest:0.0}m.");
             return root;
+        }
+
+        // Trees grow from 70 m outward and the far rooms reach there. No trunk may stand in a room.
+        private static void FellTrees(Transform parent, Transform root, DelveGround ground)
+        {
+            const float clear = 2f;
+            foreach (var terrain in parent.GetComponentsInChildren<Terrain>())
+            {
+                var grove = terrain.transform.Find("Vegetation");
+                if (grove == null) continue;
+                foreach (Transform tree in grove)
+                {
+                    var at = root.InverseTransformPoint(tree.position);
+                    bool InTheWay((float X, float Z) middle, float width, float depth)
+                        => Mathf.Abs(at.x - middle.X) < width * 0.5f + clear && Mathf.Abs(at.z - middle.Z) < depth * 0.5f + clear;
+                    bool felled = false;
+                    foreach (var room in ground.Layout.Rooms) felled |= InTheWay(ground.Middle(room), room.Width, room.Height);
+                    foreach (var passage in ground.Passages)
+                        felled |= InTheWay((passage.X, passage.Z), passage.Deeper ? DoorGap : passage.Span, passage.Deeper ? passage.Span : DoorGap);
+                    if (felled) tree.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        // Three names were cut into the copper, and three cuts glow in the seal. Its lamp hangs on the side one comes from.
+        private static void BuildSeal(Transform corridor, float outside, Color glow)
+        {
+            var seal = new GameObject("BossDoor").transform;
+            seal.SetParent(corridor, worldPositionStays: false);
+            Slab(seal, "SealStone", new Vector3(0f, 1.35f, 0f), new Vector3(DoorGap + 0.5f, 2.7f, 0.35f),
+                RuntimeMaterialPalette.Solid(new Color(0.30f, 0.28f, 0.24f)));
+            for (int i = -1; i <= 1; i++)
+                Slab(seal, "SealCut", new Vector3(i * 0.45f, 1.5f, 0f), new Vector3(0.1f, 1.1f - 0.2f * Mathf.Abs(i), 0.4f), RuntimeMaterialPalette.Solid(glow));
+            Torch(corridor, new Vector3(0f, 2.35f, outside * 1.3f), 5f, glow, 2f);
+            seal.gameObject.AddComponent<RuntimeLockedDoorView>();
+        }
+
+        // The shaft one climbed down through: a ladder in a corner under a patch of sky.
+        private static void BuildWayOut(Transform root, Vector3 at)
+        {
+            var ladder = new GameObject("WayOut").transform;
+            ladder.SetParent(root, worldPositionStays: false);
+            ladder.localPosition = at;
+            ladder.localRotation = Quaternion.LookRotation(-new Vector3(at.x, 0f, at.z)); // toward the middle of the room
+            var wood = RuntimeMaterialPalette.Solid(new Color(0.42f, 0.31f, 0.18f));
+            Slab(ladder, "RailL", new Vector3(-0.32f, 1.6f, 0f), new Vector3(0.09f, 3.2f, 0.09f), wood);
+            Slab(ladder, "RailR", new Vector3(0.32f, 1.6f, 0f), new Vector3(0.09f, 3.2f, 0.09f), wood);
+            for (int i = 0; i < 8; i++)
+                Slab(ladder, "Rung", new Vector3(0f, 0.4f + i * 0.36f, 0f), new Vector3(0.6f, 0.06f, 0.06f), wood);
+            Slab(ladder, "Sky", new Vector3(0f, 3.13f, 0f), new Vector3(1.3f, 0.04f, 1.3f), RuntimeMaterialPalette.Solid(new Color(0.88f, 0.95f, 1f)));
+            Lamp(ladder, new Vector3(0f, 2.3f, 0.5f), 6f, new Color(0.80f, 0.90f, 1f), 3f);
+            ladder.gameObject.AddComponent<RuntimeLadderView>();
+        }
+
+        private static Transform BuildKey(Transform root, Vector3 at)
+        {
+            var pedestal = new GameObject("KeyPedestal").transform;
+            pedestal.SetParent(root, worldPositionStays: false);
+            pedestal.localPosition = at;
+            Slab(pedestal, "PedestalBase", new Vector3(0f, 0.25f, 0f), new Vector3(0.4f, 0.5f, 0.4f),
+                RuntimeMaterialPalette.Solid(new Color(0.30f, 0.30f, 0.33f)));
+            Slab(pedestal, "KeyGlint", new Vector3(0f, 0.62f, 0f), new Vector3(0.2f, 0.1f, 0.34f),
+                RuntimeMaterialPalette.Solid(new Color(0.88f, 0.74f, 0.28f))); // tarnished gold catches the torch
+            pedestal.gameObject.AddComponent<RuntimeKeyView>();
+            return pedestal;
+        }
+
+        private static Transform BuildChest(Transform root, Vector3 at, Vector3 roomMiddle)
+        {
+            var chest = new GameObject("DungeonChest").transform;
+            chest.SetParent(root, worldPositionStays: false);
+            chest.localPosition = at;
+            chest.localScale = Vector3.one * 1.4f; // the boss hoard reads BIGGER
+            var front = roomMiddle - at;
+            chest.localRotation = Quaternion.LookRotation(Mathf.Abs(front.x) > Mathf.Abs(front.z)
+                ? new Vector3(front.x, 0f, 0f) : new Vector3(0f, 0f, front.z));
+            Slab(chest, "ChestBody", new Vector3(0f, 0.35f, 0f), new Vector3(1.2f, 0.7f, 0.8f),
+                RuntimeMaterialPalette.Solid(new Color(0.36f, 0.24f, 0.13f)));
+            var lid = Slab(chest, "ChestLid", new Vector3(0f, 0.78f, -0.43f), new Vector3(1.26f, 0.18f, 0.86f),
+                RuntimeMaterialPalette.Solid(new Color(0.30f, 0.20f, 0.11f)));
+            Slab(chest, "ChestBand", new Vector3(0f, 0.5f, 0.41f), new Vector3(0.25f, 0.5f, 0.06f),
+                RuntimeMaterialPalette.Solid(new Color(0.78f, 0.62f, 0.22f)));
+            chest.gameObject.AddComponent<RuntimeChestView>().Bind(lid.transform);
+            return chest;
+        }
+
+        private static float HighestGround(Transform root, Vector3 middle, float sizeX, float sizeZ)
+        {
+            float highest = 0f;
+            int stepsX = Mathf.CeilToInt(sizeX / 2f), stepsZ = Mathf.CeilToInt(sizeZ / 2f);
+            for (int x = 0; x <= stepsX; x++)
+                for (int z = 0; z <= stepsZ; z++)
+                    highest = Mathf.Max(highest, SampleGroundY(root.TransformPoint(
+                        middle + new Vector3(sizeX * ((float)x / stepsX - 0.5f), 0f, sizeZ * ((float)z / stepsZ - 0.5f)))));
+            return highest;
         }
 
         // A room wall along X or Z, with an optional centred 2.6m door gap (two flanking segments).
@@ -329,27 +277,27 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         private static void Torch(Transform parent, Vector3 localPosition, float range, Color color, float intensity)
         {
-            var go = new GameObject("Torch");
-            go.transform.SetParent(parent, worldPositionStays: false);
-            go.transform.localPosition = localPosition;
-            var light = go.AddComponent<Light>();
+            var torch = Lamp(parent, localPosition, range, color, intensity);
+            var flame = Slab(torch, "Flame", Vector3.zero, new Vector3(0.14f, 0.22f, 0.14f), RuntimeMaterialPalette.Solid(new Color(1f, 0.78f, 0.38f)));
+            var chain = Slab(torch, "Chain", new Vector3(0f, 0.35f, 0f), new Vector3(0.03f, 0.55f, 0.03f), RuntimeMaterialPalette.Solid(new Color(0.12f, 0.12f, 0.13f)));
+            Object.Destroy(flame.GetComponent<Collider>());
+            Object.Destroy(chain.GetComponent<Collider>());
+        }
+
+        private static Transform Lamp(Transform parent, Vector3 localPosition, float range, Color color, float intensity)
+        {
+            var light = new GameObject("Torch").AddComponent<Light>();
+            light.transform.SetParent(parent, worldPositionStays: false);
+            light.transform.localPosition = localPosition;
             light.type = LightType.Point;
             light.color = color;
             light.intensity = intensity;
             light.range = range;
             light.shadows = LightShadows.None;
-
-            var flame = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            flame.name = "Flame";
-            flame.transform.SetParent(go.transform, worldPositionStays: false);
-            flame.transform.localPosition = Vector3.zero;
-            flame.transform.localScale = new Vector3(0.14f, 0.22f, 0.14f);
-            Object.Destroy(flame.GetComponent<Collider>());
-            flame.GetComponent<MeshRenderer>().sharedMaterial =
-                RuntimeMaterialPalette.Solid(new Color(1f, 0.78f, 0.38f));
+            return light.transform;
         }
 
-        private static void Slab(Transform parent, string name, Vector3 localPosition, Vector3 size, Material material)
+        private static GameObject Slab(Transform parent, string name, Vector3 localPosition, Vector3 size, Material material)
         {
             var slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
             slab.name = name;
@@ -358,6 +306,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             slab.transform.localScale = size;
             var renderer = slab.GetComponent<MeshRenderer>();
             if (renderer != null) renderer.sharedMaterial = material;
+            return slab;
         }
     }
 }

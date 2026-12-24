@@ -47,13 +47,26 @@ namespace EmberCrpg.Simulation.AiDm
             if (LocalStreaming != null && onPartial != null)
             {
                 LlmResponse response = null;
-                try { response = LocalStreaming(request, onPartial); }
-                catch (Exception) { response = null; } // fall through to the plain chain
+                bool cancelled = false;
+                void Relay(string text)
+                {
+                    try { onPartial(text); }
+                    catch (OperationCanceledException) { cancelled = true; throw; } // providers swallow it themselves
+                }
+                try { response = LocalStreaming(request, Relay); }
+                catch (Exception) { response = null; }
+                if (cancelled)
+                {
+                    chosen = LlmProviderKind.LocalQwen;
+                    return new LlmResponse(string.Empty, null, 0);
+                }
                 if (response != null && HasUsefulPayload(response))
                 {
                     chosen = LlmProviderKind.LocalQwen;
                     return response;
                 }
+                // Silent or timed out: asking the same local model again would only double the wait.
+                return CompleteCloud(request, out chosen);
             }
             return Complete(request, out chosen);
         }
@@ -76,6 +89,11 @@ namespace EmberCrpg.Simulation.AiDm
                 }
             }
 
+            return CompleteCloud(request, out chosen);
+        }
+
+        private LlmResponse CompleteCloud(LlmRequest request, out LlmProviderKind chosen)
+        {
             if (_cloud != null)
             {
                 var response = DispatchSafely(_cloud, request);

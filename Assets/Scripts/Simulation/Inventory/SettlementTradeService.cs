@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using EmberCrpg.Data.Recipes;
 using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.Inventory;
+using EmberCrpg.Domain.Process;
 using EmberCrpg.Domain.World;
+using EmberCrpg.Simulation.Living.Actions;
 
 namespace EmberCrpg.Simulation.Inventory
 {
@@ -32,8 +35,40 @@ namespace EmberCrpg.Simulation.Inventory
         }
     }
 
+    /// <summary>
+    /// One shop: its own shelf, plus what the town makes and needs for its work. Those town goods exist once, in the
+    /// town store, so a smith, a cook and a customer all draw on the same units. A trade that cannot be completed in
+    /// full changes nothing on either side.
+    /// </summary>
+    // shortcut: one shelf and one purse serve every town, give each town its own when their shops should differ.
     public sealed class SettlementTradeService
     {
+        private static readonly HashSet<string> TownTags = CollectTownTags();
+
+        /// <summary>Goods that go into and come out of the town's workshops.</summary>
+        public static IReadOnlyCollection<string> TownGoods => TownTags;
+
+        private static HashSet<string> CollectTownTags()
+        {
+            var tags = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var recipe in ProductionRecipeRegistry.AllRecipes())
+            {
+                foreach (var input in recipe.Inputs) tags.Add(input.ItemTag);
+                foreach (var output in recipe.Outputs) tags.Add(output.ItemTag);
+            }
+            return tags;
+        }
+
+        /// <summary>Units in the town store that nobody has claimed yet.</summary>
+        public static int TownStock(WorldState world, SiteId town, string templateId)
+        {
+            var pile = TownStore(world, town, templateId);
+            return pile == null ? 0 : Math.Max(0, pile.Get(templateId) - (world.Reservations?.ReservedCount(town.Value, templateId) ?? 0));
+        }
+
+        private static StockpileComponent TownStore(WorldState world, SiteId town, string templateId)
+            => templateId != null && TownTags.Contains(templateId) ? FoodOperations.FindPile(world, town.Value) : null;
+
         public void EnsureMerchantStock(WorldState world, IReadOnlyList<TradeSeedItem> seedItems)
         {
             if (world == null || world.MerchantStoreSeeded || world.MerchantInventory == null || seedItems == null)
@@ -56,7 +91,7 @@ namespace EmberCrpg.Simulation.Inventory
 
         public int ComputeBuyPrice(int basePrice, int presence)
         {
-            return ApplyFactor(basePrice, 1.20 + PresenceDelta(presence));
+            return ApplyFactor(basePrice, 1.20 - PresenceDelta(presence));
         }
 
         public int ComputeSellPrice(int basePrice, int presence)
@@ -64,58 +99,92 @@ namespace EmberCrpg.Simulation.Inventory
             return ApplyFactor(basePrice, 0.55 + PresenceDelta(presence) * 0.5);
         }
 
-        public TradeOperationResult TryBuy(WorldState world, string templateId, int unitPrice)
+        public TradeOperationResult TryBuy(WorldState world, string templateId, int unitPrice, int quantity = 1,
+            ItemId itemId = default, SiteId town = default)
         {
             if (world == null || world.PlayerInventory == null || world.MerchantInventory == null)
                 return new TradeOperationResult(false, "Trade state is unavailable.");
+            if (quantity < 1 || unitPrice < 1)
+                return new TradeOperationResult(false, "Choose how many you want.");
 
-            var stockItem = FindFirst(world.MerchantInventory, templateId);
-            if (stockItem == null)
-                return new TradeOperationResult(false, "That item is no longer in stock.");
-            if (world.PlayerGold < unitPrice)
-                return new TradeOperationResult(false, "You do not have enough gold.");
-            if (!world.MerchantInventory.TryRemove(stockItem.TemplateId, 1))
-                return new TradeOperationResult(false, "The merchant's ledger desynced.");
-
-            var moved = CloneSingle(stockItem, InventoryState.NextItemIdAcross(world.PlayerInventory, world.MerchantInventory).Value);
-            if (!world.PlayerInventory.TryAdd(moved))
+            var shelf = world.MerchantInventory;
+            var item = Find(shelf, templateId, itemId, null);
+            int fromShelf = Math.Min(quantity, item?.Quantity ?? 0);
+            int fromTown = quantity - fromShelf;
+            var stockpile = TownStore(world, town, templateId);
+            int townStock = TownStock(world, town, templateId);
+            if (fromTown > townStock)
             {
-                world.MerchantInventory.TryAdd(moved);
-                return new TradeOperationResult(false, "Your pack has no room for that purchase.");
+                int left = (item?.Quantity ?? 0) + townStock;
+                return new TradeOperationResult(false, left == 0 ? "That item is no longer in stock." : "Only " + left + " left in stock.");
             }
+            long total = (long)unitPrice * quantity;
+            if (world.PlayerGold < total)
+                return new TradeOperationResult(false, "You do not have enough gold.");
 
-            world.PlayerGold -= unitPrice;
-            world.MerchantGold += unitPrice;
-            world.LastNarrative = "Bought " + moved.DisplayName + " for " + unitPrice + " gp.";
+            var name = item?.DisplayName ?? NameFor(world, templateId);
+            var id = InventoryState.NextItemIdAcross(world.PlayerInventory, shelf);
+            var bought = item == null
+                ? new InventoryItem(id, templateId, name, quantity)
+                : new InventoryItem(id, templateId, name, quantity, item.EquipmentSlot, item.AccuracyBonus, item.DamageBonus);
+            if (!world.PlayerInventory.HasRoomFor(bought))
+                return new TradeOperationResult(false, "Your pack has no room for that purchase.");
+
+            // Everything was checked above, so from here on nothing can fail half way.
+            if (fromShelf > 0) shelf.TryRemove(item.Id, fromShelf);
+            if (fromTown > 0) stockpile.Remove(templateId, fromTown);
+            world.PlayerInventory.TryAdd(bought);
+            world.PlayerGold -= (int)total;
+            world.MerchantGold += (int)total;
+            world.LastNarrative = "Bought " + Amount(name, quantity) + " for " + total + " gp.";
             return new TradeOperationResult(true, world.LastNarrative);
         }
 
-        public TradeOperationResult TrySell(WorldState world, string templateId, int unitPrice)
+        public TradeOperationResult TrySell(WorldState world, string templateId, int unitPrice, int quantity = 1,
+            ItemId itemId = default, SiteId town = default)
         {
             if (world == null || world.PlayerInventory == null || world.MerchantInventory == null)
                 return new TradeOperationResult(false, "Trade state is unavailable.");
+            if (quantity < 1 || unitPrice < 1)
+                return new TradeOperationResult(false, "Choose how many you want.");
 
-            var playerItem = FindFirst(world.PlayerInventory, templateId);
-            if (playerItem == null)
+            var item = Find(world.PlayerInventory, templateId, itemId, world.PlayerEquipment);
+            if (item == null)
                 return new TradeOperationResult(false, "You are no longer carrying that item.");
-            if (playerItem.IsEquipment && world.PlayerEquipment != null && world.PlayerEquipment.IsEquipped(playerItem.Id))
+            if (item.IsEquipment && world.PlayerEquipment != null && world.PlayerEquipment.IsEquipped(item.Id))
                 return new TradeOperationResult(false, "Unequip that item before selling it.");
-            if (world.MerchantGold < unitPrice)
+            if (item.Quantity < quantity)
+                return new TradeOperationResult(false, "You only carry " + item.Quantity + ".");
+            long total = (long)unitPrice * quantity;
+            if (world.MerchantGold < total)
                 return new TradeOperationResult(false, "The merchant cannot cover that price.");
-            if (!world.PlayerInventory.TryRemove(playerItem.TemplateId, 1, world.PlayerEquipment))
-                return new TradeOperationResult(false, "The sale could not be completed.");
 
-            var moved = CloneSingle(playerItem, InventoryState.NextItemIdAcross(world.PlayerInventory, world.MerchantInventory).Value);
-            if (!world.MerchantInventory.TryAdd(moved))
-            {
-                world.PlayerInventory.TryAdd(moved);
+            var stockpile = TownStore(world, town, templateId);
+            var sold = new InventoryItem(InventoryState.NextItemIdAcross(world.PlayerInventory, world.MerchantInventory),
+                item.TemplateId, item.DisplayName, quantity, item.EquipmentSlot, item.AccuracyBonus, item.DamageBonus);
+            if (stockpile == null && !world.MerchantInventory.HasRoomFor(sold))
                 return new TradeOperationResult(false, "The merchant has no room for more stock.");
-            }
 
-            world.PlayerGold += unitPrice;
-            world.MerchantGold -= unitPrice;
-            world.LastNarrative = "Sold " + moved.DisplayName + " for " + unitPrice + " gp.";
+            world.PlayerInventory.TryRemove(item.Id, quantity);
+            if (stockpile != null) stockpile.Add(templateId, quantity);
+            else world.MerchantInventory.TryAdd(sold);
+            world.PlayerGold += (int)total;
+            world.MerchantGold -= (int)total;
+            world.LastNarrative = "Sold " + Amount(sold.DisplayName, quantity) + " for " + total + " gp.";
             return new TradeOperationResult(true, world.LastNarrative);
+        }
+
+        private static string Amount(string name, int quantity) => quantity == 1 ? name : quantity + " " + name;
+
+        // The town store keeps tags, not items. A copy anybody holds knows its proper name.
+        private static string NameFor(WorldState world, string templateId)
+        {
+            var known = Find(world.PlayerInventory, templateId, default, null);
+            if (known != null) return known.DisplayName;
+            var words = templateId.Split('_');
+            for (int i = 0; i < words.Length; i++)
+                if (words[i].Length > 0) words[i] = char.ToUpperInvariant(words[i][0]) + words[i].Substring(1);
+            return string.Join(" ", words);
         }
 
         private static double PresenceDelta(int presence)
@@ -132,23 +201,19 @@ namespace EmberCrpg.Simulation.Inventory
             return price < 1 ? 1 : price;
         }
 
-        private static InventoryItem FindFirst(InventoryState inventory, string templateId)
+        // The very item when it is named, else the first of its kind, one that is not worn if there is a choice.
+        private static InventoryItem Find(InventoryState inventory, string templateId, ItemId itemId, EquipmentState worn)
         {
-            if (inventory == null || string.IsNullOrWhiteSpace(templateId))
-                return null;
-            for (int i = 0; i < inventory.Items.Count; i++)
+            if (string.IsNullOrWhiteSpace(templateId)) return null;
+            InventoryItem first = null;
+            foreach (var item in inventory.Items)
             {
-                var item = inventory.Items[i];
-                if (item != null && string.Equals(item.TemplateId, templateId, StringComparison.Ordinal))
-                    return item;
+                if (item == null || !string.Equals(item.TemplateId, templateId, StringComparison.Ordinal)) continue;
+                if (!itemId.IsEmpty && !item.Id.Equals(itemId)) continue;
+                if (worn == null || !worn.IsEquipped(item.Id)) return item;
+                first ??= item;
             }
-            return null;
+            return first;
         }
-
-        private static InventoryItem CloneSingle(InventoryItem item, ulong nextId)
-        {
-            return new InventoryItem(new ItemId(nextId), item.TemplateId, item.DisplayName, 1, item.EquipmentSlot, item.AccuracyBonus, item.DamageBonus);
-        }
-
     }
 }

@@ -99,7 +99,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     break;
                 case EmberCrpg.Domain.Quest.WorldQuestTemplate.Kill:
                 {
-                    var actorId = new EmberCrpg.Domain.Core.ActorId(GeneratedNpcActorOffset + quest.TargetNpcId.Value);
+                    var actorId = ActorIdOf(quest.TargetNpcId);
                     if (_world.Actors.TryGet(actorId, out var mark) && mark != null && mark.IsAlive)
                         return $"{quest.TargetNpcName} still draws breath.";
                     break;

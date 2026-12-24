@@ -21,6 +21,40 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
         private TMP_FontAsset _font;
         private Sprite _panelFrame;
         private bool _isBuilt;
+        private System.Action _onClosed;
+        private static OptionsScreen _shared;
+
+        /// <summary>A section that is waiting for a key writes the frame here, so Esc cancels it and not the screen.</summary>
+        internal static int KeyCaptureFrame = -1;
+
+        /// <summary>Stays true until the fade-out ends, so the key that closed the screen does nothing below it.</summary>
+        public static bool IsOpen => _shared != null && _shared._canvasGroup.blocksRaycasts;
+
+        /// <summary>Opens options over the main menu or the in-game pause screen.</summary>
+        public static OptionsScreen Show(System.Action onClosed = null)
+        {
+            if (_shared == null)
+            {
+                var canvasGo = new GameObject("OptionsCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+                var canvas = canvasGo.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = 2000;
+                var scaler = canvasGo.GetComponent<CanvasScaler>();
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(1920f, 1080f);
+                scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+                scaler.matchWidthOrHeight = 0.5f;
+
+                var go = new GameObject("OptionsScreen", typeof(RectTransform), typeof(Image), typeof(CanvasGroup), typeof(OptionsScreen));
+                go.transform.SetParent(canvasGo.transform, worldPositionStays: false);
+                go.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.35f);
+                _shared = go.GetComponent<OptionsScreen>();
+            }
+
+            _shared._onClosed = onClosed;
+            _shared.Open(null);
+            return _shared;
+        }
 
         private void Awake()
         {
@@ -56,7 +90,7 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
             // B15 ('fast travel crash'): legacy Input.GetKeyDown threw EVERY FRAME in the
             // InputSystem-only player - thousands of exceptions per session. PauseDown already
             // reads Esc through the new input system.
-            if (EmberInput.PauseDown) Close();
+            if (EmberInput.PauseDown && KeyCaptureFrame != Time.frameCount) Close();
         }
 
         // Why: back/Esc should return to the pause menu without unpausing the game.
@@ -164,6 +198,7 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
             _canvasGroup.interactable = false;
             _canvasGroup.blocksRaycasts = false;
             SetOwnerVisible(true);
+            _onClosed?.Invoke();
         }
 
         // Why: the pause menu stays paused underneath, but should not read Esc while options are open.

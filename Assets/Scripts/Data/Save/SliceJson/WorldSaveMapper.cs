@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using EmberCrpg.Domain.AiDm;
 using EmberCrpg.Domain.Actors;
+using EmberCrpg.Domain.CharacterCreation;
 using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.Inventory;
 using EmberCrpg.Domain.Memory;
@@ -25,13 +26,43 @@ namespace EmberCrpg.Data.Save
     /// <summary>Pure mapping layer between aggregate world state and JSON DTOs.</summary>
     public static partial class WorldSaveMapper
     {
+        private static PlayerProfileSaveData SaveProfile(PlayerCreationProfile profile)
+        {
+            if (profile == null) return null;
+            return new PlayerProfileSaveData
+            {
+                classId = profile.ClassId, birthsignId = profile.BirthsignId,
+                alignmentId = profile.AlignmentId, backgroundId = profile.BackgroundId,
+                skillIds = profile.SkillIds.ToArray(), attributeRolls = profile.AttributeRolls.ToArray(),
+                answers = profile.AnswerChoiceIds.ToArray(), worldSeed = profile.WorldSeed,
+                portraitSeed = profile.PortraitSeed, portraitJson = profile.PortraitJson,
+                portraitPngBase64 = Convert.ToBase64String(profile.PortraitPng)
+            };
+        }
+
+        private static PlayerCreationProfile LoadProfile(PlayerProfileSaveData data)
+        {
+            // Unity may hydrate an empty nested object for a missing field in older saves.
+            if (string.IsNullOrEmpty(data?.classId)) return null;
+            byte[] png = null;
+            if (!string.IsNullOrEmpty(data.portraitPngBase64))
+            {
+                try { png = Convert.FromBase64String(data.portraitPngBase64); }
+                catch (FormatException) { /* An unreadable portrait must not cost the player their save. */ }
+            }
+            return new PlayerCreationProfile(data.classId, data.birthsignId, data.alignmentId, data.backgroundId,
+                data.skillIds, data.attributeRolls, data.answers, data.worldSeed, data.portraitSeed, data.portraitJson, png);
+        }
+
         // EMB-012: current on-disk save schema version. Bump on any incompatible shape change and add
         // a migration branch in ToWorld; WorldSaveData.schemaVersion records the version a save was
         // written with so old saves can be detected and migrated rather than silently misread.
         // v2 adds persisted action actor-targets and append-only ReportCrime/Pursue enum values.
         // Older builds must reject those saves instead of accepting v1 and normalizing the
         // unknown running action to Idle.
-        public const int CurrentSchemaVersion = 2;
+        // v3 adds the player profile, the short adventure and per-delve state. An older build would
+        // drop those rows and refill looted chests, so it must refuse the save.
+        public const int CurrentSchemaVersion = 3;
 
         public static WorldSaveData ToData(WorldState world)
         {
@@ -97,6 +128,8 @@ inventory = ToInventoryData(world.PlayerInventory),
                 playerLevel = world.PlayerLevel,
                 playerXp = world.PlayerXp,
                 playerClassName = world.PlayerClassName,
+                playerProfile = SaveProfile(world.PlayerProfile),
+                isShortAdventure = world.IsShortAdventure,
                 playerReputation = world.PlayerReputation,
                 playerBountyGold = world.PlayerBountyGold,
                 companionIds = world.CompanionIds?.ConvertAll(a => a.Value).ToArray() ?? System.Array.Empty<ulong>(),
@@ -126,10 +159,27 @@ inventory = ToInventoryData(world.PlayerInventory),
                 unrestValues = world.SiteUnrest?.ConvertAll(u => u.Unrest).ToArray() ?? System.Array.Empty<int>(),
                 unrestLastDecayDays = world.SiteUnrest?.ConvertAll(u => u.LastDecayDay).ToArray() ?? System.Array.Empty<long>(),
                 unrestSweepCooldownUntilMinutes = world.SiteUnrest?.ConvertAll(u => u.SweepCooldownUntilMinutes).ToArray() ?? System.Array.Empty<long>(),
+                mainQuestHeardWitness = world.MainQuest?.HeardWitness ?? false,
+                mainQuestOfferedPact = world.MainQuest?.OfferedPact ?? false,
+                mainQuestKeptPact = world.MainQuest?.KeptPact ?? false,
+                mainQuestReturnedHome = world.MainQuest?.ReturnedHome ?? false,
                 mainQuestAct = world.MainQuest?.Act ?? 1,
                 mainQuestRequiredInscriptions = world.MainQuest?.RequiredInscriptions ?? 3,
                 mainQuestFinalDelveId = world.MainQuest?.FinalDelveId ?? 0UL,
                 mainQuestClaimedDelveIds = (world.MainQuest?.ClaimedDelveIds ?? new List<ulong>()).ToArray(),
+                mainQuestStory = (world.MainQuest?.Story ?? new List<EmberCrpg.Domain.Quest.StoryEntry>())
+                    .Select(entry => new StoryEntrySaveData { minutes = entry.Minutes, text = entry.Text }).ToArray(),
+                mainQuestWatchPassages = (world.MainQuest?.WatchPassages ?? new List<ulong>()).ToArray(),
+                mainQuestReason = world.MainQuest?.Reason ?? string.Empty,
+                mainQuestNightsOwed = world.MainQuest?.NightsOwed ?? 0,
+                delveSites = (world.DelveSites ?? new List<DelveSiteState>()).Select(site => new DelveSiteSaveData
+                {
+                    settlementId = site.SettlementId,
+                    swordTaken = site.SwordTaken,
+                    keyTaken = site.KeyTaken,
+                    doorOpen = site.DoorOpen,
+                    trapSprung = site.TrapSprung,
+                }).ToArray(),
                 playerKnownSpellIds = (world.PlayerKnownSpellIds ?? new List<string>()).ToArray(),
                 playerKnownSpellIdsAuthored = world.PlayerKnownSpellIds != null, // B20
                 playerGold = world.PlayerGold,
@@ -149,6 +199,39 @@ inventory = ToInventoryData(world.PlayerInventory),
             // W32 EAT: the phase-trace ring rides as parallel arrays (nine columns + counter).
             ToActionLogData(world.ActionLog, data);
             return data;
+        }
+
+        // Before v3 only the last story line was kept, so an older adventure starts its journal with that line.
+        private static List<EmberCrpg.Domain.Quest.StoryEntry> ToStory(WorldSaveData data)
+        {
+            if (data.mainQuestStory != null)
+                return data.mainQuestStory.Where(row => row != null)
+                    .Select(row => new EmberCrpg.Domain.Quest.StoryEntry { Minutes = row.minutes, Text = row.text }).ToList();
+            var story = new List<EmberCrpg.Domain.Quest.StoryEntry>();
+            if (data.isShortAdventure && !string.IsNullOrEmpty(data.lastNarrative))
+                story.Add(new EmberCrpg.Domain.Quest.StoryEntry { Minutes = data.totalMinutes, Text = data.lastNarrative });
+            return story;
+        }
+
+        // Before v3 one command handed out the inscription and the sword together, so a claimed delve
+        // is a delve whose sword is gone. Nothing else about those visits was recorded.
+        private static List<DelveSiteState> ToDelveSites(WorldSaveData data)
+        {
+            if (data.delveSites != null)
+                return data.delveSites.Where(row => row != null).Select(row => new DelveSiteState(row.settlementId)
+                {
+                    SwordTaken = row.swordTaken,
+                    KeyTaken = row.keyTaken,
+                    DoorOpen = row.doorOpen,
+                    TrapSprung = row.trapSprung,
+                }).ToList();
+            var sites = (data.mainQuestClaimedDelveIds ?? Array.Empty<ulong>())
+                .Select(id => new DelveSiteState(id) { SwordTaken = true }).ToList();
+            if (!data.mainQuestUnlockedDoor || data.mainQuestFinalDelveId == 0UL) return sites;
+            var final = sites.Find(site => site.SettlementId == data.mainQuestFinalDelveId);
+            if (final == null) sites.Add(final = new DelveSiteState(data.mainQuestFinalDelveId));
+            final.KeyTaken = final.DoorOpen = true;
+            return sites;
         }
 
         public static WorldState ToWorld(WorldSaveData data, WorldState seedWorld)
@@ -225,6 +308,8 @@ world.Items = ToItemStore(data.itemRecords);
             world.PlayerLevel = data.playerLevel > 0 ? data.playerLevel : Math.Max(1, world.PlayerLevel);
             world.PlayerXp = data.playerXp;
             world.PlayerClassName = data.playerClassName ?? world.PlayerClassName; // pre-class saves keep whatever they had
+            world.PlayerProfile = LoadProfile(data.playerProfile);
+            world.IsShortAdventure = data.isShortAdventure;
             world.PlayerReputation = data.playerReputation;
             world.PlayerBountyGold = data.playerBountyGold;
             world.GuardPursuits = new System.Collections.Generic.List<PursuitRecord>();
@@ -309,13 +394,22 @@ world.Items = ToItemStore(data.itemRecords);
             // F31: the main-quest spine — act 0 in old saves means "never configured": keep defaults.
             world.MainQuest = new EmberCrpg.Domain.Quest.MainQuestState
             {
+                HeardWitness = data.mainQuestHeardWitness,
+                OfferedPact = data.mainQuestOfferedPact,
+                KeptPact = data.mainQuestKeptPact,
+                ReturnedHome = data.mainQuestReturnedHome,
                 Act = data.mainQuestAct > 0 ? data.mainQuestAct : 1,
                 RequiredInscriptions = data.mainQuestRequiredInscriptions > 0 ? data.mainQuestRequiredInscriptions : 3,
                 FinalDelveId = data.mainQuestFinalDelveId,
                 ClaimedDelveIds = data.mainQuestClaimedDelveIds != null
                     ? new List<ulong>(data.mainQuestClaimedDelveIds)
                     : new List<ulong>(),
+                Story = ToStory(data),
+                WatchPassages = new List<ulong>(data.mainQuestWatchPassages ?? Array.Empty<ulong>()),
+                Reason = data.mainQuestReason ?? string.Empty,
+                NightsOwed = Math.Max(0, data.mainQuestNightsOwed),
             };
+            world.DelveSites = ToDelveSites(data);
             // B20 W36-tail: honor the author bit - "empty explicitly" survives, "missing" falls back.
             world.PlayerKnownSpellIds = data.playerKnownSpellIdsAuthored
                 ? new List<string>(data.playerKnownSpellIds ?? System.Array.Empty<string>())

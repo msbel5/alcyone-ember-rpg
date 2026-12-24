@@ -10,6 +10,9 @@ namespace EmberCrpg.Simulation.AiDm
     public sealed class DmAgentEscalationService
     {
         public void RegisterHandlers(ToolCallRouter router, WorldState world)
+            => RegisterHandlers(router, world, null);
+
+        public void RegisterHandlers(ToolCallRouter router, WorldState world, Func<string, string> adjudicate)
         {
             if (router == null) throw new ArgumentNullException(nameof(router));
             if (world == null) throw new ArgumentNullException(nameof(world));
@@ -19,6 +22,7 @@ namespace EmberCrpg.Simulation.AiDm
             router.RegisterHandler(ToolSurfaceKind.Dm, new ToolId("escalate_resolve_or_pass"), request =>
             {
                 request.TryGetParameter("npc_request_id", out var id);
+                if (adjudicate != null) return ToolCallResult.AcceptedWith(adjudicate(id) ?? "pass");
                 return ToolCallResult.AcceptedWith(string.IsNullOrWhiteSpace(id) ? "pass" : "resolved:" + id);
             });
         }

@@ -17,11 +17,13 @@ namespace EmberCrpg.Presentation.Ember.Views
         private Vector3 _baseScale;
         private Vector3 _lastPos;
         private float _nextStep;
-        private bool _frameB;
+        private bool _frameB, _foe;
 
-        public void Bind(SpriteRenderer sprite)
+        /// <param name="foe">Whose steps the player had better hear.</param>
+        public void Bind(SpriteRenderer sprite, bool foe)
         {
             _sprite = sprite;
+            _foe = foe;
             if (_sprite != null) _baseScale = _sprite.transform.localScale;
             _lastPos = transform.position;
         }
@@ -48,6 +50,7 @@ namespace EmberCrpg.Presentation.Ember.Views
 
             if (Time.time < _nextStep) return;
             _nextStep = Time.time + StepSeconds;
+            if (_foe) WorldDirector.RuntimeAudioDirector.PlayFoeStep(pos, GetInstanceID() & 0xFFFF);
             _frameB = !_frameB;
             _sprite.flipX = _frameB;
             _sprite.transform.localScale = _frameB

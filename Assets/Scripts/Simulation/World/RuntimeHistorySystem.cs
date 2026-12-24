@@ -1,6 +1,9 @@
 using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.World;
+using EmberCrpg.Domain.Worldgen;
+using EmberCrpg.Simulation.Living;
+using EmberCrpg.Simulation.Living.Actions;
 using EmberCrpg.Simulation.Rng;
 
 // CAN SUYU H4: RUNTIME HISTORY. Worldgen's HistorySystems write a rich chronicle and then
@@ -147,16 +150,27 @@ namespace EmberCrpg.Simulation.World
         {
             if (world.Sites?.Records == null || world.Actors == null) return;
             var loadout = new WorldActorLoadoutFactory();
+            var towns = Residents.Homes(world);
             foreach (var site in world.Sites.Records)
             {
                 if (site == null || site.Kind != SiteKind.Settlement) continue;
+                bool generated = Residents.TryTownOf(site.Id, out var town);
+                // The first shape of a delve is a settlement too, but nobody moves in there.
+                if (generated && world.Overland != null && (!world.Overland.TryGetSettlement(town, out var place)
+                    || place.Kind == EmberCrpg.Domain.Overland.SettlementKind.Dungeon)) continue;
                 int living = 0;
+                bool farmer = false;
                 foreach (var actor in world.Actors.Records)
-                    if (actor != null && actor.IsAlive
-                        && actor.Role != ActorRole.Player && actor.Role != ActorRole.Enemy
-                        && actor.Home.X >= site.MinBound.X && actor.Home.X <= site.MaxBound.X
-                        && actor.Home.Y >= site.MinBound.Y && actor.Home.Y <= site.MaxBound.Y)
-                        living++;
+                {
+                    if (actor == null || !actor.IsAlive || actor.Role == ActorRole.Player || actor.Role == ActorRole.Enemy) continue;
+                    bool here = towns.TryGetValue(actor.Id.Value, out var home)
+                        ? generated && home.Equals(town)
+                        : actor.Home.X >= site.MinBound.X && actor.Home.X <= site.MaxBound.X
+                            && actor.Home.Y >= site.MinBound.Y && actor.Home.Y <= site.MaxBound.Y;
+                    if (!here) continue;
+                    living++;
+                    farmer |= FarmOperations.IsFarmer(actor);
+                }
                 if (living >= MigrantFloor) continue;
 
                 int arriving = System.Math.Min(MigrantsPerMonth, MigrantFloor - living);
@@ -170,9 +184,23 @@ namespace EmberCrpg.Simulation.World
                     var home = new EmberCrpg.Domain.Actors.GridPosition(
                         site.MinBound.X + rng.NextInt(width), site.MinBound.Y + rng.NextInt(height));
                     var name = MigrantNames[rng.NextInt(MigrantNames.Length)] + " of the Road";
-                    world.Actors.Add(loadout
+                    var bed = home;
+                    if (generated && TownHousing.SpareBed(world, town, out var spare)) bed = spare;
+                    var newcomer = loadout
                         .Create(new EmberCrpg.Domain.Core.ActorId(id), name, ActorRole.Talker, home)
-                        .WithHomeAndAnchor(home, home));
+                        .WithHomeAndAnchor(bed, home);
+                    if (generated && world.NpcSeeds != null)
+                    {
+                        // A resident like the others: on the town's list, and in the fields when nobody tills them.
+                        var role = farmer ? NpcRole.Artisan : NpcRole.Farmer;
+                        farmer = true;
+                        world.NpcSeeds.Add(new NpcSeedRecord(Residents.PersonOf(newcomer.Id), town,
+                            world.NpcSeeds.Count > 0 ? world.NpcSeeds[0].Faction : new EmberCrpg.Domain.Core.FactionId(1UL), name, 970, role));
+                        var job = EmberCrpg.Domain.Process.NpcRoleJobMapper.ToJobKind(role);
+                        if (job.HasValue)
+                            newcomer.ApplyJobPreferences(new[] { new ActorJobPreference(job.Value, EmberCrpg.Domain.Process.JobPriority.Active(1)) });
+                    }
+                    world.Actors.Add(newcomer);
                     world.Events.Append(new WorldEvent(stamp, WorldEventKind.ActorSpawned,
                         new EmberCrpg.Domain.Core.ActorId(id), site.Id,
                         $"migrant_arrived name:{name} site:{site.Id.Value}"));

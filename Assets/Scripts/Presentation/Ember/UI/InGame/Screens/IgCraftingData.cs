@@ -46,8 +46,8 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
     public static class IgCraftingData
     {
         public static readonly CraftingScreenData Default = new CraftingScreenData(
-            "No Workstation",
-            "No recipes are available here yet.",
+            "Nowhere to work",
+            "There is nothing to make here.",
             System.Array.Empty<CraftingRecipeData>());
 
         public static CraftingScreenData Current = Default;

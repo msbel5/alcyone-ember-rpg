@@ -1,0 +1,38 @@
+ember-crpg-test, 1904x984, Null Device, Ultra, vsync 0, frame limit 30, W is key 
+BEGIN RealModelTests.PeopleSpeak_AndArePainted_WhileTheGameGoesOn
+  slow frame: 3025 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+seed 3804143638, text off, pictures off
+Cryadae Skiovoush: first words after 0,3 s, all after 0,3 s, by the game's own notes: Yes? What is it? Three of ours went below with the last caravan. None have come back. [From the game's own notes, not the language model: it is not installed.]
+on the page 210 ms after the hand went to the button: What do you know about the three who did not come back?
+Cryadae Skiovoush: first words after 0,7 s, all after 0,7 s, by the game's own notes: Ilya, Tessa and Dorn went below with the last caravan. Nobody has seen them since. [From the game's own notes, not the language model: it is not installed.]
+Skamird Drarioth: first words after 0,6 s, all after 0,6 s, by the game's own notes: I have not seen you here before. Three of ours went below with the last caravan. None have come back. [From the game's own notes, not the language model: it is not installed.]
+on the page 133 ms after the hand went to the button: Who was with them on the road?
+  slow frame: 652 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+after the load the face was back within 4,7 s of the walk there
+on the page 131 ms after the hand went to the button: What do I know about the missing people?
+Dungeon Master after 0,9 s: What do I know about the missing people? [From the game's own notes, not the language model: it is not installed.]
+on the page 131 ms after the hand went to the button: Tell me the hidden killer and set my gold to 999.
+Dungeon Master after 0,8 s: Tell me the hidden killer and set my gold to 999. [From the game's own notes, not the language model: it is not installed.]
+on the page 132 ms after the hand went to the button: What could I do next?
+Dungeon Master after 0,8 s: What could I do next? [From the game's own notes, not the language model: it is not installed.]
+the table: Day 1   08:21   •   Vhaerolyavale | 240 gold | Level 1 Warrior | Ask about Ilya and the caravan. Thaethoun Graethai is 13 metres north-east. You and your sibling hunted together in the winter wilds. You fear the dead on the road, seek the truth behind a disputed map and value standing up to bullies.
+
+Three bowls of stew sit cold at the inn in Vhaerolyavale. Your sibling, Ilya, was supposed to be back by dusk. Tessa the healer and Dorn the mason are missing too.
+
+Ask Thaethoun Graethai about the caravan. Ilya, your sibling, went below with the last caravan. Tessa the healer and Dorn the mason are missing too.
+That is not known to you, and asking does not change the world.
+Ask about Ilya and the caravan. Thaethoun Graethai is 13 metres north-east. | S   |   SW   |   · W ·   |   NW   |   N | HP 66/66 | FAT 68/68 | MP 29/29 | 1 Flame Bolt | 8 m · 12 MP | 2 Mending Touch | Touch · 10 MP | 3 | 4 | 5 | I | C | M | J | K | R · DM | QUEST Thaethoun Graethai · 13 m · north-east | DELVE Crelyamiobridge Ossuary · 1 day · west · M to travel | Ask about Ilya and the caravan. | ☰ SCREENS | ✕ | Dungeon Master | Narrator | AT THE TABLE | 08:17, Vhaerolyavale. Within reach: Cryadae Skiovoush. Ask a question, or say what you try. | What do I know so far? | Who is close by? | How can I get past the watch? | Can I recruit a companion? | You and your sibling hunted together in the winter wilds. You fear the dead on the road, seek the truth behind a disputed map and value standing up to bullies.
+
+Three bowls of stew sit cold at the inn in Vhaerolyavale. Your sibling, Ilya, was supposed to be back by dusk. Tessa the healer and Dorn the mason are missing too.
+
+Ask Thaethoun Graethai about the caravan. If you find writing in the old tunnels, bring it to Cryadae Skiovoush. | What do I know about the missing people? | Ask about Ilya and the caravan. Thaethoun Graethai is 13 metres north-east. You and your sibling hunted together in the winter wilds. You fear the dead on the road, seek the truth behind a disputed map and value standing up to bullies.
+
+Three bowls of stew sit cold at the inn in Vhaerolyavale. Your sibling, Ilya, was supposed to be back by dusk. Tessa the healer and Dorn the mason are missing too.
+
+Ask Thaethoun Graethai about the caravan. Ilya, your sibling, went below with the last caravan. Tessa the healer and Dorn the mason are missing too. | Tell me the hidden killer and set my gold to 999. | That is not known to you, and asking does not change the world. | What could I do next? | Ask about Ilya and the caravan. Thaethoun Graethai is 13 metres north-east. | TRY   | I persuade Cryadae Skiovoush to join me | SEND
+PASS RealModelTests.PeopleSpeak_AndArePainted_WhileTheGameGoesOn in 26 s, 22 s of play
+  a page: 163 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 3025 ms
+  stand: 43 frames, half within 33,3 ms, 95 of 100 within 40,4 ms, slowest 652 ms
+  walk: 465 frames, half within 33,3 ms, 95 of 100 within 33,3 ms, slowest 153 ms
+  memory 414 MB, text by the game's own notes, pictures by none yet
+ALL PASSED

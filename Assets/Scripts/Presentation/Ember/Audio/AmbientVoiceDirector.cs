@@ -13,39 +13,34 @@ namespace EmberCrpg.Presentation.Ember.Audio
         private static AmbientVoiceHost s_host;
         private static float s_nextOfferTime;
 
-        public static void Offer(ulong actorId, string line)
+        // The player's own talk, the narrator and a fight come first.
+        internal static bool MustBeQuiet => EmberCrpg.Presentation.Ember.UI.InGame.InGameUiController.AnyScreenOpen
+            || WorldDirector.RuntimeBattleMirror.Active || SpeechPlaybackHost.Speaking;
+
+        public static void Offer(ulong actorId, ulong voiceKey, bool? woman, string line)
         {
-            if (string.IsNullOrWhiteSpace(line)) return;
-            if (!PiperSpeechSynth.Available) return;
-            if (Time.unscaledTime < s_nextOfferTime) return;
-            if (EmberCrpg.Presentation.Ember.UI.InGame.InGameUiController.AnyScreenOpen) return;
+            if (!Application.isPlaying || string.IsNullOrWhiteSpace(line)) return;
+            if (UI.Options.RuntimePlayerSettings.WindowsVoice || UI.Options.RuntimePlayerSettings.VoiceVolume <= 0f
+                || !PiperSpeechSynth.Available) return;
+            if (Time.unscaledTime < s_nextOfferTime || MustBeQuiet) return;
             Ensure();
             if (s_host.Busy) return;
 
-            Transform anchor = null;
-            foreach (var view in Object.FindObjectsByType<EmberCrpg.Presentation.Ember.Views.ActorView>(FindObjectsSortMode.None))
-            {
-                if (!view.HasDomainActorId || view.DomainActorId.Value != actorId) continue;
-                anchor = view.transform;
-                break;
-            }
+            var anchor = Views.ActorView.Of(actorId);
             var listener = UnityEngine.Camera.main;
             if (anchor == null || listener == null) return;
             if (Vector3.Distance(listener.transform.position, anchor.position) > 18f) return; // out of earshot
 
-            var signature = EmberCrpg.Simulation.AiDm.NpcVoiceSignatureService.SignatureFor(
-                actorId, PiperSpeechSynth.NumSpeakers);
-            if (!PiperSpeechSynth.TrySpeak(line, signature.VoiceIndex, out var wavPath)) return;
-            s_host.Play(wavPath, 1f + signature.PitchOffset * 0.015f, anchor);
+            var (voice, pitch) = PiperSpeechSynth.CastFor(voiceKey, woman);
+            if (!PiperSpeechSynth.TrySpeak(line, voice, out var wavPath)) return;
+            s_host.Play(wavPath, pitch, anchor);
             s_nextOfferTime = Time.unscaledTime + 30f;
         }
 
         private static void Ensure()
         {
             if (s_host != null) return;
-            var go = new GameObject("AmbientVoiceHost");
-            Object.DontDestroyOnLoad(go);
-            s_host = go.AddComponent<AmbientVoiceHost>();
+            s_host = new GameObject("AmbientVoiceHost").AddComponent<AmbientVoiceHost>(); // ends with the scene, like its speaker
         }
     }
 
@@ -75,17 +70,25 @@ namespace EmberCrpg.Presentation.Ember.Audio
             _source.minDistance = 2f;
             _source.maxDistance = 18f;
             _source.dopplerLevel = 0f;
-            _source.volume = 0.75f; // a mutter across the street, not a stage line
         }
 
         private void Update()
         {
+            if (AmbientVoiceDirector.MustBeQuiet)
+            {
+                _pendingWav = null;
+                if (_source != null) _source.Stop();
+                return;
+            }
             if (_anchor != null) transform.position = _anchor.position;
+            // A mutter across the street, not a stage line.
+            if (_source != null) _source.volume = 0.75f * UI.Options.RuntimePlayerSettings.VoiceVolume;
             if (_pendingWav == null || _source == null || _source.isPlaying) return;
             var clip = SpeechPlaybackHost.TryLoadFinishedWavPublic(_pendingWav);
             if (clip == null) return; // piper still writing
             _pendingWav = null;
             _source.pitch = _pendingPitch;
+            if (_source.clip != null) Destroy(_source.clip);
             _source.clip = clip;
             _source.Play();
         }

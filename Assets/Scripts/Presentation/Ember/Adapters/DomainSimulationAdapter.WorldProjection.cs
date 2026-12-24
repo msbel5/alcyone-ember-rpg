@@ -88,12 +88,22 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             return new ActorViewState(
                 new UnityEngine.Vector3(actor.Position.X - origin.X, 0f, actor.Position.Y - origin.Y),
                 UnityEngine.Quaternion.identity,
-                visible: true,
+                visible: IsInThisPlace(actor), // someone who left your company here has gone home
                 activity: DescribeActivity(actor),
                 // W34 SLEEP: the IsAsleepAtHome hour+Chebyshev GUESS is executed — the sim now
                 // TELLS the view who sleeps: only a Running/terminal Sleep action lies down.
                 sleeping: actor.ActionState.CurrentAction == ActorActionType.Sleep,
-                actionKind: ActionVerbTable.KindName(actor.ActionState.CurrentAction));
+                actionKind: ActionVerbTable.KindName(actor.ActionState.CurrentAction),
+                withPlayer: EmberCrpg.Simulation.Living.CompanionService.IsCompanion(_world, actor.Id),
+                fallen: !actor.IsAlive);
+        }
+
+        /// <summary>A resident of the place the player is in, or someone who travels with the player.</summary>
+        private bool IsInThisPlace(ActorRecord actor)
+        {
+            if (EmberCrpg.Simulation.Living.CompanionService.IsCompanion(_world, actor.Id)) return true;
+            var seed = ResolveNpcForActor(actor);
+            return seed == null || seed.Home.Equals(CurrentSettlementOrStart);
         }
 
         // The verb is a projection of ActionState.CurrentAction, never an inference from
@@ -117,7 +127,6 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             // site placement is compact — every town's local grid overlaps in world units — so projecting ALL
             // actors made other cities' people materialize as ghosts in whichever town the player stands.
             // Only residents of the CURRENT settlement spawn here; everyone else stays data until you travel.
-            var here = CurrentSettlementOrStart;
             var list = new List<SpawnableActor>();
             foreach (var actor in _world.Actors.Records)
             {
@@ -125,15 +134,16 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 // F10: the dead don't respawn standing — a felled haunter/outlaw stays a corpse (its
                 // record blocks re-creation; its billboard never re-materializes on travel/reload).
                 if (!actor.IsAlive) continue;
-                var seed = ResolveNpcForActor(actor);
-                if (seed != null && !seed.Home.Equals(here)) continue;
+                if (!IsInThisPlace(actor)) continue;
                 list.Add(new SpawnableActor(
                     actor.Id.Value,
                     actor.Name ?? string.Empty,
                     ResolveGeneratedSpriteRole(actor),
                     actor.Position.X - origin.X,
                     actor.Position.Y - origin.Y,
-                    StableSeed(actor.Id.Value)));
+                    _world.WorldProfile == null ? StableSeed(actor.Id.Value)
+                        : EmberCrpg.Simulation.Forge.NpcLikeness.VisualSeed(_world.WorldProfile.Seed,
+                            _world.PlayerProfile?.PersonalitySeed ?? 0, actor.Id.Value)));
             }
             return list;
         }
@@ -152,13 +162,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                         EmberCrpg.Presentation.Ember.WorldDirector.RuntimeDungeonLayoutInfo.ArchetypeName));
                 if (apex != null) return apex.SpriteRole;
             }
-            if (_world?.NpcSeeds != null && actor.Id.Value >= GeneratedNpcActorOffset)
-            {
-                var npcId = new EmberCrpg.Domain.Worldgen.NpcId(actor.Id.Value - GeneratedNpcActorOffset);
-                var npc = _world.NpcSeeds.FirstOrDefault(candidate => candidate != null && candidate.Id.Equals(npcId));
-                if (npc != null)
-                    return "npc_" + npc.Role.ToString().ToLowerInvariant();
-            }
+            var npc = SeedOf(actor.Id);
+            if (npc != null) return "npc_" + npc.Role.ToString().ToLowerInvariant();
 
             switch (actor.Role)
             {

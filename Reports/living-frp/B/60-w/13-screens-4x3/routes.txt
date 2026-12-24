@@ -1,0 +1,10 @@
+ember-crpg-test, 1600x1200, NVIDIA GeForce RTX 3070, Ultra, vsync 1, frame limit -1, W is key 17
+BEGIN ScreensFitTests.NoTextIsCut_AndNoButtonIsOutOfReach(1)
+  slow frame: 2750 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 1237 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+PASS ScreensFitTests.NoTextIsCut_AndNoButtonIsOutOfReach(1) in 14 s, 35 s of play
+  a page: 299 frames, half within 6,9 ms, 95 of 100 within 34,5 ms, slowest 2750 ms
+  stand: 99 frames, half within 6,9 ms, 95 of 100 within 13,9 ms, slowest 1237 ms
+  walk: 786 frames, half within 6,9 ms, 95 of 100 within 9,9 ms, slowest 31 ms
+  memory 1020 MB, text by the game's own notes, pictures by none yet
+ALL PASSED

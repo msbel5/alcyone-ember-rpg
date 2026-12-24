@@ -65,7 +65,8 @@ namespace EmberCrpg.Simulation.Living
                 case WorldEventKind.TradeCompleted:
                     return "A trade caravan moved goods between the towns.";
                 case WorldEventKind.ChronicleEvent:
-                    return "The chroniclers wrote a new page this month, so the elders say.";
+                    return reason == Quest.Homecoming.News ? Quest.Homecoming.NewsLine
+                        : "The chroniclers wrote a new page this month, so the elders say.";
                 case WorldEventKind.VerminTheft:
                     return "Rats got into the larder again - the stores are lighter for it.";
                 case WorldEventKind.CritterCaught:

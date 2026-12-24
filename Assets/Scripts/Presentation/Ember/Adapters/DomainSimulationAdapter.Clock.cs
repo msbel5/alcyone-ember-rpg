@@ -8,6 +8,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         public void AdvanceTick(int tickIndex)
         {
             DrainMainThreadApply(); // DET-02: apply queued off-thread LLM results on the main thread
+            GiveUpOnSilentModel();
             // W39 CENSUS-PEAK FIX: when the marathon has armed proof-mode sampling, walk the
             // composer ONE tick at a time and fold ProofSampleLivingPeaks after each step —
             // otherwise slices that start AND end inside a jumped Advance never light the
@@ -31,6 +32,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 _tickComposer.Advance(_world, tickIndex);
                 if (_peakSamplingArmed) ProofSampleLivingPeaks();
             }
+            WatchOverTalk();
             PublishEventEchoes();
             PublishFieldMirror();
         }
@@ -117,19 +119,30 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                                 subject, EmberCrpg.Presentation.Ember.WorldDirector.NpcEventEchoFeed.KindHarvest);
                         break;
                     case EmberCrpg.Domain.World.WorldEventKind.ActorTalked:
-                        if (subject != 0UL)
+                        // Only what people really tell each other is overheard. The player's own questions are
+                        // events of this kind too, and nobody mutters a rumour because of them.
+                        var news = EmberCrpg.Simulation.Living.NpcExchangeService.Overheard(_world, evt, out var listener);
+                        if (subject != 0UL && news != null)
                         {
                             EmberCrpg.Presentation.Ember.WorldDirector.NpcEventEchoFeed.Raise(
                                 subject, EmberCrpg.Presentation.Ember.WorldDirector.NpcEventEchoFeed.KindTalk);
-                            // W31: the chat pictogram and the spatial mutter come from the SAME event
-                            EmberCrpg.Presentation.Ember.Audio.AmbientVoiceDirector.Offer(
-                                subject, EmberCrpg.Simulation.Living.RumorMillSystem.PickFor(
-                                    _world, subject, evt.SiteId, _world.Time));
+                            // W31: the chat pictogram, the spatial mutter and its caption come from the SAME event
+                            EmberCrpg.Presentation.Ember.Audio.AmbientVoiceDirector.Offer(subject, VoiceKeyOf(evt.ActorId), LikenessOf(evt.ActorId)?.Woman, news);
+                            CaptionOverheard(evt.ActorId, listener, news);
                         }
                         break;
                 }
             }
             _echoCursorSeq = log.TotalAppended;
+        }
+
+        // Close enough to follow the words, and nothing else on the screen.
+        private void CaptionOverheard(ActorId speaker, string listener, string news)
+        {
+            if (EmberCrpg.Presentation.Ember.UI.InGame.InGameUiController.AnyScreenOpen
+                || !TryGetGuidancePlayerPosition(out var ear) || !_world.Actors.TryGet(speaker, out var actor)
+                || !IsInThisPlace(actor) || actor.Position.ChebyshevDistanceTo(ear) > 10) return;
+            EmberCrpg.Presentation.Ember.UI.InGame.HudNotice.Show($"{actor.Name} to {listener}: “{news}”");
         }
 
         private void PublishFieldMirror()

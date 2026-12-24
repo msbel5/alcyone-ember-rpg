@@ -1,0 +1,63 @@
+EMBER uses the work of others. Each part keeps its own licence.
+
+CORE PACKAGE
+  Unity runtime 6000.3.13f1, Universal RP, Input System, Cinemachine, Splines, Collections, Mathematics, Burst, uGUI, TextMesh Pro
+      Copyright Unity Technologies. Unity Terms of Service and Unity Companion License (https://unity.com/legal).
+  Mono runtime (MonoBleedingEdge)
+      Copyright the Mono contributors and Microsoft. MIT.
+  D3D12Core.dll (DirectX 12 Agility SDK)
+      Copyright Microsoft Corporation. Microsoft software licence terms for the DirectX Agility SDK.
+  ONNX Runtime 1.26
+      Copyright Microsoft Corporation. MIT.
+  LLamaSharp 0.27
+      Copyright the SciSharp STACK contributors. MIT.
+  llama.cpp and ggml (llama.dll, ggml*.dll, mtmd.dll)
+      Copyright the ggml authors. MIT.
+  .NET libraries (System.*, Microsoft.Bcl.*, Microsoft.Extensions.*)
+      Copyright .NET Foundation and contributors, Microsoft Corporation. MIT.
+  .NET Community Toolkit, HighPerformance 8.4
+      Copyright .NET Foundation and Contributors. MIT.
+  Json.NET 13.0.2
+      Copyright 2008 James Newton-King. MIT.
+  Jost, Spectral, Liberation Sans
+      SIL Open Font License 1.1, see OFL-1.1.txt. Spectral is a registered trademark of Production Systems SAS.
+
+TEXT PACKAGE
+  Qwen2.5-1.5B-Instruct (GGUF)
+      Copyright Alibaba Cloud. Apache License 2.0, see Apache-2.0.txt.
+
+PICTURES PACKAGE
+  Stable Diffusion 1.5 (ONNX)
+      CreativeML Open RAIL-M (https://huggingface.co/spaces/CompVis/stable-diffusion-license). Its use restrictions apply to you as well.
+
+PICTURES-NVIDIA PACKAGE
+  SDXL Turbo (ONNX)
+      This Stability AI Model is licensed under the Stability AI Non-Commercial Research Community License, Copyright (c)
+      Stability AI Ltd. All Rights Reserved. See LICENSE in its folder.
+  ONNX Runtime CUDA and TensorRT providers
+      Copyright Microsoft Corporation. MIT.
+  cuDNN 9.22
+      Copyright NVIDIA CORPORATION & AFFILIATES. NVIDIA cuDNN SDK licence.
+
+VOICES PACKAGE
+  Piper 1.2.0 and piper-phonemize
+      Copyright Michael Hansen. MIT.
+  espeak-ng, used by Piper as a separate program
+      Copyright the espeak-ng contributors. GNU General Public License 3, see GPL-3.0.txt. Source: https://github.com/espeak-ng/espeak-ng
+  Voice en_US-libritts_r-medium, made from LibriTTS-R
+      Koizumi et al., 2023. Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/).
+  ONNX Runtime 1.14
+      Copyright Microsoft Corporation. MIT.
+
+MIT LICENSE
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
+  files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy,
+  modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+  WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+  COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+  ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

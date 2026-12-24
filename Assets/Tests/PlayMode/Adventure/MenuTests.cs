@@ -1,0 +1,161 @@
+using System.Collections;
+using System.Linq;
+using EmberCrpg.Presentation.Ember.UI.Options;
+using EmberCrpg.Simulation.WorldDirector;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+
+namespace EmberCrpg.Tests.PlayMode.Adventure
+{
+    /// <summary>FRP-02 and FRP-27: the main menu works without a model and without a save, and leads back into the same world.</summary>
+    public sealed class MenuTests : SceneDriver
+    {
+        private static bool InTheMenu => SceneManager.GetActiveScene().name == "MainMenu";
+
+        private static IEnumerator ToTheMenu()
+        {
+            if (Application.isEditor) Assume.That(System.Environment.GetCommandLineArgs(), Has.Member("--ember-forge-off").And.Member("--ember-text-off"), "this scene would open the real models");
+            SceneManager.LoadScene("MainMenu");
+            yield return Until(() => InTheMenu && Shows("Resume"), "the main menu");
+            PlayerRoutes.Picture("menu");
+        }
+
+        // The wizard's own buttons. An older panel still lies under it. A card has its words in labels.
+        private static Button Choice(string part, int which = 0) => Screen2D.Q("CharCreationRedesign").Query<Button>().ToList()
+            .Where(b => Drawn(b) && b.enabledInHierarchy && b.Query<TextElement>().ToList().Any(t => t.text != null && t.text.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0))
+            .ElementAtOrDefault(which);
+
+        /// <summary>CHAR-01 the way a player goes: the menu, eleven steps with one step back, the world, C, a save and a load.</summary>
+        [UnityTest]
+        public IEnumerator FromTheMenu_ThroughElevenSteps_TheSameCharacterArrives()
+        {
+            yield return ToTheMenu();
+            yield return Click("New Game  ·  The Missing");
+            var picks = new[]
+            {
+                new string[0], new[] { "grim" }, new[] { "survival" }, new[] { "crossroads" }, new string[0], new[] { "The Kiln" }, new string[0],
+                new[] { "Diplomat", "Neutral Good", "Athletics", "Deception", "History" }, new string[0], new string[0], new string[0],
+            };
+            for (int step = 1; step <= 11; step++)
+            {
+                yield return Until(() => Shows($"STEP {step} / 11"), "step " + step, 3600);
+                yield return Frames(9);
+                PlayerRoutes.Picture($"step-{step:00}");
+                yield return Frames(3);
+                if (step == 1) Screen2D.Q<TextField>().value = "Cinder Vey";
+                foreach (var edge in new[] { new Vector2(Screen.width / 2f, 2f), new Vector2(2f, Screen.height / 2f) })
+                {
+                    var hit = Screen2D.panel.Pick(edge);
+                    Assert.That(hit == Screen2D.Q("CharCreationBackdrop") || Screen2D.Q("CharCreationRedesign").Contains(hit), Is.True, $"at {edge} something else shows beside the wizard: {hit?.name}");
+                }
+                if (step == 3) // and one step back
+                {
+                    yield return Click(Choice("← back"));
+                    yield return Until(() => Shows("STEP 2 / 11"), "the step before");
+                    yield return Click(Choice("→"));
+                    yield return Until(() => Shows("STEP 3 / 11"), "the step again");
+                }
+                if (step == 9 && EmberCrpg.Presentation.Ember.Forge.ForgeLocator.AssetForge?.IsAvailable() == true) // nobody has to wait for it, but here it is looked at
+                {
+                    yield return Until(() => Shows("painted by") || Shows("The sketch stays"), "the player's own portrait", 7200);
+                    PlayerRoutes.Picture("portrait");
+                    Note("the player's portrait: " + Texts("painted by").Concat(Texts("The sketch stays")).FirstOrDefault()?.text);
+                    yield return Frames(3);
+                }
+                for (int question = 1; step == 5 && question <= 10; question++)
+                {
+                    yield return Click(Choice(string.Empty, question % 3)); // the three answers come first
+                    yield return Frames(9);
+                }
+                if (step == 5) continue;
+                foreach (string pick in picks[step - 1])
+                {
+                    yield return Click(Choice(pick));
+                    yield return Frames(3);
+                }
+                string next = step == 11 ? "BEGIN YOUR STORY" : "→"; // KEEP THIS ROLL, ACCEPT PORTRAIT ...
+                yield return Until(() => Choice(next) != null, $"step {step} to be done", 3600);
+                yield return Click(Choice(next));
+            }
+            yield return Until(() => Game != null, "the world", 3600);
+            yield return TheWorldStands();
+            yield return Until(() => EmberCrpg.Presentation.Ember.UI.InGame.InGameUiController.ActiveOpeningDismiss != null, "the opening page");
+            yield return Tap(Keys.enterKey);
+            yield return Until(() => Free, "the opening page to close");
+
+            var born = Hero.Stats;
+            string sheet = null;
+            for (int look = 0; look < 2; look++) // now, and after a save and a load
+            {
+                yield return Tap(Keys.cKey);
+                yield return Until(() => Shows("Cinder Vey"), "the character sheet");
+                Assert.That(Shows("Diplomat") && Shows("The Kiln"), Is.True, Everything);
+                foreach (int stat in new[] { Hero.Stats.Mig, Hero.Stats.Agi, Hero.Stats.End, Hero.Stats.Mnd, Hero.Stats.Ins, Hero.Stats.Pre })
+                    Assert.That(Shows(stat.ToString()), Is.True, $"{stat} is not on the sheet: {Everything}");
+                PlayerRoutes.Picture("sheet-" + look);
+                sheet ??= Everything;
+                yield return Tap(Keys.escapeKey);
+                yield return Until(() => Free, "the sheet to close");
+                if (look == 1) break;
+                yield return Tap(Keys.f5Key);
+                var before = Rig;
+                yield return Tap(Keys.f9Key);
+                yield return Until(() => Rig != before && Rig != null, "the load");
+                yield return TheWorldStands();
+            }
+            Assert.That(Hero.Stats, Is.EqualTo(born));
+            Note("arrived: " + sheet);
+        }
+
+        [UnityTest]
+        public IEnumerator TheMenu_SaysWhatIsMissing_AndResumeBringsTheSameWorldBack()
+        {
+            yield return ToTheMenu();
+            yield return Click("Resume");
+            Assert.That(Shows("No saved game yet."), Is.True, Everything);
+
+            yield return Click("Options");
+            var options = Object.FindFirstObjectByType<OptionsScreen>();
+            foreach (var page in new[] { "Settings", "Audio & Display", "Local models", "AI providers", "Keybinds" })
+            {
+                Assert.That(options.ProofShowSection(page), Is.True, page);
+                yield return Frames(9);
+                PlayerRoutes.Picture("options-" + page);
+                yield return Frames(3);
+            }
+            yield return Until(() => options.GetComponentsInChildren<UnityEngine.UI.Selectable>().Any(s => s.interactable), "the options to answer");
+            yield return Tap(Keys.escapeKey);
+            yield return Until(() => !OptionsScreen.IsOpen, "the options to close");
+
+            yield return NewAdventure();
+            Assert.That(Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
+            yield return WalkTo(Spot(Plan.Doorstep(TownPlan.Shop)));
+            World.PlayerGold = 123;
+            yield return Tap(Keys.f5Key);
+            var stood = Rig.position;
+            float looked = Yaw;
+            long minutes = World.Time.TotalMinutes;
+            World.PlayerGold = 7; // never saved
+            yield return Tap(Keys.escapeKey);
+            yield return Click("Main Menu");
+            yield return Until(() => InTheMenu && Shows("Resume"), "the main menu again");
+            Assert.That(Object.FindObjectsByType<AudioSource>(FindObjectsSortMode.None).Where(s => s.isPlaying).Select(s => s.name), Is.Empty, "the street is not heard in here");
+
+            yield return Click("Load Game");
+            yield return Until(() => Shows("OCCUPIED"), "the list of saves");
+            yield return Click("✕");
+            yield return Until(() => !Shows("OCCUPIED"), "the list to close");
+            yield return Click("Resume");
+            yield return TheWorldStands();
+            yield return Frames(5);
+            Assert.That(World.PlayerGold, Is.EqualTo(123));
+            Assert.That(World.Time.TotalMinutes, Is.InRange(minutes, minutes + 2));
+            Assert.That(Apart(Rig.position, stood), Is.LessThan(0.5f));
+            Assert.That(Mathf.Abs(Mathf.DeltaAngle(Yaw, looked)), Is.LessThan(2f));
+            Assert.That(Free, Is.True, Everything);
+        }
+    }
+}

@@ -14,7 +14,8 @@ namespace EmberCrpg.Presentation.Ember.Audio
     public static class WindowsSpeechService
     {
         private static object _voice;
-        private static object[] _roster;
+        private static object[] _roster, _women, _men;
+        private const string English = "Language=409";
         // B16: bounded-retry + cooldown replaces permanent kill. _sapiMissing stays permanent
         // only for the one truly hopeless case: ProgID resolution returning null (SAPI absent).
         private static int _failCount;
@@ -25,19 +26,8 @@ namespace EmberCrpg.Presentation.Ember.Audio
         private static bool IsSilenced() => _failCount >= MAX_FAILS && Time.realtimeSinceStartup < _cooldownUntilRealtime;
         private static void NoteFailure() { _failCount++; if (_failCount >= MAX_FAILS) _cooldownUntilRealtime = Time.realtimeSinceStartup + COOLDOWN_SECONDS; }
         private static void NoteSuccess() { if (_failCount != 0) _failCount = 0; }
-        private static string _last;
 
-        public static int VoiceCount { get { EnsureVoice(); return _roster?.Length ?? 1; } }
-
-        /// <summary>Legacy single-line entry (proofs, notifications): default signature.</summary>
-        public static void Speak(string line)
-        {
-            if (_sapiMissing || IsSilenced() || string.IsNullOrWhiteSpace(line) || line == _last) return;
-            _last = line;
-            SpeakChunk(line, new EmberCrpg.Simulation.AiDm.NpcVoiceSignature(0, 1, 0), purgeFirst: true);
-        }
-
-        public static void SpeakChunk(string text, EmberCrpg.Simulation.AiDm.NpcVoiceSignature signature, bool purgeFirst)
+        public static void SpeakChunk(string text, ulong voiceKey, bool? woman)
         {
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
             if (_sapiMissing || IsSilenced() || string.IsNullOrWhiteSpace(text)) return;
@@ -46,18 +36,19 @@ namespace EmberCrpg.Presentation.Ember.Audio
                 EnsureVoice();
                 if (_voice == null) return;
                 var type = _voice.GetType();
-                if (_roster != null && _roster.Length > 0)
-                {
-                    var pick = _roster[((signature.VoiceIndex % _roster.Length) + _roster.Length) % _roster.Length];
-                    type.InvokeMember("Voice", System.Reflection.BindingFlags.SetProperty, null, _voice, new[] { pick });
-                }
+                var roster = woman == null ? _roster : woman.Value ? _women : _men;
+                if (roster.Length == 0) roster = _roster;
+                var signature = EmberCrpg.Simulation.AiDm.NpcVoiceSignatureService.SignatureFor(voiceKey, roster.Length);
+                if (roster.Length > 0)
+                    type.InvokeMember("Voice", System.Reflection.BindingFlags.SetProperty, null, _voice, new[] { roster[signature.VoiceIndex] });
                 int rate = Mathf.Clamp(1 + signature.RateOffset, -10, 10);
                 type.InvokeMember("Rate", System.Reflection.BindingFlags.SetProperty, null, _voice, new object[] { rate });
+                type.InvokeMember("Volume", System.Reflection.BindingFlags.SetProperty, null, _voice,
+                    new object[] { Mathf.RoundToInt(100f * UI.Options.RuntimePlayerSettings.VoiceVolume) });
                 string clipped = text.Length > 300 ? text.Substring(0, 300) : text;
                 string xml = $"<pitch absmiddle=\"{Mathf.Clamp(signature.PitchOffset, -10, 10)}\"/>{System.Security.SecurityElement.Escape(clipped)}";
-                // 1=async, 8=XML; +2 purge only when the speaker changes mid-utterance.
-                int flags = 1 | 8 | (purgeFirst ? 2 : 0);
-                type.InvokeMember("Speak", System.Reflection.BindingFlags.InvokeMethod, null, _voice, new object[] { xml, flags });
+                // 1=async, 8=XML. Sentences queue; StopSpeaking() is what cuts them off.
+                type.InvokeMember("Speak", System.Reflection.BindingFlags.InvokeMethod, null, _voice, new object[] { xml, 1 | 8 });
                 NoteSuccess();
             }
             catch (Exception e)
@@ -69,6 +60,20 @@ namespace EmberCrpg.Presentation.Ember.Audio
             }
 #endif
         }
+
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+        private static object[] Voices(string attributes)
+        {
+            var tokens = _voice.GetType().InvokeMember("GetVoices", System.Reflection.BindingFlags.InvokeMethod,
+                null, _voice, new object[] { attributes, string.Empty });
+            var found = new object[(int)tokens.GetType().InvokeMember("Count",
+                System.Reflection.BindingFlags.GetProperty, null, tokens, null)];
+            for (int i = 0; i < found.Length; i++)
+                found[i] = tokens.GetType().InvokeMember("Item",
+                    System.Reflection.BindingFlags.InvokeMethod, null, tokens, new object[] { i });
+            return found;
+        }
+#endif
 
         public static void StopSpeaking()
         {
@@ -94,15 +99,12 @@ namespace EmberCrpg.Presentation.Ember.Audio
                 // Genuinely absent SAPI (no COM registration) is the one truly permanent case - no point retrying.
                 if (type == null) { _sapiMissing = true; return; }
                 _voice = Activator.CreateInstance(type);
-                var tokens = type.InvokeMember("GetVoices", System.Reflection.BindingFlags.InvokeMethod,
-                    null, _voice, new object[] { string.Empty, string.Empty });
-                int count = (int)tokens.GetType().InvokeMember("Count",
-                    System.Reflection.BindingFlags.GetProperty, null, tokens, null);
-                _roster = new object[Math.Max(1, count)];
-                for (int i = 0; i < count; i++)
-                    _roster[i] = tokens.GetType().InvokeMember("Item",
-                        System.Reflection.BindingFlags.InvokeMethod, null, tokens, new object[] { i });
-                Debug.Log($"[Speech] SAPI roster: {count} voice(s) - signatures map across them.");
+                // The game speaks English. A voice made for another language is better than none, and only then.
+                _roster = Voices(English);
+                if (_roster.Length == 0) _roster = Voices(string.Empty);
+                _women = Voices(English + ";Gender=Female");
+                _men = Voices(English + ";Gender=Male");
+                Debug.Log($"[Speech] Windows voices: {_roster.Length}, women {_women.Length}, men {_men.Length}.");
                 NoteSuccess();
             }
             catch (Exception e)

@@ -1,0 +1,21 @@
+ember-crpg-test, 1920x1080, NVIDIA GeForce RTX 3070, Ultra, vsync 1, frame limit -1, W is key 17
+BEGIN LiveStoryTests.ByTheBlade(warrior)
+  slow frame: 3586 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 322 ms, a page, GeneratedWorld, 4,1 s after the scene was loaded
+  slow frame: 1564 ms, walk, GeneratedWorld, 0,1 s after the scene was loaded
+  slow frame: 1235 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+warrior, before the Warden: 12 s of fighting, 9 swings, 8 hits for 85, 1 misses; 11 health lost, 0 blows dodged, 2 caught; 1 times mended for 10 mana, 0 nights slept, 4 foes down. health 61/66, mana 19/29, level 2, 120 XP, 390 gold, day 3
+  slow frame: 1174 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded
+warrior, at the seal: 0 s of fighting, 0 swings, 0 hits for 0, 0 misses; 0 health lost, 0 blows dodged, 0 caught; 0 times mended for 0 mana, 0 nights slept, 0 foes down. health 66/66, mana 29/29, level 2, 120 XP, 390 gold, day 5
+warrior, the Warden: 55 s of fighting, 33 swings, 19 hits for 185, 14 misses; 0 health lost, 16 blows dodged, 0 caught; 0 times mended for 0 mana, 0 nights slept, 1 foes down. health 66/66, mana 29/29, level 2, 160 XP, 415 gold, day 5
+  slow frame: 767 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+last page: Day 6   08:03   •   Grashethyshstead   •   Reputation +1 | 450 gold | Level 2 Warrior | The Warden falls. Joss and the others climb the old stair home. Return to town.
+The Warden of Breathudihollow Ossuary is dead. Dorn the mason and Tessa the healer walk through the gate of Grashethyshstead. Your sibling Joss sets a fourth bowl on the table at the inn. The town pays you 35 gold.
+Saved. | W   |   NW   |   · N ·   |   NE   |   E | HP 66/66 | FAT 68/68 | MP 29/29 | 1 Flame Bolt | 8 m · 12 MP | 2 Mending Touch | Touch · 10 MP | 3 Ember Ward | Yourself · 15 MP | 4 | 5 | I | C | M | J | K | R · DM | DELVE Breathudihollow Ossuary · 1 day · west · M to travel | ☰ SCREENS | HOME AGAIN | The Warden of Breathudihollow Ossuary is dead. Dorn the mason and Tessa the healer walk through the gate of Grashethyshstead. Your sibling Joss sets a fourth bowl on the table at the inn. The town pays you 35 gold. | Design and code by msbel | CONTINUE
+PASS LiveStoryTests.ByTheBlade(warrior) in 40 s, 104 s of play
+  a page: 274 frames, half within 7,0 ms, 95 of 100 within 48,9 ms, slowest 3586 ms
+  fight: 1771 frames, half within 7,0 ms, 95 of 100 within 16,2 ms, slowest 48 ms
+  stand: 295 frames, half within 7,0 ms, 95 of 100 within 13,2 ms, slowest 1235 ms
+  walk: 1028 frames, half within 7,5 ms, 95 of 100 within 21,6 ms, slowest 1564 ms
+  memory 1056 MB, text by none yet, pictures by SDXL Turbo on the graphics card
+ALL PASSED

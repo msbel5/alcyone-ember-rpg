@@ -1,5 +1,7 @@
 using System;
+using EmberCrpg.Presentation.Ember.WorldDirector;
 using EmberCrpg.Presentation.Ember.UI.InGame;
+using EmberCrpg.Simulation.Inventory;
 using UnityEngine;
 using UnityEngine.UIElements;
 using static EmberCrpg.Presentation.Ember.UI.InGame.IgDesign;
@@ -10,7 +12,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
     {
         private readonly VisualElement _overlay;
 
-        public LootView(VisualElement stageCanvas, Action onClose, Action onTakeAll = null)
+        public LootView(VisualElement stageCanvas, Action onClose, RuntimeChestView chest)
         {
             _overlay = new VisualElement();
             _overlay.style.position = Position.Absolute;
@@ -46,16 +48,49 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             var close = new Button(() => { Close(); onClose?.Invoke(); }) { text = "✕" };
             ResetButton(close);
             close.style.marginLeft = StyleKeyword.Auto;
-            close.style.fontSize = 16;
+            close.style.fontSize = Px(16);
             close.style.color = PA(0.35f);
             ApplyFont(close, Sans);
             top.Add(close);
             sheet.Add(top);
 
-            sheet.Add(EmptyState(
-                "Container Empty",
-                "Nothing here to take.",
-                "No live loot source is available for this screen right now."));
+            var rows = new VisualElement();
+            sheet.Add(rows);
+            var said = Text("", Sans, 14, Gold);
+            said.style.whiteSpace = WhiteSpace.Normal;
+            said.style.marginTop = 12;
+            sheet.Add(said);
+            var take = new Button { text = "TAKE ALL" };
+            ResetButton(take);
+            take.style.marginTop = 16;
+            take.style.height = 38;
+            take.style.color = Ink;
+            take.style.backgroundColor = Gold;
+            Radius(take, 6);
+            sheet.Add(take);
+
+            // What is still in there, also after a take that left something behind.
+            void Show()
+            {
+                rows.Clear();
+                var items = chest != null ? chest.Contents() : default;
+                if (items.Inscription) rows.Add(Text("A strip of copper with writing on it", Sans, 15, Parch));
+                if (items.Sword)
+                {
+                    var sword = WorldItemCatalog.CreateWornIronSword();
+                    rows.Add(Text($"{sword.DisplayName}    +{sword.AccuracyBonus} accuracy    +{sword.DamageBonus} damage", Sans, 15, Parch));
+                }
+                bool empty = !items.Sword && !items.Inscription;
+                if (empty) rows.Add(Text(chest == null ? "Approach a chest to search it." : "The chest is empty.", Sans, 14, ParchDim));
+                take.style.display = empty ? DisplayStyle.None : DisplayStyle.Flex;
+            }
+
+            take.clicked += () =>
+            {
+                said.text = chest.TakeAll();
+                Show();
+            };
+            Show();
 
             stageCanvas.Add(_overlay);
         }

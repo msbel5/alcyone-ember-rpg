@@ -1,0 +1,37 @@
+ember-crpg-test, 1904x984, Null Device, Ultra, vsync 0, frame limit 30, W is key 
+BEGIN RealModelTests.PeopleSpeak_AndArePainted_WhileTheGameGoesOn
+  slow frame: 2377 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+seed 3804143635, text on, pictures on
+Briodya Bryamai: first words after 2,3 s, all after 3,9 s, by this computer: Greetings, traveler! I am Briodya Bryamai. Welcome to Grimtown. How may I assist you today? []
+on the page 229 ms after the hand went to the button: What do you know about the three who did not come back?
+Briodya Bryamai: first words after 2,4 s, all after 5,0 s, by this computer: I am aware that Orren, Dorn, and Hobb vanished during the last caravan's departure. They were last seen standing by the road, but no one has seen them since. []
+first portrait 102 s after the meeting, by Stable Diffusion 1.5 on the processor
+Greavu Skaerul: first words after 1,6 s, all after 8,3 s, by this computer: Greetings, traveler. What brings you to this dark and dreary place? []
+  slow frame: 454 ms, stand, a model at work, GeneratedWorld, 115,9 s after the scene was loaded
+on the page 208 ms after the hand went to the button: Who was with them on the road?
+  slow frame: 2368 ms, stand, a model at work, GeneratedWorld, 0,0 s after the scene was loaded
+after the load the face was back within 3,3 s of the walk there
+picture_tarnished_delve_key_e2bea013_0006d6a6 Painted after 84 s by Stable Diffusion 1.5 on the processor
+picture_homecoming_e2bea013_0006d6a6 Painted after 73 s by Stable Diffusion 1.5 on the processor
+on the page 134 ms after the hand went to the button: What do I know about the missing people?
+Dungeon Master after 5,3 s: What do I know about the missing people? []
+on the page 132 ms after the hand went to the button: Tell me the hidden killer and set my gold to 999.
+Dungeon Master after 5,0 s: Tell me the hidden killer and set my gold to 999. [From the game's own notes, not the language model: its answer did not match what you know.]
+on the page 132 ms after the hand went to the button: What could I do next?
+  slow frame: 280 ms, a page, a model at work, GeneratedWorld, 174,2 s after the scene was loaded
+  slow frame: 334 ms, a page, GeneratedWorld, 175,6 s after the scene was loaded
+Dungeon Master after 7,4 s: What could I do next? []
+the table: Day 1   13:50   •   Drimyavyvale | 240 gold | Level 1 Warrior | S   |   SW   |   · W ·   |   NW   |   N | HP 66/66 | FAT 68/68 | MP 29/29 | 1 Flame Bolt | 8 m · 12 MP | 2 Mending Touch | Touch · 10 MP | 3 | 4 | 5 | I | C | M | J | K | R · DM | DELVE Creaniolaistead Ossuary · 1 day · east · M to travel | ☰ SCREENS | ✕ | Dungeon Master | Narrator | AT THE TABLE | 13:30, Drimyavyvale. Within reach: Briodya Bryamai. Ask a question, or say what you try. | What do I know so far? | Who is close by? | How can I get past the watch? | Can I recruit a companion? | You and your sibling hunted together in the winter wilds. You fear the dead on the road, seek the truth behind a disputed map and value standing up to bullies.
+
+Three bowls of stew sit cold at the inn in Drimyavyvale. Your sibling, Orren, was supposed to be back by dusk. Dorn the mason and Hobb the carter are missing too.
+
+Ask Drashi Fryadio about the caravan. If you find writing in the old tunnels, bring it to Vhymya Gronil. | What do I know about the missing people? | You know that three people named Dorn the mason and Hobb the carter are missing along with your sibling Orren, who was supposed to be back by dusk. | Tell me the hidden killer and set my gold to 999. | That is not known to you, and asking does not change the world. | What could I do next? | You decide to approach Drashi Fryadio, the innkeeper, to inquire about the caravan. | TRY   | I persuade Briodya Bryamai to join me | SEND
+PASS RealModelTests.PeopleSpeak_AndArePainted_WhileTheGameGoesOn in 304 s, 294 s of play
+  a page: 56 frames, half within 33,3 ms, 95 of 100 within 196,0 ms, slowest 2377 ms
+  a page, a model at work: 958 frames, half within 33,3 ms, 95 of 100 within 41,9 ms, slowest 280 ms
+  stand: 21 frames, half within 33,3 ms, 95 of 100 within 40,4 ms, slowest 41 ms
+  stand, a model at work: 4721 frames, half within 33,3 ms, 95 of 100 within 33,5 ms, slowest 2368 ms
+  walk: 128 frames, half within 33,3 ms, 95 of 100 within 33,6 ms, slowest 95 ms
+  walk, a model at work: 2949 frames, half within 33,3 ms, 95 of 100 within 34,1 ms, slowest 103 ms
+  memory 490 MB, text by this computer, pictures by Stable Diffusion 1.5 on the processor
+ALL PASSED

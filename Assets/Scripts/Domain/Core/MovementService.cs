@@ -92,7 +92,7 @@ namespace EmberCrpg.Domain.Core
             // Closed-form specialization of the same shortest-route contract for a graph
             // proven open. This avoids allocating/expanding the A* frontier once per actor
             // per tick in blocker-free settlements; custom/blocked nav still uses A* below.
-            if (ReferenceEquals(nav, OpenNavigability.Instance))
+            if (nav.IsOpenBetween(from, to))
                 return OpenGraphStep(from, to);
 
             var open = new SearchHeap();
@@ -300,6 +300,8 @@ namespace EmberCrpg.Domain.Core
             public bool IsWalkable(GridPosition cell) => true;
 
             public bool BlocksDiagonal(GridPosition from, GridPosition to) => false;
+
+            public bool IsOpenBetween(GridPosition from, GridPosition to) => true;
         }
 
         /// <summary>Small allocation-local min-heap; ordering is fully explicit.</summary>

@@ -1,16 +1,24 @@
+using EmberCrpg.Presentation.Ember.Adapters;
 using EmberCrpg.Presentation.Ember.Sprites;
+using EmberCrpg.Presentation.Ember.UI;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.Bootstrap
 {
     public sealed partial class EmberWorldHost
     {
+        private readonly NpcPortraitGallery _speakers = new NpcPortraitGallery();
+
         public Sprite GetSprite(string name)
         {
-            var generatedSprite = GeneratedCoreSpriteLoader.TryLoadByName(name);
-            if (generatedSprite != null) return generatedSprite;
+            if (_adapter is DomainSimulationAdapter adapter && adapter.SpeakerLikeness is { } speaker
+                && speaker.Key == name)
+                return _speakers.Look(speaker.Portrait, () => NpcPortraitGallery.SketchOf(speaker)).Picture;
 
-            return GeneratedCoreSpriteLoader.TryLoadPortrait(name);
+            // Generic item lookup maps unknown strings to the inventory bag. Never use it for a face.
+            return DialogPortraitKey.IsPortraitKey(name)
+                ? GeneratedCoreSpriteLoader.TryLoadPortrait(name)
+                : GeneratedCoreSpriteLoader.TryLoadByName(name) ?? GeneratedCoreSpriteLoader.TryLoadPortrait(name);
         }
 
         /// <summary>

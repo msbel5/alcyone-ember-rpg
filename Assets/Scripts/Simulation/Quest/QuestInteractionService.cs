@@ -139,7 +139,7 @@ namespace EmberCrpg.Simulation.Quest
             if (!inventory.TryAdd(sword))
             {
                 world.PlayerGold += CommissionGold;
-                EnsureInventoryContains(inventory, SeedItemId(actorId, 3UL), IronIngot, "Iron Ingot", IngotsForSword);
+                EnsureInventoryContains(inventory, IronIngot, "Iron Ingot", IngotsForSword);
                 line = $"{name} shrugs. \"No room for a blade, no blade. Clear your pack.\"";
                 return true;
             }
@@ -175,8 +175,8 @@ namespace EmberCrpg.Simulation.Quest
                 return true;
             }
 
-            EnsureInventoryContains(inventory, SeedItemId(actorId, 1UL), IronOre, "Iron Ore", 2);
-            EnsureInventoryContains(inventory, SeedItemId(actorId, 2UL), Fuel, "Fuel", 1);
+            EnsureInventoryContains(inventory, IronOre, "Iron Ore", 2);
+            EnsureInventoryContains(inventory, Fuel, "Fuel", 1);
 
             var quest = QuestCatalog.ForgeIronIngot();
             world.Quests.Add(quest.Id, new QuestState(quest.Tasks.Count, world.Time));
@@ -223,7 +223,6 @@ namespace EmberCrpg.Simulation.Quest
 
         private static void EnsureInventoryContains(
             InventoryState inventory,
-            ItemId seedItemId,
             string templateId,
             string displayName,
             int requiredQuantity)
@@ -236,13 +235,7 @@ namespace EmberCrpg.Simulation.Quest
             }
 
             if (existingQuantity < requiredQuantity)
-                inventory.TryAdd(new InventoryItem(seedItemId, templateId, displayName, requiredQuantity - existingQuantity));
-        }
-
-        private static ItemId SeedItemId(ActorId actorId, ulong offset)
-        {
-            var basis = actorId.IsEmpty ? 1UL : actorId.Value;
-            return new ItemId(8_800_000UL + basis * 10UL + offset);
+                inventory.TryAdd(new InventoryItem(inventory.NextItemId(), templateId, displayName, requiredQuantity - existingQuantity));
         }
 
         private static void AppendQuestEvent(WorldState world, WorldEventKind kind, ActorId actorId, string reason)

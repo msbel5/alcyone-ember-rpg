@@ -1,15 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 
 // Design note:
-// ModelManifest describes the AI model bundle Ember CRPG ships with: every .gguf,
-// .onnx and tokenizer JSON the game needs, with a SHA-256 hash and a source HF
-// URL. On first launch ModelBootstrap (Presentation) loads the manifest from
-// StreamingAssets, verifies hashes, and (if any are missing) downloads them into
-// persistentDataPath/Models/ where the runtime expects them.
+// ModelManifest describes the AI models Ember CRPG can use: every file a model needs, with its exact
+// length, SHA-256, licence and source. Nothing here downloads. ModelBootstrap (Presentation) fetches a
+// pack into persistentDataPath/Models/ only after the player asked for it.
 //
 // Layering invariant:
 // - Pure C#. Lives in EmberCrpg.Simulation (`noEngineReferences=true`).
@@ -19,7 +19,7 @@ namespace EmberCrpg.Simulation.Forge
 {
     public sealed class ModelEntry
     {
-        public ModelEntry(string id, string path, long size, string sha256, string url)
+        public ModelEntry(string id, string path, long size, string sha256, string url, string license = "")
         {
             if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("Id is required.", nameof(id));
             if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Path is required.", nameof(path));
@@ -28,6 +28,7 @@ namespace EmberCrpg.Simulation.Forge
             Size = size;
             Sha256 = (sha256 ?? string.Empty).Trim();
             Url = (url ?? string.Empty).Trim();
+            License = (license ?? string.Empty).Trim();
         }
 
         public string Id { get; }
@@ -35,6 +36,7 @@ namespace EmberCrpg.Simulation.Forge
         public long Size { get; }
         public string Sha256 { get; }
         public string Url { get; }
+        public string License { get; }
     }
 
     public static class ModelManifest
@@ -70,9 +72,10 @@ namespace EmberCrpg.Simulation.Forge
                 long size = ReadLongField(obj, "size");
                 string sha256 = ReadStringField(obj, "sha256");
                 string url = ReadStringField(obj, "url");
+                string license = ReadStringField(obj, "license");
 
                 if (!string.IsNullOrEmpty(id) && !string.IsNullOrEmpty(path))
-                    list.Add(new ModelEntry(id, path, size, sha256, url));
+                    list.Add(new ModelEntry(id, path, size, sha256, url, license));
 
                 i = objEnd + 1;
             }
@@ -80,12 +83,51 @@ namespace EmberCrpg.Simulation.Forge
             return list;
         }
 
+        /// <summary>The files that are not there at their full length. Reads nothing, so every start can ask.</summary>
+        public static IReadOnlyList<ModelEntry> Unfinished(IEnumerable<ModelEntry> entries, string rootDir)
+        {
+            return entries.Where(e => !HasFullLength(ResolvePath(rootDir, e.Path), e.Size)).ToList();
+        }
+
+        private static bool HasFullLength(string path, long size)
+        {
+            var file = new FileInfo(path);
+            return file.Exists && (size <= 0 || file.Length == size);
+        }
+
         /// <summary>
-        /// Returns the list of entries whose file is missing on disk OR whose SHA-256
+        /// Turns a finished download into the model file, or throws it away. A part never becomes a model file
+        /// before its length and hash are right. Returns what was wrong, or null.
+        /// </summary>
+        public static string Accept(ModelEntry entry, string part, string rootDir, CancellationToken cancel = default)
+        {
+            string problem = !HasFullLength(part, entry.Size) ? "incomplete"
+                : !IsHashPlaceholder(entry.Sha256) && !SameHash(part, entry.Sha256, cancel) ? "different from the expected file" : null;
+            if (problem != null)
+            {
+                File.Delete(part);
+                return problem;
+            }
+            var target = ResolvePath(rootDir, entry.Path);
+            Directory.CreateDirectory(Path.GetDirectoryName(target));
+            if (File.Exists(target)) File.Delete(target);
+            File.Move(part, target);
+            return null;
+        }
+
+        private static bool SameHash(string path, string sha256, CancellationToken cancel)
+        {
+            return string.Equals(ComputeSha256(path, cancel), sha256, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Returns the list of entries whose file is missing, cut short or whose SHA-256
         /// does not match. Entries are considered OK if their hash matches OR if their
         /// declared hash is empty / "TBD" / "PENDING" (used for prerelease builds).
+        /// Reads every byte: several seconds per gigabyte, so never on the main thread.
         /// </summary>
-        public static IReadOnlyList<ModelEntry> VerifyAllPresent(IReadOnlyList<ModelEntry> entries, string rootDir)
+        public static IReadOnlyList<ModelEntry> VerifyAllPresent(IReadOnlyList<ModelEntry> entries, string rootDir,
+            CancellationToken cancel = default)
         {
             if (entries == null || entries.Count == 0) return Array.Empty<ModelEntry>();
             if (string.IsNullOrEmpty(rootDir)) throw new ArgumentNullException(nameof(rootDir));
@@ -94,16 +136,7 @@ namespace EmberCrpg.Simulation.Forge
             foreach (var e in entries)
             {
                 var full = ResolvePath(rootDir, e.Path);
-                if (!File.Exists(full))
-                {
-                    missing.Add(e);
-                    continue;
-                }
-
-                if (IsHashPlaceholder(e.Sha256)) continue;
-
-                string actual = ComputeSha256(full);
-                if (!string.Equals(actual, e.Sha256, StringComparison.OrdinalIgnoreCase))
+                if (!HasFullLength(full, e.Size) || !IsHashPlaceholder(e.Sha256) && !SameHash(full, e.Sha256, cancel))
                     missing.Add(e);
             }
             return missing;
@@ -115,12 +148,20 @@ namespace EmberCrpg.Simulation.Forge
             return Path.Combine(rootDir, entryPath.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar));
         }
 
-        public static string ComputeSha256(string filePath)
+        public static string ComputeSha256(string filePath, CancellationToken cancel = default)
         {
             using (var sha = SHA256.Create())
             using (var fs = File.OpenRead(filePath))
             {
-                var hash = sha.ComputeHash(fs);
+                var buffer = new byte[1 << 20];
+                int read;
+                while ((read = fs.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    sha.TransformBlock(buffer, 0, read, null, 0);
+                }
+                sha.TransformFinalBlock(buffer, 0, 0);
+                var hash = sha.Hash;
                 var sb = new StringBuilder(hash.Length * 2);
                 for (int i = 0; i < hash.Length; i++) sb.Append(hash[i].ToString("x2"));
                 return sb.ToString();

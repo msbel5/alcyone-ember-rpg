@@ -27,6 +27,8 @@ namespace EmberCrpg.Domain.Configuration
         public IReadOnlyList<string> DefaultTopics { get; set; } = new[] { "rumors", "work", "trade", "fate" };
         public bool ShowQuestGuidance { get; set; } = true;
         public bool ShowQuestCompass { get; set; } = true;
+        /// <summary>The Dungeon Master adds a line of mood to a turning point. The event itself is always told.</summary>
+        public bool ShowAtmosphere { get; set; } = true;
         public float FatePlaceholderSeconds { get; set; } = 3f;
         public float FateResolvedSeconds { get; set; } = 7f;
         public float EscapeHoldQuitSeconds { get; set; } = 1f;
@@ -65,9 +67,21 @@ namespace EmberCrpg.Domain.Configuration
         public string AttackPath { get; set; } = "<Mouse>/leftButton";
         public string SecondaryPath { get; set; } = "<Mouse>/rightButton";
         public string MeleeSwingPath { get; set; } = "<Keyboard>/f";
+        public string CharacterPath { get; set; } = "<Keyboard>/c";
+        public string InventoryPath { get; set; } = "<Keyboard>/i";
+        public string WorldMapPath { get; set; } = "<Keyboard>/m";
+        public string JournalPath { get; set; } = "<Keyboard>/j";
+        public string ColonyPath { get; set; } = "<Keyboard>/k";
+        public string OraclePath { get; set; } = "<Keyboard>/r";
+        public string CraftingPath { get; set; } = "<Keyboard>/b";
+        public string ScreensPath { get; set; } = "<Keyboard>/tab";
+        public string WaitPath { get; set; } = "<Keyboard>/t";
+        public string RestPath { get; set; } = "<Keyboard>/h";
         public float LookSmoothingAlpha { get; set; } = 0.5f;
         public int NumberSlots { get; set; } = 9;
         public int FunctionSlots { get; set; } = 12;
+
+        public InputRuntimeOptions Clone() => (InputRuntimeOptions)MemberwiseClone();
     }
 
     public sealed class TickRuntimeOptions
@@ -101,14 +115,15 @@ namespace EmberCrpg.Domain.Configuration
 
     public sealed class CombatRuntimeOptions
     {
-        public float MeleeRange { get; set; } = 2f;
+        /// <summary>Metres. Whoever can hit the player can be hit: a foe strikes from two cells away.</summary>
+        public float MeleeRange { get; set; } = 2.6f;
         public int MeleeRawDamage { get; set; } = 10;
-        public int MeleeCounterDamage { get; set; } = 2;
     }
 
     public sealed class InteractionRuntimeOptions
     {
-        public float InteractDistance { get; set; } = 5f;
+        /// <summary>Metres, the three cells within which somebody can also join the party.</summary>
+        public float InteractDistance { get; set; } = 3f;
         public float DofFocusDistance { get; set; } = 2f;
     }
 
@@ -172,6 +187,7 @@ namespace EmberCrpg.Domain.Configuration
                     FateResolvedSeconds = WorldHost.FateResolvedSeconds,
                     ShowQuestGuidance = WorldHost.ShowQuestGuidance,
                     ShowQuestCompass = WorldHost.ShowQuestCompass,
+                    ShowAtmosphere = WorldHost.ShowAtmosphere,
                     EscapeHoldQuitSeconds = WorldHost.EscapeHoldQuitSeconds,
                     SpellSlotCount = WorldHost.SpellSlotCount,
                     FallbackWorldSeed = WorldHost.FallbackWorldSeed,
@@ -183,34 +199,7 @@ namespace EmberCrpg.Domain.Configuration
                     FallbackCalling = WorldHost.FallbackCalling,
                     FallbackStart = WorldHost.FallbackStart,
                 },
-                Input = new InputRuntimeOptions
-                {
-                    MoveUpPath = Input.MoveUpPath,
-                    MoveDownPath = Input.MoveDownPath,
-                    MoveLeftPath = Input.MoveLeftPath,
-                    MoveRightPath = Input.MoveRightPath,
-                    MoveUpAltPath = Input.MoveUpAltPath,
-                    MoveDownAltPath = Input.MoveDownAltPath,
-                    MoveLeftAltPath = Input.MoveLeftAltPath,
-                    MoveRightAltPath = Input.MoveRightAltPath,
-                    LookPath = Input.LookPath,
-                    JumpPath = Input.JumpPath,
-                    SprintPath = Input.SprintPath,
-                    InteractPath = Input.InteractPath,
-                    ToggleCursorPath = Input.ToggleCursorPath,
-                    RegenWorldPath = Input.RegenWorldPath,
-                    ToggleInventoryPath = Input.ToggleInventoryPath,
-                    ToggleColonyPath = Input.ToggleColonyPath,
-                    SaveQuickPath = Input.SaveQuickPath,
-                    LoadQuickPath = Input.LoadQuickPath,
-                    PausePath = Input.PausePath,
-                    AttackPath = Input.AttackPath,
-                    SecondaryPath = Input.SecondaryPath,
-                    MeleeSwingPath = Input.MeleeSwingPath,
-                    LookSmoothingAlpha = Input.LookSmoothingAlpha,
-                    NumberSlots = Input.NumberSlots,
-                    FunctionSlots = Input.FunctionSlots,
-                },
+                Input = Input.Clone(),
                 Tick = new TickRuntimeOptions
                 {
                     MinutesPerTick = Tick.MinutesPerTick,
@@ -222,7 +211,6 @@ namespace EmberCrpg.Domain.Configuration
                 {
                     MeleeRange = Combat.MeleeRange,
                     MeleeRawDamage = Combat.MeleeRawDamage,
-                    MeleeCounterDamage = Combat.MeleeCounterDamage,
                 },
                 Interaction = new InteractionRuntimeOptions
                 {

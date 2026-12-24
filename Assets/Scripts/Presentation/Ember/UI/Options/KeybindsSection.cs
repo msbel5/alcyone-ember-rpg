@@ -1,86 +1,100 @@
-using UnityEngine;
+using System;
+using System.Collections.Generic;
+using EmberCrpg.Presentation.Ember.Inputs;
 using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Utilities;
+using static EmberCrpg.Presentation.Ember.UI.Options.OptionsWidgets;
 
 namespace EmberCrpg.Presentation.Ember.UI.Options
 {
     /// <summary>
-    /// F32: KEYBINDS — the canonical control list, read-only (rebinding is out of scope; this
-    /// screen exists so the player never has to guess a key). Auto-discovered by the registry.
+    /// F32: KEYBINDS - every key the game reads. The rows of <see cref="EmberKeys"/> can be changed here;
+    /// the fixed ones are listed so the player never has to guess.
     /// </summary>
+    [UnityEngine.Scripting.Preserve]
     public sealed class KeybindsSection : IOptionsSection
     {
-        // Palette moved to EmberPalette (one home for the six shared Ember UI colors).
-        private static readonly Color Parchment = EmberPalette.Parchment;
-        private static readonly Color Gold = EmberPalette.Gold;
+        public static readonly IReadOnlyList<(string key, string action)> Fixed = new[]
+        {
+            ("Arrows", "Move"),
+            ("Mouse", "Look"),
+            ("Left click", "Attack"),
+            ("Hold right click", "Guard"),
+            ("1 - 9", "Cast the spell in that slot"),
+            ("Enter", "Confirm"),
+            ("Esc", "Close one screen, or open the pause menu"),
+        };
+
+        private const string Help = "Click a key to change it.";
+        private const int RowsPerColumn = 14;
 
         public string Title => "Keybinds";
         public int Order => 30;
 
-        private TMP_FontAsset _font;
+        private readonly Dictionary<string, TextMeshProUGUI> _captions = new Dictionary<string, TextMeshProUGUI>();
+        private TextMeshProUGUI _status;
+        private IDisposable _capture;
 
-        // B25/B30 truth-up: this list mirrors the hard-coded switch in
-        // InGameUiController.HandleScreenInput — which is what the player actually presses
-        // against while the in-game UI owns input. The rebindable "Input" tab in Options
-        // edits InputRuntimeOptions.* paths that only the pre-InGameUi consumers listen for
-        // (EmberWorldHost.Input.cs gates them behind !InGameUiController.OwnsInput), so this
-        // read-only cheatsheet is the single source of truth for what's live in-game. Every
-        // row here must reflect a real KeyCode branch above; the F32 "no dead buttons" rule.
-        private static readonly (string key, string action)[] Bindings =
+        public void Build(Transform mount)
         {
-            ("W / A / S / D  +  arrows", "Move"),
-            ("Mouse", "Look"),
-            ("Shift", "Sprint (forward)"),
-            ("Space", "Jump"),
-            ("E", "Interact (talk / doors / chests / sleep / heal)"),
-            ("F", "Melee swing (bound)"),
-            ("Left click", "Melee strike (raycast attack)"),
-            ("1 - 9", "Cast spell slot"),
-            ("F1", "Toggle cursor"),
-            ("F5 / F9", "Quick save / quick load"),
-            ("Tab", "Open ☰ browser"),
-            ("I", "Inventory"),
-            ("M", "World map"),
-            ("J", "Journal / quests"),
-            ("K", "Colony"),
-            ("C", "Character sheet"),
-            ("R", "Ask the oracle"),
-            ("B", "Forge / crafting"),
-            ("T", "Wait one hour"),
-            ("H", "Sleep to dawn"),
-            ("Esc", "Pause menu (save / load / options) / close screens"),
-        };
-
-        public void Build(Transform contentMount)
-        {
-            var donorText = contentMount.GetComponentInParent<TMP_Text>()
-                ?? Object.FindFirstObjectByType<TextMeshProUGUI>(FindObjectsInactive.Include);
-            _font = donorText != null ? donorText.font : null;
-
-            float y = -24f;
-            foreach (var (key, action) in Bindings)
+            _capture?.Dispose();
+            _captions.Clear();
+            _status = Label(mount, Help, new Vector2(24f, -16f), 800f, EmberPalette.ParchmentDim, 16f);
+            Button(mount, "RESET KEYS", new Vector2(960f, -16f), 180f, () =>
             {
-                AddLabel(contentMount, key, new Vector2(24f, y), Gold, 230f);
-                AddLabel(contentMount, action, new Vector2(270f, y), Parchment, 460f);
-                y -= 32f;
+                _capture?.Dispose();
+                EmberKeys.ResetToDefaults();
+                _status.text = "All keys are back to their defaults.";
+                RefreshKeys();
+            });
+
+            int index = 0;
+            foreach (var (key, action) in Fixed)
+            {
+                Label(mount, action, At(index, 0f), 340f, EmberPalette.Parchment, 16f);
+                Label(mount, key, At(index++, 372f), 150f, EmberPalette.ParchmentDim, 16f);
+            }
+            foreach (var row in EmberKeys.All)
+            {
+                Label(mount, row.Label, At(index, 0f), 340f, EmberPalette.Parchment, 16f);
+                TextMeshProUGUI caption = null;
+                caption = Button(mount, EmberKeys.Name(row.Id), At(index++, 350f), 170f, () => Capture(row, caption));
+                _captions[row.Id] = caption;
             }
         }
 
-        private void AddLabel(Transform parent, string text, Vector2 pos, Color color, float width)
+        private static Vector2 At(int index, float x)
+            => new Vector2(24f + 570f * (index / RowsPerColumn) + x, -62f - 40f * (index % RowsPerColumn));
+
+        private void Capture(EmberKeys.Row row, TextMeshProUGUI caption)
         {
-            var go = new GameObject("Bind", typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            var label = go.AddComponent<TextMeshProUGUI>();
-            label.text = text;
-            if (_font != null) label.font = _font;
-            label.fontSize = 17;
-            label.color = color;
-            label.alignment = TextAlignmentOptions.MidlineLeft;
-            var rect = go.GetComponent<RectTransform>();
-            rect.anchorMin = new Vector2(0f, 1f);
-            rect.anchorMax = new Vector2(0f, 1f);
-            rect.pivot = new Vector2(0f, 1f);
-            rect.anchoredPosition = pos;
-            rect.sizeDelta = new Vector2(width, 28f);
+            _capture?.Dispose();
+            RefreshKeys();
+            if (EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(null); // Space or Enter must not click this button again
+            caption.text = "...";
+            _status.text = "Press a key for: " + row.Label + ". Esc cancels.";
+            _capture = InputSystem.onAnyButtonPress.CallOnce(control =>
+            {
+                OptionsScreen.KeyCaptureFrame = Time.frameCount;
+                if (_status == null) return; // the tab was closed while it waited
+                if (control.device is Keyboard && control.name != "escape")
+                {
+                    EmberKeys.TryRebind(row.Id, "<Keyboard>/" + control.name, out var message);
+                    _status.text = message;
+                }
+                else _status.text = Help;
+                RefreshKeys();
+            });
+        }
+
+        private void RefreshKeys()
+        {
+            foreach (var pair in _captions)
+                if (pair.Value != null) pair.Value.text = EmberKeys.Name(pair.Key);
         }
     }
 }

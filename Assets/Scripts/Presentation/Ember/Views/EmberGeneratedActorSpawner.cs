@@ -186,7 +186,7 @@ namespace EmberCrpg.Presentation.Ember.Views
 
             // PAPER-DOLL v1: deterministic cloth tint per actor - same art, different cast.
             // Applied BEFORE the feedback Bind so the flash/corpse restore keeps the tint.
-            var tint = EmberCrpg.Simulation.AiDm.NpcVariantTintService.TintFor(candidate.Id);
+            var tint = EmberCrpg.Simulation.AiDm.NpcVariantTintService.TintFor((ulong)candidate.Seed);
             renderer.color = new Color(tint.R, tint.G, tint.B, renderer.color.a);
 
             // F10 hit feel: every spawned actor can flash on a landed strike and fall flat on death.
@@ -194,7 +194,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             BillboardGearMarkView.TryAttach(root, spriteRole); // paper-doll v1: role-true gear mark
             root.AddComponent<NpcEventEchoView>().Bind(candidate.Id); // M6: real events float up
             // F33: the two-frame walk — mirror-swap gait while the root glides.
-            root.AddComponent<BillboardWalkAnimView>().Bind(renderer);
+            root.AddComponent<BillboardWalkAnimView>().Bind(renderer, hostileRole);
 
             // F10 ("savaşamadım"): hostiles must READ hostile from across the street — a red diamond
             // floats over outlaw/bandit billboards (root-parented, unscaled; faces the camera itself).
@@ -227,7 +227,8 @@ namespace EmberCrpg.Presentation.Ember.Views
                 root.AddComponent<NpcPoseIconView>().Bind(workerRole);
                 root.AddComponent<NpcActivityLabelView>().Bind(); // PLAYTEST FIX: says what they are doing
             }
-            root.AddComponent<GeneratedNpcAccessibilityGuard>();
+            // Dungeon enemies have their own rotated room geometry and chase rules.
+            if (!hostileRole) root.AddComponent<GeneratedNpcAccessibilityGuard>();
             // F10: the sync plane is y=0 — ground the view on what it actually stands on (terrain or a
             // built floor) so hillside NPCs and the floated dungeon chamber's haunters stay visible.
             root.AddComponent<BillboardGroundingView>();
@@ -244,6 +245,8 @@ namespace EmberCrpg.Presentation.Ember.Views
             var hitBox = root.AddComponent<BoxCollider>();
             hitBox.center = new Vector3(0f, 0.9f, 0f);
             hitBox.size = new Vector3(0.8f, 1.8f, 0.8f);
+            // Only a foe bars the way: somebody at work in a narrow room must not lock the player in or out of it.
+            if (!hostileRole) hitBox.excludeLayers = Physics.IgnoreRaycastLayer; // the layer the player's body is on
 
             _spawnedIds.Add(candidate.Id);
             _spawnedRoots[candidate.Id] = root;
@@ -298,8 +301,8 @@ namespace EmberCrpg.Presentation.Ember.Views
 
         private void Update()
         {
-            if (Time.unscaledTime < _nextScanTime) return;
-            _nextScanTime = Time.unscaledTime + ScanIntervalSeconds;
+            if (Time.time < _nextScanTime) return;
+            _nextScanTime = Time.time + ScanIntervalSeconds;
             var anchor = ResolvePlayerAnchorXZ();
             if ((anchor - _lastScanAnchor).sqrMagnitude < ScanMoveThresholdMeters * ScanMoveThresholdMeters) return;
             _lastScanAnchor = anchor;
@@ -384,7 +387,13 @@ namespace EmberCrpg.Presentation.Ember.Views
             return GetOrCreateFallbackSprite();
         }
 
-        private static Sprite ResolveGeneratedSprite(SpawnableActor candidate)
+        /// <summary>File name of the figure this person wears in the street.</summary>
+        public static string FigureOf(string role, int seed) =>
+            GeneratedNpcBillboardResolver.TryResolveRecord(GeneratedAssetRuntimeDatabase.Current, role, seed, out var record)
+                ? System.IO.Path.GetFileNameWithoutExtension(string.IsNullOrWhiteSpace(record.spritePath) ? record.relativeAssetPath : record.spritePath)
+                : GeneratedNpcBillboardResolver.BuildFallbackCoreId(role);
+
+        internal static Sprite ResolveGeneratedSprite(SpawnableActor candidate)
         {
             var database = GeneratedAssetRuntimeDatabase.Current;
             if (GeneratedNpcBillboardResolver.TryResolveRecord(database, candidate.SpriteRole, candidate.Seed, out var record))

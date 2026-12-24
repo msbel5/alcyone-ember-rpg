@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Generic;
+using EmberCrpg.Presentation.Ember.Adapters;
 using UnityEngine;
 using UnityEngine.UIElements;
 using EmberCrpg.Presentation.Ember.UI.InGame;
@@ -11,101 +11,69 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
     {
         private readonly VisualElement _overlay;
 
-        public InventoryView(VisualElement stageCanvas, Action onClose, Action<string> onItemAction = null, string activeTab = "Items")
+        private readonly IPlayerPack _source;
+        private readonly VisualElement _body;
+
+        public InventoryView(VisualElement stageCanvas, Action onClose, IPlayerPack source)
         {
-            _overlay = IgModal.BuildTabbed("Inventory", false, new[] { "Items", "Equipment" }, activeTab,
-                tab => { Close(); new InventoryView(stageCanvas, onClose, onItemAction, tab); },
-                () => { Close(); onClose?.Invoke(); }, out var body);
-
-            body.style.flexDirection = FlexDirection.Row;
-            body.style.backgroundColor = VoidWarm;
-
-            var selected = GetSelectedItem();
-
-            body.Add(BuildEquipmentPane());
-            body.Add(BuildInventoryGrid(selected));
-            body.Add(BuildDetailPane(selected, onItemAction));
-
+            _source = source;
+            _overlay = IgModal.Build("Inventory", false, onClose, out _body);
+            _body.style.flexDirection = FlexDirection.Row;
+            _body.style.backgroundColor = VoidWarm;
+            Refresh();
             stageCanvas.Add(_overlay);
         }
 
         public void Close() { _overlay?.RemoveFromHierarchy(); }
 
-        private static VisualElement BuildEquipmentPane()
+        private void Refresh(ulong selectedId = 0, string feedback = null)
+        {
+            _body.Clear();
+            var pack = _source?.ReadPack();
+            if (pack == null)
+            {
+                _body.Add(EmptyState("Pack unavailable", "Your belongings could not be read.", ""));
+                return;
+            }
+            var selected = Array.Find(pack.Items, item => item.Id == selectedId);
+            if (selected == null && pack.Items.Length > 0) selected = pack.Items[0];
+            _body.Add(BuildEquipmentPane(pack));
+            _body.Add(BuildInventoryGrid(pack.Items, selected));
+            _body.Add(BuildDetailPane(selected, feedback));
+        }
+
+        private VisualElement BuildEquipmentPane(PackSnapshot pack)
         {
             var pane = new VisualElement();
-            pane.style.width = 260;
+            pane.style.width = 218;
             pane.style.borderRightWidth = 1;
             pane.style.borderRightColor = PA(0.10f);
-            pane.style.paddingTop = 20;
-            pane.style.paddingBottom = 20;
-            pane.style.paddingLeft = 20;
-            pane.style.paddingRight = 20;
+            pane.style.paddingTop = pane.style.paddingBottom = 20;
+            pane.style.paddingLeft = pane.style.paddingRight = 18;
             pane.style.flexShrink = 0;
 
-            var label = Text("EQUIPMENT", Sans, 10, PA(0.35f), FontStyle.Bold);
-            label.style.letterSpacing = 1.8f;
-            label.style.marginBottom = 8;
-            pane.Add(label);
-
-            var dollWrap = new VisualElement();
-            dollWrap.style.flexGrow = 1;
-            dollWrap.style.position = Position.Relative;
-            dollWrap.style.minHeight = 0;
-            pane.Add(dollWrap);
-
-            var silhouette = new VisualElement();
-            silhouette.style.position = Position.Absolute;
-            silhouette.style.left = Length.Percent(50);
-            silhouette.style.top = Length.Percent(50);
-            silhouette.style.width = 70;
-            silhouette.style.height = 170;
-            silhouette.style.translate = new Translate(new Length(-50, LengthUnit.Percent), new Length(-52, LengthUnit.Percent));
-            silhouette.style.backgroundColor = Alpha(Panel, 0.88f);
-            silhouette.style.borderTopLeftRadius = 35;
-            silhouette.style.borderTopRightRadius = 35;
-            silhouette.style.borderBottomLeftRadius = 28;
-            silhouette.style.borderBottomRightRadius = 28;
-            Border(silhouette, PA(0.08f), 1);
-            dollWrap.Add(silhouette);
-
-            var pos = new Dictionary<string, Vector2>
+            var title = Text("MAIN HAND", Sans, 10, Gold, FontStyle.Bold);
+            title.style.letterSpacing = 1.8f;
+            title.style.marginBottom = 12;
+            pane.Add(title);
+            var weapon = Array.Find(pack.Items, item => item.Equipped);
+            if (weapon == null)
+                pane.Add(Text("Bare hands", Serif, 16, ParchDim));
+            else
             {
-                ["head"] = new Vector2(50, 8),
-                ["neck"] = new Vector2(50, 26),
-                ["chest"] = new Vector2(50, 42),
-                ["mainhand"] = new Vector2(10, 42),
-                ["offhand"] = new Vector2(76, 42),
-                ["legs"] = new Vector2(50, 63),
-                ["ring"] = new Vector2(12, 63),
-                ["feet"] = new Vector2(50, 82),
-            };
-
-            for (int i = 0; i < IgMockData.EquipSlots.Length; i++)
-            {
-                var slotData = IgMockData.EquipSlots[i];
-                if (!pos.TryGetValue(slotData.Id, out var p)) continue;
-                var slot = BuildItemSlot(slotData.Filled, slotData.Icon, slotData.Item, false, 46);
-                slot.style.position = Position.Absolute;
-                slot.style.left = Length.Percent(p.x);
-                slot.style.top = Length.Percent(p.y);
-                slot.style.translate = new Translate(
-                    p.x >= 45f && p.x <= 55f ? new Length(-50, LengthUnit.Percent) : 0,
-                    0);
-                dollWrap.Add(slot);
+                pane.Add(BuildSecondaryButton(weapon.Name, false, () => Refresh(weapon.Id)));
+                pane.Add(BuildKeyValue("Accuracy", $"+{weapon.Accuracy}"));
+                pane.Add(BuildKeyValue("Damage", $"+{weapon.Damage}"));
             }
-
             var footer = new VisualElement();
-            footer.style.borderTopWidth = 1;
-            footer.style.borderTopColor = PA(0.10f);
-            footer.style.paddingTop = 12;
+            footer.style.marginTop = StyleKeyword.Auto;
+            footer.Add(BuildKeyValue("Pack slots", $"{pack.Items.Length} / {pack.Capacity}"));
+            footer.Add(BuildKeyValue("Gold", $"{pack.Gold} gp"));
             pane.Add(footer);
-            footer.Add(BuildKeyValue("Weight", "12.7 / 50 kg"));
-            footer.Add(BuildKeyValue("Gold", IgMockData.Player.Gold + " gp"));
             return pane;
         }
 
-        private static VisualElement BuildInventoryGrid(InventoryItemData selected)
+        private VisualElement BuildInventoryGrid(PackItem[] items, PackItem selected)
         {
             var pane = new ScrollView();
             pane.style.flexGrow = 1;
@@ -119,11 +87,11 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             wrap.style.flexWrap = Wrap.Wrap;
             pane.Add(wrap);
 
-            for (int i = 0; i < IgMockData.Inventory.Length; i++)
+            for (int i = 0; i < items.Length; i++)
             {
-                var item = IgMockData.Inventory[i];
+                var item = items[i];
                 bool isSelected = item.Id == selected.Id;
-                var card = new VisualElement();
+                var card = new VisualElement { name = "PackCard" };
                 card.style.width = Length.Percent(23.5f);
                 card.style.marginRight = Length.Percent((i % 4) == 3 ? 0f : 2f);
                 card.style.marginBottom = 8;
@@ -172,13 +140,14 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                     card.Add(eq);
                 }
 
+                card.RegisterCallback<ClickEvent>(_ => Refresh(item.Id));
                 wrap.Add(card);
             }
 
             return pane;
         }
 
-        private static VisualElement BuildDetailPane(InventoryItemData item, Action<string> onItemAction)
+        private VisualElement BuildDetailPane(PackItem item, string feedback)
         {
             var pane = new VisualElement();
             pane.style.width = 256;
@@ -190,6 +159,22 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             pane.style.paddingRight = 16;
             pane.style.flexShrink = 0;
 
+            if (!string.IsNullOrEmpty(feedback))
+            {
+                var status = Text(feedback, Sans, 12, Gold);
+                status.style.whiteSpace = WhiteSpace.Normal;
+                status.style.marginBottom = 12;
+                pane.Add(status);
+            }
+            if (item == null)
+            {
+                pane.Add(Text("Your pack is empty.", Serif, 16, ParchDim));
+                return pane;
+            }
+            if (item.Picture != null)
+                pane.Add(new PaintedPicture(item.Picture,
+                    () => Sprites.NpcPortraitGallery.SketchOf(item.Equipment ? "item_sword" : "item_key"), 160, 160)
+                    { style = { marginBottom = 12, alignSelf = Align.Center } });
             var title = Text(item.Name, Serif, 16, Parch);
             title.style.marginBottom = 6;
             pane.Add(title);
@@ -199,45 +184,31 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             kind.style.marginBottom = 14;
             pane.Add(kind);
 
-            pane.Add(BuildDividerValue("Weight", item.Weight.ToString("0.0") + " kg"));
-            pane.Add(BuildDividerValue("Value", item.Value + " gp"));
+            if (item.Weight > 0) pane.Add(BuildDividerValue("Weight", item.Weight.ToString("0.0") + " kg"));
+            if (item.Value > 0) pane.Add(BuildDividerValue("Value", item.Value + " gp"));
             pane.Add(BuildDividerValue("Quantity", item.Quantity.ToString()));
-
-            var actions = new VisualElement();
-            actions.style.marginTop = 16;
-            actions.style.flexDirection = FlexDirection.Column;
-            if (item.Type == "Weapon" || item.Type == "Armor")
-                actions.Add(BuildSecondaryButton("Equip", true, () => onItemAction?.Invoke("equip:" + item.Name)));
-            if (item.Type == "Potion" || item.Type == "Food")
-                actions.Add(BuildSecondaryButton("Use", true, () => onItemAction?.Invoke("use:" + item.Name)));
-            actions.Add(BuildSecondaryButton("Drop", false, () => onItemAction?.Invoke("drop:" + item.Name)));
-            actions.Add(BuildSecondaryButton("Inspect", false, () => onItemAction?.Invoke("inspect:" + item.Name)));
-            pane.Add(actions);
-
-            return pane;
-        }
-
-        private static VisualElement BuildItemSlot(bool filled, string icon, string item, bool selected, int size)
-        {
-            var slot = new VisualElement();
-            slot.style.width = size;
-            slot.style.height = size;
-            slot.style.backgroundColor = filled ? Alpha(Panel, 0.72f) : Dark(0.55f);
-            Border(slot, selected ? Gold : filled ? PA(0.28f) : PA(0.12f), selected ? 2 : 1);
-            Radius(slot, 10);
-            slot.style.alignItems = Align.Center;
-            slot.style.justifyContent = Justify.Center;
-
-            var glyph = Text(icon, Sans, Mathf.RoundToInt(size * 0.28f), WA(filled ? 0.8f : 0.2f));
-            slot.Add(glyph);
-            if (filled && !string.IsNullOrEmpty(item))
+            if (item.Equipment)
             {
-                var shortName = Text(FirstWord(item), Sans, 8, ParchDim);
-                shortName.style.marginTop = 2;
-                slot.Add(shortName);
+                pane.Add(BuildDividerValue("Accuracy", $"+{item.Accuracy}"));
+                pane.Add(BuildDividerValue("Damage", $"+{item.Damage}"));
             }
 
-            return slot;
+            string description = item.UseEffect ?? item.Description;
+            if (!string.IsNullOrEmpty(description))
+            {
+                var details = Text(description, Sans, 13, ParchDim);
+                details.style.marginTop = 14;
+                details.style.whiteSpace = WhiteSpace.Normal;
+                pane.Add(details);
+            }
+            if (item.Equipment || !string.IsNullOrEmpty(item.UseEffect))
+            {
+                var label = item.Equipment ? (item.Equipped ? "Unequip" : "Equip") : "Use";
+                var button = BuildSecondaryButton(label, true, () => Refresh(item.Id, _source.ApplyPackAction(item)));
+                button.style.marginTop = 16;
+                pane.Add(button);
+            }
+            return pane;
         }
 
         private static VisualElement BuildKeyValue(string key, string value)
@@ -268,7 +239,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             var button = new Button(() => onClick?.Invoke()) { text = text.ToUpperInvariant() };
             ResetButton(button);
             button.style.height = 36;
-            button.style.fontSize = 12;
+            button.style.fontSize = Px(12);
             button.style.letterSpacing = 0.8f;
             button.style.unityFontStyleAndWeight = FontStyle.Bold;
             ApplyFont(button, Sans);
@@ -277,13 +248,6 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             Border(button, active ? Amber : PA(0.18f), 1);
             Radius(button, 7);
             return button;
-        }
-
-        private static InventoryItemData GetSelectedItem()
-        {
-            if (IgMockData.Inventory != null && IgMockData.Inventory.Length > 0)
-                return IgMockData.Inventory[0];
-            return new InventoryItemData(0, "No Items", "Pack", 0f, 0, 0, false);
         }
 
         private static Color ItemTypeColor(string type)
@@ -302,6 +266,5 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         }
 
         private static string ShortType(string type) => string.IsNullOrEmpty(type) ? string.Empty : type.Substring(0, Mathf.Min(4, type.Length));
-        private static string FirstWord(string s) { int idx = s.IndexOf(' '); return idx > 0 ? s.Substring(0, idx) : s; }
     }
 }

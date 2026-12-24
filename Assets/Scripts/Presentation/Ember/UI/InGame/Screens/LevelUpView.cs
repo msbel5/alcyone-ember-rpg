@@ -45,17 +45,23 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             _overlay.style.justifyContent = Justify.Center;
             _overlay.pickingMode = PickingMode.Position;
 
-            var panel = new ScrollView();
-            panel.style.width = 680;
-            panel.style.maxHeight = 860;
-            panel.style.backgroundColor = Alpha(VoidWarm, 0.98f);
-            Border(panel, Gold, 1);
-            Radius(panel, 20);
-            panel.style.paddingTop = 36;
-            panel.style.paddingBottom = 36;
-            panel.style.paddingLeft = 36;
-            panel.style.paddingRight = 36;
-            _overlay.Add(panel);
+            var page = new VisualElement();
+            page.style.width = 680;
+            page.style.maxHeight = 1000;
+            page.style.backgroundColor = Alpha(VoidWarm, 0.98f);
+            Border(page, Gold, 1);
+            Radius(page, 20);
+            page.style.paddingTop = 36;
+            page.style.paddingBottom = 28;
+            page.style.paddingLeft = 36;
+            page.style.paddingRight = 36;
+            _overlay.Add(page);
+            var panel = new ScrollView(); // the choices scroll, the buttons under them do not
+            page.Add(panel);
+            var footer = new VisualElement();
+            footer.style.flexShrink = 0;
+            footer.style.paddingTop = 14;
+            page.Add(footer);
 
             var actorName = string.IsNullOrWhiteSpace(_state.ActorName) ? "Warden" : _state.ActorName;
             panel.Add(BuildCenter("LEVEL UP!", Serif, 14, Gold, FontStyle.Bold, 6f));
@@ -115,7 +121,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             _statusLabel = Text("Spend all points before confirming.", Serif, 13, ParchDim, FontStyle.Italic);
             _statusLabel.style.marginBottom = 12;
             _statusLabel.style.whiteSpace = WhiteSpace.Normal;
-            panel.Add(_statusLabel);
+            footer.Add(_statusLabel);
 
             _confirmButton = new Button(() =>
             {
@@ -136,13 +142,22 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             _confirmButton.style.marginRight = StyleKeyword.Auto;
             _confirmButton.style.backgroundColor = Gold;
             _confirmButton.style.color = Ink;
-            _confirmButton.style.fontSize = 15;
+            _confirmButton.style.fontSize = Px(15);
             _confirmButton.style.letterSpacing = 2f;
             _confirmButton.style.unityFontStyleAndWeight = FontStyle.Bold;
             ApplyFont(_confirmButton, Serif);
             Border(_confirmButton, Amber, 1);
             Radius(_confirmButton, 10);
-            panel.Add(_confirmButton);
+            footer.Add(_confirmButton);
+
+            var later = new Button(() => { Close(); onClose?.Invoke(); }) { text = "Later, from the character sheet" };
+            ResetButton(later);
+            later.style.marginTop = 14;
+            later.style.alignSelf = Align.Center;
+            later.style.fontSize = Px(13);
+            later.style.color = PA(0.70f);
+            ApplyFont(later, Sans);
+            footer.Add(later);
 
             stageCanvas.Add(_overlay);
             RefreshStats();
@@ -227,13 +242,13 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         {
             var button = new Button(() => onClick?.Invoke()) { text = text };
             ResetButton(button);
-            button.style.width = 28;
-            button.style.height = 28;
+            button.style.width = Fit(28);
+            button.style.height = Fit(28);
             button.style.backgroundColor = bright ? Alpha(color, 0.12f) : Alpha(Panel, 0.72f);
             button.style.color = bright ? color : ParchDim;
             Border(button, bright ? color : PA(0.18f), 1);
             Radius(button, 6);
-            button.style.fontSize = 16;
+            button.style.fontSize = Px(16);
             button.style.unityFontStyleAndWeight = FontStyle.Bold;
             ApplyFont(button, Sans);
             return button;

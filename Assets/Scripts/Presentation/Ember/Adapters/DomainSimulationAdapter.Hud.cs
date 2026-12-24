@@ -11,7 +11,6 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         {
             get
             {
-                var day = 1 + _tick / EmberCrpg.Simulation.Composition.WorldTickComposer.TicksPerGameDay;
                 var profile = _world.WorldProfile;
                 // Anchor the player in the real generated world: name the settlement they started in.
                 var town = ResolveStartingSettlementName();
@@ -23,18 +22,11 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 _hudTextTick = _tick;
 
                 var where = string.IsNullOrEmpty(town) ? string.Empty : $"   •   {town}";
-                // Player overland tile on the HUD: the map, the side panel and the 3D world all key off this
-                // coordinate, so showing it is the player's ground-truth anchor ("where exactly am I?").
-                if (GeneratedWorld != null && _world?.Overland != null)
-                {
-                    var tile = ResolvePlayerOverlandTile();
-                    where += $"   •   Tile {tile.X},{tile.Y}";
-                }
                 // F23: standing and trouble, both on the bar — rep (when it moved) and the watch's bounty.
                 if (_world != null && _world.PlayerReputation != 0)
-                    where += $"   •   Rep {_world.PlayerReputation:+0;-0}";
+                    where += $"   •   Reputation {_world.PlayerReputation:+0;-0}";
                 if (_world != null && _world.PlayerBountyGold > 0)
-                    where += $"   •   BOUNTY {_world.PlayerBountyGold}g";
+                    where += $"   •   BOUNTY {_world.PlayerBountyGold} gold";
                 // V3: the party rides in the top bar — recruited names, comma-joined.
                 if (_world?.CompanionIds != null && _world.CompanionIds.Count > 0)
                 {
@@ -42,30 +34,37 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     foreach (var id in _world.CompanionIds)
                         if (_world.Actors.TryGet(id, out var c) && c != null)
                             names.Add(c.Name);
-                    if (names.Count > 0) where += $"   •   PARTY {string.Join(", ", names)}";
+                    if (names.Count > 0) where += $"   •   With {string.Join(", ", names)}";
                 }
                 var clockText = _world != null
                     ? $"   {_world.Time.Hour:00}:{_world.Time.Minute:00}"
                     : string.Empty;
-                if (profile == null)
-                    return _hudTextCache = $"Tick {_tick:0000}   Day {day:000}{clockText}{where}";
-                // Population is the world the HISTORY simulated (sum of surviving settlement populations),
-                // not the static TargetPopulation knob, so the number reflects centuries of growth/decline.
-                var population = GeneratedWorld != null ? GeneratedWorld.TotalPopulation : profile.TargetPopulation;
-                return _hudTextCache = $"Tick {_tick:0000}   Day {day:000}{clockText}   {Spaced(profile.Style)} / {Spaced(profile.Genre)}   Pop {population:N0}{where}";
+                _hudTextCache = $"Day {CurrentWorldDay()}{clockText}{where}";
+                // The counters a developer wants and a player does not: development builds only.
+                if (UnityEngine.Debug.isDebugBuild && profile != null)
+                {
+                    var tile = ResolvePlayerOverlandTile();
+                    var population = GeneratedWorld != null ? GeneratedWorld.TotalPopulation : profile.TargetPopulation;
+                    _hudTextCache += $"   |   tick {_tick}  tile {tile.X},{tile.Y}  pop {population:N0}  {profile.Style}/{profile.Genre}";
+                }
+                return _hudTextCache;
+            }
+        }
+
+        /// <summary>The line the save list shows for this game.</summary>
+        public string SaveCaption
+        {
+            get
+            {
+                var sheet = PlayerSheet;
+                string who = $"{sheet.Name}, level {_world.PlayerLevel} {_world.PlayerClassName}".TrimEnd();
+                string town = ResolveStartingSettlementName();
+                return string.IsNullOrEmpty(town) ? who : who + ", in " + town;
             }
         }
 
         private string _hudTextCache;
         private int _hudTextTick = -1;
-
-        // Render a CamelCase enum value as spaced Title Case for the HUD ("LowFantasy" -> "Low Fantasy").
-        // The brand codenames were renamed out of the WorldStyle enum (BUG-1), so this is pure display polish.
-        private static string Spaced(System.Enum value)
-        {
-            var s = value.ToString();
-            return System.Text.RegularExpressions.Regex.Replace(s, "(?<=[a-z0-9])(?=[A-Z])", " ");
-        }
 
         public CombatHudState CombatHud
         {
@@ -91,7 +90,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 var s = player.Stats;
                 return new PlayerSheetState(player.Name, s.Mig, s.Agi, s.End, s.Mnd, s.Ins, s.Pre,
                     _world.PlayerClassName, _world.PlayerLevel, _world.PlayerXp,
-                    EmberCrpg.Simulation.World.PlayerLevelUpService.XpForNextLevel(_world.PlayerLevel));
+                    EmberCrpg.Simulation.World.PlayerLevelUpService.XpForNextLevel(_world.PlayerLevel),
+                    _world.PlayerProfile, player.Accuracy, player.Dodge, player.Armor, player.BaseDamage, _world.PlayerGold);
             }
         }
 

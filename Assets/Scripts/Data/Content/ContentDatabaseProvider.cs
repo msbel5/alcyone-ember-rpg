@@ -21,7 +21,7 @@ namespace EmberCrpg.Data.Content
 #endif
                 }
 
-                _current = ContentDatabase.Load(_pathProvider);
+                _current = ContentDatabase.LoadGoods(_pathProvider);
                 return _current;
             }
         }

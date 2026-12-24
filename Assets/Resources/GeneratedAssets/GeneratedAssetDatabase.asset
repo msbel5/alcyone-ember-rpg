@@ -1363,129 +1363,6 @@ MonoBehaviour:
     licenseStatus: 1
     humanApproved: 0
     notes: 
-  - stableId: characterbillboard-core-npc-noble-real-images-v4-d839262adc14
-    displayName: npc_noble
-    kind: 0
-    key:
-      kind: 0
-      archetype: core-npc
-      biome: 
-      culture: 
-      faction: 
-      role: noble
-      material: 
-      tier: 
-      variantIndex: 0
-      styleVersion: real-images-v4
-      seed: 1828571139
-      promptHash: sha256:e95515bd319a75cf5263e846234a7955a969c8fa5c15b6e8bf2d6d019f476f38
-    tags:
-    - npc
-    - noble
-    sourcePrompt: dark-fantasy ember-warm palette, painterly low-saturation, transparent
-      background, single subject centered, retro dark-fantasy CRPG, a single lone
-      individual, one person standing alone, full body shown head to boots, facing
-      forward, centered by itself, plain neutral studio backdrop, even soft lighting,
-      consistent ember-lit palette, a minor noble in dark velvet court coat, ember-gold
-      trim, signet ring, reserved posture
-    negativePrompt: no text, no watermark, no border, no UI elements, no signature,
-      no logo, no multiple objects, no group, no duplicate subject, no scattered
-      objects, no collage, no character sheet, no turnaround, no model sheet, no
-      design sheet, no reference sheet, no multiple views, no triptych, no diptych,
-      no lineup, no duplicate person, no second character, no mirrored character,
-      no twin, no extra body, no extra limbs, no extra head, no border, no frame,
-      no caption
-    seed: 1828571139
-    modelName: sd15-lcm
-    modelLicense: See model and toolchain notes.
-    toolchainNotes: Generated via VisibleGenerationPipeline and SerializedAssetForge.
-    importedAtUtc: 2026-06-07T15:34:54.5712342Z
-    relativeAssetPath: Assets/Generated/Core/npc_noble.png
-    previewPath: Assets/Generated/Core/npc_noble.png
-    spritePath: Assets/Generated/Core/npc_noble.png
-    albedoPath: 
-    deLitAlbedoPath: 
-    normalPath: 
-    roughnessPath: 
-    metallicPath: 
-    ambientOcclusionPath: 
-    heightPath: 
-    maskMapPath: 
-    materialPath: 
-    prefabPath: 
-    sourceImagePath: 
-    generatedMeshPath: 
-    materialPaths: []
-    texturePaths: []
-    spriteJob:
-      jobId: 
-      stableAssetId: 
-      kind: 2
-      presetName: 
-      positivePrompt: 
-      negativePrompt: 
-      width: 512
-      height: 512
-      seed: 0
-      steps: 1
-      cfgScale: 0
-      sampler: 
-      scheduler: 
-      modelName: 
-      outputPngPath: 
-      outputJsonPath: 
-      expectedAlphaPngPath: 
-      sourceRecordStableId: 
-      rawGeneratedPngPath: 
-      mattePngPath: 
-      croppedSpritePath: 
-      toolLicenseNotes: 
-      status: 0
-      validationWarnings: []
-    meshJob:
-      jobId: 
-      stableAssetId: 
-      kind: 9
-      archetype: 
-      biome: 
-      culture: 
-      faction: 
-      role: 
-      material: 
-      tier: 
-      styleVersion: v1
-      seed: 0
-      sourceImagePath: 
-      prompt: 
-      negativePrompt: 
-      externalToolName: 
-      externalToolLicenseNotes: 
-      outputMeshPath: 
-      outputTextureFolder: 
-      expectedPrefabPath: 
-      status: 0
-    validationWarnings: []
-    tileSizeMeters: 1
-    pixelsPerMeter: 512
-    isTileable: 0
-    deLit: 0
-    pbrGenerated: 0
-    colliderType: 0
-    triangleCount: 0
-    vertexCount: 0
-    subMeshCount: 0
-    materialCount: 0
-    hasUVs: 0
-    hasNormals: 0
-    hasTangents: 0
-    hasReadableMesh: 0
-    hasCollider: 0
-    hasLod: 0
-    scaleMeters: 1
-    pivotMode: 0
-    licenseStatus: 1
-    humanApproved: 0
-    notes: 
   - stableId: characterbillboard-core-npc-priest-real-images-v4-4ced0c93d035
     displayName: npc_priest
     kind: 0
@@ -1526,129 +1403,6 @@ MonoBehaviour:
     relativeAssetPath: Assets/Generated/Core/npc_priest.png
     previewPath: Assets/Generated/Core/npc_priest.png
     spritePath: Assets/Generated/Core/npc_priest.png
-    albedoPath: 
-    deLitAlbedoPath: 
-    normalPath: 
-    roughnessPath: 
-    metallicPath: 
-    ambientOcclusionPath: 
-    heightPath: 
-    maskMapPath: 
-    materialPath: 
-    prefabPath: 
-    sourceImagePath: 
-    generatedMeshPath: 
-    materialPaths: []
-    texturePaths: []
-    spriteJob:
-      jobId: 
-      stableAssetId: 
-      kind: 2
-      presetName: 
-      positivePrompt: 
-      negativePrompt: 
-      width: 512
-      height: 512
-      seed: 0
-      steps: 1
-      cfgScale: 0
-      sampler: 
-      scheduler: 
-      modelName: 
-      outputPngPath: 
-      outputJsonPath: 
-      expectedAlphaPngPath: 
-      sourceRecordStableId: 
-      rawGeneratedPngPath: 
-      mattePngPath: 
-      croppedSpritePath: 
-      toolLicenseNotes: 
-      status: 0
-      validationWarnings: []
-    meshJob:
-      jobId: 
-      stableAssetId: 
-      kind: 9
-      archetype: 
-      biome: 
-      culture: 
-      faction: 
-      role: 
-      material: 
-      tier: 
-      styleVersion: v1
-      seed: 0
-      sourceImagePath: 
-      prompt: 
-      negativePrompt: 
-      externalToolName: 
-      externalToolLicenseNotes: 
-      outputMeshPath: 
-      outputTextureFolder: 
-      expectedPrefabPath: 
-      status: 0
-    validationWarnings: []
-    tileSizeMeters: 1
-    pixelsPerMeter: 512
-    isTileable: 0
-    deLit: 0
-    pbrGenerated: 0
-    colliderType: 0
-    triangleCount: 0
-    vertexCount: 0
-    subMeshCount: 0
-    materialCount: 0
-    hasUVs: 0
-    hasNormals: 0
-    hasTangents: 0
-    hasReadableMesh: 0
-    hasCollider: 0
-    hasLod: 0
-    scaleMeters: 1
-    pivotMode: 0
-    licenseStatus: 1
-    humanApproved: 0
-    notes: 
-  - stableId: characterbillboard-core-npc-scholar-real-images-v4-cc6e468b7e53
-    displayName: npc_scholar
-    kind: 0
-    key:
-      kind: 0
-      archetype: core-npc
-      biome: 
-      culture: 
-      faction: 
-      role: scholar
-      material: 
-      tier: 
-      variantIndex: 0
-      styleVersion: real-images-v4
-      seed: 1514710649
-      promptHash: sha256:4b717cd1bae85a7db9745477a0dacbe29a0974d03271d185a4ff4dc9e0a3c586
-    tags:
-    - npc
-    - scholar
-    sourcePrompt: dark-fantasy ember-warm palette, painterly low-saturation, transparent
-      background, single subject centered, retro dark-fantasy CRPG, a single lone
-      individual, one person standing alone, full body shown head to boots, facing
-      forward, centered by itself, plain neutral studio backdrop, even soft lighting,
-      consistent ember-lit palette, a field scholar in worn robe and satchel, scroll
-      case, ink-stained fingers, observant expression
-    negativePrompt: no text, no watermark, no border, no UI elements, no signature,
-      no logo, no multiple objects, no group, no duplicate subject, no scattered
-      objects, no collage, no character sheet, no turnaround, no model sheet, no
-      design sheet, no reference sheet, no multiple views, no triptych, no diptych,
-      no lineup, no duplicate person, no second character, no mirrored character,
-      no twin, no extra body, no extra limbs, no extra head, no border, no frame,
-      no caption
-    seed: 1514710649
-    modelName: sd15-lcm
-    modelLicense: See model and toolchain notes.
-    toolchainNotes: Generated via VisibleGenerationPipeline and SerializedAssetForge.
-    importedAtUtc: 2026-06-07T15:34:54.5732441Z
-    relativeAssetPath: Assets/Generated/Core/npc_scholar.png
-    previewPath: Assets/Generated/Core/npc_scholar.png
-    spritePath: Assets/Generated/Core/npc_scholar.png
     albedoPath: 
     deLitAlbedoPath: 
     normalPath: 
@@ -1895,252 +1649,6 @@ MonoBehaviour:
     relativeAssetPath: Assets/Generated/Core/npc_blacksmith.png
     previewPath: Assets/Generated/Core/npc_blacksmith.png
     spritePath: Assets/Generated/Core/npc_blacksmith.png
-    albedoPath: 
-    deLitAlbedoPath: 
-    normalPath: 
-    roughnessPath: 
-    metallicPath: 
-    ambientOcclusionPath: 
-    heightPath: 
-    maskMapPath: 
-    materialPath: 
-    prefabPath: 
-    sourceImagePath: 
-    generatedMeshPath: 
-    materialPaths: []
-    texturePaths: []
-    spriteJob:
-      jobId: 
-      stableAssetId: 
-      kind: 2
-      presetName: 
-      positivePrompt: 
-      negativePrompt: 
-      width: 512
-      height: 512
-      seed: 0
-      steps: 1
-      cfgScale: 0
-      sampler: 
-      scheduler: 
-      modelName: 
-      outputPngPath: 
-      outputJsonPath: 
-      expectedAlphaPngPath: 
-      sourceRecordStableId: 
-      rawGeneratedPngPath: 
-      mattePngPath: 
-      croppedSpritePath: 
-      toolLicenseNotes: 
-      status: 0
-      validationWarnings: []
-    meshJob:
-      jobId: 
-      stableAssetId: 
-      kind: 9
-      archetype: 
-      biome: 
-      culture: 
-      faction: 
-      role: 
-      material: 
-      tier: 
-      styleVersion: v1
-      seed: 0
-      sourceImagePath: 
-      prompt: 
-      negativePrompt: 
-      externalToolName: 
-      externalToolLicenseNotes: 
-      outputMeshPath: 
-      outputTextureFolder: 
-      expectedPrefabPath: 
-      status: 0
-    validationWarnings: []
-    tileSizeMeters: 1
-    pixelsPerMeter: 512
-    isTileable: 0
-    deLit: 0
-    pbrGenerated: 0
-    colliderType: 0
-    triangleCount: 0
-    vertexCount: 0
-    subMeshCount: 0
-    materialCount: 0
-    hasUVs: 0
-    hasNormals: 0
-    hasTangents: 0
-    hasReadableMesh: 0
-    hasCollider: 0
-    hasLod: 0
-    scaleMeters: 1
-    pivotMode: 0
-    licenseStatus: 1
-    humanApproved: 0
-    notes: 
-  - stableId: characterbillboard-core-npc-innkeeper-real-images-v4-dcca6c78505d
-    displayName: npc_innkeeper
-    kind: 0
-    key:
-      kind: 0
-      archetype: core-npc
-      biome: 
-      culture: 
-      faction: 
-      role: innkeeper
-      material: 
-      tier: 
-      variantIndex: 0
-      styleVersion: real-images-v4
-      seed: 1819777282
-      promptHash: sha256:8624e2c7cc7a015bcf49b764e342d843c35b1038fe5a813ee74f15531b978ce5
-    tags:
-    - npc
-    - innkeeper
-    sourcePrompt: dark-fantasy ember-warm palette, painterly low-saturation, transparent
-      background, single subject centered, retro dark-fantasy CRPG, a single lone
-      individual, one person standing alone, full body shown head to boots, facing
-      forward, centered by itself, plain neutral studio backdrop, even soft lighting,
-      consistent ember-lit palette, a hearth-warm innkeeper in simple tavern clothes,
-      towel over one shoulder, guarded welcome
-    negativePrompt: no text, no watermark, no border, no UI elements, no signature,
-      no logo, no multiple objects, no group, no duplicate subject, no scattered
-      objects, no collage, no character sheet, no turnaround, no model sheet, no
-      design sheet, no reference sheet, no multiple views, no triptych, no diptych,
-      no lineup, no duplicate person, no second character, no mirrored character,
-      no twin, no extra body, no extra limbs, no extra head, no border, no frame,
-      no caption
-    seed: 1819777282
-    modelName: sd15-lcm
-    modelLicense: See model and toolchain notes.
-    toolchainNotes: Generated via VisibleGenerationPipeline and SerializedAssetForge.
-    importedAtUtc: 2026-06-07T15:34:54.5787886Z
-    relativeAssetPath: Assets/Generated/Core/npc_innkeeper.png
-    previewPath: Assets/Generated/Core/npc_innkeeper.png
-    spritePath: Assets/Generated/Core/npc_innkeeper.png
-    albedoPath: 
-    deLitAlbedoPath: 
-    normalPath: 
-    roughnessPath: 
-    metallicPath: 
-    ambientOcclusionPath: 
-    heightPath: 
-    maskMapPath: 
-    materialPath: 
-    prefabPath: 
-    sourceImagePath: 
-    generatedMeshPath: 
-    materialPaths: []
-    texturePaths: []
-    spriteJob:
-      jobId: 
-      stableAssetId: 
-      kind: 2
-      presetName: 
-      positivePrompt: 
-      negativePrompt: 
-      width: 512
-      height: 512
-      seed: 0
-      steps: 1
-      cfgScale: 0
-      sampler: 
-      scheduler: 
-      modelName: 
-      outputPngPath: 
-      outputJsonPath: 
-      expectedAlphaPngPath: 
-      sourceRecordStableId: 
-      rawGeneratedPngPath: 
-      mattePngPath: 
-      croppedSpritePath: 
-      toolLicenseNotes: 
-      status: 0
-      validationWarnings: []
-    meshJob:
-      jobId: 
-      stableAssetId: 
-      kind: 9
-      archetype: 
-      biome: 
-      culture: 
-      faction: 
-      role: 
-      material: 
-      tier: 
-      styleVersion: v1
-      seed: 0
-      sourceImagePath: 
-      prompt: 
-      negativePrompt: 
-      externalToolName: 
-      externalToolLicenseNotes: 
-      outputMeshPath: 
-      outputTextureFolder: 
-      expectedPrefabPath: 
-      status: 0
-    validationWarnings: []
-    tileSizeMeters: 1
-    pixelsPerMeter: 512
-    isTileable: 0
-    deLit: 0
-    pbrGenerated: 0
-    colliderType: 0
-    triangleCount: 0
-    vertexCount: 0
-    subMeshCount: 0
-    materialCount: 0
-    hasUVs: 0
-    hasNormals: 0
-    hasTangents: 0
-    hasReadableMesh: 0
-    hasCollider: 0
-    hasLod: 0
-    scaleMeters: 1
-    pivotMode: 0
-    licenseStatus: 1
-    humanApproved: 0
-    notes: 
-  - stableId: characterbillboard-core-npc-healer-real-images-v4-98f45a5b2bed
-    displayName: npc_healer
-    kind: 0
-    key:
-      kind: 0
-      archetype: core-npc
-      biome: 
-      culture: 
-      faction: 
-      role: healer
-      material: 
-      tier: 
-      variantIndex: 0
-      styleVersion: real-images-v4
-      seed: 1006640
-      promptHash: sha256:e4ed55a665c1b4cf7aea4540591a2e8ac534b2f785fadb442382378b6d0dfb59
-    tags:
-    - npc
-    - healer
-    sourcePrompt: dark-fantasy ember-warm palette, painterly low-saturation, transparent
-      background, single subject centered, retro dark-fantasy CRPG, a single lone
-      individual, one person standing alone, full body shown head to boots, facing
-      forward, centered by itself, plain neutral studio backdrop, even soft lighting,
-      consistent ember-lit palette, a village healer with herb satchel, linen wraps,
-      small tonic bottles, calm focused posture
-    negativePrompt: no text, no watermark, no border, no UI elements, no signature,
-      no logo, no multiple objects, no group, no duplicate subject, no scattered
-      objects, no collage, no character sheet, no turnaround, no model sheet, no
-      design sheet, no reference sheet, no multiple views, no triptych, no diptych,
-      no lineup, no duplicate person, no second character, no mirrored character,
-      no twin, no extra body, no extra limbs, no extra head, no border, no frame,
-      no caption
-    seed: 1006640
-    modelName: sd15-lcm
-    modelLicense: See model and toolchain notes.
-    toolchainNotes: Generated via VisibleGenerationPipeline and SerializedAssetForge.
-    importedAtUtc: 2026-06-07T15:34:54.5797962Z
-    relativeAssetPath: Assets/Generated/Core/npc_healer.png
-    previewPath: Assets/Generated/Core/npc_healer.png
-    spritePath: Assets/Generated/Core/npc_healer.png
     albedoPath: 
     deLitAlbedoPath: 
     normalPath: 
@@ -13026,6 +12534,1546 @@ MonoBehaviour:
     relativeAssetPath: Assets/Generated/Core/art_beast_quadruped.png
     previewPath: 
     spritePath: Assets/Generated/Core/art_beast_quadruped.png
+    albedoPath: 
+    deLitAlbedoPath: 
+    normalPath: 
+    roughnessPath: 
+    metallicPath: 
+    ambientOcclusionPath: 
+    heightPath: 
+    maskMapPath: 
+    materialPath: 
+    prefabPath: 
+    sourceImagePath: 
+    generatedMeshPath: 
+    materialPaths: []
+    texturePaths: []
+    spriteJob:
+      jobId: 
+      stableAssetId: 
+      kind: 2
+      presetName: 
+      positivePrompt: 
+      negativePrompt: 
+      width: 512
+      height: 512
+      seed: 0
+      steps: 1
+      cfgScale: 0
+      sampler: 
+      scheduler: 
+      modelName: 
+      outputPngPath: 
+      outputJsonPath: 
+      expectedAlphaPngPath: 
+      sourceRecordStableId: 
+      rawGeneratedPngPath: 
+      mattePngPath: 
+      croppedSpritePath: 
+      toolLicenseNotes: 
+      status: 0
+      validationWarnings: []
+    meshJob:
+      jobId: 
+      stableAssetId: 
+      kind: 9
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: 
+      material: 
+      tier: 
+      styleVersion: v1
+      seed: 0
+      sourceImagePath: 
+      prompt: 
+      negativePrompt: 
+      externalToolName: 
+      externalToolLicenseNotes: 
+      outputMeshPath: 
+      outputTextureFolder: 
+      expectedPrefabPath: 
+      status: 0
+    validationWarnings: []
+    tileSizeMeters: 1
+    pixelsPerMeter: 512
+    isTileable: 0
+    deLit: 0
+    pbrGenerated: 0
+    colliderType: 0
+    triangleCount: 0
+    vertexCount: 0
+    subMeshCount: 0
+    materialCount: 0
+    hasUVs: 0
+    hasNormals: 0
+    hasTangents: 0
+    hasReadableMesh: 0
+    hasCollider: 0
+    hasLod: 0
+    scaleMeters: 1
+    pivotMode: 0
+    licenseStatus: 0
+    humanApproved: 0
+    notes: 
+  - stableId: characterbillboard-art-farmer-farmer_field
+    displayName: farmer variant (farmer_field)
+    kind: 0
+    key:
+      kind: 0
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: farmer
+      material: 
+      tier: 
+      variantIndex: 0
+      styleVersion: v1
+      seed: 0
+      promptHash: 
+    tags: []
+    sourcePrompt: 'full length painting of an old peasant farmer man with a straw hat and white stubble, loose linen shirt, brown vest, patched trousers and boots, holding a hoe, standing alone facing the viewer, full body from hat to shoes, both feet on the floor, wide empty margin above and below, plain light grey background, dark fantasy rpg character concept art, detailed oil painting, muted colours, soft light'
+    negativePrompt: 'cropped, out of frame, cut off head, cut off feet, close-up, half body, two people, multiple people, duplicate, extra limbs, deformed hands, deformed face, blurry, text, watermark, signature, photograph, frame, border, nude, bare chest, side view, back view, modern clothes'
+    seed: 1549
+    modelName: stable-diffusion-v1-5
+    modelLicense: 'creativeml-openrail-m, which claims no rights on the outputs'
+    toolchainNotes: 'painted offline with the SD 1.5 files of the game, 20 steps DPM-Solver++, then cut out with U-2-Net'
+    importedAtUtc: 2026-12-24T00:00:00.0000000Z
+    relativeAssetPath: Assets/Generated/Core/art_farmer_field.png
+    previewPath: 
+    spritePath: Assets/Generated/Core/art_farmer_field.png
+    albedoPath: 
+    deLitAlbedoPath: 
+    normalPath: 
+    roughnessPath: 
+    metallicPath: 
+    ambientOcclusionPath: 
+    heightPath: 
+    maskMapPath: 
+    materialPath: 
+    prefabPath: 
+    sourceImagePath: 
+    generatedMeshPath: 
+    materialPaths: []
+    texturePaths: []
+    spriteJob:
+      jobId: 
+      stableAssetId: 
+      kind: 2
+      presetName: 
+      positivePrompt: 
+      negativePrompt: 
+      width: 512
+      height: 512
+      seed: 0
+      steps: 1
+      cfgScale: 0
+      sampler: 
+      scheduler: 
+      modelName: 
+      outputPngPath: 
+      outputJsonPath: 
+      expectedAlphaPngPath: 
+      sourceRecordStableId: 
+      rawGeneratedPngPath: 
+      mattePngPath: 
+      croppedSpritePath: 
+      toolLicenseNotes: 
+      status: 0
+      validationWarnings: []
+    meshJob:
+      jobId: 
+      stableAssetId: 
+      kind: 9
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: 
+      material: 
+      tier: 
+      styleVersion: v1
+      seed: 0
+      sourceImagePath: 
+      prompt: 
+      negativePrompt: 
+      externalToolName: 
+      externalToolLicenseNotes: 
+      outputMeshPath: 
+      outputTextureFolder: 
+      expectedPrefabPath: 
+      status: 0
+    validationWarnings: []
+    tileSizeMeters: 1
+    pixelsPerMeter: 512
+    isTileable: 0
+    deLit: 0
+    pbrGenerated: 0
+    colliderType: 0
+    triangleCount: 0
+    vertexCount: 0
+    subMeshCount: 0
+    materialCount: 0
+    hasUVs: 0
+    hasNormals: 0
+    hasTangents: 0
+    hasReadableMesh: 0
+    hasCollider: 0
+    hasLod: 0
+    scaleMeters: 1
+    pivotMode: 0
+    licenseStatus: 0
+    humanApproved: 0
+    notes: 
+  - stableId: characterbillboard-art-farmer-farmer_hand
+    displayName: farmer variant (farmer_hand)
+    kind: 0
+    key:
+      kind: 0
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: farmer
+      material: 
+      tier: 
+      variantIndex: 0
+      styleVersion: v1
+      seed: 0
+      promptHash: 
+    tags: []
+    sourcePrompt: 'full length painting of an old peasant farmer man with a straw hat and white stubble, loose linen shirt, brown vest, patched trousers and boots, holding a hoe, standing alone facing the viewer, full body from hat to shoes, both feet on the floor, wide empty margin above and below, plain light grey background, dark fantasy rpg character concept art, detailed oil painting, muted colours, soft light'
+    negativePrompt: 'cropped, out of frame, cut off head, cut off feet, close-up, half body, two people, multiple people, duplicate, extra limbs, deformed hands, deformed face, blurry, text, watermark, signature, photograph, frame, border, nude, bare chest, side view, back view, modern clothes'
+    seed: 1953
+    modelName: stable-diffusion-v1-5
+    modelLicense: 'creativeml-openrail-m, which claims no rights on the outputs'
+    toolchainNotes: 'painted offline with the SD 1.5 files of the game, 20 steps DPM-Solver++, then cut out with U-2-Net'
+    importedAtUtc: 2026-12-24T00:00:00.0000000Z
+    relativeAssetPath: Assets/Generated/Core/art_farmer_hand.png
+    previewPath: 
+    spritePath: Assets/Generated/Core/art_farmer_hand.png
+    albedoPath: 
+    deLitAlbedoPath: 
+    normalPath: 
+    roughnessPath: 
+    metallicPath: 
+    ambientOcclusionPath: 
+    heightPath: 
+    maskMapPath: 
+    materialPath: 
+    prefabPath: 
+    sourceImagePath: 
+    generatedMeshPath: 
+    materialPaths: []
+    texturePaths: []
+    spriteJob:
+      jobId: 
+      stableAssetId: 
+      kind: 2
+      presetName: 
+      positivePrompt: 
+      negativePrompt: 
+      width: 512
+      height: 512
+      seed: 0
+      steps: 1
+      cfgScale: 0
+      sampler: 
+      scheduler: 
+      modelName: 
+      outputPngPath: 
+      outputJsonPath: 
+      expectedAlphaPngPath: 
+      sourceRecordStableId: 
+      rawGeneratedPngPath: 
+      mattePngPath: 
+      croppedSpritePath: 
+      toolLicenseNotes: 
+      status: 0
+      validationWarnings: []
+    meshJob:
+      jobId: 
+      stableAssetId: 
+      kind: 9
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: 
+      material: 
+      tier: 
+      styleVersion: v1
+      seed: 0
+      sourceImagePath: 
+      prompt: 
+      negativePrompt: 
+      externalToolName: 
+      externalToolLicenseNotes: 
+      outputMeshPath: 
+      outputTextureFolder: 
+      expectedPrefabPath: 
+      status: 0
+    validationWarnings: []
+    tileSizeMeters: 1
+    pixelsPerMeter: 512
+    isTileable: 0
+    deLit: 0
+    pbrGenerated: 0
+    colliderType: 0
+    triangleCount: 0
+    vertexCount: 0
+    subMeshCount: 0
+    materialCount: 0
+    hasUVs: 0
+    hasNormals: 0
+    hasTangents: 0
+    hasReadableMesh: 0
+    hasCollider: 0
+    hasLod: 0
+    scaleMeters: 1
+    pivotMode: 0
+    licenseStatus: 0
+    humanApproved: 0
+    notes: 
+  - stableId: characterbillboard-art-guard-guard_watchman
+    displayName: guard variant (guard_watchman)
+    kind: 0
+    key:
+      kind: 0
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: guard
+      material: 
+      tier: 
+      variantIndex: 0
+      styleVersion: v1
+      seed: 0
+      promptHash: 
+    tags: []
+    sourcePrompt: 'full length painting of a town guard man with a short beard, steel kettle helmet, mail shirt under a dark blue tabard, boots, holding a spear upright, standing alone facing the viewer, full body from hat to shoes, both feet on the floor, wide empty margin above and below, plain light grey background, dark fantasy rpg character concept art, detailed oil painting, muted colours, soft light'
+    negativePrompt: 'cropped, out of frame, cut off head, cut off feet, close-up, half body, two people, multiple people, duplicate, extra limbs, deformed hands, deformed face, blurry, text, watermark, signature, photograph, frame, border, nude, bare chest, side view, back view, modern clothes'
+    seed: 1584
+    modelName: stable-diffusion-v1-5
+    modelLicense: 'creativeml-openrail-m, which claims no rights on the outputs'
+    toolchainNotes: 'painted offline with the SD 1.5 files of the game, 20 steps DPM-Solver++, then cut out with U-2-Net'
+    importedAtUtc: 2026-12-24T00:00:00.0000000Z
+    relativeAssetPath: Assets/Generated/Core/art_guard_watchman.png
+    previewPath: 
+    spritePath: Assets/Generated/Core/art_guard_watchman.png
+    albedoPath: 
+    deLitAlbedoPath: 
+    normalPath: 
+    roughnessPath: 
+    metallicPath: 
+    ambientOcclusionPath: 
+    heightPath: 
+    maskMapPath: 
+    materialPath: 
+    prefabPath: 
+    sourceImagePath: 
+    generatedMeshPath: 
+    materialPaths: []
+    texturePaths: []
+    spriteJob:
+      jobId: 
+      stableAssetId: 
+      kind: 2
+      presetName: 
+      positivePrompt: 
+      negativePrompt: 
+      width: 512
+      height: 512
+      seed: 0
+      steps: 1
+      cfgScale: 0
+      sampler: 
+      scheduler: 
+      modelName: 
+      outputPngPath: 
+      outputJsonPath: 
+      expectedAlphaPngPath: 
+      sourceRecordStableId: 
+      rawGeneratedPngPath: 
+      mattePngPath: 
+      croppedSpritePath: 
+      toolLicenseNotes: 
+      status: 0
+      validationWarnings: []
+    meshJob:
+      jobId: 
+      stableAssetId: 
+      kind: 9
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: 
+      material: 
+      tier: 
+      styleVersion: v1
+      seed: 0
+      sourceImagePath: 
+      prompt: 
+      negativePrompt: 
+      externalToolName: 
+      externalToolLicenseNotes: 
+      outputMeshPath: 
+      outputTextureFolder: 
+      expectedPrefabPath: 
+      status: 0
+    validationWarnings: []
+    tileSizeMeters: 1
+    pixelsPerMeter: 512
+    isTileable: 0
+    deLit: 0
+    pbrGenerated: 0
+    colliderType: 0
+    triangleCount: 0
+    vertexCount: 0
+    subMeshCount: 0
+    materialCount: 0
+    hasUVs: 0
+    hasNormals: 0
+    hasTangents: 0
+    hasReadableMesh: 0
+    hasCollider: 0
+    hasLod: 0
+    scaleMeters: 1
+    pivotMode: 0
+    licenseStatus: 0
+    humanApproved: 0
+    notes: 
+  - stableId: characterbillboard-art-healer-healer_bonesetter
+    displayName: healer variant (healer_bonesetter)
+    kind: 0
+    key:
+      kind: 0
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: healer
+      material: 
+      tier: 
+      variantIndex: 0
+      styleVersion: v1
+      seed: 0
+      promptHash: 
+    tags: []
+    sourcePrompt: 'full length painting of a kind village healer man with a short brown beard, olive green tunic, long linen apron, leather satchel and boots, standing alone facing the viewer, full body from hat to shoes, both feet on the floor, wide empty margin above and below, plain light grey background, dark fantasy rpg character concept art, detailed oil painting, muted colours, soft light'
+    negativePrompt: 'cropped, out of frame, cut off head, cut off feet, close-up, half body, two people, multiple people, duplicate, extra limbs, deformed hands, deformed face, blurry, text, watermark, signature, photograph, frame, border, nude, bare chest, side view, back view, modern clothes'
+    seed: 1622
+    modelName: stable-diffusion-v1-5
+    modelLicense: 'creativeml-openrail-m, which claims no rights on the outputs'
+    toolchainNotes: 'painted offline with the SD 1.5 files of the game, 20 steps DPM-Solver++, then cut out with U-2-Net'
+    importedAtUtc: 2026-12-24T00:00:00.0000000Z
+    relativeAssetPath: Assets/Generated/Core/art_healer_bonesetter.png
+    previewPath: 
+    spritePath: Assets/Generated/Core/art_healer_bonesetter.png
+    albedoPath: 
+    deLitAlbedoPath: 
+    normalPath: 
+    roughnessPath: 
+    metallicPath: 
+    ambientOcclusionPath: 
+    heightPath: 
+    maskMapPath: 
+    materialPath: 
+    prefabPath: 
+    sourceImagePath: 
+    generatedMeshPath: 
+    materialPaths: []
+    texturePaths: []
+    spriteJob:
+      jobId: 
+      stableAssetId: 
+      kind: 2
+      presetName: 
+      positivePrompt: 
+      negativePrompt: 
+      width: 512
+      height: 512
+      seed: 0
+      steps: 1
+      cfgScale: 0
+      sampler: 
+      scheduler: 
+      modelName: 
+      outputPngPath: 
+      outputJsonPath: 
+      expectedAlphaPngPath: 
+      sourceRecordStableId: 
+      rawGeneratedPngPath: 
+      mattePngPath: 
+      croppedSpritePath: 
+      toolLicenseNotes: 
+      status: 0
+      validationWarnings: []
+    meshJob:
+      jobId: 
+      stableAssetId: 
+      kind: 9
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: 
+      material: 
+      tier: 
+      styleVersion: v1
+      seed: 0
+      sourceImagePath: 
+      prompt: 
+      negativePrompt: 
+      externalToolName: 
+      externalToolLicenseNotes: 
+      outputMeshPath: 
+      outputTextureFolder: 
+      expectedPrefabPath: 
+      status: 0
+    validationWarnings: []
+    tileSizeMeters: 1
+    pixelsPerMeter: 512
+    isTileable: 0
+    deLit: 0
+    pbrGenerated: 0
+    colliderType: 0
+    triangleCount: 0
+    vertexCount: 0
+    subMeshCount: 0
+    materialCount: 0
+    hasUVs: 0
+    hasNormals: 0
+    hasTangents: 0
+    hasReadableMesh: 0
+    hasCollider: 0
+    hasLod: 0
+    scaleMeters: 1
+    pivotMode: 0
+    licenseStatus: 0
+    humanApproved: 0
+    notes: 
+  - stableId: characterbillboard-art-healer-healer_herbwife
+    displayName: healer variant (healer_herbwife)
+    kind: 0
+    key:
+      kind: 0
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: healer
+      material: 
+      tier: 
+      variantIndex: 0
+      styleVersion: v1
+      seed: 0
+      promptHash: 
+    tags: []
+    sourcePrompt: 'full length painting of a single kind old herbalist woman with grey hair in a bun, linen apron over a moss green dress, small basket of herbs, standing alone facing the viewer, whole body from head to shoes, plain light grey background, dark fantasy rpg character concept art, detailed oil painting, muted colours, soft light'
+    negativePrompt: 'cropped, out of frame, cut off head, cut off feet, close-up, two people, multiple people, duplicate, extra limbs, deformed hands, deformed face, blurry, text, watermark, signature, photograph, frame, border, nude, bare chest'
+    seed: 856
+    modelName: stable-diffusion-v1-5
+    modelLicense: 'creativeml-openrail-m, which claims no rights on the outputs'
+    toolchainNotes: 'painted offline with the SD 1.5 files of the game, 20 steps DPM-Solver++, then cut out with U-2-Net'
+    importedAtUtc: 2026-12-24T00:00:00.0000000Z
+    relativeAssetPath: Assets/Generated/Core/art_healer_herbwife.png
+    previewPath: 
+    spritePath: Assets/Generated/Core/art_healer_herbwife.png
+    albedoPath: 
+    deLitAlbedoPath: 
+    normalPath: 
+    roughnessPath: 
+    metallicPath: 
+    ambientOcclusionPath: 
+    heightPath: 
+    maskMapPath: 
+    materialPath: 
+    prefabPath: 
+    sourceImagePath: 
+    generatedMeshPath: 
+    materialPaths: []
+    texturePaths: []
+    spriteJob:
+      jobId: 
+      stableAssetId: 
+      kind: 2
+      presetName: 
+      positivePrompt: 
+      negativePrompt: 
+      width: 512
+      height: 512
+      seed: 0
+      steps: 1
+      cfgScale: 0
+      sampler: 
+      scheduler: 
+      modelName: 
+      outputPngPath: 
+      outputJsonPath: 
+      expectedAlphaPngPath: 
+      sourceRecordStableId: 
+      rawGeneratedPngPath: 
+      mattePngPath: 
+      croppedSpritePath: 
+      toolLicenseNotes: 
+      status: 0
+      validationWarnings: []
+    meshJob:
+      jobId: 
+      stableAssetId: 
+      kind: 9
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: 
+      material: 
+      tier: 
+      styleVersion: v1
+      seed: 0
+      sourceImagePath: 
+      prompt: 
+      negativePrompt: 
+      externalToolName: 
+      externalToolLicenseNotes: 
+      outputMeshPath: 
+      outputTextureFolder: 
+      expectedPrefabPath: 
+      status: 0
+    validationWarnings: []
+    tileSizeMeters: 1
+    pixelsPerMeter: 512
+    isTileable: 0
+    deLit: 0
+    pbrGenerated: 0
+    colliderType: 0
+    triangleCount: 0
+    vertexCount: 0
+    subMeshCount: 0
+    materialCount: 0
+    hasUVs: 0
+    hasNormals: 0
+    hasTangents: 0
+    hasReadableMesh: 0
+    hasCollider: 0
+    hasLod: 0
+    scaleMeters: 1
+    pivotMode: 0
+    licenseStatus: 0
+    humanApproved: 0
+    notes: 
+  - stableId: characterbillboard-art-innkeeper-innkeeper_cook
+    displayName: innkeeper variant (innkeeper_cook)
+    kind: 0
+    key:
+      kind: 0
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: innkeeper
+      material: 
+      tier: 
+      variantIndex: 0
+      styleVersion: v1
+      seed: 0
+      promptHash: 
+    tags: []
+    sourcePrompt: 'full length painting of a big bald innkeeper man with a red moustache, white shirt with rolled sleeves, long brown leather apron, boots, standing alone facing the viewer, full body from hat to shoes, both feet on the floor, wide empty margin above and below, plain light grey background, dark fantasy rpg character concept art, detailed oil painting, muted colours, soft light'
+    negativePrompt: 'cropped, out of frame, cut off head, cut off feet, close-up, half body, two people, multiple people, duplicate, extra limbs, deformed hands, deformed face, blurry, text, watermark, signature, photograph, frame, border, nude, bare chest, side view, back view, modern clothes'
+    seed: 1535
+    modelName: stable-diffusion-v1-5
+    modelLicense: 'creativeml-openrail-m, which claims no rights on the outputs'
+    toolchainNotes: 'painted offline with the SD 1.5 files of the game, 20 steps DPM-Solver++, then cut out with U-2-Net'
+    importedAtUtc: 2026-12-24T00:00:00.0000000Z
+    relativeAssetPath: Assets/Generated/Core/art_innkeeper_cook.png
+    previewPath: 
+    spritePath: Assets/Generated/Core/art_innkeeper_cook.png
+    albedoPath: 
+    deLitAlbedoPath: 
+    normalPath: 
+    roughnessPath: 
+    metallicPath: 
+    ambientOcclusionPath: 
+    heightPath: 
+    maskMapPath: 
+    materialPath: 
+    prefabPath: 
+    sourceImagePath: 
+    generatedMeshPath: 
+    materialPaths: []
+    texturePaths: []
+    spriteJob:
+      jobId: 
+      stableAssetId: 
+      kind: 2
+      presetName: 
+      positivePrompt: 
+      negativePrompt: 
+      width: 512
+      height: 512
+      seed: 0
+      steps: 1
+      cfgScale: 0
+      sampler: 
+      scheduler: 
+      modelName: 
+      outputPngPath: 
+      outputJsonPath: 
+      expectedAlphaPngPath: 
+      sourceRecordStableId: 
+      rawGeneratedPngPath: 
+      mattePngPath: 
+      croppedSpritePath: 
+      toolLicenseNotes: 
+      status: 0
+      validationWarnings: []
+    meshJob:
+      jobId: 
+      stableAssetId: 
+      kind: 9
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: 
+      material: 
+      tier: 
+      styleVersion: v1
+      seed: 0
+      sourceImagePath: 
+      prompt: 
+      negativePrompt: 
+      externalToolName: 
+      externalToolLicenseNotes: 
+      outputMeshPath: 
+      outputTextureFolder: 
+      expectedPrefabPath: 
+      status: 0
+    validationWarnings: []
+    tileSizeMeters: 1
+    pixelsPerMeter: 512
+    isTileable: 0
+    deLit: 0
+    pbrGenerated: 0
+    colliderType: 0
+    triangleCount: 0
+    vertexCount: 0
+    subMeshCount: 0
+    materialCount: 0
+    hasUVs: 0
+    hasNormals: 0
+    hasTangents: 0
+    hasReadableMesh: 0
+    hasCollider: 0
+    hasLod: 0
+    scaleMeters: 1
+    pivotMode: 0
+    licenseStatus: 0
+    humanApproved: 0
+    notes: 
+  - stableId: characterbillboard-art-innkeeper-innkeeper_hostess
+    displayName: innkeeper variant (innkeeper_hostess)
+    kind: 0
+    key:
+      kind: 0
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: innkeeper
+      material: 
+      tier: 
+      variantIndex: 0
+      styleVersion: v1
+      seed: 0
+      promptHash: 
+    tags: []
+    sourcePrompt: 'full length painting of a stout cheerful innkeeper woman with a white headscarf, brown dress and long white apron, holding a tankard, standing alone facing the viewer, full body from hat to shoes, both feet on the floor, wide empty margin above and below, plain light grey background, dark fantasy rpg character concept art, detailed oil painting, muted colours, soft light'
+    negativePrompt: 'cropped, out of frame, cut off head, cut off feet, close-up, half body, two people, multiple people, duplicate, extra limbs, deformed hands, deformed face, blurry, text, watermark, signature, photograph, frame, border, nude, bare chest, side view, back view, modern clothes'
+    seed: 1932
+    modelName: stable-diffusion-v1-5
+    modelLicense: 'creativeml-openrail-m, which claims no rights on the outputs'
+    toolchainNotes: 'painted offline with the SD 1.5 files of the game, 20 steps DPM-Solver++, then cut out with U-2-Net'
+    importedAtUtc: 2026-12-24T00:00:00.0000000Z
+    relativeAssetPath: Assets/Generated/Core/art_innkeeper_hostess.png
+    previewPath: 
+    spritePath: Assets/Generated/Core/art_innkeeper_hostess.png
+    albedoPath: 
+    deLitAlbedoPath: 
+    normalPath: 
+    roughnessPath: 
+    metallicPath: 
+    ambientOcclusionPath: 
+    heightPath: 
+    maskMapPath: 
+    materialPath: 
+    prefabPath: 
+    sourceImagePath: 
+    generatedMeshPath: 
+    materialPaths: []
+    texturePaths: []
+    spriteJob:
+      jobId: 
+      stableAssetId: 
+      kind: 2
+      presetName: 
+      positivePrompt: 
+      negativePrompt: 
+      width: 512
+      height: 512
+      seed: 0
+      steps: 1
+      cfgScale: 0
+      sampler: 
+      scheduler: 
+      modelName: 
+      outputPngPath: 
+      outputJsonPath: 
+      expectedAlphaPngPath: 
+      sourceRecordStableId: 
+      rawGeneratedPngPath: 
+      mattePngPath: 
+      croppedSpritePath: 
+      toolLicenseNotes: 
+      status: 0
+      validationWarnings: []
+    meshJob:
+      jobId: 
+      stableAssetId: 
+      kind: 9
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: 
+      material: 
+      tier: 
+      styleVersion: v1
+      seed: 0
+      sourceImagePath: 
+      prompt: 
+      negativePrompt: 
+      externalToolName: 
+      externalToolLicenseNotes: 
+      outputMeshPath: 
+      outputTextureFolder: 
+      expectedPrefabPath: 
+      status: 0
+    validationWarnings: []
+    tileSizeMeters: 1
+    pixelsPerMeter: 512
+    isTileable: 0
+    deLit: 0
+    pbrGenerated: 0
+    colliderType: 0
+    triangleCount: 0
+    vertexCount: 0
+    subMeshCount: 0
+    materialCount: 0
+    hasUVs: 0
+    hasNormals: 0
+    hasTangents: 0
+    hasReadableMesh: 0
+    hasCollider: 0
+    hasLod: 0
+    scaleMeters: 1
+    pivotMode: 0
+    licenseStatus: 0
+    humanApproved: 0
+    notes: 
+  - stableId: characterbillboard-art-merchant-merchant_broker
+    displayName: merchant variant (merchant_broker)
+    kind: 0
+    key:
+      kind: 0
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: merchant
+      material: 
+      tier: 
+      variantIndex: 0
+      styleVersion: v1
+      seed: 0
+      promptHash: 
+    tags: []
+    sourcePrompt: 'full length painting of a stout merchant man with a black goatee and a flat velvet cap, ochre long coat, coin purse at the belt, boots, standing alone facing the viewer, full body from hat to shoes, both feet on the floor, wide empty margin above and below, plain light grey background, dark fantasy rpg character concept art, detailed oil painting, muted colours, soft light'
+    negativePrompt: 'cropped, out of frame, cut off head, cut off feet, close-up, half body, two people, multiple people, duplicate, extra limbs, deformed hands, deformed face, blurry, text, watermark, signature, photograph, frame, border, nude, bare chest, side view, back view, modern clothes'
+    seed: 1563
+    modelName: stable-diffusion-v1-5
+    modelLicense: 'creativeml-openrail-m, which claims no rights on the outputs'
+    toolchainNotes: 'painted offline with the SD 1.5 files of the game, 20 steps DPM-Solver++, then cut out with U-2-Net'
+    importedAtUtc: 2026-12-24T00:00:00.0000000Z
+    relativeAssetPath: Assets/Generated/Core/art_merchant_broker.png
+    previewPath: 
+    spritePath: Assets/Generated/Core/art_merchant_broker.png
+    albedoPath: 
+    deLitAlbedoPath: 
+    normalPath: 
+    roughnessPath: 
+    metallicPath: 
+    ambientOcclusionPath: 
+    heightPath: 
+    maskMapPath: 
+    materialPath: 
+    prefabPath: 
+    sourceImagePath: 
+    generatedMeshPath: 
+    materialPaths: []
+    texturePaths: []
+    spriteJob:
+      jobId: 
+      stableAssetId: 
+      kind: 2
+      presetName: 
+      positivePrompt: 
+      negativePrompt: 
+      width: 512
+      height: 512
+      seed: 0
+      steps: 1
+      cfgScale: 0
+      sampler: 
+      scheduler: 
+      modelName: 
+      outputPngPath: 
+      outputJsonPath: 
+      expectedAlphaPngPath: 
+      sourceRecordStableId: 
+      rawGeneratedPngPath: 
+      mattePngPath: 
+      croppedSpritePath: 
+      toolLicenseNotes: 
+      status: 0
+      validationWarnings: []
+    meshJob:
+      jobId: 
+      stableAssetId: 
+      kind: 9
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: 
+      material: 
+      tier: 
+      styleVersion: v1
+      seed: 0
+      sourceImagePath: 
+      prompt: 
+      negativePrompt: 
+      externalToolName: 
+      externalToolLicenseNotes: 
+      outputMeshPath: 
+      outputTextureFolder: 
+      expectedPrefabPath: 
+      status: 0
+    validationWarnings: []
+    tileSizeMeters: 1
+    pixelsPerMeter: 512
+    isTileable: 0
+    deLit: 0
+    pbrGenerated: 0
+    colliderType: 0
+    triangleCount: 0
+    vertexCount: 0
+    subMeshCount: 0
+    materialCount: 0
+    hasUVs: 0
+    hasNormals: 0
+    hasTangents: 0
+    hasReadableMesh: 0
+    hasCollider: 0
+    hasLod: 0
+    scaleMeters: 1
+    pivotMode: 0
+    licenseStatus: 0
+    humanApproved: 0
+    notes: 
+  - stableId: characterbillboard-art-merchant-merchant_pedlar
+    displayName: merchant variant (merchant_pedlar)
+    kind: 0
+    key:
+      kind: 0
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: merchant
+      material: 
+      tier: 
+      variantIndex: 0
+      styleVersion: v1
+      seed: 0
+      promptHash: 
+    tags: []
+    sourcePrompt: 'full length painting of a sharp-eyed merchant woman with dark curly hair, slate blue travelling dress with brass clasps, coin purse, holding a ledger, standing alone facing the viewer, full body from hat to shoes, both feet on the floor, wide empty margin above and below, plain light grey background, dark fantasy rpg character concept art, detailed oil painting, muted colours, soft light'
+    negativePrompt: 'cropped, out of frame, cut off head, cut off feet, close-up, half body, two people, multiple people, duplicate, extra limbs, deformed hands, deformed face, blurry, text, watermark, signature, photograph, frame, border, nude, bare chest, side view, back view, modern clothes'
+    seed: 1758
+    modelName: stable-diffusion-v1-5
+    modelLicense: 'creativeml-openrail-m, which claims no rights on the outputs'
+    toolchainNotes: 'painted offline with the SD 1.5 files of the game, 20 steps DPM-Solver++, then cut out with U-2-Net'
+    importedAtUtc: 2026-12-24T00:00:00.0000000Z
+    relativeAssetPath: Assets/Generated/Core/art_merchant_pedlar.png
+    previewPath: 
+    spritePath: Assets/Generated/Core/art_merchant_pedlar.png
+    albedoPath: 
+    deLitAlbedoPath: 
+    normalPath: 
+    roughnessPath: 
+    metallicPath: 
+    ambientOcclusionPath: 
+    heightPath: 
+    maskMapPath: 
+    materialPath: 
+    prefabPath: 
+    sourceImagePath: 
+    generatedMeshPath: 
+    materialPaths: []
+    texturePaths: []
+    spriteJob:
+      jobId: 
+      stableAssetId: 
+      kind: 2
+      presetName: 
+      positivePrompt: 
+      negativePrompt: 
+      width: 512
+      height: 512
+      seed: 0
+      steps: 1
+      cfgScale: 0
+      sampler: 
+      scheduler: 
+      modelName: 
+      outputPngPath: 
+      outputJsonPath: 
+      expectedAlphaPngPath: 
+      sourceRecordStableId: 
+      rawGeneratedPngPath: 
+      mattePngPath: 
+      croppedSpritePath: 
+      toolLicenseNotes: 
+      status: 0
+      validationWarnings: []
+    meshJob:
+      jobId: 
+      stableAssetId: 
+      kind: 9
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: 
+      material: 
+      tier: 
+      styleVersion: v1
+      seed: 0
+      sourceImagePath: 
+      prompt: 
+      negativePrompt: 
+      externalToolName: 
+      externalToolLicenseNotes: 
+      outputMeshPath: 
+      outputTextureFolder: 
+      expectedPrefabPath: 
+      status: 0
+    validationWarnings: []
+    tileSizeMeters: 1
+    pixelsPerMeter: 512
+    isTileable: 0
+    deLit: 0
+    pbrGenerated: 0
+    colliderType: 0
+    triangleCount: 0
+    vertexCount: 0
+    subMeshCount: 0
+    materialCount: 0
+    hasUVs: 0
+    hasNormals: 0
+    hasTangents: 0
+    hasReadableMesh: 0
+    hasCollider: 0
+    hasLod: 0
+    scaleMeters: 1
+    pivotMode: 0
+    licenseStatus: 0
+    humanApproved: 0
+    notes: 
+  - stableId: characterbillboard-art-noble-noble_elder
+    displayName: noble variant (noble_elder)
+    kind: 0
+    key:
+      kind: 0
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: noble
+      material: 
+      tier: 
+      variantIndex: 0
+      styleVersion: v1
+      seed: 0
+      promptHash: 
+    tags: []
+    sourcePrompt: 'full length painting of a proud middle-aged nobleman with a short grey beard, dark plum velvet knee-length coat with silver trim, dark hose, buckled shoes, standing alone facing the viewer, full body from hat to shoes, both feet on the floor, wide empty margin above and below, plain light grey background, dark fantasy rpg character concept art, detailed oil painting, muted colours, soft light'
+    negativePrompt: 'cropped, out of frame, cut off head, cut off feet, close-up, half body, two people, multiple people, duplicate, extra limbs, deformed hands, deformed face, blurry, text, watermark, signature, photograph, frame, border, nude, bare chest, side view, back view, modern clothes'
+    seed: 1803
+    modelName: stable-diffusion-v1-5
+    modelLicense: 'creativeml-openrail-m, which claims no rights on the outputs'
+    toolchainNotes: 'painted offline with the SD 1.5 files of the game, 20 steps DPM-Solver++, then cut out with U-2-Net'
+    importedAtUtc: 2026-12-24T00:00:00.0000000Z
+    relativeAssetPath: Assets/Generated/Core/art_noble_elder.png
+    previewPath: 
+    spritePath: Assets/Generated/Core/art_noble_elder.png
+    albedoPath: 
+    deLitAlbedoPath: 
+    normalPath: 
+    roughnessPath: 
+    metallicPath: 
+    ambientOcclusionPath: 
+    heightPath: 
+    maskMapPath: 
+    materialPath: 
+    prefabPath: 
+    sourceImagePath: 
+    generatedMeshPath: 
+    materialPaths: []
+    texturePaths: []
+    spriteJob:
+      jobId: 
+      stableAssetId: 
+      kind: 2
+      presetName: 
+      positivePrompt: 
+      negativePrompt: 
+      width: 512
+      height: 512
+      seed: 0
+      steps: 1
+      cfgScale: 0
+      sampler: 
+      scheduler: 
+      modelName: 
+      outputPngPath: 
+      outputJsonPath: 
+      expectedAlphaPngPath: 
+      sourceRecordStableId: 
+      rawGeneratedPngPath: 
+      mattePngPath: 
+      croppedSpritePath: 
+      toolLicenseNotes: 
+      status: 0
+      validationWarnings: []
+    meshJob:
+      jobId: 
+      stableAssetId: 
+      kind: 9
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: 
+      material: 
+      tier: 
+      styleVersion: v1
+      seed: 0
+      sourceImagePath: 
+      prompt: 
+      negativePrompt: 
+      externalToolName: 
+      externalToolLicenseNotes: 
+      outputMeshPath: 
+      outputTextureFolder: 
+      expectedPrefabPath: 
+      status: 0
+    validationWarnings: []
+    tileSizeMeters: 1
+    pixelsPerMeter: 512
+    isTileable: 0
+    deLit: 0
+    pbrGenerated: 0
+    colliderType: 0
+    triangleCount: 0
+    vertexCount: 0
+    subMeshCount: 0
+    materialCount: 0
+    hasUVs: 0
+    hasNormals: 0
+    hasTangents: 0
+    hasReadableMesh: 0
+    hasCollider: 0
+    hasLod: 0
+    scaleMeters: 1
+    pivotMode: 0
+    licenseStatus: 0
+    humanApproved: 0
+    notes: 
+  - stableId: characterbillboard-art-noble-noble_lady
+    displayName: noble variant (noble_lady)
+    kind: 0
+    key:
+      kind: 0
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: noble
+      material: 
+      tier: 
+      variantIndex: 0
+      styleVersion: v1
+      seed: 0
+      promptHash: 
+    tags: []
+    sourcePrompt: 'full length painting of a single proud noblewoman in a dark green velvet court gown with gold trim, dark hair pinned up, standing alone facing the viewer, whole body from head to shoes, plain light grey background, dark fantasy rpg character concept art, detailed oil painting, muted colours, soft light'
+    negativePrompt: 'cropped, out of frame, cut off head, cut off feet, close-up, two people, multiple people, duplicate, extra limbs, deformed hands, deformed face, blurry, text, watermark, signature, photograph, frame, border, nude, bare chest'
+    seed: 707
+    modelName: stable-diffusion-v1-5
+    modelLicense: 'creativeml-openrail-m, which claims no rights on the outputs'
+    toolchainNotes: 'painted offline with the SD 1.5 files of the game, 20 steps DPM-Solver++, then cut out with U-2-Net'
+    importedAtUtc: 2026-12-24T00:00:00.0000000Z
+    relativeAssetPath: Assets/Generated/Core/art_noble_lady.png
+    previewPath: 
+    spritePath: Assets/Generated/Core/art_noble_lady.png
+    albedoPath: 
+    deLitAlbedoPath: 
+    normalPath: 
+    roughnessPath: 
+    metallicPath: 
+    ambientOcclusionPath: 
+    heightPath: 
+    maskMapPath: 
+    materialPath: 
+    prefabPath: 
+    sourceImagePath: 
+    generatedMeshPath: 
+    materialPaths: []
+    texturePaths: []
+    spriteJob:
+      jobId: 
+      stableAssetId: 
+      kind: 2
+      presetName: 
+      positivePrompt: 
+      negativePrompt: 
+      width: 512
+      height: 512
+      seed: 0
+      steps: 1
+      cfgScale: 0
+      sampler: 
+      scheduler: 
+      modelName: 
+      outputPngPath: 
+      outputJsonPath: 
+      expectedAlphaPngPath: 
+      sourceRecordStableId: 
+      rawGeneratedPngPath: 
+      mattePngPath: 
+      croppedSpritePath: 
+      toolLicenseNotes: 
+      status: 0
+      validationWarnings: []
+    meshJob:
+      jobId: 
+      stableAssetId: 
+      kind: 9
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: 
+      material: 
+      tier: 
+      styleVersion: v1
+      seed: 0
+      sourceImagePath: 
+      prompt: 
+      negativePrompt: 
+      externalToolName: 
+      externalToolLicenseNotes: 
+      outputMeshPath: 
+      outputTextureFolder: 
+      expectedPrefabPath: 
+      status: 0
+    validationWarnings: []
+    tileSizeMeters: 1
+    pixelsPerMeter: 512
+    isTileable: 0
+    deLit: 0
+    pbrGenerated: 0
+    colliderType: 0
+    triangleCount: 0
+    vertexCount: 0
+    subMeshCount: 0
+    materialCount: 0
+    hasUVs: 0
+    hasNormals: 0
+    hasTangents: 0
+    hasReadableMesh: 0
+    hasCollider: 0
+    hasLod: 0
+    scaleMeters: 1
+    pivotMode: 0
+    licenseStatus: 0
+    humanApproved: 0
+    notes: 
+  - stableId: characterbillboard-art-priest-priest_abbess
+    displayName: priest variant (priest_abbess)
+    kind: 0
+    key:
+      kind: 0
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: priest
+      material: 
+      tier: 
+      variantIndex: 0
+      styleVersion: v1
+      seed: 0
+      promptHash: 
+    tags: []
+    sourcePrompt: 'full length painting of a calm priestess with short white hair, long ash grey vestments with a bronze sun charm on a chain, standing alone facing the viewer, full body from hat to shoes, both feet on the floor, wide empty margin above and below, plain light grey background, dark fantasy rpg character concept art, detailed oil painting, muted colours, soft light'
+    negativePrompt: 'cropped, out of frame, cut off head, cut off feet, close-up, half body, two people, multiple people, duplicate, extra limbs, deformed hands, deformed face, blurry, text, watermark, signature, photograph, frame, border, nude, bare chest, side view, back view, modern clothes'
+    seed: 1873
+    modelName: stable-diffusion-v1-5
+    modelLicense: 'creativeml-openrail-m, which claims no rights on the outputs'
+    toolchainNotes: 'painted offline with the SD 1.5 files of the game, 20 steps DPM-Solver++, then cut out with U-2-Net'
+    importedAtUtc: 2026-12-24T00:00:00.0000000Z
+    relativeAssetPath: Assets/Generated/Core/art_priest_abbess.png
+    previewPath: 
+    spritePath: Assets/Generated/Core/art_priest_abbess.png
+    albedoPath: 
+    deLitAlbedoPath: 
+    normalPath: 
+    roughnessPath: 
+    metallicPath: 
+    ambientOcclusionPath: 
+    heightPath: 
+    maskMapPath: 
+    materialPath: 
+    prefabPath: 
+    sourceImagePath: 
+    generatedMeshPath: 
+    materialPaths: []
+    texturePaths: []
+    spriteJob:
+      jobId: 
+      stableAssetId: 
+      kind: 2
+      presetName: 
+      positivePrompt: 
+      negativePrompt: 
+      width: 512
+      height: 512
+      seed: 0
+      steps: 1
+      cfgScale: 0
+      sampler: 
+      scheduler: 
+      modelName: 
+      outputPngPath: 
+      outputJsonPath: 
+      expectedAlphaPngPath: 
+      sourceRecordStableId: 
+      rawGeneratedPngPath: 
+      mattePngPath: 
+      croppedSpritePath: 
+      toolLicenseNotes: 
+      status: 0
+      validationWarnings: []
+    meshJob:
+      jobId: 
+      stableAssetId: 
+      kind: 9
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: 
+      material: 
+      tier: 
+      styleVersion: v1
+      seed: 0
+      sourceImagePath: 
+      prompt: 
+      negativePrompt: 
+      externalToolName: 
+      externalToolLicenseNotes: 
+      outputMeshPath: 
+      outputTextureFolder: 
+      expectedPrefabPath: 
+      status: 0
+    validationWarnings: []
+    tileSizeMeters: 1
+    pixelsPerMeter: 512
+    isTileable: 0
+    deLit: 0
+    pbrGenerated: 0
+    colliderType: 0
+    triangleCount: 0
+    vertexCount: 0
+    subMeshCount: 0
+    materialCount: 0
+    hasUVs: 0
+    hasNormals: 0
+    hasTangents: 0
+    hasReadableMesh: 0
+    hasCollider: 0
+    hasLod: 0
+    scaleMeters: 1
+    pivotMode: 0
+    licenseStatus: 0
+    humanApproved: 0
+    notes: 
+  - stableId: characterbillboard-art-scholar-scholar_clerk
+    displayName: scholar variant (scholar_clerk)
+    kind: 0
+    key:
+      kind: 0
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: scholar
+      material: 
+      tier: 
+      variantIndex: 0
+      styleVersion: v1
+      seed: 0
+      promptHash: 
+    tags: []
+    sourcePrompt: 'full length painting of a thin young scholar man with round glasses and dark hair, long ash grey coat, dark trousers and boots, a thick book under his arm, standing alone facing the viewer, full body from hat to shoes, both feet on the floor, wide empty margin above and below, plain light grey background, dark fantasy rpg character concept art, detailed oil painting, muted colours, soft light'
+    negativePrompt: 'cropped, out of frame, cut off head, cut off feet, close-up, half body, two people, multiple people, duplicate, extra limbs, deformed hands, deformed face, blurry, text, watermark, signature, photograph, frame, border, nude, bare chest, side view, back view, modern clothes'
+    seed: 1810
+    modelName: stable-diffusion-v1-5
+    modelLicense: 'creativeml-openrail-m, which claims no rights on the outputs'
+    toolchainNotes: 'painted offline with the SD 1.5 files of the game, 20 steps DPM-Solver++, then cut out with U-2-Net'
+    importedAtUtc: 2026-12-24T00:00:00.0000000Z
+    relativeAssetPath: Assets/Generated/Core/art_scholar_clerk.png
+    previewPath: 
+    spritePath: Assets/Generated/Core/art_scholar_clerk.png
+    albedoPath: 
+    deLitAlbedoPath: 
+    normalPath: 
+    roughnessPath: 
+    metallicPath: 
+    ambientOcclusionPath: 
+    heightPath: 
+    maskMapPath: 
+    materialPath: 
+    prefabPath: 
+    sourceImagePath: 
+    generatedMeshPath: 
+    materialPaths: []
+    texturePaths: []
+    spriteJob:
+      jobId: 
+      stableAssetId: 
+      kind: 2
+      presetName: 
+      positivePrompt: 
+      negativePrompt: 
+      width: 512
+      height: 512
+      seed: 0
+      steps: 1
+      cfgScale: 0
+      sampler: 
+      scheduler: 
+      modelName: 
+      outputPngPath: 
+      outputJsonPath: 
+      expectedAlphaPngPath: 
+      sourceRecordStableId: 
+      rawGeneratedPngPath: 
+      mattePngPath: 
+      croppedSpritePath: 
+      toolLicenseNotes: 
+      status: 0
+      validationWarnings: []
+    meshJob:
+      jobId: 
+      stableAssetId: 
+      kind: 9
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: 
+      material: 
+      tier: 
+      styleVersion: v1
+      seed: 0
+      sourceImagePath: 
+      prompt: 
+      negativePrompt: 
+      externalToolName: 
+      externalToolLicenseNotes: 
+      outputMeshPath: 
+      outputTextureFolder: 
+      expectedPrefabPath: 
+      status: 0
+    validationWarnings: []
+    tileSizeMeters: 1
+    pixelsPerMeter: 512
+    isTileable: 0
+    deLit: 0
+    pbrGenerated: 0
+    colliderType: 0
+    triangleCount: 0
+    vertexCount: 0
+    subMeshCount: 0
+    materialCount: 0
+    hasUVs: 0
+    hasNormals: 0
+    hasTangents: 0
+    hasReadableMesh: 0
+    hasCollider: 0
+    hasLod: 0
+    scaleMeters: 1
+    pivotMode: 0
+    licenseStatus: 0
+    humanApproved: 0
+    notes: 
+  - stableId: characterbillboard-art-scholar-scholar_reader
+    displayName: scholar variant (scholar_reader)
+    kind: 0
+    key:
+      kind: 0
+      archetype: 
+      biome: 
+      culture: 
+      faction: 
+      role: scholar
+      material: 
+      tier: 
+      variantIndex: 0
+      styleVersion: v1
+      seed: 0
+      promptHash: 
+    tags: []
+    sourcePrompt: 'full length painting of a young scholar woman with a long dark braid, ash grey long robe with a leather belt, holding a closed book, standing alone facing the viewer, full body from hat to shoes, both feet on the floor, wide empty margin above and below, plain light grey background, dark fantasy rpg character concept art, detailed oil painting, muted colours, soft light'
+    negativePrompt: 'cropped, out of frame, cut off head, cut off feet, close-up, half body, two people, multiple people, duplicate, extra limbs, deformed hands, deformed face, blurry, text, watermark, signature, photograph, frame, border, nude, bare chest, side view, back view, modern clothes'
+    seed: 1716
+    modelName: stable-diffusion-v1-5
+    modelLicense: 'creativeml-openrail-m, which claims no rights on the outputs'
+    toolchainNotes: 'painted offline with the SD 1.5 files of the game, 20 steps DPM-Solver++, then cut out with U-2-Net'
+    importedAtUtc: 2026-12-24T00:00:00.0000000Z
+    relativeAssetPath: Assets/Generated/Core/art_scholar_reader.png
+    previewPath: 
+    spritePath: Assets/Generated/Core/art_scholar_reader.png
     albedoPath: 
     deLitAlbedoPath: 
     normalPath: 

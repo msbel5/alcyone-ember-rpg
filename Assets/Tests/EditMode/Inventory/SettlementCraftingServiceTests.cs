@@ -42,6 +42,28 @@ namespace EmberCrpg.Tests.EditMode.Inventory
             Assert.That(Count(world.PlayerInventory, "iron_ingot"), Is.EqualTo(0));
         }
 
+        [Test]
+        public void AFullPack_OrABenchInAnotherTown_UsesUpNothing()
+        {
+            var service = new SettlementCraftingService();
+            var recipe = ProductionRecipeRegistry.SmeltIronIngot();
+            var world = CreateWorld();
+            Assert.That(service.TryCraft(world, recipe, new ActorId(1UL), Humanize, out var message, new SiteId(2UL)), Is.False);
+            Assert.That(message, Is.EqualTo("There is no furnace here."));
+            Assert.That(SettlementCraftingService.HasBench(world, recipe, new SiteId(1UL)), Is.True);
+
+            world.PlayerInventory = new InventoryState(2); // one more ore than needed, so its place stays taken
+            world.PlayerInventory.TryAdd(new InventoryItem(new ItemId(10UL), "iron_ore", "Iron Ore", 3));
+            world.PlayerInventory.TryAdd(new InventoryItem(new ItemId(11UL), "fuel", "Fuel", 2));
+            Assert.That(service.TryCraft(world, recipe, new ActorId(1UL), Humanize, out message, new SiteId(1UL)), Is.False);
+            Assert.That(message, Is.EqualTo("Make room in your pack first."));
+            Assert.That((Count(world.PlayerInventory, "iron_ore"), Count(world.PlayerInventory, "fuel")), Is.EqualTo((3, 2)));
+
+            world.PlayerInventory.TryRemoveStackable("fuel", 1); // now the work itself makes the room
+            Assert.That(service.TryCraft(world, recipe, new ActorId(1UL), Humanize, out message, new SiteId(1UL)), Is.True, message);
+            Assert.That(Count(world.PlayerInventory, "iron_ingot"), Is.EqualTo(1));
+        }
+
         private static WorldState CreateWorld()
         {
             var world = new WorldState

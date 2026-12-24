@@ -271,6 +271,10 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 var color = Color.Lerp(dark, light, n);
                 uint h = Hash((uint)x * 374761393u ^ (uint)y * 668265263u ^ seedBase);
                 if ((h & 63u) == 0u) color = speckle; // sparse blades/flowers/frost
+                // URP TerrainLitPasses.SplatmapMix uses alpha as smoothness when the
+                // diffuse map has alpha, overriding TerrainLayer.smoothness.
+                // Opaque grass used to reflect the sky like a sheet of water.
+                color.a = 0f;
                 pixels[y * size + x] = color;
             }
             texture.SetPixels32(pixels);
@@ -376,13 +380,10 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 metallic = 0f,
                 diffuseRemapMin = Vector4.zero,
                 // Nature textures carry their own palette — remap only the rocky plates.
-                // CALIBRATION (colour-probe verdict): this terrain pipeline renders albedo
-                // ~2.5-3x brighter than authored — pure blue probed as pastel lavender. The
-                // remap pre-divides inside the shader so nature reads at its painted darkness.
                 diffuseRemapMax = rocky
                     ? new Vector4(
                         Mathf.Lerp(1f, tint.r, 0.55f), Mathf.Lerp(1f, tint.g, 0.55f), Mathf.Lerp(1f, tint.b, 0.55f), 1f)
-                    : new Vector4(0.38f, 0.38f, 0.38f, 1f),
+                    : Vector4.one,
             };
 
             // The terrain shader is force-included at build time (Windows64BuildMenu.EnsureRuntimeShadersIncluded),

@@ -113,18 +113,6 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
             SetBadge(tile, fresh ? "fresh" : "stale", fresh ? Success : Warning);
         }
 
-        // Why: invalidation must remove only writable cache candidates so packaged content is never touched.
-        private void Invalidate(ManifestEntry entry)
-        {
-            var paths = WritablePaths(entry);
-            for (int i = 0; i < paths.Length; i++)
-            {
-                TryDelete(paths[i]);
-                TryDelete(paths[i] + ".promptmeta");
-            }
-            Debug.Log("[Options] invalidated " + entry.Id + " for regeneration");
-        }
-
         private string ResolveExistingPath(ManifestEntry entry)
         {
             var paths = LookupPaths(entry);

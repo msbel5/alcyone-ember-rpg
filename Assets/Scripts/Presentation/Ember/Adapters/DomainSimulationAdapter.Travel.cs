@@ -1,5 +1,6 @@
 using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Worldgen;
+using EmberCrpg.Simulation.Living;
 
 namespace EmberCrpg.Presentation.Ember.Adapters
 {
@@ -28,56 +29,91 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
         public ulong CurrentSettlementKey => CurrentSettlementOrStart.Value;
 
+        /// <summary>Name lookup for proof drivers and tests. The game travels by settlement id.</summary>
         public bool TryBeginTravelToSettlement(string settlementName, out int travelDays, out string message)
         {
-            travelDays = 0;
             var map = _world?.Overland;
-            if (map == null || string.IsNullOrWhiteSpace(settlementName))
-            {
-                message = "There is no overland world to travel.";
-                return false;
-            }
-
-            for (int i = 0; i < map.Settlements.Count; i++)
-            {
-                var settlement = map.Settlements[i];
-                if (!string.Equals(settlement.Name, settlementName, System.StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                // Honest travel time: one overland tile edge is 40 km — call it a day's journey. Capture the
-                // origin tile BEFORE the move so the distance is real.
-                var fromTile = ResolvePlayerOverlandTile();
-                int tiles = EmberCrpg.Domain.Overland.OverlandMap.ChebyshevDistance(fromTile, settlement.TilePosition);
-                int days = System.Math.Min(14, System.Math.Max(1, tiles));
-
-                // The REAL move: the domain player actor relocates to the destination settlement's site, so
-                // schedules/quests/save all see the new position. Everything else (overland tile, billboard
-                // origin, HUD town name) re-derives from it.
-                if (_world.Actors != null && _world.Actors.TryFirstByRole(ActorRole.Player, out var player) && player != null)
-                    player.MoveTo(CenterOfSite(SettlementSiteId(settlement.Id)));
-
-                _currentSettlement = settlement.Id;
-                _billboardOriginResolved = false; // NPC grid→world re-bases on the new settlement centre
-
-                // F2/quest variety: arriving at a Shrine completes the VISIT pilgrimage (one-shot, paid in gold).
-                if (settlement.Kind == EmberCrpg.Domain.Overland.SettlementKind.Shrine)
-                    CompleteWorldQuest(ShrinePilgrimageQuestId, 40, "Pilgrimage complete");
-
-                // F3/loading screen: the clock does NOT advance here any more. The UI ticks the journey
-                // day-by-day behind the travel overlay via AdvanceTravelDay (one sim-day per frame), so a
-                // cross-continent hop no longer freezes the scene cut — and the 14-day cap is GONE: the
-                // world lives through the WHOLE journey.
-                travelDays = System.Math.Max(1, tiles);
-                message = "Travelling to " + settlement.Name + " — " + travelDays + (travelDays == 1 ? " day" : " days") + " on the road.";
-                return true;
-            }
-
+            if (map != null && !string.IsNullOrWhiteSpace(settlementName))
+                for (int i = 0; i < map.Settlements.Count; i++)
+                    if (string.Equals(map.Settlements[i].Name, settlementName, System.StringComparison.OrdinalIgnoreCase))
+                        return TryBeginTravel(map.Settlements[i].Id.Value, out travelDays, out message);
             travelDays = 0;
-            message = "Unknown settlement: " + settlementName;
+            message = "That place is not on your map.";
             return false;
         }
 
-        /// <summary>One sim-day of the journey — called per frame by the travel overlay coroutine.</summary>
+        /// <summary>
+        /// The journey's one gate. A refusal changes nothing and its message says why. The clock does not
+        /// advance here: the caller ticks the road with <see cref="AdvanceTravelStep"/>, then arrives with
+        /// <see cref="ArriveAtDestination"/>.
+        /// </summary>
+        public bool TryBeginTravel(ulong settlementId, out int travelDays, out string message)
+        {
+            travelDays = 0;
+            var map = _world?.Overland;
+            if (map == null || !map.TryGetSettlement(new SettlementId(settlementId), out var settlement))
+            {
+                message = "That place is not on your map.";
+                return false;
+            }
+            if (settlement.Id.Equals(CurrentSettlementOrStart))
+            {
+                message = "You are already in " + settlement.Name + ".";
+                return false;
+            }
+            var player = _world.Actors?.FirstByRole(ActorRole.Player);
+            if (player == null || !player.IsAlive)
+            {
+                message = "You are in no state to travel.";
+                return false;
+            }
+            if (IsPursued(out message)) return false;
+
+            // One overland tile edge is 40 km, a day's journey. Read the origin tile BEFORE the move.
+            travelDays = System.Math.Max(1, EmberCrpg.Domain.Overland.OverlandMap.ChebyshevDistance(
+                ResolvePlayerOverlandTile(), settlement.TilePosition));
+
+            // The player actor relocates to the destination site, so schedules, quests and saves see the new
+            // position. Overland tile, billboard origin and HUD town name derive from it.
+            player.MoveTo(CenterOfSite(SettlementSiteId(settlement.Id)));
+            _currentSettlement = settlement.Id;
+            _world.PlayerTrail.Clear();
+            _questGuidancePlayerPosition = null;
+            _billboardOriginResolved = false; // NPC grid→world re-bases on the new settlement centre
+            OpenTown();
+            // The party travels together: the same people, not copies, stand where the player arrives, in a town
+            // round the table in the middle of it.
+            for (int i = 0; i < _world.CompanionIds.Count; i++)
+                if (_world.Actors.TryGet(_world.CompanionIds[i], out var friend) && friend.IsAlive)
+                    friend.MoveTo(_world.NavView.IsWalkable(player.Position) ? player.Position : CommunalSeat.For(player.Position, i));
+            message = "Travelling to " + settlement.Name + " — " + travelDays + (travelDays == 1 ? " day" : " days") + " on the road.";
+            return true;
+        }
+
+        /// <summary>Neither the road nor a bed is for someone with a foe behind them.</summary>
+        public bool IsPursued(out string message)
+        {
+            var foe = WorldEncounterEnemy();
+            bool pursued = foe != null && foe.IsAlive;
+            message = pursued ? foe.Name + " is on your heels. End the fight or get clear of it first." : null;
+            return pursued;
+        }
+
+        /// <summary>What the place and its people owe a traveller once the road is behind them.</summary>
+        public void ArriveAtDestination()
+        {
+            if (_world.Overland.TryGetSettlement(CurrentSettlementOrStart, out var here)
+                && here.Kind == EmberCrpg.Domain.Overland.SettlementKind.Shrine)
+                CompleteWorldQuest(ShrinePilgrimageQuestId, 40, "Pilgrimage complete");
+            FinishHomecoming();
+        }
+
+        public const int TravelStepsPerDay = 144;
+
+        /// <summary>Ten minutes of the journey. In the large world an hour takes longer than a frame may last.</summary>
+        public void AdvanceTravelStep()
+            => AdvanceTick(_tick + EmberCrpg.Simulation.Composition.WorldTickComposer.TicksPerGameDay / TravelStepsPerDay);
+
         public void AdvanceTravelDay()
             => AdvanceTick(_tick + EmberCrpg.Simulation.Composition.WorldTickComposer.TicksPerGameDay);
 
@@ -97,6 +133,12 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 || player == null)
                 return;
             player.ApplyVitals(EmberCrpg.Simulation.World.PlayerRestService.RestedVitals(player.Vitals, hoursSlept));
+            foreach (var id in _world.CompanionIds) // they slept beside you
+                if (_world.Actors.TryGet(id, out var friend) && friend.IsAlive)
+                {
+                    friend.ApplyVitals(EmberCrpg.Simulation.World.PlayerRestService.RestedVitals(friend.Vitals, hoursSlept));
+                    friend.ApplyNeeds(friend.Needs.WithFatigue(new NeedValue(friend.Needs.Fatigue.Value * System.Math.Max(0, 8 - hoursSlept) / 8)));
+                }
             UnityEngine.Debug.Log($"[Rest] player slept {hoursSlept}h - vitals mended.");
         }
 
@@ -111,6 +153,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             int capped = System.Math.Min(14, days);
             for (int d = 0; d < capped; d++)
                 AdvanceTravelDay();
+            ArriveAtDestination();
             return true;
         }
 

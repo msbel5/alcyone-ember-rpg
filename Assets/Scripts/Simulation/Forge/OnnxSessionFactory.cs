@@ -114,6 +114,8 @@ namespace EmberCrpg.Simulation.Forge
             options.GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL;
             options.EnableCpuMemArena = true;
             options.EnableMemoryPattern = true;
+            // Left alone it takes every core, and the game that goes on meanwhile stutters.
+            options.IntraOpNumThreads = Math.Max(1, Environment.ProcessorCount / 2 - 1);
 
             if (_providerPreference == OnnxExecutionProviderPreference.PreferCuda)
                 options.AppendExecutionProvider_CUDA(0);

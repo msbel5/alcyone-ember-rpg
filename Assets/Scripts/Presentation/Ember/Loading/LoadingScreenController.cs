@@ -1,4 +1,5 @@
 // Why this file is intentionally long: it implements the full PRD loading-screen lifecycle, visible progress, tips, backdrop, and fade behavior.
+using EmberCrpg.Presentation.Ember.Inputs;
 using System;
 using System.Collections.Generic;
 using EmberCrpg.Presentation.Ember.Sprites;
@@ -14,14 +15,15 @@ namespace EmberCrpg.Presentation.Ember.Loading
         private const float FadeInSeconds = 0.2f;
         private const float FadeOutSeconds = 0.3f;
 
-        private static readonly string[] LoadingTips =
+        // Read when shown, so a rebound key is named correctly.
+        private static string[] LoadingTips => new[]
         {
-            "Press Space to pause time in the middle of combat.",
-            "Right-click a spell icon to inspect its details.",
-            "Rest replenishes spells and health, but travel at night is risky.",
-            "Some enemies ignore weak enchantment tiers.",
-            "Check your journal for quest updates.",
-            "Save often and keep multiple slots."
+            EmberKeys.Name("interact") + " talks to people, opens chests and works doors.",
+            "Pick a question or write your own. People remember what you told them.",
+            "Sleep until dawn with " + EmberKeys.Name("rest") + ". It mends wounds and brings mana back.",
+            "Your journal (" + EmberKeys.Name("journal") + ") keeps what you have learned so far.",
+            "The map (" + EmberKeys.Name("worldmap") + ") tells you how long a road takes before you set out.",
+            "Arriving somewhere writes the auto save. Your own slots change only when you save.",
         };
 
         private IUiPanel _panel;

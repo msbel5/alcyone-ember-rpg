@@ -1,244 +1,130 @@
-// Why this file is intentionally long: it owns first-run model manifest verification, download, and runtime forge rebinding in one Unity lifecycle component.
 using System;
-using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using EmberCrpg.Simulation.Forge;
 using UnityEngine;
 using UnityEngine.Networking;
-using EmberCrpg.Domain.Forge;
-using EmberCrpg.Simulation.Forge;
 
-// Design note:
-// ModelBootstrap owns first-launch verification + download of the AI model
-// bundle. On Awake it:
-//   1. Reads StreamingAssets/Models/manifest.json (via UnityWebRequest so it
-//      works inside the Android JAR).
-//   2. Calls ModelManifest.VerifyAllPresent against persistentDataPath/Models.
-//   3. For each missing entry, downloads from HuggingFace into persistentDataPath
-//      and re-hashes — entries that fail SHA verification stay missing.
-//   4. Hands resolved disk paths to OnnxAssetForge + NativeLlmClient +
-//      EmbeddingClient via ForgeLocator. Gameplay proceeds in placeholder mode
-//      while the download runs; the locator gets overwritten when ready.
-//
-// Layering invariant:
-// - ModelBootstrap is Presentation-tier (Unity-bound MonoBehaviour). The actual
-//   parsing + verification logic lives in EmberCrpg.Simulation.Forge.ModelManifest.
 namespace EmberCrpg.Presentation.Ember.Forge
 {
+    /// <summary>
+    /// Fetches a model into the player's own folder, only after the player pressed the button for it. A file is
+    /// written beside its place and becomes a model file once its length and hash are right. Cancelling or a
+    /// failure throws that part away; files that were already complete stay.
+    /// shortcut: a cancelled file starts again from its first byte, resume it when a pack ships in larger files.
+    /// </summary>
     public sealed class ModelBootstrap : MonoBehaviour
     {
-        [SerializeField] private string _manifestRelativePath = "Models/manifest.json";
-        [SerializeField] private bool _verboseLogging = true;
+        private const long KeepFree = 1000000000L; // a full system drive breaks more than this game
 
-        public bool ManifestLoaded { get; private set; }
-        public bool BootstrapCompleted { get; private set; }
-        public float DownloadProgress { get; private set; }
-        public string CurrentEntryId { get; private set; } = string.Empty;
-        public IReadOnlyList<ModelEntry> ManifestEntries => _manifestEntries ?? (IReadOnlyList<ModelEntry>)Array.Empty<ModelEntry>();
+        private readonly HashSet<string> _checked = new HashSet<string>();
+        private CancellationTokenSource _stop;
 
-        private IReadOnlyList<ModelEntry> _manifestEntries;
-        private string _persistentRoot;
+        public bool Busy => _stop != null;
 
-        public string PersistentModelRoot => _persistentRoot;
+        /// <summary>The pack being worked on, empty when idle.</summary>
+        public string Pack { get; private set; } = string.Empty;
+        public string Message { get; private set; } = string.Empty;
 
-        private void Awake()
+        /// <summary>Every byte of this pack was compared with the list in this session.</summary>
+        public bool IsChecked(string pack) => _checked.Contains(pack);
+
+        public void Cancel() => _stop?.Cancel();
+
+        private void OnDestroy() => Cancel();
+
+        public Task<bool> Check(string pack, IReadOnlyList<ModelEntry> files, string root) => Work(pack, "Every file is whole and unchanged.", async stop =>
         {
-            _persistentRoot = Path.Combine(Application.persistentDataPath, "Models");
-            if (!Directory.Exists(_persistentRoot)) Directory.CreateDirectory(_persistentRoot);
+            Message = "Reading every file once...";
+            var wrong = await Task.Run(() => ModelManifest.VerifyAllPresent(files, root, stop));
+            return wrong.Count == 0 ? null : "Damaged or missing: " + string.Join(", ", wrong.Select(file => file.Path));
+        });
 
-            // Run bootstrap on a background task so we don't block the Unity main
-            // thread. We use Task.Run for the SHA verification + HttpClient
-            // download path; UnityWebRequest portions stay on the main thread via
-            // the coroutine in StartCoroutine.
-            StartCoroutine(BootstrapRoutine());
-        }
-
-        private IEnumerator BootstrapRoutine()
+        public Task<bool> Install(string pack, IReadOnlyList<ModelEntry> files, string root) => Work(pack, "Installed and checked.", async stop =>
         {
-            yield return LoadManifestRoutine();
-            if (!ManifestLoaded)
+            Message = "Looking for files that are already here...";
+            var missing = await Task.Run(() => ModelManifest.VerifyAllPresent(files, root, stop));
+            if (missing.Any(file => file.Url.Length == 0)) return "This model is not offered for download. Copy it from the full game.";
+            long bytes = missing.Sum(file => file.Size), done = 0;
+            if (FreeBytes(root) < bytes + KeepFree) return "Not enough room on the disk: " + Size(bytes + KeepFree) + " needed, " + Size(FreeBytes(root)) + " free.";
+
+            foreach (var file in missing)
             {
-                Log("ModelBootstrap: manifest unavailable — running in placeholder mode.");
-                BootstrapCompleted = true;
-                yield break;
-            }
-
-            // Verification is CPU-bound (SHA256 reads). Run on worker.
-            var verifyTask = Task.Run(() => ModelManifest.VerifyAllPresent(_manifestEntries, _persistentRoot));
-            while (!verifyTask.IsCompleted) yield return null;
-            var missing = verifyTask.Result;
-
-            if (missing.Count == 0)
-            {
-                Log("ModelBootstrap: all models present. " + _manifestEntries.Count + " entries verified.");
-                ApplyLocator();
-                BootstrapCompleted = true;
-                yield break;
-            }
-
-            Log("ModelBootstrap: " + missing.Count + " model(s) missing — starting download.");
-            foreach (var entry in missing)
-            {
-                if (string.IsNullOrWhiteSpace(entry.Url))
-                {
-                    Log("ModelBootstrap: skipping " + entry.Id + " — no URL in manifest.");
-                    continue;
-                }
-                CurrentEntryId = entry.Id;
-                yield return DownloadEntryRoutine(entry);
-            }
-            CurrentEntryId = string.Empty;
-
-            // Final re-verification — entries that failed SHA stay missing.
-            var reverifyTask = Task.Run(() => ModelManifest.VerifyAllPresent(_manifestEntries, _persistentRoot));
-            while (!reverifyTask.IsCompleted) yield return null;
-            var stillMissing = reverifyTask.Result;
-            if (stillMissing.Count > 0)
-                Log("ModelBootstrap: " + stillMissing.Count + " model(s) still missing after download. Running degraded.");
-
-            ApplyLocator();
-            BootstrapCompleted = true;
-        }
-
-        private IEnumerator LoadManifestRoutine()
-        {
-            string url = BuildStreamingAssetsUrl(_manifestRelativePath);
-            using (var req = UnityWebRequest.Get(url))
-            {
-                yield return req.SendWebRequest();
-                if (req.result != UnityWebRequest.Result.Success)
-                {
-                    Log("ModelBootstrap: failed to load manifest from " + url + " — " + req.error);
-                    yield break;
-                }
+                string part = ModelManifest.ResolvePath(root, file.Path) + ".part";
+                Directory.CreateDirectory(Path.GetDirectoryName(part));
                 try
                 {
-                    _manifestEntries = ModelManifest.LoadFromJson(req.downloadHandler.text);
-                    ManifestLoaded = _manifestEntries != null && _manifestEntries.Count > 0;
-                    Log("ModelBootstrap: loaded manifest with " + (_manifestEntries?.Count ?? 0) + " entries.");
+                    string problem = await Download(file.Url, part, stop, received =>
+                        Message = "Downloading " + file.Path + ", " + (done + received) * 100 / Math.Max(1, bytes) + " %");
+                    if (problem != null) return "The download stopped: " + problem;
+                    Message = "Checking " + file.Path + "...";
+                    problem = await Task.Run(() => ModelManifest.Accept(file, part, root, stop));
+                    if (problem != null) return file.Path + " arrived " + problem + " and was thrown away.";
+                    done += file.Size;
                 }
-                catch (Exception ex)
+                finally
                 {
-                    Log("ModelBootstrap: manifest parse error: " + ex.Message);
-                    _manifestEntries = Array.Empty<ModelEntry>();
+                    File.Delete(part);
                 }
+            }
+            return null;
+        });
+
+        private static async Task<string> Download(string url, string part, CancellationToken stop, Action<long> received)
+        {
+            using (var request = new UnityWebRequest(url, UnityWebRequest.kHttpVerbGET, new DownloadHandlerFile(part), null))
+            {
+                request.SendWebRequest();
+                while (!request.isDone)
+                {
+                    if (stop.IsCancellationRequested) request.Abort();
+                    received((long)request.downloadedBytes);
+                    await Task.Yield();
+                }
+                stop.ThrowIfCancellationRequested();
+                return request.result == UnityWebRequest.Result.Success ? null : request.error;
             }
         }
 
-        private IEnumerator DownloadEntryRoutine(ModelEntry entry)
+        private async Task<bool> Work(string pack, string success, Func<CancellationToken, Task<string>> work)
         {
-            var destPath = ModelManifest.ResolvePath(_persistentRoot, entry.Path);
-            var destDir = Path.GetDirectoryName(destPath);
-            if (!string.IsNullOrEmpty(destDir) && !Directory.Exists(destDir)) Directory.CreateDirectory(destDir);
-
-            using (var req = UnityWebRequest.Get(entry.Url))
-            {
-                var dh = new DownloadHandlerFile(destPath) { removeFileOnAbort = true };
-                req.downloadHandler = dh;
-                var op = req.SendWebRequest();
-
-                while (!op.isDone)
-                {
-                    DownloadProgress = req.downloadProgress;
-                    yield return null;
-                }
-
-                if (req.result != UnityWebRequest.Result.Success)
-                {
-                    Log("ModelBootstrap: download failed for " + entry.Id + " — " + req.error);
-                    yield break;
-                }
-            }
-
-            // Verify SHA if a real hash is provided.
-            if (!ModelManifest.IsHashPlaceholder(entry.Sha256))
-            {
-                var verifyTask = Task.Run(() => ModelManifest.ComputeSha256(destPath));
-                while (!verifyTask.IsCompleted) yield return null;
-                if (!string.Equals(verifyTask.Result, entry.Sha256, StringComparison.OrdinalIgnoreCase))
-                {
-                    Log("ModelBootstrap: SHA mismatch for " + entry.Id + " — deleting.");
-                    try { File.Delete(destPath); } catch { }
-                }
-                else
-                {
-                    Log("ModelBootstrap: downloaded " + entry.Id + " (verified).");
-                }
-            }
-            else
-            {
-                Log("ModelBootstrap: downloaded " + entry.Id + " (hash placeholder, skipped verify).");
-            }
-        }
-
-        private string BuildStreamingAssetsUrl(string relative)
-        {
-            // streamingAssetsPath on Android is jar://... which UnityWebRequest can read directly.
-            // On desktop platforms it's a regular path; we still wrap it as file:// for UWR.
-            var raw = Path.Combine(Application.streamingAssetsPath, relative);
-            if (raw.Contains("://")) return raw;
-            return "file://" + raw.Replace("\\", "/");
-        }
-
-        private void ApplyLocator()
-        {
-            // Build resolved disk paths for the three runtime consumers and
-            // register them on the locator. ForgeBootstrap may already have run
-            // — overwriting is fine, the locator is a simple static container.
-            // Codex 2026-05-31: must match the manifest's declared path ("all-minilm-l6-v2/"),
-            // the HuggingFace model id (sentence-transformers/all-MiniLM-L6-v2). The old
-            // "minilm-l6-v2" (missing the "all-" prefix) looked the embedding model up at a path
-            // the manifest never populates, so the embedding client silently never loaded.
-            var miniLmDir = Path.Combine(_persistentRoot, "all-minilm-l6-v2");
-
+            if (Busy) return false;
+            _stop = new CancellationTokenSource();
+            Pack = pack;
             try
             {
-                var forge = EmberForgeFactory.BuildForge(_persistentRoot, out var onnx, out var failureReason);
-                // Wrap in SerializedAssetForge so the rebind keeps the one-at-a-time worker + RAM guard.
-                // ForgeLocator is engine-free and no longer wraps — the bootstrap callers own that (matches
-                // ForgeBootstrap). Passing a raw forge here would silently drop serialization on rebind.
-                var serialized = new SerializedAssetForge(forge, new UnityResourceProbe());
-                ForgeLocator.SetAssetForge(RuntimeSingleFigureForgeFactory.WrapNpcBillboards(serialized, _persistentRoot, Log));
-                if (onnx != null)
-                    Log($"ModelBootstrap: asset forge rebound -> {onnx.Flavor} (cuda={onnx.UsesCuda}).");
-                else if (!string.IsNullOrEmpty(failureReason))
-                    Log("ModelBootstrap: asset forge fallback -> explicit failure: " + failureReason);
-
-                var embeddingClient = new EmberCrpg.Simulation.AiDm.EmbeddingClient(
-                    Path.Combine(miniLmDir, "model.onnx"),
-                    Path.Combine(miniLmDir, "tokenizer.json"));
-                ForgeLocator.SetEmbeddingClient(embeddingClient);
+                string problem = await work(_stop.Token);
+                Message = problem ?? success;
+                if (problem == null) _checked.Add(pack);
+                else _checked.Remove(pack);
+                return problem == null;
             }
-            catch (Exception ex)
+            catch (OperationCanceledException)
             {
-                Log("ModelBootstrap: ApplyLocator error: " + ex.Message);
+                Message = "Cancelled.";
+                return false;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Message = "The model folder could not be read or written.";
+                return false;
+            }
+            finally
+            {
+                _stop.Dispose();
+                _stop = null;
+                Pack = string.Empty;
             }
         }
 
-        private sealed class ModelBootstrapFailureAssetForge : IAssetForge
-        {
-            private readonly string _reason;
+        public static long FreeBytes(string root) => new DriveInfo(Path.GetPathRoot(Path.GetFullPath(root))).AvailableFreeSpace;
 
-            public ModelBootstrapFailureAssetForge(string reason)
-            {
-                _reason = string.IsNullOrWhiteSpace(reason) ? "forge_initialization_failed" : reason;
-            }
-
-            public Task<AssetGenerationResult> GenerateAsync(AssetGenerationRequest request, System.Threading.CancellationToken cancellationToken)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                return Task.FromResult(AssetGenerationResult.Failed(
-                    request != null ? request.RequestId : "unknown_request",
-                    _reason));
-            }
-
-            public bool IsAvailable() => false;
-        }
-
-        private void Log(string msg)
-        {
-            if (_verboseLogging) Debug.Log(msg);
-        }
+        public static string Size(long bytes) => bytes >= 1000000000L
+            ? (bytes / 1e9).ToString("0.0", CultureInfo.InvariantCulture) + " GB"
+            : (bytes / 1e6).ToString("0", CultureInfo.InvariantCulture) + " MB";
     }
 }

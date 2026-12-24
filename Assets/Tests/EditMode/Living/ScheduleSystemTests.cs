@@ -101,6 +101,20 @@ namespace EmberCrpg.Tests.EditMode.Living
             Assert.That(actors.Get(new ActorId(1)).Position, Is.EqualTo(new GridPosition(4, 2)));
         }
 
+        // FRP-15 MAP-02: a load reads the place the player is in from this cell, so nothing may walk it home.
+        [Test]
+        public void Advance_NeverMovesThePlayer()
+        {
+            var actors = new ActorStore();
+            actors.Add(Record(new GridPosition(0, 0), ActorRole.Player));
+            actors.Get(new ActorId(1)).MoveTo(new GridPosition(40, 0)); // travelled away from the first town
+
+            new ScheduleSystem().Advance(actors, WorkHour);
+            new ScheduleSystem().Advance(actors, NightHour);
+
+            Assert.That(actors.Get(new ActorId(1)).Position, Is.EqualTo(new GridPosition(40, 0)));
+        }
+
         // W32 EAT: hunger routing LEFT this system — the decision layer owns meals now
         // (EatActionStoryTests pins that side). The schedule may not move an actor whose
         // legs belong to the action layer, and the utility table is rest/work/idle only.

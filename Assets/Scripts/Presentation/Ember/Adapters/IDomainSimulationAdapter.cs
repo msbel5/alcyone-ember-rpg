@@ -225,6 +225,12 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         // bucket as a floor) exactly once when ready, then null until the next consult — so the real
         // prophecy can replace the placeholder in the dialog panel instead of only hitting the combat log.
         string TryConsumeResolvedFate();
+
+        /// <summary>Why the last answer is the game's own and not the language model's, or null when it is not.</summary>
+        string FateNote => null;
+
+        /// <summary>The player left the table. A pending answer is dropped.</summary>
+        void EndConsult() { }
     }
 
     /// <summary>

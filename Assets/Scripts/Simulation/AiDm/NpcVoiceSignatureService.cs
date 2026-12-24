@@ -32,11 +32,16 @@ namespace EmberCrpg.Simulation.AiDm
             h ^= h >> 27; h *= 0x94D049BB133111EBUL;
             h ^= h >> 31;
             int voices = availableVoices > 0 ? availableVoices : 1;
-            int voiceIndex = (int)(h % (ulong)voices);
+            // Neighbours in the register have neighbouring ids: a stride keeps them on different voices.
+            int voiceIndex = (int)(voiceKey % (ulong)voices * 7919UL % (ulong)voices);
             int rate = (int)((h >> 8) % 7UL) - 3;    // -3..+3
             int pitch = (int)((h >> 16) % 19UL) - 9; // -9..+9
             return new NpcVoiceSignature(voiceIndex, rate, pitch);
         }
+
+        /// <summary>The same person in the same world, today, tomorrow and after a load.</summary>
+        public static ulong VoiceKeyFor(uint worldSeed, ulong actorId)
+            => unchecked(worldSeed * 0x9E3779B1UL + actorId);
 
         /// <summary>FNV-1a for authored actors that only have a name - stable across sessions.</summary>
         public static ulong VoiceKeyFor(string actorName)
@@ -49,7 +54,8 @@ namespace EmberCrpg.Simulation.AiDm
     }
 
     /// <summary>M3b: pure sentence drain for streamed speech - complete sentences leave the
-    /// buffer as they finish forming; the tail stays until its terminator arrives.</summary>
+    /// buffer as they finish forming; the tail stays until its terminator and a space arrive,
+    /// because "3." may still become "3.5" and "Well." may become "Well...".</summary>
     public static class SpeechSentenceChunker
     {
         public static System.Collections.Generic.List<string> Drain(string text, ref int fromIndex)
@@ -60,14 +66,24 @@ namespace EmberCrpg.Simulation.AiDm
             for (int p = start; p < text.Length; p++)
             {
                 char c = text[p];
-                if (c != '.' && c != '!' && c != '?') continue;
+                if (c != '.' && c != '!' && c != '?' && c != '…') continue;
                 int end = p + 1;
+                while (end < text.Length && "\"'”’)".IndexOf(text[end]) >= 0) end++;
+                if (end == text.Length || !char.IsWhiteSpace(text[end])) continue;
                 var chunk = text.Substring(start, end - start).Trim();
-                if (chunk.Length > 1) complete.Add(chunk);
+                if (IsSpeech(chunk)) complete.Add(chunk);
                 start = end;
             }
             fromIndex = start;
             return complete;
+        }
+
+        /// <summary>Dots, stars and brackets are nothing a voice can say.</summary>
+        public static bool IsSpeech(string chunk)
+        {
+            foreach (char c in chunk)
+                if (char.IsLetterOrDigit(c)) return true;
+            return false;
         }
     }
 }

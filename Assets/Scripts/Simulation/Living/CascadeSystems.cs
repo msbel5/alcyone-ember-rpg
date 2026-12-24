@@ -91,6 +91,8 @@ namespace EmberCrpg.Simulation.Living
                 if (witnessedThisEvent)
                     RaiseUnrest(world, evt.SiteId, 2, stamp, attacker.Id.Value);
             }
+            // Keep shared news on the existing hourly NPC-memory writer.
+            if (world.IsShortAdventure) NpcExchangeService.Exchange(world, stamp);
             return recorded;
         }
 

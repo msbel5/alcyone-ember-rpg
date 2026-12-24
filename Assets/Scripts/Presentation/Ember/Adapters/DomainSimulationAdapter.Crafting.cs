@@ -18,22 +18,28 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         public CraftingLedgerState ReadCraftingState()
         {
             var rows = new List<CraftingRecipeRow>();
+            var town = CraftingTown;
             var recipes = ProductionRecipeRegistry.AllRecipes();
             for (int i = 0; i < recipes.Count; i++)
             {
                 var recipe = recipes[i];
+                bool bench = SettlementCraftingService.HasBench(_world, recipe, town);
+                bool ready = bench && _crafting.CanCraft(recipe, _world.PlayerInventory);
                 rows.Add(new CraftingRecipeRow(
                     recipe.Id.Value.ToString(),
                     ResolveRecipeName(recipe),
-                    recipe.WorksiteKind,
+                    Humanize(recipe.WorksiteKind),
                     BuildIngredientSummary(recipe),
                     BuildOutputSummary(recipe),
-                    _crafting.CanCraft(recipe, _world.PlayerInventory) ? "Ready" : BuildAvailabilityLabel(recipe),
-                    _crafting.CanCraft(recipe, _world.PlayerInventory)));
+                    ready ? "Ready" : bench ? BuildAvailabilityLabel(recipe) : "There is no " + recipe.WorksiteKind + " here",
+                    ready));
             }
 
-            return new CraftingLedgerState(ResolveStartingSettlementName() ?? "Frontier Workshop", rows);
+            return new CraftingLedgerState(ResolveStartingSettlementName() ?? string.Empty, rows);
         }
+
+        // A world without generated places (tests, the old slice) has one workshop for everybody.
+        private SiteId CraftingTown => GeneratedWorld == null ? default : SettlementSiteId(CurrentSettlementOrStart);
 
         public CraftingActionResult ExecuteCraft(string recipeId)
         {
@@ -42,7 +48,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
             var player = _world.Actors?.FirstByRole(ActorRole.Player);
             var crafterId = player != null ? player.Id : new ActorId(1UL);
-            if (!_crafting.TryCraft(_world, recipe, crafterId, ResolveItemName, out var message))
+            if (!_crafting.TryCraft(_world, recipe, crafterId, ResolveItemName, out var message, CraftingTown))
                 return new CraftingActionResult(false, message);
 
             ReevaluateQuestProgress();
@@ -112,7 +118,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     return "Need " + ResolveItemName(input.ItemTag) + " x" + (input.Quantity - owned);
             }
 
-            return "Missing workstation";
+            return string.Empty;
         }
 
         private string ResolveItemName(string templateId)

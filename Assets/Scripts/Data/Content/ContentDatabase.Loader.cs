@@ -12,7 +12,7 @@ namespace EmberCrpg.Data.Content
 
             return new ContentDatabaseState
             {
-                Items = Index(ContentJson.Deserialize<ItemsDocumentDto>(Read(root, "items.json")).items, row => row.id),
+                Items = LoadItems(root),
                 Recipes = Index(ContentJson.Deserialize<RecipesDocumentDto>(Read(root, "recipes.json")).recipes, row => row.id),
                 Materials = IndexMaterials(ContentJson.Deserialize<MaterialListDocumentDto>(Read(root, "materials.json"))),
                 Factions = IndexFactionProfiles(factions),
@@ -31,7 +31,7 @@ namespace EmberCrpg.Data.Content
                 WorldQuestTemplates = CopyMap(ContentJson.Deserialize<WorldQuestTemplatesDocumentDto>(Read(root, Path.Combine("world", "quest_templates.json"))).quest_templates),
                 WorldFurniture = CopyMap(ContentJson.Deserialize<WorldFurnitureDocumentDto>(Read(root, Path.Combine("world", "furniture.json"))).furniture),
                 WorldProfiles = CopyMap(ContentJson.Deserialize<WorldProfilesDocumentDto>(Read(root, Path.Combine("world", "profiles.json"))).profiles),
-                EconomyConfig = ContentJson.Deserialize<EconomyConfigDocumentDto>(Read(root, "economy_config.json")).economy_config,
+                EconomyConfig = LoadEconomy(root),
                 ColonyConfig = ContentJson.Deserialize<ColonyConfigDocumentDto>(Read(root, "colony_config.json")).colony_config,
                 Caravans = CopyMap(ContentJson.Deserialize<CaravansDocumentDto>(Read(root, "caravans.json")).caravans),
                 DialogDefinitions = Index(ContentJson.Deserialize<DialogDefsDocumentDto>(Read(root, "dialog_defs.json")).dialog_defs, row => row.dialog_id),

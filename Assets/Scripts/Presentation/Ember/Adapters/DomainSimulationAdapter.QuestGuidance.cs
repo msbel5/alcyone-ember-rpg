@@ -4,6 +4,7 @@ using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.Quest;
 using EmberCrpg.Domain.Worldgen;
 using EmberCrpg.Presentation.Ember.UI;
+using EmberCrpg.Simulation.Living;
 using EmberCrpg.Simulation.Quest;
 
 namespace EmberCrpg.Presentation.Ember.Adapters
@@ -18,12 +19,15 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             _questGuidancePlayerPosition = new GridPosition(
                 origin.X + localPosition.X,
                 origin.Y + localPosition.Y);
+            CompanionService.RecordPlayerCell(_world, _questGuidancePlayerPosition.Value);
         }
 
         public QuestGuidanceRow ReadQuestGuidance()
         {
             if (_world?.Actors == null || _world.Quests == null)
                 return QuestGuidanceRow.None;
+
+            if (_world.IsShortAdventure) return PersonalStoryGuidance();
 
             var state = _world.Quests.TryGet(QuestCatalog.ForgeIronIngotId, out var forgeState)
                 ? forgeState
@@ -87,8 +91,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
             string direction = OverlandDirection(bdx, bdy);
             string line = bestDist == 0
-                ? "You stand at the delve of " + bestName + " — its dark mouth waits by the plaza."
-                : "Nearest delve: " + bestName + " — " + bestDist + " tiles " + direction + " (fast travel via the map).";
+                ? $"You are in {bestName}. {(DelveDoorOpen ? "Its sealed door is open." : "A key from a side room opens its sealed door.")} The ladder in the first room leads out."
+                : $"Nearest delve: {bestName}, {DaysAway(bestDist, direction)}. Travel with the map ({Inputs.EmberKeys.Name("worldmap")}).";
             return new QuestGuidanceRow(true, "Delve Lead", line, bestName, bestDist, direction, "tiles");
         }
 
@@ -114,23 +118,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         }
 
         private NpcSeedRecord ResolveNpcForActor(ActorRecord actor)
-        {
-            if (actor == null || _world?.NpcSeeds == null)
-                return null;
-
-            if (actor.Id.Value >= GeneratedNpcActorOffset)
-            {
-                var npcId = new NpcId(actor.Id.Value - GeneratedNpcActorOffset);
-                for (int i = 0; i < _world.NpcSeeds.Count; i++)
-                    if (_world.NpcSeeds[i].Id.Equals(npcId))
-                        return _world.NpcSeeds[i];
-            }
-
-            for (int i = 0; i < _world.NpcSeeds.Count; i++)
-                if (string.Equals(_world.NpcSeeds[i].Name, actor.Name, System.StringComparison.Ordinal))
-                    return _world.NpcSeeds[i];
-            return null;
-        }
+            => actor == null ? null : IsGenerated(actor.Id) ? SeedOf(actor.Id) : SeedOfUnplaced(actor.Name);
 
         private bool TryGetSettlementTile<TId>(TId id, out int tileX, out int tileY)
         {
@@ -150,7 +138,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         }
 
         // Same compass convention as the overland map: tileY shrinks northward (atlas row 0 = north).
-        private static string OverlandDirection(int dx, int dy)
+        internal static string OverlandDirection(int dx, int dy)
         {
             if (dx == 0 && dy == 0) return "here";
             string vertical = dy < 0 ? "north" : (dy > 0 ? "south" : string.Empty);
@@ -221,9 +209,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
         private static string BuildForgeGuidanceLine(QuestState state, string actorName, int distance, string direction, string unit)
         {
-            var range = distance <= 0 ? "nearby" : distance + unit + " " + direction;
+            var range = distance <= 0 ? "nearby" : unit == "m" ? $"{distance} m {direction}" : DaysAway(distance, direction);
             if (state == null)
-                return actorName + " keeps the forge and has work for willing hands (" + range + "). Stand close and press E to speak.";
+                return actorName + " keeps the forge and has work for willing hands (" + range + "). Stand close and press " + Inputs.EmberKeys.Name("interact") + " to speak.";
             if (state.IsTaskTriggered(0))
                 return "Return the iron ingot to " + actorName + " (" + range + ").";
             return "Craft one iron ingot, then return to " + actorName + " (" + range + ").";

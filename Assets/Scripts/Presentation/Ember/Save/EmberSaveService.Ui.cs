@@ -39,7 +39,8 @@ namespace EmberCrpg.Presentation.Ember.Save
                     return new SaveLoadActionResult(false, "No save found.");
                 }
 
-                LoadJson(json, slot);
+                if (!LoadJson(json, slot))
+                    return new SaveLoadActionResult(false, "This save cannot be read. Your current game was kept.");
                 return new SaveLoadActionResult(true, "Loaded " + SaveSlotLabelFormatter.Title(slot) + ".");
             }
             catch (Exception ex)
@@ -60,7 +61,8 @@ namespace EmberCrpg.Presentation.Ember.Save
                     return new SaveLoadActionResult(false, "No save found.");
                 }
 
-                LoadJson(SaveEnvelopeCodec.Encode(data), null);
+                if (!LoadJson(SaveEnvelopeCodec.Encode(data), null))
+                    return new SaveLoadActionResult(false, "This save cannot be read. Your current game was kept.");
                 return new SaveLoadActionResult(true, "Loaded last save.");
             }
             catch (Exception ex)

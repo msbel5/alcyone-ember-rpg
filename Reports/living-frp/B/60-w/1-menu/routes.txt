@@ -1,0 +1,28 @@
+ember-crpg-test, 1280x720, NVIDIA GeForce RTX 3070, Ultra, vsync 1, frame limit -1, W is key 17
+BEGIN MenuTests.FromTheMenu_ThroughElevenSteps_TheSameCharacterArrives
+the player's portrait: The Forge paints your likeness. Keep it, or roll the embers again.
+  slow frame: 5207 ms, a page, a model at work, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 1221 ms, walk, a model at work, GeneratedWorld, 0,4 s after the scene was loaded
+  slow frame: 1146 ms, walk, a model at work, GeneratedWorld, 0,0 s after the scene was loaded
+arrived: Day 1   08:00   •   Dridoumoustead | 240 gold | Level 1 Diplomat | Cinder Vey begins as Diplomat under The Kiln.
+You and your old friend kept the winter ration books. You fear failing those under your protection, seek the truth behind a disputed map and value a sworn accord.
+
+Three bowls of stew sit cold at the inn in Dridoumoustead. Your old friend, Orren, was supposed to be back by dusk. Wil the singer and Dorn the mason are missing too.
+
+Ask Vhaeron Skaeryar about the caravan. If you find writing in the old tunnels, bring it to Thuvun Vhiorae. | NE   |   E   |   · SE ·   |   S   |   SW | HP 60/60 | FAT 51/51 | MP 50/50 | 1 Flame Bolt | 8 m · 12 MP | 2 Mending Touch | Touch · 10 MP | 3 | 4 | 5 | I | C | M | J | K | R · DM | QUEST Vhaeron Skaeryar · 9 m · south-east | DELVE Crovairyalmstead Ossuary · 1 day · west · M to travel | Ask about Orren and the caravan. | ☰ SCREENS | Character | ✕ | Cinder Vey | LV 1 DIPLOMAT | The Kiln · Neutral Good | XP | 0 / 100 | HP 60/60 | FAT 51/51 | MP 50/50 | ATTRIBUTES | MIG | 43 | Roll 16 | AGI | 45 | Roll 12 | END | 60 | Roll 17 | MND | 61 | Roll 15 | INS | 68 | Roll 16 | PRE | 83 | Roll 16 | DERIVED | Accuracy | 19 | Dodge | 14 | Armor | 3 | Base damage | 6 | SKILLS | Arcana | Athletics | Trained | Deception | History | Insight | Trained | Intimidation | Investigation | Medicine | Perception | Persuasion | Trained | Religion | Sleight of hand | Stealth | Survival | LEVEL UP (0/100 XP)
+PASS MenuTests.FromTheMenu_ThroughElevenSteps_TheSameCharacterArrives in 37 s, 19 s of play
+  a page, a model at work: 7 frames, half within 36,7 ms, 95 of 100 within 5207,0 ms, slowest 5207 ms
+  loading and menu, a model at work: 2408 frames, half within 6,9 ms, 95 of 100 within 7,2 ms, slowest 726 ms
+  stand, a model at work: 7 frames, half within 18,3 ms, 95 of 100 within 58,8 ms, slowest 59 ms
+  walk, a model at work: 6 frames, half within 37,2 ms, 95 of 100 within 1221,3 ms, slowest 1221 ms
+  memory 2082 MB, text by none yet, pictures by none yet
+BEGIN MenuTests.TheMenu_SaysWhatIsMissing_AndResumeBringsTheSameWorldBack
+  slow frame: 1078 ms, a page, a model at work, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 775 ms, stand, a model at work, GeneratedWorld, 0,0 s after the scene was loaded
+PASS MenuTests.TheMenu_SaysWhatIsMissing_AndResumeBringsTheSameWorldBack in 22 s, 9 s of play
+  a page, a model at work: 10 frames, half within 11,1 ms, 95 of 100 within 1078,5 ms, slowest 1078 ms
+  loading and menu, a model at work: 357 frames, half within 6,9 ms, 95 of 100 within 7,9 ms, slowest 10357 ms
+  stand, a model at work: 33 frames, half within 7,0 ms, 95 of 100 within 49,7 ms, slowest 775 ms
+  walk, a model at work: 392 frames, half within 11,6 ms, 95 of 100 within 30,6 ms, slowest 48 ms
+  memory 2286 MB, text by none yet, pictures by none yet
+ALL PASSED

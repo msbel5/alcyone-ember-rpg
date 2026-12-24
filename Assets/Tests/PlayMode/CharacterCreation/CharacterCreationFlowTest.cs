@@ -43,11 +43,6 @@ namespace EmberCrpg.Tests.PlayMode.CharacterCreation
             for (int i = 0; i < 10; i++)
                 controller.SelectAnswerByIndex(i % 3);
 
-            Assert.That(controller.CurrentStep, Is.EqualTo(CharacterCreationController.CreationStep.WorldHistoryReveal));
-            controller.SkipHistoryReveal();
-            Assert.That(controller.CanAdvance, Is.True);
-            controller.Continue();
-
             Assert.That(controller.CurrentStep, Is.EqualTo(CharacterCreationController.CreationStep.Birthsign));
             controller.SelectBirthsign("the_ember");
             Assert.That(controller.CanAdvance, Is.True);
@@ -73,6 +68,11 @@ namespace EmberCrpg.Tests.PlayMode.CharacterCreation
             Assert.That(controller.CanAdvance, Is.True);
             controller.Continue();
 
+            Assert.That(controller.CurrentStep, Is.EqualTo(CharacterCreationController.CreationStep.WorldHistoryReveal));
+            controller.SkipHistoryReveal();
+            Assert.That(controller.CanAdvance, Is.True);
+            controller.Continue();
+
             Assert.That(controller.CurrentStep, Is.EqualTo(CharacterCreationController.CreationStep.DossierLaunch));
             Assert.That(controller.PortraitJson, Does.Contain("archetype_id"));
             Assert.That(controller.CanAdvance, Is.True);
@@ -82,7 +82,7 @@ namespace EmberCrpg.Tests.PlayMode.CharacterCreation
             controller.RerollPortrait();
             controller.RerollPortrait();
             controller.RerollPortrait();
-            Assert.That(controller.CanRerollPortrait, Is.False);
+            Assert.That(controller.CanRerollPortrait, Is.True, "rerolls are unlimited until the story begins");
         }
     }
 }

@@ -12,11 +12,18 @@ namespace EmberCrpg.Presentation.Ember.UI
     {
         public readonly TradeActionKind Kind;
         public readonly string TemplateId;
+        public readonly ulong ItemId;
+        public readonly int Quantity;
+        /// <summary>The price the player agreed to, or 0 to take whatever it is.</summary>
+        public readonly int UnitPrice;
 
-        public TradeActionRequest(TradeActionKind kind, string templateId)
+        public TradeActionRequest(TradeActionKind kind, string templateId, ulong itemId = 0UL, int quantity = 1, int unitPrice = 0)
         {
             Kind = kind;
             TemplateId = templateId ?? string.Empty;
+            ItemId = itemId;
+            Quantity = quantity;
+            UnitPrice = unitPrice;
         }
     }
 
@@ -41,9 +48,11 @@ namespace EmberCrpg.Presentation.Ember.UI
         public readonly int UnitPrice;
         public readonly bool CanAfford;
         public readonly bool Equipped;
+        public readonly ulong ItemId;
 
-        public TradeItemRow(string templateId, string name, string category, int quantity, int unitPrice, bool canAfford, bool equipped)
+        public TradeItemRow(string templateId, string name, string category, int quantity, int unitPrice, bool canAfford, bool equipped, ulong itemId = 0UL)
         {
+            ItemId = itemId;
             TemplateId = templateId ?? string.Empty;
             Name = name ?? string.Empty;
             Category = category ?? string.Empty;
@@ -62,6 +71,7 @@ namespace EmberCrpg.Presentation.Ember.UI
         public readonly int MerchantGold;
         public readonly IReadOnlyList<TradeItemRow> MerchantItems;
         public readonly IReadOnlyList<TradeItemRow> PlayerItems;
+        public readonly int PackUsed, PackRoom, ShelfUsed, ShelfRoom;
 
         public TradeLedgerState(
             string merchantName,
@@ -69,8 +79,10 @@ namespace EmberCrpg.Presentation.Ember.UI
             int playerGold,
             int merchantGold,
             IReadOnlyList<TradeItemRow> merchantItems,
-            IReadOnlyList<TradeItemRow> playerItems)
+            IReadOnlyList<TradeItemRow> playerItems,
+            int packUsed = 0, int packRoom = 0, int shelfUsed = 0, int shelfRoom = 0)
         {
+            PackUsed = packUsed; PackRoom = packRoom; ShelfUsed = shelfUsed; ShelfRoom = shelfRoom;
             MerchantName = merchantName ?? string.Empty;
             SettlementName = settlementName ?? string.Empty;
             PlayerGold = playerGold;
@@ -83,6 +95,9 @@ namespace EmberCrpg.Presentation.Ember.UI
     public interface ITradeSource
     {
         TradeLedgerState ReadTradeState();
+
+        /// <summary>Whom the player trades with from now on. 0 is whoever keeps the shop here.</summary>
+        void ChooseTrader(ulong actorId) { }
     }
 
     public interface ITradeCommandSink

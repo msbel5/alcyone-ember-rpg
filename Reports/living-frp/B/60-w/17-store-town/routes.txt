@@ -1,0 +1,9 @@
+ember-crpg-test, 1920x1080, NVIDIA GeForce RTX 3070, Ultra, vsync 1, frame limit -1, W is key 17
+BEGIN TownWalkTests.OneSpot_ByDayInTheRainAndByNight_AllTheWayRound
+  slow frame: 3469 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+PASS TownWalkTests.OneSpot_ByDayInTheRainAndByNight_AllTheWayRound in 17 s, 37 s of play
+  a page: 4 frames, half within 136,8 ms, 95 of 100 within 3469,5 ms, slowest 3469 ms
+  stand: 874 frames, half within 6,9 ms, 95 of 100 within 28,9 ms, slowest 210 ms
+  walk: 250 frames, half within 7,0 ms, 95 of 100 within 33,8 ms, slowest 75 ms
+  memory 870 MB, text by none yet, pictures by none yet
+ALL PASSED

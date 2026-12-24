@@ -6,6 +6,23 @@ using UnityEditor.Build.Reporting;
 
 namespace EmberCrpg.Editor.Ember.Build
 {
+    /// <summary>
+    /// The Editor's AI tools bring libraries that Unity would put into the player, and two of them start themselves there.
+    /// Nothing in the game refers to them.
+    /// </summary>
+    public sealed class EditorToolsStayInTheEditor : IFilterBuildAssemblies
+    {
+        private static readonly string[] Tools =
+        {
+            "Unity.AI.", "McpPlugin", "ReflectorNet", "R3.", "Microsoft.AspNetCore.", "Microsoft.CodeAnalysis", "Microsoft.ML.Tokenizers", "glTFast",
+        };
+
+        public int callbackOrder => 0;
+
+        public string[] OnFilterAssemblies(BuildOptions buildOptions, string[] assemblies) =>
+            assemblies.Where(path => !Tools.Any(tool => Path.GetFileName(path).StartsWith(tool, System.StringComparison.Ordinal))).ToArray();
+    }
+
     public static class Windows64BuildMenu
     {
         [MenuItem("Ember/Build/Windows64")]
@@ -14,10 +31,12 @@ namespace EmberCrpg.Editor.Ember.Build
             BuildSettingsSceneRegistrar.AddAllScenesToBuildSettings();
             ConfigureOnnxNativePlugins();
             EnsureRuntimeShadersIncluded();
-            var output = "Builds/Windows64/alcyone-ember-rpg.exe";
+            var output = Argument("-emberBuildOutput", "Builds/Windows64/alcyone-ember-rpg.exe");
             Directory.CreateDirectory(Path.GetDirectoryName(output));
             var oldBackend = PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone);
             var oldStripping = PlayerSettings.GetManagedStrippingLevel(NamedBuildTarget.Standalone);
+            var oldProductName = PlayerSettings.productName;
+            PlayerSettings.productName = Argument("-emberProductName", oldProductName);
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
             PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Standalone, ManagedStrippingLevel.Disabled);
             try
@@ -27,7 +46,7 @@ namespace EmberCrpg.Editor.Ember.Build
                     scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),
                     locationPathName = output,
                     target = BuildTarget.StandaloneWindows64,
-                    options = BuildOptions.None,
+                    options = Argument("-emberWithTests", null) != null ? BuildOptions.IncludeTestAssemblies : BuildOptions.None, // see PlayerRoutes
                     extraScriptingDefines = new[] { "EXCLUDE_BCL_MEMORY", "EXCLUDE_BCL_NUMERICS", "USE_LLAMASHARP" },
                 };
                 var report = BuildPipeline.BuildPlayer(options);
@@ -38,9 +57,19 @@ namespace EmberCrpg.Editor.Ember.Build
             }
             finally
             {
+                PlayerSettings.productName = oldProductName;
                 PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Standalone, oldStripping);
                 PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, oldBackend);
+                AssetDatabase.SaveAssets(); // the build has written the test player's name to disk
             }
+        }
+
+        // -emberBuildOutput keeps the previous player. -emberProductName gives a test player its own saves and prefs.
+        private static string Argument(string name, string fallback)
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            int i = System.Array.IndexOf(args, name);
+            return i < 0 ? fallback : i + 1 < args.Length ? args[i + 1] : string.Empty;
         }
 
         // The player loads generated assets from <buildDir>/Assets/Generated/Core (ForgeRuntimeHelpers /

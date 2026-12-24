@@ -10,7 +10,22 @@ namespace EmberCrpg.Presentation.Ember.Inputs
     public static class EmberInput
     {
         private static EmberInputActions _actions;
+        private static bool _stale;
         private static Vector2 _smoothedLook;
+
+        /// <summary>False while another window has the keyboard.</summary>
+        public static bool HasFocus => Application.isFocused
+#if UNITY_INCLUDE_TESTS
+            || _testDevices // a batch run has no window to be in front
+#endif
+            ;
+
+        /// <summary>False until the system has really handed the mouse to the view.</summary>
+        public static bool HasMouse => Cursor.lockState == CursorLockMode.Locked
+#if UNITY_INCLUDE_TESTS
+            || _testDevices
+#endif
+            ;
 
         public static Vector2 Move => Actions.Move.ReadValue<Vector2>();
         public static Vector2 Look => Actions.Look.ReadValue<Vector2>();
@@ -42,7 +57,22 @@ namespace EmberCrpg.Presentation.Ember.Inputs
 
         public static bool AttackClick => Actions.Attack.WasPressedThisFrame();
         public static bool SecondaryClick => Actions.Secondary.WasPressedThisFrame();
+        public static bool GuardHeld => Actions.Secondary.IsPressed();
         public static bool MeleeSwing => Actions.MeleeSwing.WasPressedThisFrame();
+
+        /// <summary>True on the frame the player's key for this <see cref="EmberKeys"/> row goes down.</summary>
+        public static bool Pressed(string id) => Actions.Key(id).WasPressedThisFrame();
+
+        /// <summary>The next read rebuilds the action map from the current options. A rebind arrives while the
+        /// input system is still processing its events, so the live map is not disposed here.</summary>
+        public static void Reload() => _stale = true;
+
+        private static void DisposeActions()
+        {
+            _actions?.Dispose();
+            _actions = null;
+            _stale = false;
+        }
 
         public static int NumberKeyDown()
         {
@@ -89,16 +119,19 @@ namespace EmberCrpg.Presentation.Ember.Inputs
         }
 
 #if UNITY_INCLUDE_TESTS
+        private static bool _testDevices;
+
         public static void ResetForTests()
         {
-            _actions?.Dispose();
-            _actions = null;
+            _testDevices = false;
+            DisposeActions();
             _smoothedLook = Vector2.zero;
             EmberInputHardware.ResetForTests();
         }
 
         public static void EnableForTests()
         {
+            _testDevices = true;
             _ = Actions;
         }
 #endif
@@ -107,6 +140,7 @@ namespace EmberCrpg.Presentation.Ember.Inputs
         {
             get
             {
+                if (_stale) DisposeActions();
                 _actions ??= new EmberInputActions();
                 _actions.Enable();
                 return _actions;

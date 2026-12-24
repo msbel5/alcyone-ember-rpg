@@ -1,0 +1,9 @@
+ember-crpg-test, 1280x720, NVIDIA GeForce RTX 3070, Ultra, vsync 1, frame limit -1, W is key 17
+BEGIN LiveInputTests.EachKeyGoesItsOwnWay_AndWithoutAKeyNothingMoves
+  slow frame: 2133 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+PASS LiveInputTests.EachKeyGoesItsOwnWay_AndWithoutAKeyNothingMoves in 21 s, 19 s of play
+  a page: 3 frames, half within 34,2 ms, 95 of 100 within 2132,7 ms, slowest 2133 ms
+  stand: 1642 frames, half within 6,9 ms, 95 of 100 within 7,1 ms, slowest 115 ms
+  walk: 1090 frames, half within 6,9 ms, 95 of 100 within 7,1 ms, slowest 27 ms
+  memory 858 MB, text by none yet, pictures by none yet
+ALL PASSED

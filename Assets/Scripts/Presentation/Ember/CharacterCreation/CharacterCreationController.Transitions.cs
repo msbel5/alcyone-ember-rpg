@@ -21,7 +21,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             switch (next)
             {
                 case CreationStep.PersonalityQuestions:
-                    _questionIndex = Mathf.Clamp(_questionIndex, 0, Mathf.Max(0, _questions.Count - 1));
+                    ClampQuestionIndex();
                     break;
                 case CreationStep.StatRolling:
                     if (_activeStats.Count == 0) RollAllAttributes();
@@ -41,6 +41,9 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
                     break;
             }
         }
+
+        private void ClampQuestionIndex()
+            => _questionIndex = Mathf.Clamp(_questionIndex, 0, Mathf.Max(0, _questions.Count - 1));
 
         public void SkipHistoryReveal()
         {
@@ -79,6 +82,12 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             // first three args were _profileHint / _selectedClassId / _firstSceneName, which silently
             // discarded the player's genesis answers — fixed here so creation actually authors the
             // world. _profileHint stays in the dossier dump; _firstSceneName still drives scene load.
+            // The player was faster than the text model: the painting is asked for with what is known.
+            if (Application.isPlaying && _look != null && _paintingAsked != _portraitGenSerial)
+            {
+                StopPortraitUpgrade(cancelForge: false);
+                AskForPainting(_portraitGenSerial);
+            }
             EmberWorldGenIntent.Pending = new EmberWorldGenIntent(
                 _worldMood,
                 _playerCalling,
@@ -91,9 +100,9 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
                 _selectedSkills.OrderBy(v => v).ToArray(),
                 BuildAttributeRollSnapshot(),
                 _seed,
-                _seed,
+                _activePortraitSeed ?? _seed,
                 _answerChoiceIds.ToArray(),
-                PortraitJson);
+                PortraitJson) { IsShortAdventure = EmberWorldGenIntent.ShortAdventureSelected };
             // Carry the approved portrait image (real forge face if it landed, else the deterministic
             // swatch) into gameplay so the Character screen shows it instead of the "C" glyph fallback.
             if (!PlayerPortraitHandoff.CopyCurrentToPending() && _characterPortraitTexture != null)
@@ -225,7 +234,9 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             {
                 var style = WorldGenesisMapper.ToStyle(_worldMood);
                 var genre = WorldGenesisMapper.ToGenre(_worldMood, _playerCalling, _fateStart);
-                var parameters = EmberCrpg.Simulation.Worldgen.WorldgenParameters.For(style, genre);
+                var parameters = EmberWorldGenIntent.ShortAdventureSelected
+                    ? EmberCrpg.Simulation.Worldgen.WorldgenParameters.ForShortAdventure(style, genre)
+                    : EmberCrpg.Simulation.Worldgen.WorldgenParameters.For(style, genre);
                 _previewEraYears = parameters.HistoryYears;
                 _planetObserver = new EmberCrpg.Presentation.Ember.Worldgen.StreamingPlanetObserver();
                 uint seed = _seed;
@@ -283,7 +294,9 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             {
                 var style = WorldGenesisMapper.ToStyle(_worldMood);
                 var genre = WorldGenesisMapper.ToGenre(_worldMood, _playerCalling, _fateStart);
-                var parameters = EmberCrpg.Simulation.Worldgen.WorldgenParameters.For(style, genre);
+                var parameters = EmberWorldGenIntent.ShortAdventureSelected
+                    ? EmberCrpg.Simulation.Worldgen.WorldgenParameters.ForShortAdventure(style, genre)
+                    : EmberCrpg.Simulation.Worldgen.WorldgenParameters.For(style, genre);
                 _previewEraYears = parameters.HistoryYears;
                 return EmberCrpg.Simulation.Worldgen.WorldgenService.Generate(_seed, parameters);
             }

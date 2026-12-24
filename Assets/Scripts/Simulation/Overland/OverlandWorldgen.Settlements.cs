@@ -13,7 +13,8 @@ namespace EmberCrpg.Simulation.Overland
     {
         private static IReadOnlyList<OverlandSettlement> ProjectSettlements(
             IReadOnlyList<SettlementRecord> settlements,
-            WorldGeography geography)
+            WorldGeography geography,
+            bool shortAdventure)
         {
             if (settlements == null) throw new ArgumentNullException(nameof(settlements));
             if (geography == null) throw new ArgumentNullException(nameof(geography));
@@ -30,7 +31,11 @@ namespace EmberCrpg.Simulation.Overland
                     throw new InvalidOperationException("Generated settlement " + record.Name + " is not on a land tile.");
 
                 var biome = geography.OverlandBiomeAt(record.TileX, record.TileY);
-                var kind = ClassifySettlementKind(record.Size, biome, StableKindRoll(record.Id));
+                // The short campaign has an explicit inhabited town and a single
+                // uninhabited ruin. Don't let a village roll turn both into delves.
+                var kind = shortAdventure
+                    ? (record.Size == SettlementSize.Town ? SettlementKind.Town : SettlementKind.Dungeon)
+                    : ClassifySettlementKind(record.Size, biome, StableKindRoll(record.Id));
                 placements.Add(new OverlandSettlement(record.Id, kind, new GridPosition(record.TileX, record.TileY), record.Name, TemplatePackTag(kind)));
             }
 

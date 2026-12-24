@@ -63,7 +63,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         }
 
         private static SiteId RegionSiteId(RegionId id) => new SiteId(RegionSiteOffset + id.Value);
-        private static SiteId SettlementSiteId(SettlementId id) => new SiteId(SettlementSiteOffset + id.Value);
+        private static SiteId SettlementSiteId(SettlementId id) => EmberCrpg.Simulation.Living.Residents.SiteOf(id);
 
     }
 }

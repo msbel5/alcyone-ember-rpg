@@ -5,7 +5,7 @@ namespace EmberCrpg.Presentation.Ember.Camera
 {
     /// <summary>
     /// AAA Polished first-person controller.
-    /// Implements: Mouse smoothing, WASD acceleration ramp, Sprint, and Frequency-modulated Headbob.
+    /// Implements: smoothed mouse look, WASD acceleration ramp, Sprint, and Frequency-modulated Headbob.
     /// Surface-aware footstep detection stub included.
     /// </summary>
     [DisallowMultipleComponent]
@@ -24,10 +24,7 @@ namespace EmberCrpg.Presentation.Ember.Camera
         [SerializeField] private float _mouseSensitivity = 2.0f; // ~2.0 feels right; 4.5 was too high
         private const float MaxMouseSensitivity = 2.0f; // cap: the 10 scenes baked an over-high 4.5
         [SerializeField] private float _lookSmoothing = 0.02f; // Reduced from 0.05 for snappier feel
-        [SerializeField] private AnimationCurve _mouseCurve = AnimationCurve.Linear(0, 0, 1, 1);
-        [SerializeField] private float _mouseCurveStrength = 0.5f;
-
-[SerializeField] private float _pitchMinDegrees = -85f;
+        [SerializeField] private float _pitchMinDegrees = -85f;
         [SerializeField] private float _pitchMaxDegrees = 85f;
 
         [Header("Headbob")]
@@ -48,10 +45,10 @@ namespace EmberCrpg.Presentation.Ember.Camera
         private float _pitchDegrees;
         private float _verticalVelocity;
         private bool _captureCursor = true;
+        private bool _resumeLook = true;
         
         // Smoothing
-        private Vector2 _currentMouseDelta;
-        private Vector2 _mouseDeltaVelocity;
+        private Vector2 _pendingLook; // degrees the mouse asked for that the view has not turned yet
         private Vector3 _currentMoveVelocity;
         private Vector3 _moveVelocityDamp;
         
@@ -87,39 +84,58 @@ namespace EmberCrpg.Presentation.Ember.Camera
             if (_eye == null) _eye = transform.Find("EyeCamera") ?? GetComponentInChildren<UnityEngine.Camera>()?.transform;
         }
 
+        private void OnApplicationFocus(bool focused)
+        {
+            SuspendControls();
+        }
+
+        private void SuspendControls()
+        {
+            _pendingLook = Vector2.zero;
+            _currentMoveVelocity = _moveVelocityDamp = Vector3.zero;
+            _resumeLook = true;
+        }
+
         private void Update()
         {
-            if (EmberCrpg.Presentation.Ember.Bootstrap.EmberWorldHost.IsModalOpen()) return;
-
-            ApplyLook();
+            if (!EmberInput.HasFocus || EmberCrpg.Presentation.Ember.Bootstrap.EmberWorldHost.IsModalOpen())
+            {
+                SuspendControls();
+                return;
+            }
+            if (EmberInput.ToggleCursor) ToggleCursor();
+            if (!_captureCursor) return;
+            // Cursor warps on modal close and alt-tab can appear as huge mouse
+            // deltas. Discard the recapture frame before accepting relative input.
+            if (_resumeLook || !EmberInput.HasMouse)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+                _resumeLook = false;
+            }
+            else ApplyLook();
             ApplyMove();
             ApplyHeadbob();
-            
-            if (EmberInput.ToggleCursor) ToggleCursor();
         }
 
         private void ApplyLook()
         {
             if (_eye == null) return;
 
-            float rawX = EmberInput.Look.x;
-            float rawY = EmberInput.Look.y;
-
-            // Apply Mouse Curve for non-linear response
-            float mag = new Vector2(rawX, rawY).magnitude;
-            float curvedMag = _mouseCurve.Evaluate(mag);
-            float multiplier = Mathf.Lerp(1f, curvedMag / Mathf.Max(mag, 0.001f), _mouseCurveStrength);
-
-            // Cap so a scene-baked over-high value (4.5) can't make the look feel twitchy.
-            // F32: the user's sensitivity multiplier (options slider, PlayerPrefs-backed).
+            // The new input system supplies pixel deltas. Linear conversion keeps
+            // equal mouse travel consistent across slow drags and fast flicks.
             float sensitivity = Mathf.Min(_mouseSensitivity, MaxMouseSensitivity)
                 * EmberCrpg.Presentation.Ember.UI.Options.RuntimePlayerSettings.MouseSensitivity;
-            Vector2 targetMouseDelta = new Vector2(rawX, rawY) * sensitivity * multiplier;
-            _currentMouseDelta = Vector2.SmoothDamp(_currentMouseDelta, targetMouseDelta, ref _mouseDeltaVelocity, _lookSmoothing);
+            _pendingLook += EmberInput.Look * (sensitivity * 0.1f);
+            // Smoothing only spreads the turn over a few frames. Every pixel is spent exactly once, so the
+            // same mouse travel turns the view by the same angle at any frame rate.
+            Vector2 step = _pendingLook * (1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(0.001f, _lookSmoothing)));
+            _pendingLook -= step;
 
-            _yawDegrees += _currentMouseDelta.x;
-            _pitchDegrees = Mathf.Clamp(_pitchDegrees - _currentMouseDelta.y, _pitchMinDegrees, _pitchMaxDegrees);
-            
+            bool inverted = EmberCrpg.Presentation.Ember.UI.Options.RuntimePlayerSettings.InvertLook;
+            _yawDegrees += step.x;
+            _pitchDegrees = Mathf.Clamp(_pitchDegrees - (inverted ? -step.y : step.y), _pitchMinDegrees, _pitchMaxDegrees);
+
             transform.rotation = Quaternion.Euler(0f, _yawDegrees, 0f);
             _eye.localRotation = Quaternion.Euler(_pitchDegrees, 0f, 0f);
         }
@@ -132,9 +148,8 @@ namespace EmberCrpg.Presentation.Ember.Camera
 
             Vector3 targetInput = (transform.forward * vertical + transform.right * horizontal).normalized;
             float targetSpeed = _baseSpeed * (isSprinting ? _sprintMultiplier : 1f);
-            // F28 WIND STEP: the haste window quickens the stride (stacks with sprint) — the cast
-            // path stamps the mirror; expiry is just the window closing.
-            if (Time.unscaledTime < EmberCrpg.Presentation.Ember.WorldDirector.RuntimeSpellFxMirror.HasteUntilRealtime)
+            // Wind Step quickens the stride, on top of a sprint.
+            if (EmberCrpg.Presentation.Ember.WorldDirector.RuntimeSpellFxMirror.HasteIsOn)
                 targetSpeed *= 1.5f;
             
             if (targetInput.magnitude < 0.1f) targetSpeed = 0f;
@@ -216,6 +231,7 @@ namespace EmberCrpg.Presentation.Ember.Camera
 
         private void ToggleCursor()
         {
+            SuspendControls();
             _captureCursor = !_captureCursor;
             Cursor.lockState = _captureCursor ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !_captureCursor;

@@ -79,6 +79,7 @@ namespace EmberCrpg.Presentation.Ember.Bootstrap
             _commands = binding.Commands;
             _oracle = binding.Oracle;
             EmberDomainAdapterLocator.Register(_adapter);
+            EmberCrpg.Presentation.Ember.Sprites.NpcPortraitGallery.Current = _speakers;
             UnityEngine.Debug.Log("[B10-boot] adapter registered ok: " + _adapter?.GetType().Name);
 
             // Codex ninth-pass A-P1: consume any pending world-gen intent
@@ -87,17 +88,23 @@ namespace EmberCrpg.Presentation.Ember.Bootstrap
             var pending = EmberCrpg.Presentation.Ember.UI.EmberWorldGenIntent.Pending;
             if (pending != null && !pending.IsEmpty)
             {
+                if (_adapter is EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter campaign)
+                    campaign.SetAdventureMode(pending.IsShortAdventure);
                 _commands?.SeedWorld(
                     pending.Mood,
                     pending.Calling,
                     pending.Start,
                     pending.WorldSeed == 0u ? null : pending.WorldSeed);
                 if (_adapter is EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter domainAdapter)
-                    domainAdapter.ApplyCharacterCreation(pending.PlayerName, pending.CharacterClassId, pending.BirthsignId);
+                    domainAdapter.ApplyCharacterCreation(pending);
+                if (_adapter is EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter story)
+                    story.BeginPersonalStory();
+                EmberCrpg.Presentation.Ember.UI.EmberWorldGenIntent.ShortAdventureSelected = false;
                 EmberCrpg.Presentation.Ember.UI.EmberWorldGenIntent.Pending = null;
             }
 
-            _clock.AdvanceTick(0);
+            if (pending != null || !EmberCrpg.Presentation.Ember.Save.EmberSaveService.RestorePendingWorld())
+                _clock.AdvanceTick(0);
 
             // World pivot (procedural Scene Director): in the runtime-generated world scene, REALIZE the
             // player's starting settlement from world data — ground / building shells / lighting / player rig —
@@ -105,7 +112,7 @@ namespace EmberCrpg.Presentation.Ember.Bootstrap
             // which anchors NPC spawning on the "PlayerRig" this creates. Guarded by scene name so the baked
             // vertical-slice scenes keep their authored geometry and are completely untouched.
             if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == EmberScenes.GeneratedWorld)
-                EmberCrpg.Presentation.Ember.WorldDirector.WorldSceneDirector.Realize(_worldView);
+                EmberCrpg.Presentation.Ember.WorldDirector.WorldSceneDirector.Realize(_worldView, pending?.Start);
 
             // The CharCreation -> worldgen flow shows a DontDestroyOnLoad LoadingScreen overlay
             // and loads this scene underneath it, but nothing dismissed the overlay once the
@@ -181,6 +188,13 @@ namespace EmberCrpg.Presentation.Ember.Bootstrap
 
         private void OnDestroy()
         {
+            _speakers.Dispose();
+            // A load, a journey or the menu follows. What this scene still wanted to say or show ends with it.
+            EmberCrpg.Presentation.Ember.Audio.SpeechDirector.StopConversationSpeech();
+            WorldEncounterSignal.Consume();
+            WorldEncounterStingFeed.Consume();
+            EmberCrpg.Presentation.Ember.WorldDirector.ScreenRequestSignal.Consume();
+            EmberCrpg.Presentation.Ember.WorldDirector.RuntimeSpellFxMirror.RecallRequested = false;
             if (ReferenceEquals(EmberDomainAdapterLocator.Current, _adapter))
                 EmberDomainAdapterLocator.Clear();
         }

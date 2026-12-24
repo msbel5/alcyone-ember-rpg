@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.Views
@@ -6,13 +7,13 @@ namespace EmberCrpg.Presentation.Ember.Views
     /// PLAYTEST FIX ("npclerin ne yaptigi anlasilmiyor"): a small readable verb floating over a
     /// civilian billboard - "working", "eating", "resting" - fed per tick from the simulation via
     /// ActorViewState.Activity (ScheduleSystem truth, unlike the hour-guessing pose icons).
-    /// Legacy TextMesh + builtin font: survives player builds without TMP Essentials.
-    /// Culled past 22 m so the street does not become a wall of words.
+    /// Culled past 22 m so the street does not become a wall of words. Hidden by walls like the person below it,
+    /// which a legacy TextMesh is not.
     /// </summary>
     public sealed class NpcActivityLabelView : MonoBehaviour
     {
         private const float VisibleMeters = 22f;
-        private TextMesh _label;
+        private TextMeshPro _label;
         private Renderer _renderer;
         private float _nextCullCheck;
 
@@ -20,22 +21,20 @@ namespace EmberCrpg.Presentation.Ember.Views
         {
             var go = new GameObject("ActivityLabel");
             go.transform.SetParent(transform, worldPositionStays: false);
+            _label = go.AddComponent<TextMeshPro>();
+            _label.rectTransform.pivot = new Vector2(0.5f, 0f);
+            _label.rectTransform.sizeDelta = new Vector2(3f, 0.3f);
             go.transform.localPosition = new Vector3(0f, 2.85f, 0f);
-            go.transform.localScale = Vector3.one * 0.035f;
-            _label = go.AddComponent<TextMesh>();
-            _label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            _label.fontSize = 48;
-            _label.anchor = TextAnchor.LowerCenter;
-            _label.alignment = TextAlignment.Center;
+            _label.fontSize = 1.7f; // tenths of a metre
+            _label.alignment = TextAlignmentOptions.Bottom;
             _label.color = new Color(0.95f, 0.90f, 0.75f, 0.85f);
             _renderer = go.GetComponent<MeshRenderer>();
-            if (_renderer != null && _label.font != null) _renderer.material = _label.font.material;
             // NO CameraFacingBillboard here: its convention points +Z at the camera, which
-            // MIRRORS TextMesh glyphs ("idling" read "gnilbi" in the live playtest). We face
+            // MIRRORS the glyphs ("idling" read "gnilbi" in the live playtest). We face
             // the camera ourselves below with the text-readable convention.
         }
 
-        /// <summary>W32 DOC5 agentcheck: the ACTUAL TextMesh text — render-layer truth, not the pushed value.</summary>
+        /// <summary>W32 DOC5 agentcheck: the ACTUAL text — render-layer truth, not the pushed value.</summary>
         public string RenderedText => _label != null ? _label.text : null;
 
         public void SetActivity(string activity)

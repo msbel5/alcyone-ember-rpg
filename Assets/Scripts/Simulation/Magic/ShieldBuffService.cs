@@ -60,6 +60,26 @@ namespace EmberCrpg.Simulation.Magic
             }
         }
 
+        /// <summary>
+        /// Whatever a cast leaves behind for a while goes into this one bag: the tick runs it down, the save keeps it
+        /// and the screens read it. Only a shield has strength there, light and haste are simply on. Casting again
+        /// starts it anew, it never adds up. Returns how many ticks it will last, 0 for a spell that is over at once.
+        /// </summary>
+        public int Record(SpellDefinition spell, ShieldBuffState bag)
+        {
+            if (spell == null) throw new ArgumentNullException(nameof(spell));
+            if (bag == null) throw new ArgumentNullException(nameof(bag));
+            int ticks = 0, strength = 0;
+            foreach (var effect in spell.Effects)
+            {
+                if (effect.IsInstantaneous) continue;
+                ticks = Math.Max(ticks, effect.DurationTicks);
+                if (effect.Kind == SpellEffectCode.ShieldBuff) strength += effect.Magnitude;
+            }
+            if (ticks > 0) bag.SetActiveBuff(spell.TemplateId, ticks, strength);
+            return ticks;
+        }
+
         // Damage absorption seam: consumes magnitude across active shield buffs in a single
         // ShieldBuffState in deterministic ascending ordinal order of spell template id, returning
         // the absorbed and remaining damage totals plus the per-spell consume/expire trace. Buffs

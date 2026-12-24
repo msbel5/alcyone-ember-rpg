@@ -38,6 +38,20 @@ namespace EmberCrpg.Domain.Inventory
             return true;
         }
 
+        /// <summary>True when <see cref="TryAdd"/> would take the item.</summary>
+        public bool HasRoomFor(InventoryItem item)
+            => !IsFull || (!item.IsEquipment && _items.Any(held => !held.IsEquipment && held.TemplateId == item.TemplateId));
+
+        /// <summary>Takes from this very item, not from the first one of its kind.</summary>
+        public bool TryRemove(EmberCrpg.Domain.Core.ItemId itemId, int quantity)
+        {
+            var held = FindById(itemId);
+            if (held == null || quantity <= 0 || held.Quantity < quantity) return false;
+            held.RemoveQuantity(quantity);
+            if (held.Quantity == 0) _items.Remove(held);
+            return true;
+        }
+
         public bool TryRemove(string templateId, int quantity, EquipmentState equipment = null)
         {
             // Codex audit (second pass A-P2): non-positive quantities used to

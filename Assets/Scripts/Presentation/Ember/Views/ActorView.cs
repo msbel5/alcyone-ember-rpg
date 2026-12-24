@@ -9,11 +9,6 @@ namespace EmberCrpg.Presentation.Ember.Views
     /// each tick. Visual interpolation between two snapshots stays inside the view
     /// so the simulation can advance at its own deterministic rate.
     /// </summary>
-    public interface IDamageSink
-    {
-        void Apply(int amount);
-    }
-
     // SOUL-04 (position sync — DONE): EmberWorldHost.PushWorldViews() pushes a fresh ActorViewState
     // into every ActorView each tick. With an authored DomainActorId (preferred) or DomainActorKey
     // (legacy name), the host reads the matching record from WorldState.Actors by STABLE id and
@@ -32,7 +27,7 @@ namespace EmberCrpg.Presentation.Ember.Views
     // child + SpriteRenderer + CameraFacingBillboard + ActorView, mirroring EmberWorldspaceBuilder.
     // SpawnActor) is build-safe and uses generated-core NPC sprites with a neutral generated placeholder.
     [DisallowMultipleComponent]
-    public sealed class ActorView : MonoBehaviour, IDamageSink
+    public sealed class ActorView : MonoBehaviour
     {
         [SerializeField] private string _domainActorKey;
         // SOUL-04: optional STABLE actor id this billboard tracks. Serialized as a string so legacy
@@ -81,8 +76,6 @@ namespace EmberCrpg.Presentation.Ember.Views
 
         private ActorViewState _target;
         private bool _hasTarget;
-        private SpriteRenderer _renderer;
-        private float _tintRemaining;
         private float _shakeRemaining;
         private Vector3 _billboardBaseLocalPos;
         private float _walkTimer;
@@ -112,24 +105,52 @@ namespace EmberCrpg.Presentation.Ember.Views
             
             if (_billboard != null)
             {
-                _renderer = _billboard.GetComponent<SpriteRenderer>();
                 _billboardBaseLocalPos = _billboard.localPosition;
             }
             _lastPosition = transform.position;
         }
 
+        /// <summary>Everybody who is on the scene right now.</summary>
+        public static readonly System.Collections.Generic.List<ActorView> Shown = new System.Collections.Generic.List<ActorView>();
+        /// <summary>The figure of this person, or null while nobody could see them.</summary>
+        public static Transform Of(ulong actorId)
+        {
+            foreach (var view in Shown)
+                if (view.HasDomainActorId && view.DomainActorId.Value == actorId) return view.transform;
+            return null;
+        }
+
+        private void OnEnable() => Shown.Add(this);
+        private void OnDisable() => Shown.Remove(this);
+
         /// <summary>While true, an external pose (sleep/death) owns the billboard transform.</summary>
         public bool ExternalPoseOverride;
 
-        /// <summary>B24 (VARIANT B): true while ActorView is painting its damage tint (red flash from
-        /// <see cref="Apply"/>). The combat feedback arbiter reads this so its per-frame color write
-        /// does not clobber the tint with `_baseColor` when the two visuals overlap.</summary>
-        public bool DamageTinting => _tintRemaining > 0f;
+        private bool _withPlayer;
+        private float _townSpeed;
+        private bool _townWander;
+
+        // A companion runs to keep up and does not stroll.
+        private void SetWithPlayer(bool withPlayer)
+        {
+            _withPlayer = withPlayer;
+            if (withPlayer) { _townSpeed = _groundSpeed; _townWander = _wander; }
+            _groundSpeed = withPlayer ? 7.5f : _townSpeed;
+            _wander = !withPlayer && _townWander;
+        }
+
+        /// <summary>The person this view stood for is no longer in the world. A view that never had one stays.</summary>
+        public void Leave()
+        {
+            if (_hasTarget && gameObject.activeSelf) gameObject.SetActive(false);
+        }
 
         public void SetTarget(ActorViewState state)
         {
             _target = state;
             _hasTarget = true;
+            if (gameObject.activeSelf != state.Visible) gameObject.SetActive(state.Visible);
+            if (_withPlayer != state.WithPlayer) SetWithPlayer(state.WithPlayer);
             if (!_activityLabelProbed)
             {
                 _activityLabel = GetComponent<NpcActivityLabelView>(); // optional - civilians only
@@ -137,6 +158,7 @@ namespace EmberCrpg.Presentation.Ember.Views
                 _curfew = GetComponent<EmberCrpg.Presentation.Ember.WorldDirector.NightCurfewView>();
                 _activityLabelProbed = true;
             }
+            if (state.Fallen) GetComponent<ActorCombatFeedbackView>()?.Fall();
             _activityLabel?.SetActivity(state.Activity);
             _poseIcon?.SetActionKind(state.ActionKind); // W32 DOC5: MUG reads the action, not the clock
             _curfew?.SetSleeping(state.Sleeping);
@@ -176,16 +198,8 @@ namespace EmberCrpg.Presentation.Ember.Views
             _groundSpeed = Mathf.Max(0f, metersPerSecond);
         }
 
-        public void Apply(int amount)
-        {
-            _tintRemaining = 0.2f;
-            _shakeRemaining = 0.2f;
-            var adapter = EmberCrpg.Presentation.Ember.Adapters.EmberDomainAdapterLocator.Current;
-            if (adapter != null)
-            {
-                adapter.LogCombat($"{gameObject.name} takes {amount} damage!");
-            }
-        }
+        /// <summary>Struck: the board shakes for a moment. The colour belongs to ActorCombatFeedbackView.</summary>
+        public void Flinch() => _shakeRemaining = 0.2f;
 
         private void Update()
         {
@@ -196,12 +210,13 @@ namespace EmberCrpg.Presentation.Ember.Views
             if (_wander)
             {
                 _wanderRepathTimer -= Time.deltaTime;
-                if (_wanderRepathTimer <= 0f) PickWanderGoal();
-                _wanderCurrent = Vector3.MoveTowards(_wanderCurrent, _wanderGoal, _wanderSpeed * Time.deltaTime);
+                if (_target.Sleeping) _wanderGoal = Vector3.zero; // in the bed, not round it
+                else if (_wanderRepathTimer <= 0f) PickWanderGoal();
+                if (!_target.Fallen) _wanderCurrent = Vector3.MoveTowards(_wanderCurrent, _wanderGoal, _wanderSpeed * Time.deltaTime);
                 targetPos += _wanderCurrent;
             }
             var t = Mathf.Clamp01(_interpolationSpeed * Time.deltaTime);
-            if (_groundSpeed > 0f && (transform.position - targetPos).sqrMagnitude <= 25f)
+            if (_groundSpeed > 0f && (transform.position - targetPos).sqrMagnitude <= (_withPlayer ? 100f : 25f))
                 // Mid-walk: glide at a constant ground speed so the per-tick 1-tile sim steps look continuous
                 // instead of stride-then-pause.
                 transform.position = Vector3.MoveTowards(transform.position, targetPos, _groundSpeed * Time.deltaTime);
@@ -215,7 +230,6 @@ namespace EmberCrpg.Presentation.Ember.Views
             transform.rotation = Quaternion.Slerp(transform.rotation, _target.WorldRotation, t);
             
             if (_billboard == null) return;
-            _billboard.gameObject.SetActive(_target.Visible);
 
             // 2. Animation Logic
             float speed = Time.deltaTime > 0 ? (transform.position - _lastPosition).magnitude / Time.deltaTime : 0f;
@@ -256,28 +270,14 @@ namespace EmberCrpg.Presentation.Ember.Views
             }
 
             // 3. Combat Effects
-            // B24 (VARIANT B): the tint block and the shake block share `_renderer.color` and
-            // `_billboard.localPosition` with ActorCombatFeedbackView (flash + lunge) and the corpse
-            // pose (Fall). Guard both with !ExternalPoseOverride so a corpse can neither flash white nor
-            // jitter after Fall pins it face-down. The `else { color = white }` branch is DROPPED — the
-            // feedback view now paints _baseColor back when nothing else is claiming the sprite (see
-            // ActorCombatFeedbackView.Update), so ActorView only writes color while a live tint is up.
-            if (!ExternalPoseOverride)
+            // Not for a corpse: it must not jitter after Fall has laid it down.
+            if (!ExternalPoseOverride && _shakeRemaining > 0)
             {
-                if (_tintRemaining > 0)
-                {
-                    _tintRemaining -= Time.deltaTime;
-                    if (_renderer != null) _renderer.color = Color.red;
-                }
-
-                if (_shakeRemaining > 0)
-                {
-                    _shakeRemaining -= Time.deltaTime;
-                    float shake = 0.05f;
-                    // EMB-040: UnityEngine.Random is presentation-only here (cosmetic billboard jitter).
-                    // It never feeds Domain/Simulation or the save — keep it that way (docs/DETERMINISM.md).
-                    _billboard.localPosition += new Vector3(Random.Range(-shake, shake), Random.Range(-shake, shake), 0f);
-                }
+                _shakeRemaining -= Time.deltaTime;
+                float shake = 0.05f;
+                // EMB-040: UnityEngine.Random is presentation-only here (cosmetic billboard jitter).
+                // It never feeds Domain/Simulation or the save — keep it that way (docs/DETERMINISM.md).
+                _billboard.localPosition += new Vector3(Random.Range(-shake, shake), Random.Range(-shake, shake), 0f);
             }
         }
     }
@@ -297,8 +297,13 @@ namespace EmberCrpg.Presentation.Ember.Views
         /// carries no action (schedule-word fallback). Views may branch on this; they may NOT
         /// re-derive it from hour/position (that is the §2.9 disease).</summary>
         public readonly string ActionKind;
-        public ActorViewState(Vector3 worldPosition, Quaternion worldRotation, bool visible, string activity = null, bool sleeping = false, string actionKind = null)
+        /// <summary>True while this person travels in the player's company.</summary>
+        public readonly bool WithPlayer;
+        public readonly bool Fallen;
+        public ActorViewState(Vector3 worldPosition, Quaternion worldRotation, bool visible, string activity = null, bool sleeping = false, string actionKind = null, bool withPlayer = false, bool fallen = false)
         {
+            Fallen = fallen;
+            WithPlayer = withPlayer;
             WorldPosition = worldPosition;
             WorldRotation = worldRotation;
             Visible = visible;

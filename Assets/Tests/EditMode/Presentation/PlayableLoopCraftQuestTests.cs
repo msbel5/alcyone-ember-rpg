@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+using System.Linq;
 using EmberCrpg.Data.Quests;
 using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Core;
@@ -200,23 +201,28 @@ namespace EmberCrpg.Tests.EditMode.Presentation
             string watchName = adapter.ProofWatchSnapshot().Split('|')[0];
             Assert.That(watchName, Is.Not.EqualTo("none"), "crime must summon a watch when none exists");
 
-            // Headless travel can leave the billboard origin and the site centre apart — re-post the
-            // officer a known 8 cells from the player (the chase test's technique), then watch it close.
-            var player = world.Actors.FirstByRole(ActorRole.Player);
+            // The player stands on the square beside its table, the officer on free ground 8 cells away
+            // (houses stand around the square). Then watch it close.
+            AdventureStage.Walk(adapter, (0f, 4f));
+            var player = AdventureStage.Body(adapter, world);
             ActorRecord officer = null;
             foreach (var a in world.Actors.Records)
                 if (a != null && a.IsAlive && string.Equals(a.Name, watchName, System.StringComparison.Ordinal))
                 { officer = a; break; }
             Assert.That(officer, Is.Not.Null);
-            officer.MoveTo(new GridPosition(player.Position.X + 8, player.Position.Y));
+            var ground = (IWorldNavigability)world;
+            officer.MoveTo(Enumerable.Range(-8, 17).Select(y => player.Translate(8, y)).First(cell => ground.IsWalkable(cell)
+                && MovementService.RouteToward(cell, player, ground, 0).Outcome != MovementStepOutcome.NoRoute));
 
             int before = int.Parse(adapter.ProofWatchSnapshot().Split('|')[1]);
             Assert.That(before, Is.EqualTo(8));
-            adapter.TickHostileAi(100f);
-            adapter.TickHostileAi(100.5f);
-            adapter.TickHostileAi(101.0f);
-            int after = int.Parse(adapter.ProofWatchSnapshot().Split('|')[1]);
-            Assert.That(after, Is.LessThan(before), "the watch must CLOSE on the criminal while a bounty stands");
+            int after = before;
+            for (float now = 100f; now < 130f && after > 2; now += 0.5f)
+            {
+                adapter.TickHostileAi(now);
+                after = int.Parse(adapter.ProofWatchSnapshot().Split('|')[1]);
+            }
+            Assert.That(after, Is.LessThanOrEqualTo(2), "the watch must CLOSE on the criminal while a bounty stands");
         }
 
         // F23: a good name (rep ≥ 5) buys 10% off the same basis the live market uses.
@@ -253,11 +259,14 @@ namespace EmberCrpg.Tests.EditMode.Presentation
             var adapter = new DomainSimulationAdapter(world);
             adapter.SeedWorld("grim", "wanderer", "crossroads", null);
 
-            Assert.That(adapter.TryConsumeDelveKey(), Is.False, "no key in the pack yet");
-            StringAssert.Contains("Tarnished Key", adapter.PickUpDelveKey());
-            StringAssert.Contains("already carry", adapter.PickUpDelveKey());
-            Assert.That(adapter.TryConsumeDelveKey(), Is.True, "the lock consumes the key");
-            Assert.That(adapter.TryConsumeDelveKey(), Is.False, "the key is gone after the door");
+            Assert.That(adapter.TryOpenDelveDoor(), Is.False, "no key in the pack yet");
+            Assert.That(adapter.TryPickUpDelveKey(out var line), Is.True);
+            StringAssert.Contains("Tarnished Key", line);
+            Assert.That(adapter.TryPickUpDelveKey(out line), Is.False, "the pedestal is empty now");
+            Assert.That(adapter.TryOpenDelveDoor(), Is.True, "the lock consumes the key");
+            Assert.That(world.PlayerInventory.Contains(WorldItemCatalog.TarnishedKeyTemplateId), Is.False);
+            Assert.That(adapter.TryOpenDelveDoor(), Is.True, "an opened door asks for no second key");
+            Assert.That(adapter.DelveKeyWaits, Is.False);
         }
 
         // F14 ("düşman kovalasın"): a hostile that SEES the player closes one grid cell per AI cadence
@@ -271,15 +280,17 @@ namespace EmberCrpg.Tests.EditMode.Presentation
             var delve = ((IQuestGuidanceSource)adapter).ReadDelveGuidance();
             Assert.That(delve.HasTarget, Is.True);
             Assert.That(adapter.TryTravelToSettlement(delve.TargetName, out _), Is.True);
-            // Headless travel may leave the billboard origin un-hydrated (no realize), so the origin and
-            // the site centre can disagree — place the haunters RELATIVE to the player via the public
-            // origin hook: grid = origin + round(spot) must land exactly player + (8,0).
+            // The halls have walls now, so the haunters stand on real floor: in the first passage and just beyond it.
             var player = world.Actors.FirstByRole(ActorRole.Player);
-            var origin = adapter.BillboardOriginCell();
-            Assert.That(adapter.EnsureDungeonHaunters(
-                new UnityEngine.Vector3(player.Position.X - origin.X + 8, 0f, player.Position.Y - origin.Y),
-                new UnityEngine.Vector3(player.Position.X - origin.X + 9, 0f, player.Position.Y - origin.Y + 2)),
-                Is.EqualTo(2));
+            var ground = DelveGround.For(EmberCrpg.Simulation.WorldDirector.TownPlan.At(world.Overland,
+                world.Overland.Settlements.First(s => s.Id.Value == adapter.CurrentSettlementKey).TilePosition).Seed);
+            var passage = ground.Passages[0];
+            UnityEngine.Vector3 Spot(float further)
+            {
+                var (x, z) = ground.ToTown((passage.X * further, passage.Z * further));
+                return new UnityEngine.Vector3(x, 0f, z);
+            }
+            Assert.That(adapter.EnsureDungeonHaunters(Spot(1f), Spot(1.25f)), Is.EqualTo(2));
             // F29: dwellers carry bestiary names now — slot 0 in a Mağara rotation is the wolf.
             ActorRecord haunter = null;
             foreach (var a in world.Actors.Records)
@@ -384,6 +395,9 @@ namespace EmberCrpg.Tests.EditMode.Presentation
             Assert.That(armed, Is.GreaterThan(bare), "weapon bonuses must raise total damage over 60 seeded swings");
 
             // Chest loot: grants the tier-up sword once, auto-equips it, and refuses a second grab.
+            Assert.That(adapter.LootDungeonChest(), Does.Contain("no chest"), "a town square has no delve chest");
+            Assert.That(adapter.TryTravelToSettlement(
+                ((IQuestGuidanceSource)adapter).ReadDelveGuidance().TargetName, out _), Is.True);
             var line = adapter.LootDungeonChest();
             Assert.That(line, Does.Contain("Worn Iron Sword").And.Contain("equip"));
             var newWeaponId = world.PlayerEquipment.GetEquippedItemId(EquipmentSlot.Weapon);
@@ -499,7 +513,7 @@ namespace EmberCrpg.Tests.EditMode.Presentation
             Assert.That(guidance.HasTarget, Is.True);
             Assert.That(guidance.TargetName, Is.EqualTo("Bera the Smith"));
             Assert.That(guidance.Title, Is.EqualTo("Quest Lead"));
-            Assert.That(guidance.Line, Does.Contain("forge work"));
+            Assert.That(guidance.Line, Does.Contain("forge and has work"));
         }
 
         [Test]

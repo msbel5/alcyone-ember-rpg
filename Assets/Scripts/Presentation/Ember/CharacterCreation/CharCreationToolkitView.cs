@@ -70,6 +70,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
 
         // ── widgets ───────────────────────────────────────────────────────────────────────────────────────────
         private readonly VisualElement _root;
+        private readonly VisualElement _backdrop;
         private readonly VisualElement _container;
         private readonly Label _breadcrumb;
         private readonly Label _stepTitle;
@@ -154,6 +155,12 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             _footer.Add(_nextBtn);
             _container.Add(_footer);
 
+            // The stage keeps its shape, so another screen shape leaves bands beside it, and an older panel lies behind them.
+            _backdrop = new VisualElement { name = "CharCreationBackdrop" };
+            _backdrop.style.position = Position.Absolute;
+            _backdrop.style.left = 0; _backdrop.style.right = 0; _backdrop.style.top = 0; _backdrop.style.bottom = 0;
+            _backdrop.style.backgroundColor = VoidWarm;
+            root?.Add(_backdrop);
             root?.Add(_container);
             root?.RegisterCallback<GeometryChangedEvent>(_ => FitStage());
             FitStage();
@@ -174,7 +181,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
         }
 
         public void SetVisible(bool visible) =>
-            _container.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            _backdrop.style.display = _container.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
 
         // ── shared chrome / footer update ─────────────────────────────────────────────────────────────────────
         private VisualElement BeginScreen(int step, string title, string nextLabel, bool canBack, bool nextEnabled,
@@ -552,7 +559,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
         }
 
         // ── SCREEN 9 — Portrait (fixed 340×440 frame) ─────────────────────────────────────────────────────────
-        public void RenderPortrait(int step, bool ready, Texture2D tex, int rerollsLeft, Action onReroll)
+        public void RenderPortrait(int step, bool ready, Texture2D tex, string state, Action onReroll)
         {
             var body = BeginScreen(step, "Portrait", "Accept Portrait", true, true);
             var host = Host(16, 10, Align.Center, Justify.Center);
@@ -588,9 +595,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             }
             col.Add(frame);
 
-            var caption = Flavor(ready ? "Your likeness, drawn from the embers."
-                                       : "Generating your likeness from the embers…",
-                                 ready ? ParchDim : PA(0.32f), 0);
+            var caption = Flavor(state, ParchDim, 0);
             caption.style.fontSize = 15; caption.style.unityFontStyleAndWeight = FontStyle.Italic;
             caption.style.marginTop = 16; caption.style.unityTextAlign = TextAnchor.MiddleCenter;
             col.Add(caption);
@@ -714,7 +719,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             // right: attributes + dossier
             var right = new VisualElement(); right.style.flexGrow = 1;
             var attrCard = Card(); attrCard.style.marginBottom = 14;
-            var attrHead = Text("ATTRIBUTES", Sans, 11, Gold, FontStyle.Bold);
+            var attrHead = Text("ATTRIBUTES    CLASS + 2 × (ROLL − 12) + BIRTHSIGN", Sans, 11, Gold, FontStyle.Bold);
             attrHead.style.letterSpacing = 2.2f; attrHead.style.marginBottom = 14; attrCard.Add(attrHead);
             var attrGrid = Row(); attrGrid.style.flexWrap = Wrap.Wrap;
             for (int i = 0; i < stats.Count; i++)

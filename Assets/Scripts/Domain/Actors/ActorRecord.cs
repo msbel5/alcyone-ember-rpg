@@ -73,6 +73,8 @@ namespace EmberCrpg.Domain.Actors
         public GridPosition Home { get; private set; }
         public GridPosition DayAnchor { get; private set; }
         public ActorVitals Vitals { get; private set; }
+        /// <summary>How many times health was lost. First aid treats each wound once.</summary>
+        public int Wounds { get; private set; }
         public int Accuracy { get; }
         public int Dodge { get; }
         public int Armor { get; }
@@ -90,6 +92,13 @@ namespace EmberCrpg.Domain.Actors
         public void MoveTo(GridPosition position)
         {
             Position = position;
+        }
+
+        /// <summary>A new bed, and a new place to spend the day.</summary>
+        public void Rehome(GridPosition home, GridPosition dayAnchor)
+        {
+            Home = home;
+            DayAnchor = dayAnchor;
         }
 
         public ActorRecord WithHomeAndAnchor(GridPosition home, GridPosition dayAnchor)
@@ -114,6 +123,7 @@ namespace EmberCrpg.Domain.Actors
                 home,
                 dayAnchor);
             copy.ReplaceAskedTopics(_askedTopicIds);
+            copy.Wounds = Wounds;
             // W32: the mapper once dropped Home/DayAnchor on this copy path ("sleeping pile" bug);
             // ActionState must not repeat that class of loss.
             copy.ApplyActionState(ActionState);
@@ -122,8 +132,11 @@ namespace EmberCrpg.Domain.Actors
 
         public void ApplyVitals(ActorVitals vitals)
         {
+            if (vitals.Health.Current < Vitals.Health.Current) Wounds++;
             Vitals = vitals;
         }
+
+        public void RestoreWounds(int wounds) => Wounds = wounds;
 
         public void RecordTopic(string topicId)
         {

@@ -9,6 +9,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         // Synthetic haunter NpcIds live FAR above worldgen's sequential ids (a planet seeds ~750) so the
         // two id spaces can never collide; the offset is also what makes EnsureDungeonHaunters idempotent.
         private const ulong HaunterNpcIdBase = 9_000_000UL;
+        private const int WardenSlot = 15;
         // F23: the WATCH's synthetic band — clear of the haunter band (9_000_000 + settlement*16 + slot
         // tops out far below 9_500_000 for real settlement counts).
         private const ulong WatchNpcIdBase = 9_500_000UL;
@@ -31,11 +32,12 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
             var faction = _world.NpcSeeds.Count > 0 ? _world.NpcSeeds[0].Faction : new FactionId(1UL);
             var origin = BillboardOrigin();
+            var plan = EmberCrpg.Simulation.WorldDirector.TownPlan.At(map, ResolvePlayerOverlandTile());
             int created = 0;
             for (int slot = 0; slot < 2; slot++)
             {
                 var npcId = new NpcId(WatchNpcIdBase + (here.Value * 4UL) + (ulong)slot);
-                var actorId = new ActorId(GeneratedNpcActorOffset + npcId.Value);
+                var actorId = ActorIdOf(npcId);
                 if (_world.Actors.Contains(actorId)) continue; // alive or corpse — never duplicate
 
                 bool seedExists = false;
@@ -45,9 +47,10 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     _world.NpcSeeds.Add(new NpcSeedRecord(
                         npcId, here, faction, $"Watch of {settlementName} {(slot == 0 ? "I" : "II")}", 970, NpcRole.Guard));
 
-                var grid = new GridPosition(
-                    origin.X + (slot == 0 ? 9 : -8),
-                    origin.Y + (slot == 0 ? 7 : -6));
+                var post = slot == 0 ? new GridPosition(9, 7) : new GridPosition(-8, -6);
+                if (plan != null) post = plan.Free(post);
+                var grid = origin.Translate(post.X, post.Y);
+                if (!EmberCrpg.Simulation.Living.TownHousing.SpareBed(_world, here, out var bed)) bed = grid;
                 _world.Actors.Add(new ActorRecord(
                     actorId,
                     $"Watch of {settlementName} {(slot == 0 ? "I" : "II")}",
@@ -60,7 +63,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     armor: 12,
                     baseDamage: 4,
                     topicIds: new[] { "rumors", "work" },
-                    home: grid,
+                    home: bed,
                     dayAnchor: grid));
                 created++;
             }
@@ -84,6 +87,17 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             return EnsureDungeonDwellers(
                 new System.Collections.Generic.List<UnityEngine.Vector3> { chamberSpotA, chamberSpotB },
                 bossSpot: null);
+        }
+
+        /// <summary>The key has turned: whoever waits behind the seal is there now.</summary>
+        private void WakeTheWarden()
+        {
+            var plan = EmberCrpg.Simulation.WorldDirector.TownPlan.At(_world.Overland, ResolvePlayerOverlandTile());
+            if (plan == null) return;
+            var ground = EmberCrpg.Simulation.World.DelveGround.For(plan.Seed);
+            var (x, z) = ground.ToTown(ground.Warden);
+            EnsureDungeonDwellers(System.Array.Empty<UnityEngine.Vector3>(), new UnityEngine.Vector3(x, 0f, z),
+                EmberCrpg.Presentation.Ember.WorldDirector.RuntimeDungeonArchetype.For((int)plan.Seed).Name);
         }
 
         /// <summary>F18: populate the multi-room delve — 0-2 dwellers per room (spots from the
@@ -123,8 +137,21 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 EmberCrpg.Simulation.Bestiary.BestiaryEntry entry, string name, bool boss)
             {
                 var npcId = new NpcId(HaunterNpcIdBase + (here.Value * 16UL) + (ulong)slotIndex);
-                var actorId = new ActorId(GeneratedNpcActorOffset + npcId.Value);
-                if (_world.Actors.Contains(actorId)) return 0; // alive or corpse — never duplicate
+                var actorId = ActorIdOf(npcId);
+                var origin = BillboardOrigin();
+                var grid = new GridPosition(
+                    origin.X + UnityEngine.Mathf.RoundToInt(world.x),
+                    origin.Y + UnityEngine.Mathf.RoundToInt(world.z));
+                if (_world.Actors.TryGet(actorId, out var known)) // alive or corpse — never duplicate
+                {
+                    // A save from before the rooms moved: its post is where its room is now.
+                    if (known.IsAlive && !known.Home.Equals(grid))
+                    {
+                        known.Rehome(grid, grid);
+                        known.MoveTo(grid);
+                    }
+                    return 0;
+                }
 
                 bool seedExists = false;
                 for (int i = 0; i < _world.NpcSeeds.Count; i++)
@@ -132,13 +159,11 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 if (!seedExists)
                     _world.NpcSeeds.Add(new NpcSeedRecord(npcId, here, faction, name, 980, NpcRole.Outlaw));
 
-                var origin = BillboardOrigin();
-                var grid = new GridPosition(
-                    origin.X + UnityEngine.Mathf.RoundToInt(world.x),
-                    origin.Y + UnityEngine.Mathf.RoundToInt(world.z));
                 var baseVitals = VitalsFor(NpcRole.Outlaw);
-                // F29: health from the bestiary row; the boss keeps its 2× rule on top.
-                int healthMax = boss ? entry.HealthMax * 2 : entry.HealthMax;
+                // F29: health from the bestiary row; the boss keeps its 2× rule on top. The Warden of the short
+                // adventure is its one great fight and has its own measured health.
+                int healthMax = !boss ? entry.HealthMax
+                    : _world.IsShortAdventure ? EmberCrpg.Simulation.World.DelveSiteRules.WardenHealth : entry.HealthMax * 2;
                 var vitals = new ActorVitals(
                     new VitalStat(healthMax, healthMax), baseVitals.Fatigue, baseVitals.Mana);
                 var actor = new ActorRecord(
@@ -167,14 +192,17 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 var entry = EmberCrpg.Simulation.Bestiary.WorldBestiaryCatalog.EntryForSlot(archetypeName, k);
                 created += CreateDweller(k, spots[k], entry, entry.DisplayPrefix + settlementName, boss: false);
             }
-            if (bossSpot.HasValue)
+            // In the short adventure nobody stands behind the seal until a key has turned in it: whoever keeps the
+            // oath meets no Warden at all.
+            if (bossSpot.HasValue && (!_world.IsShortAdventure ||
+                (_world.MainQuest.Act == 3 && !_world.MainQuest.OfferedPact && DelveDoorOpen)))
             {
                 // The boss keeps its Warden NAME (quests + proofs bind it by that) but wears the
                 // archetype's apex TYPE — the "şef-varyantı": a great wolf in the cave, a wisp in
                 // the crypt, a bandit chief in the ruin.
                 var apex = EmberCrpg.Simulation.Bestiary.WorldBestiaryCatalog.Find(
                     EmberCrpg.Simulation.Bestiary.WorldBestiaryCatalog.ApexKeyFor(archetypeName));
-                created += CreateDweller(15, bossSpot.Value, apex, "Warden of " + settlementName, boss: true);
+                created += CreateDweller(WardenSlot, bossSpot.Value, apex, "Warden of " + settlementName, boss: true);
             }
             return created;
         }

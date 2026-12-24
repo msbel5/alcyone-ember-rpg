@@ -2,45 +2,49 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
+using EmberCrpg.Domain.Configuration;
+using EmberCrpg.Presentation.Ember.Inputs;
 using EmberCrpg.Presentation.Ember.UI.Options;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace EmberCrpg.Tests.EditMode.Ui
 {
-    // B25/B30 pin: KeybindsSection is the read-only cheatsheet the player consults; it must not
-    // lie about what the in-game hotkey switch (InGameUiController.HandleScreenInput) actually
-    // does. Historically the two drifted — "Tab → Inventory" was listed while Tab in fact opens
-    // the browser and I opens inventory; I/K/B/T/H were missing entirely. This test pins the
-    // truth-up. If a screen-hotkey KeyCode is added or removed from HandleScreenInput, one of
-    // these assertions will fail loudly and remind the maintainer to update the cheatsheet.
+    // B25/B30 pin: the keybind list must not lie about what the keys do. It used to be a second,
+    // hand-written copy of InGameUiController.HandleScreenInput and the two drifted ("Tab → Inventory").
+    // Both now read EmberKeys, so these tests pin the default keys, the rebinding rules and the hints.
     public sealed class KeybindsSectionTruthTests
     {
-        private static (string key, string action)[] LoadBindings()
+        private readonly Dictionary<string, string> _ownKeys = new Dictionary<string, string>();
+
+        [SetUp]
+        public void SetUp()
         {
-            var field = typeof(KeybindsSection).GetField("Bindings",
-                BindingFlags.NonPublic | BindingFlags.Static);
-            Assert.That(field, Is.Not.Null, "KeybindsSection.Bindings must exist as a static field.");
-            var raw = (Array)field.GetValue(null);
-            var rows = new List<(string key, string action)>(raw.Length);
-            foreach (var item in raw)
-            {
-                var t = item.GetType();
-                var k = (string)t.GetField("Item1").GetValue(item);
-                var a = (string)t.GetField("Item2").GetValue(item);
-                rows.Add((k, a));
-            }
-            return rows.ToArray();
+            // The editor's own rebinds live in PlayerPrefs: keep them aside.
+            _ownKeys.Clear();
+            foreach (var row in EmberKeys.All)
+                _ownKeys[row.Id] = PlayerPrefs.GetString("ember_key_" + row.Id, null);
+            EmberKeys.ResetToDefaults();
         }
+
+        [TearDown]
+        public void TearDown()
+        {
+            EmberKeys.ResetToDefaults();
+            foreach (var pair in _ownKeys)
+                if (!string.IsNullOrEmpty(pair.Value)) PlayerPrefs.SetString("ember_key_" + pair.Key, pair.Value);
+            PlayerPrefs.Save();
+            EmberRuntimeOptionsProvider.ResetToDefaults();
+        }
+
+        private static (string key, string action)[] LoadBindings()
+            => KeybindsSection.Fixed.Concat(EmberKeys.All.Select(row => (EmberKeys.Name(row.Id), row.Label))).ToArray();
 
         [Test]
         public void Bindings_CoverEveryScreenHotkeyInHandleScreenInputSwitch()
         {
-            // These are the exact letters HandleScreenInput polls via EmberInput.KeyDown(KeyCode.X).
-            // Update this list only when the in-game switch itself changes.
             var required = new[] { "Tab", "I", "M", "J", "K", "C", "R", "B", "T", "H", "Esc" };
-            var rows = LoadBindings();
-            var keys = rows.Select(r => r.key).ToArray();
+            var keys = LoadBindings().Select(r => r.key).ToArray();
 
             foreach (var req in required)
             {
@@ -70,6 +74,29 @@ namespace EmberCrpg.Tests.EditMode.Ui
                 Assert.That(string.IsNullOrWhiteSpace(key), Is.False, "Bindings row has a blank key.");
                 Assert.That(string.IsNullOrWhiteSpace(action), Is.False, $"Bindings row for '{key}' has a blank action.");
             }
+        }
+
+        [Test]
+        public void Rebind_ChangesTheNameAndSurvivesARestart()
+        {
+            Assert.That(EmberKeys.TryRebind("journal", "<Keyboard>/l", out var message), Is.True, message);
+            Assert.That(EmberKeys.Name("journal"), Is.EqualTo("L"));
+
+            EmberRuntimeOptionsProvider.ResetToDefaults(); // what a fresh start of the game sees
+            Assert.That(EmberKeys.Name("journal"), Is.EqualTo("J"));
+            EmberKeys.LoadSaved();
+            Assert.That(EmberKeys.Name("journal"), Is.EqualTo("L"));
+        }
+
+        [TestCase("<Keyboard>/m", "World map")] // already the map key
+        [TestCase("<Keyboard>/escape", "reserved")]
+        [TestCase("<Keyboard>/3", "reserved")]
+        [TestCase("<Mouse>/leftButton", "keyboard")]
+        public void Rebind_RefusesTakenReservedAndForeignKeys(string path, string reason)
+        {
+            Assert.That(EmberKeys.TryRebind("journal", path, out var message), Is.False);
+            Assert.That(message, Does.Contain(reason));
+            Assert.That(EmberKeys.Name("journal"), Is.EqualTo("J"));
         }
 
         // Case-insensitive whole-token contains — "K" must match "K" but not "Left click".

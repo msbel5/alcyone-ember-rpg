@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using EmberCrpg.Domain.Actors;
 
 namespace EmberCrpg.Domain.CharacterCreation
@@ -21,6 +22,27 @@ namespace EmberCrpg.Domain.CharacterCreation
             new CharacterClass("wanderer", "Wanderer", new EmberStatBlock(50, 60, 55, 40, 65, 40),
                 new[] { "survival", "perception", "athletics", "medicine" }, new[] { "travel_bow", "bedroll", "flint" }),
         });
+
+        public static IReadOnlyList<string> SkillIds { get; } = Classes.SelectMany(c => c.MinorSkills)
+            .Distinct(System.StringComparer.OrdinalIgnoreCase)
+            .OrderBy(id => id, System.StringComparer.OrdinalIgnoreCase).ToList().AsReadOnly();
+
+        public static string AlignmentName(string id)
+        {
+            switch ((id ?? string.Empty).Trim().ToLowerInvariant())
+            {
+                case "lawful_good": return "Lawful Good";
+                case "neutral_good": return "Neutral Good";
+                case "chaotic_good": return "Chaotic Good";
+                case "lawful_neutral": return "Lawful Neutral";
+                case "true_neutral": return "True Neutral";
+                case "chaotic_neutral": return "Chaotic Neutral";
+                case "lawful_evil": return "Lawful Evil";
+                case "neutral_evil": return "Neutral Evil";
+                case "chaotic_evil": return "Chaotic Evil";
+                default: return "Unaligned";
+            }
+        }
 
         public static IReadOnlyList<Birthsign> Birthsigns { get; } = new ReadOnlyCollection<Birthsign>(new[]
         {

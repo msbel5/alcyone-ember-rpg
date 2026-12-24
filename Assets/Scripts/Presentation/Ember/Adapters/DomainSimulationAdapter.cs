@@ -31,7 +31,16 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private readonly EmberCrpg.Presentation.Ember.Save.JsonSliceSaveService _saveService;
         private readonly EmberCrpg.Simulation.Composition.WorldTickComposer _tickComposer;
         private int _tick;
-        private string _lastCombatLine = string.Empty;
+        private string _lastEventLine = string.Empty;
+        private string _lastCombatLine
+        {
+            get => _lastEventLine;
+            set
+            {
+                _lastEventLine = value ?? string.Empty;
+                EmberCrpg.Presentation.Ember.UI.InGame.HudNotice.Show(_lastEventLine);
+            }
+        }
         private string _activeDialogActor = string.Empty;
         private ActorId _activeDialogActorId;
         private NpcId _activeDialogNpcId;
@@ -55,8 +64,19 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         // every successful bind (both the id and the name overloads).
         private bool _suppressGlobalTopicFallback;
         private const ulong RegionSiteOffset = 100_000UL;
-        private const ulong SettlementSiteOffset = 200_000UL;
-        private const ulong GeneratedNpcActorOffset = 10_000UL;
+
+        private static ActorId ActorIdOf(NpcId npc) => EmberCrpg.Simulation.Living.Residents.BodyOf(npc);
+        private static bool IsGenerated(ActorId id) => EmberCrpg.Simulation.Living.Residents.IsGenerated(id);
+        private NpcSeedRecord SeedOf(ActorId id) => EmberCrpg.Simulation.Living.Residents.SeedOf(_world, id);
+        private NpcSeedRecord SeedOf(NpcId id) => EmberCrpg.Simulation.Living.Residents.SeedOf(_world, id);
+
+        // A name is not an identity. It is used for scene labels and old records only, when it can mean one person.
+        private NpcSeedRecord SeedOfUnplaced(string name)
+        {
+            var named = _world.NpcSeeds?.Where(npc => npc != null
+                && string.Equals(npc.Name, name, System.StringComparison.Ordinal)).Take(2).ToList();
+            return named != null && named.Count == 1 && !_world.Actors.Contains(ActorIdOf(named[0].Id)) ? named[0] : null;
+        }
 
         public DomainSimulationAdapter(WorldState world)
         {

@@ -4,32 +4,29 @@ using UnityEngine;
 namespace EmberCrpg.Presentation.Ember.Views
 {
     /// <summary>
-    /// F10 hit feel: when the player's strike lands on THIS actor the billboard flashes red for 0.15s;
-    /// when the actor is felled the billboard lies flat and greys out (a corpse, not a vanish). Polls
-    /// <see cref="WorldCombatFeedbackFeed"/> stamps — unscaled time, because the combat modal pauses
-    /// timeScale and the flash must still run behind it.
+    /// F10 hit feel, read from <see cref="WorldCombatFeedbackFeed"/>: a struck actor flashes red and flinches, a
+    /// missed one sways aside, one that draws back for a blow leans away and warms, one that strikes lunges, and
+    /// a felled one lies flat and greys out (a corpse, not a vanish).
     /// </summary>
     // B24 (VARIANT B, step 2a): pin this AFTER ActorView (default order 0). ActorView writes the base
-    // billboard pose (stride+idle+shake, and its red damage-tint when active) first each frame; the
-    // feedback view then overlays the F14 lunge as an ADDITIVE offset and the F10 flash on top of the
-    // tint. Same last-writer discipline the compositor variant would enforce, expressed via execution
-    // order so no new component / spawner wiring is needed.
+    // billboard pose (stride, idle, shake) first each frame; this view then adds its own offset on top, so
+    // no new component / spawner wiring is needed.
     [DefaultExecutionOrder(50)]
     public sealed class ActorCombatFeedbackView : MonoBehaviour
     {
+        private const float SwaySeconds = 0.25f;
+        private static readonly Color Struck = new Color(1f, 0.25f, 0.2f);
+        private static readonly Color AboutToStrike = new Color(1f, 0.62f, 0.3f);
+
         private ulong _actorId;
         private SpriteRenderer _sprite;
         private Behaviour _billboardFacing; // CameraFacingBillboard — disabled once the corpse lies down
-        private ActorView _actorView; // B24: read DamageTinting so the color arbiter respects Apply()'s red
-        private int _hitSeen, _felledSeen, _strikeSeen;
-        private float _flashUntil;
-        private float _lungeUntil;
+        private ActorView _actorView;
+        private int _hitSeen, _felledSeen, _strikeSeen, _blowSeen;
+        private float _flashUntil, _lungeUntil, _swayUntil;
+        private float _drawnBack; // 0 at rest, 1 with the arm all the way back
         private bool _fallen;
         private Color _baseColor = Color.white;
-        // B24 (VARIANT B, step 2b): cached lunge offset, refreshed each frame during the strike window
-        // and cleared to zero when it ends. Applied ADDITIVELY on top of whatever ActorView wrote — no
-        // more `= new Vector3(0, y, 0)` snap that used to clobber ActorView's shake x/z contribution.
-        private Vector3 _lungeOffset;
 
         public void Bind(ulong actorId, SpriteRenderer sprite, Behaviour billboardFacing)
         {
@@ -40,87 +37,79 @@ namespace EmberCrpg.Presentation.Ember.Views
             if (_sprite != null) _baseColor = _sprite.color;
             _hitSeen = WorldCombatFeedbackFeed.HitStamp;
             _felledSeen = WorldCombatFeedbackFeed.FelledStamp;
+            _strikeSeen = WorldCombatFeedbackFeed.EnemyStrikeStamp;
+            _blowSeen = WorldCombatFeedbackFeed.MyBlowStamp;
         }
 
+        // Unscaled time for what is over in a moment: a screen that pauses the game must not freeze a flash.
         private void Update()
         {
+            if (_fallen) return;
+            float now = Time.unscaledTime;
             if (WorldCombatFeedbackFeed.HitStamp != _hitSeen)
             {
                 _hitSeen = WorldCombatFeedbackFeed.HitStamp;
-                if (WorldCombatFeedbackFeed.HitTargetId == _actorId && !_fallen)
+                if (WorldCombatFeedbackFeed.HitTargetId == _actorId)
                 {
-                    _flashUntil = Time.unscaledTime + 0.15f;
+                    _flashUntil = now + 0.15f;
+                    if (_actorView != null) _actorView.Flinch();
                     // F33: the landed strike throws SPARKS from the struck billboard.
                     RuntimeHitSparks.Burst(transform.position + Vector3.up * 1.1f);
                 }
             }
-
-            // B24 (VARIANT B, step 2c): color arbiter — flash wins, then ActorView's damage tint is
-            // preserved (do NOT overwrite _baseColor while Apply()'s red is running), else restore base.
-            // Runs after ActorView (DefaultExecutionOrder above), so DamageTinting reflects this frame.
-            if (_sprite != null && !_fallen)
-            {
-                if (Time.unscaledTime < _flashUntil)
-                    _sprite.color = new Color(1f, 0.25f, 0.2f);
-                else if (_actorView == null || !_actorView.DamageTinting)
-                    _sprite.color = _baseColor;
-            }
-
-            if (!_fallen && WorldCombatFeedbackFeed.FelledStamp != _felledSeen)
+            if (WorldCombatFeedbackFeed.FelledStamp != _felledSeen)
             {
                 _felledSeen = WorldCombatFeedbackFeed.FelledStamp;
                 if (WorldCombatFeedbackFeed.FelledTargetId == _actorId)
+                {
                     Fall();
+                    return;
+                }
             }
-
-            // F14 attack tell: when THIS actor swings, its billboard lunges toward the camera for 0.2s.
-            // Offset only the child board (the sync owns the root); it snaps back when the window ends.
             if (WorldCombatFeedbackFeed.EnemyStrikeStamp != _strikeSeen)
             {
                 _strikeSeen = WorldCombatFeedbackFeed.EnemyStrikeStamp;
-                if (WorldCombatFeedbackFeed.EnemyStrikeId == _actorId && !_fallen)
-                    _lungeUntil = Time.unscaledTime + 0.2f;
+                if (WorldCombatFeedbackFeed.EnemyStrikeId == _actorId) _lungeUntil = now + 0.2f;
             }
-            if (_sprite != null && !_fallen)
+            if (WorldCombatFeedbackFeed.MyBlowStamp != _blowSeen)
             {
-                var cam = UnityEngine.Camera.main; // fully-qualified: Ember.Camera namespace shadows the type
-                var board = _sprite.transform;
-                // B24: recompute the lunge offset every frame while the strike window is open, else zero
-                // it. The old code wrote `board.localPosition = new Vector3(0, y, 0) + dir` — the absolute
-                // set clobbered ActorView's shake x/z the next frame and the else-branch snap zeroed the
-                // shake entirely. Now we ADD on top of whatever ActorView wrote (execution order 50 above
-                // guarantees ActorView.Update ran first this frame).
-                if (Time.unscaledTime < _lungeUntil && cam != null)
-                {
-                    var toCam = cam.transform.position - board.parent.position;
-                    toCam.y = 0f;
-                    if (toCam.sqrMagnitude > 0.01f)
-                    {
-                        var dir = board.parent.InverseTransformDirection(toCam.normalized) * 0.35f;
-                        _lungeOffset = new Vector3(dir.x, 0f, dir.z);
-                    }
-                }
-                else
-                {
-                    _lungeOffset = Vector3.zero;
-                }
-                if (_lungeOffset.x != 0f || _lungeOffset.z != 0f)
-                {
-                    board.localPosition = new Vector3(
-                        board.localPosition.x + _lungeOffset.x,
-                        board.localPosition.y,
-                        board.localPosition.z + _lungeOffset.z);
-                }
+                _blowSeen = WorldCombatFeedbackFeed.MyBlowStamp;
+                if (WorldCombatFeedbackFeed.MyBlow == Blow.Miss && WorldCombatFeedbackFeed.MyBlowTargetId == _actorId)
+                    _swayUntil = now + SwaySeconds;
             }
+            _drawnBack = Mathf.MoveTowards(_drawnBack, WorldCombatFeedbackFeed.WindupId == _actorId ? 1f : 0f, Time.deltaTime * 5f);
+
+            if (_sprite == null) return;
+            _sprite.color = now < _flashUntil ? Struck : Color.Lerp(_baseColor, AboutToStrike, _drawnBack);
+
+            // Only the child board moves (the sync owns the root), and only on top of what ActorView wrote
+            // this frame. A sleeper's pose belongs to the sleep.
+            float toward = now < _lungeUntil ? 0.35f : -0.25f * _drawnBack;
+            float aside = now < _swayUntil ? 0.3f * Mathf.Sin((_swayUntil - now) / SwaySeconds * Mathf.PI) : 0f;
+            var cam = UnityEngine.Camera.main; // fully-qualified: Ember.Camera namespace shadows the type
+            if ((toward == 0f && aside == 0f) || cam == null || (_actorView != null && _actorView.ExternalPoseOverride)) return;
+            var board = _sprite.transform;
+            var toCam = cam.transform.position - board.parent.position;
+            toCam.y = 0f;
+            if (toCam.sqrMagnitude < 0.01f) return;
+            toCam.Normalize();
+            var offset = board.parent.InverseTransformDirection(toCam * toward + Vector3.Cross(Vector3.up, toCam) * aside);
+            board.localPosition += new Vector3(offset.x, 0f, offset.z);
         }
 
-        private void Fall()
+        /// <summary>Lies down for good. A blow of the player's shows at once, every other death with the next
+        /// snapshot of the world.</summary>
+        public void Fall()
         {
+            if (_fallen) return;
             _fallen = true;
             var view = GetComponent<ActorView>();
             if (view != null) view.ExternalPoseOverride = true; // the corpse owns its transform now
             if (_billboardFacing != null) _billboardFacing.enabled = false;
+            foreach (var body in GetComponents<Collider>()) body.enabled = false; // one steps over the fallen
             var board = _sprite != null ? _sprite.transform : transform;
+            foreach (Transform sign in transform)
+                if (sign != board) sign.gameObject.SetActive(false);
             board.localRotation = Quaternion.Euler(90f, 0f, 0f); // face-up on the floor
             board.localPosition = new Vector3(board.localPosition.x, 0.15f, board.localPosition.z);
             if (_sprite != null) _sprite.color = new Color(0.55f, 0.50f, 0.50f);

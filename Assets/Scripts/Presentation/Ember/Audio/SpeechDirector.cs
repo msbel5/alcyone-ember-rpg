@@ -1,111 +1,99 @@
 using System;
+using EmberCrpg.Simulation.AiDm;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.Audio
 {
     /// <summary>
-    /// M3b: NPC speech with a per-actor VOICE SIGNATURE (deterministic voice/rate/pitch from the
-    /// actor id) and SENTENCE STREAMING - completed sentences of a still-generating reply are
-    /// spoken while the rest is still decoding, so the ear tracks the stream the eye reads.
-    /// Backend today: offline Windows SAPI (roster = installed voices). The neural seam:
-    /// StreamingAssets/Models/tts/voice.onnx + a phonemizer will slot in behind SpeakChunk
-    /// without touching any caller (onnxruntime already ships for the forge embeddings).
+    /// Everything said to the player aloud: the person they talk to, the question they picked and the Dungeon Master.
+    /// Each speaker keeps one voice. Sentences of an answer that is still being written are read as they are finished.
+    /// The game's own voices come first, the voice of Windows when those are missing or the player prefers it. With
+    /// neither, or at level zero, the text on the screen is all there is.
     /// </summary>
     public static class SpeechDirector
     {
-        private static ulong _currentKey;
-        private static int _spokenChars;
-        private static string _lastFinal;
-        private static string _streamPrefix = string.Empty;
+        /// <summary>The voice key of the Dungeon Master. The narrator speaks from everywhere, people from where they stand.</summary>
+        public const ulong Narrator = 7UL;
+
+        private static readonly SpokenAnswer Answer = new SpokenAnswer();
+        private static ulong _speaker;
         private static ulong _anchorKey;
+        private static bool? _anchorWoman;
         private static Transform _anchorTransform;
 
-        /// <summary>Positional voice: the conversation NPC (matched by voiceKey) speaks FROM its
-        /// billboard; every other key (player voice, oracle 7, narration) stays 2D by construction.</summary>
-        public static void SetSpeakerAnchor(ulong voiceKey, Transform anchor)
+        /// <summary>The person of this conversation: their voice comes FROM their figure.</summary>
+        public static void SetSpeaker(ulong voiceKey, bool? woman, Transform anchor)
         {
             _anchorKey = voiceKey;
+            _anchorWoman = woman;
             _anchorTransform = anchor;
         }
 
-        /// <summary>LIVE BUG ('konusmadan cikinca tts durmuyor'): the conversation is OVER - cut
-        /// the whole queue (piper + SAPI) and reset stream state. RetargetIfNeeded keeps its
-        /// queue-on-retarget semantics; this fires only from the dialog close paths.</summary>
+        /// <summary>LIVE BUG ('konusmadan cikinca tts durmuyor'): the conversation is OVER - nobody says another word.</summary>
         public static void StopConversationSpeech()
         {
-            _currentKey = 0; _spokenChars = 0; _lastFinal = null; _streamPrefix = string.Empty;
-            _anchorKey = 0; _anchorTransform = null;
-            SpeechPlaybackHost.Flush();
-            WindowsSpeechService.StopSpeaking();
+            _speaker = _anchorKey = 0;
+            _anchorTransform = null;
+            Hush();
+        }
+
+        /// <summary>The player asks something new, so whoever was still answering falls silent. A question picked from
+        /// the list is read out. What the player typed is private: leave the words out.</summary>
+        public static void Ask(ulong playerKey = 0UL, bool? woman = null, string pickedQuestion = null)
+        {
+            Hush();
+            if (pickedQuestion != null) SpeakRouted(pickedQuestion, playerKey, woman, null);
         }
 
         public static void FeedPartial(ulong voiceKey, string displayLine)
         {
             if (string.IsNullOrWhiteSpace(displayLine)) return;
             var text = StripDisplaySuffix(displayLine);
-            if (IsPlaceholder(text)) return;
-            RetargetIfNeeded(voiceKey);
-            // LIVE BUG ("ilk cumleyi seslendirmedi"): a SECOND question to the SAME speaker kept
-            // the previous answer's spoken-offset, so the new answer's first sentence fell below
-            // it and was never voiced. A shrinking or diverging stream = a new answer: reset.
-            bool newStream = text.Length < _spokenChars
-                || (_streamPrefix.Length > 0
-                    && !text.StartsWith(_streamPrefix, StringComparison.Ordinal));
-            if (newStream) { _spokenChars = 0; _streamPrefix = string.Empty; }
-            if (_streamPrefix.Length == 0 && text.Length >= 12) _streamPrefix = text.Substring(0, 12);
-            var sentences = EmberCrpg.Simulation.AiDm.SpeechSentenceChunker.Drain(text, ref _spokenChars);
-            foreach (var sentence in sentences)
-                SpeakRouted(sentence, voiceKey, purgeFirst: false);
+            if (!IsPlaceholder(text)) Feed(voiceKey, text, finished: false);
         }
 
         public static void FeedFinal(ulong voiceKey, string finalLine)
         {
-            if (string.IsNullOrWhiteSpace(finalLine) || finalLine == _lastFinal) return;
-            _lastFinal = finalLine;
-            RetargetIfNeeded(voiceKey);
-            // Speak whatever the stream had not finished when generation ended (usually the
-            // last clause without a terminator). If the final text diverged from what we
-            // spoke (sanitizers rewrote it), start clean rather than glue mismatched halves.
-            if (_spokenChars > finalLine.Length) { _spokenChars = 0; }
-            var remainder = finalLine.Substring(Math.Min(_spokenChars, finalLine.Length)).Trim();
-            _spokenChars = finalLine.Length;
-            _streamPrefix = string.Empty; // the next stream re-anchors itself
-            if (remainder.Length > 1)
-                SpeakRouted(remainder, voiceKey, purgeFirst: _spokenChars == remainder.Length);
+            if (!string.IsNullOrWhiteSpace(finalLine)) Feed(voiceKey, finalLine, finished: true);
         }
 
-        // M3b.2: neural first - 904 LibriTTS speakers via piper; SAPI keeps duty when the
-        // voice model is not shipped or the process dies. Same signature maths either way.
-        private static void SpeakRouted(string text, ulong voiceKey, bool purgeFirst)
+        private static void Feed(ulong voiceKey, string text, bool finished)
         {
-            if (PiperSpeechSynth.Available)
+            if (voiceKey != _speaker) Answer.Begin();
+            _speaker = voiceKey;
+            var sentences = Answer.Next(text, finished, out bool replaced);
+            if (replaced) Silence();
+            bool here = voiceKey == _anchorKey;
+            foreach (var sentence in sentences)
+                SpeakRouted(sentence, voiceKey, here ? _anchorWoman : null, here ? _anchorTransform : null);
+        }
+
+        private static void Hush()
+        {
+            Answer.Begin();
+            Silence();
+        }
+
+        private static void Silence()
+        {
+            SpeechPlaybackHost.Flush();
+            WindowsSpeechService.StopSpeaking();
+        }
+
+        private static void SpeakRouted(string text, ulong voiceKey, bool? woman, Transform anchor)
+        {
+            if (!Application.isPlaying) return; // an editor test has no listener and must not start a voice process
+            if (UI.Options.RuntimePlayerSettings.VoiceVolume <= 0f) return; // nobody would hear it, so nobody reads it
+            if (!UI.Options.RuntimePlayerSettings.WindowsVoice && PiperSpeechSynth.Available)
             {
-                var neural = EmberCrpg.Simulation.AiDm.NpcVoiceSignatureService.SignatureFor(
-                    voiceKey, PiperSpeechSynth.NumSpeakers);
-                if (purgeFirst) SpeechPlaybackHost.Flush();
-                if (PiperSpeechSynth.TrySpeak(text, neural.VoiceIndex, out var wavPath))
+                var (voice, pitch) = PiperSpeechSynth.CastFor(voiceKey, woman);
+                if (PiperSpeechSynth.TrySpeak(text, voice, out var wavPath))
                 {
-                    SpeechPlaybackHost.Enqueue(wavPath, 1f + neural.PitchOffset * 0.015f,
-                        voiceKey == _anchorKey ? _anchorTransform : null);
+                    SpeechPlaybackHost.Enqueue(wavPath, pitch, anchor);
                     return;
                 }
             }
-            WindowsSpeechService.SpeakChunk(text, SignatureFor(voiceKey), purgeFirst);
-        }
-
-        private static EmberCrpg.Simulation.AiDm.NpcVoiceSignature SignatureFor(ulong voiceKey)
-            => EmberCrpg.Simulation.AiDm.NpcVoiceSignatureService.SignatureFor(
-                voiceKey, WindowsSpeechService.VoiceCount);
-
-        private static void RetargetIfNeeded(ulong voiceKey)
-        {
-            if (voiceKey == _currentKey) return;
-            _currentKey = voiceKey;
-            _spokenChars = 0;
-            _lastFinal = null;
-            // LIVE BUG ('sectigimizi seslendirmedi', 'cumlenin ortasinda basladi'): flushing on
-            // speaker change cut the player's just-spoken question the moment the NPC stream
-            // began. Voices now QUEUE in conversation order; only a same-speaker replacement purges.
+            WindowsSpeechService.SpeakChunk(text, voiceKey, woman);
         }
 
         private static string StripDisplaySuffix(string line)

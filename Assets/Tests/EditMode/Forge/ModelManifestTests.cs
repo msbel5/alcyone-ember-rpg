@@ -112,6 +112,36 @@ namespace EmberCrpg.Tests.EditMode.Forge
         }
 
         [Test]
+        public void ADownload_BecomesAModelFile_OnlyWhenLengthAndHashAreRight()
+        {
+            var root = Path.Combine(Path.GetTempPath(), "ember-manifest-tests-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                var part = Path.Combine(root, "model.onnx.part");
+                var target = Path.Combine(root, "unet", "model.onnx");
+                File.WriteAllText(part, "hello");
+                var entry = new ModelEntry("m", "unet/model.onnx", 5, ModelManifest.ComputeSha256(part), string.Empty);
+
+                File.WriteAllText(part, "hel");
+                Assert.That(ModelManifest.Unfinished(new[] { entry }, root), Has.Count.EqualTo(1));
+                Assert.That(ModelManifest.Accept(entry, part, root), Is.EqualTo("incomplete"));
+                File.WriteAllText(part, "hallo");
+                Assert.That(ModelManifest.Accept(entry, part, root), Is.EqualTo("different from the expected file"));
+                Assert.That(File.Exists(part) || File.Exists(target), Is.False, "a wrong file is thrown away");
+
+                File.WriteAllText(part, "hello");
+                Assert.That(ModelManifest.Accept(entry, part, root), Is.Null);
+                Assert.That(File.ReadAllText(target), Is.EqualTo("hello"));
+                Assert.That(ModelManifest.Unfinished(new[] { entry }, root), Is.Empty);
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
+        }
+
+        [Test]
         public void ResolvePath_HandlesUnixAndWindowsSeparators()
         {
             var root = Path.Combine("base", "root");
@@ -152,9 +182,15 @@ namespace EmberCrpg.Tests.EditMode.Forge
                 Assert.That(e.Path, Does.Not.StartWith("sd15-lcm/"),
                     "wrong dir name (should be sd-1.5/): " + e.Path);
 
-                // Every declared path must resolve to a real file in the bundle.
-                var full = ModelManifest.ResolvePath(modelsRoot, e.Path);
-                Assert.That(File.Exists(full), Is.True, "manifest entry '" + e.Id + "' path missing on disk: " + e.Path);
+                // Every declared path must resolve to a real file in the bundle, with the listed length. Git does not
+                // carry *.onnx.data (.gitignore), so on a fresh clone that one pack is simply not installed.
+                var full = new FileInfo(ModelManifest.ResolvePath(modelsRoot, e.Path));
+                if (!e.Path.EndsWith(".onnx.data", StringComparison.Ordinal))
+                    Assert.That(full.Exists, Is.True, "manifest entry '" + e.Id + "' path missing on disk: " + e.Path);
+                if (full.Exists && (full.Length > 1024 || e.Size <= 1024)) // smaller: a Git LFS pointer
+                    Assert.That(full.Length, Is.EqualTo(e.Size), e.Path);
+                Assert.That(e.Sha256, Does.Match("^[0-9a-f]{64}$"), e.Path);
+                Assert.That(e.License, Is.Not.Empty, e.Path);
 
                 // The deprecated larger-tier 3B entry must not be in the shipped verify manifest
                 // (not bundled; larger tiers are a future opt-in download, documented separately).
@@ -167,11 +203,15 @@ namespace EmberCrpg.Tests.EditMode.Forge
         // fallback harness (base dir inside the repo). Returns null if not found.
         private static string FindShippedManifest()
         {
-            var dir = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
-            for (int hops = 0; dir != null && hops < 12; hops++, dir = dir.Parent)
+            // Unity runs in the project folder while its base directory is the editor's.
+            foreach (var start in new[] { AppDomain.CurrentDomain.BaseDirectory, Directory.GetCurrentDirectory() })
             {
-                var candidate = Path.Combine(dir.FullName, "Assets", "StreamingAssets", "Models", "manifest.json");
-                if (File.Exists(candidate)) return candidate;
+                var dir = new DirectoryInfo(start);
+                for (int hops = 0; dir != null && hops < 12; hops++, dir = dir.Parent)
+                {
+                    var candidate = Path.Combine(dir.FullName, "Assets", "StreamingAssets", "Models", "manifest.json");
+                    if (File.Exists(candidate)) return candidate;
+                }
             }
             return null;
         }

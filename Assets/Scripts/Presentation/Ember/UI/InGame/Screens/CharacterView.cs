@@ -1,6 +1,7 @@
 // Why this file is intentionally long: the complete Character screen stays in one UI Toolkit view so layout, live binding hooks, and modal-specific styling remain co-located and readable.
 using System;
 using System.Collections.Generic;
+using EmberCrpg.Domain.CharacterCreation;
 using UnityEngine;
 using UnityEngine.UIElements;
 using EmberCrpg.Presentation.Ember.UI.InGame;
@@ -132,7 +133,6 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             for (int i = 0; i < IgMockData.Player.Stats.Length; i++)
             {
                 var stat = IgMockData.Player.Stats[i];
-                int mod = Mathf.FloorToInt((stat.Value - 10) / 2f);
                 var card = new VisualElement();
                 card.style.width = Length.Percent(31.5f);
                 card.style.marginRight = Length.Percent((i % 3) == 2 ? 0f : 2.75f);
@@ -151,7 +151,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                 card.Add(abbr);
                 var value = Text(stat.Value.ToString(), Sans, 44, Parch, FontStyle.Bold);
                 card.Add(value);
-                var modLabel = Text((mod >= 0 ? "+" : string.Empty) + mod, Sans, 12, PA(0.40f));
+                var modLabel = Text(stat.Roll > 0 ? $"Roll {stat.Roll}" : "", Sans, 12, PA(0.65f));
                 modLabel.style.marginTop = 4;
                 card.Add(modLabel);
                 grid.Add(card);
@@ -170,10 +170,10 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
 
             string[,] rows =
             {
-                { "Initiative", "14 (+4 AGI)" },
-                { "Carry Cap", "50 kg" },
-                { "Spell Res", "32%" },
-                { "Crit Chance", "8%" },
+                { "Accuracy", IgMockData.Player.Accuracy.ToString() },
+                { "Dodge", IgMockData.Player.Dodge.ToString() },
+                { "Armor", IgMockData.Player.Armor.ToString() },
+                { "Base damage", IgMockData.Player.BaseDamage.ToString() },
             };
             for (int i = 0; i < rows.GetLength(0); i++)
                 derivedWrap.Add(BuildPairRow(rows[i, 0], rows[i, 1]));
@@ -198,16 +198,9 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             pane.Add(heading);
 
             var set = new HashSet<string>(IgMockData.Player.Skills);
-            string[] list =
+            foreach (var id in CharacterCreationCatalog.SkillIds)
             {
-                "investigation", "arcana", "perception", "insight", "history",
-                "athletics", "stealth", "persuasion", "medicine", "deception",
-            };
-
-            for (int i = 0; i < list.Length; i++)
-            {
-                bool active = set.Contains(list[i]);
-                int level = active ? Mathf.FloorToInt(IgMockData.Player.Stats[4].Value / 10f) + 2 : 1;
+                bool active = set.Contains(id);
                 var row = Row();
                 row.style.alignItems = Align.Center;
                 row.style.paddingTop = 7;
@@ -223,11 +216,11 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                 Radius(dot, 999);
                 row.Add(dot);
 
-                var name = Text(char.ToUpperInvariant(list[i][0]) + list[i].Substring(1), Sans, 12, active ? Parch : PA(0.38f));
+                var name = Text(char.ToUpperInvariant(id[0]) + id.Substring(1).Replace('_', ' '), Sans, 12, active ? Parch : PA(0.38f));
                 name.style.flexGrow = 1;
                 row.Add(name);
 
-                var val = Text("+" + level, Sans, 11, active ? Amber : PA(0.25f), FontStyle.Bold);
+                var val = Text(active ? "Trained" : "", Sans, 11, Amber, FontStyle.Bold);
                 row.Add(val);
                 pane.Add(row);
             }
@@ -243,7 +236,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             btn.style.height = 36;
             btn.style.backgroundColor = Gold;
             btn.style.color = Ink;
-            btn.style.fontSize = 12;
+            btn.style.fontSize = Px(12);
             btn.style.letterSpacing = 0.8f;
             btn.style.unityFontStyleAndWeight = FontStyle.Bold;
             ApplyFont(btn, Sans);
@@ -280,7 +273,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         private static VisualElement BuildVital(string label, int value, int max, Color color)
         {
             var root = new VisualElement();
-            root.style.height = 20;
+            root.style.height = Fit(20);
             root.style.backgroundColor = C(0, 0, 0, 0.4f);
             Radius(root, 6);
             var fill = new VisualElement();

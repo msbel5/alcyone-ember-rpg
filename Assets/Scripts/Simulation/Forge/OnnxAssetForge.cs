@@ -35,7 +35,6 @@ namespace EmberCrpg.Simulation.Forge
         private bool _initialised;
         private bool _placeholderMode;
         private string _lastInitError = string.Empty;
-        private string _hardFailureReason = string.Empty;
 
         public OnnxAssetForge(string[] modelPaths, OnnxDiffusionFlavor flavor = OnnxDiffusionFlavor.SdxlTurbo)
             : this(modelPaths, flavor, OnnxExecutionProviderPreference.CpuOnly)
@@ -86,14 +85,12 @@ namespace EmberCrpg.Simulation.Forge
             return _models.RequiredFilesExist(Flavor);
         }
 
+        /// <summary>Opens every model once. Costs seconds and gigabytes: for tools only, the game lets the first picture show it.</summary>
         public bool TryWarmup(out string error)
         {
             EnsureInitialised();
-            lock (_initLock)
-            {
-                error = _lastInitError;
-                return !_placeholderMode && string.IsNullOrEmpty(_hardFailureReason);
-            }
+            error = LastInitError;
+            return !PlaceholderMode && _pipeline.ProbeAvailability(out error);
         }
 
         public Task<AssetGenerationResult> GenerateAsync(AssetGenerationRequest request, CancellationToken cancellationToken)
@@ -106,17 +103,7 @@ namespace EmberCrpg.Simulation.Forge
                 var stopwatch = Stopwatch.StartNew();
                 EnsureInitialised();
 
-                bool placeholder;
-                string initError;
-                string hardFailure;
-                lock (_initLock)
-                {
-                    placeholder = _placeholderMode;
-                    initError = _lastInitError;
-                    hardFailure = _hardFailureReason;
-                }
-
-                if (placeholder)
+                if (PlaceholderMode)
                 {
                     var bytes = PlaceholderPng(request);
                     stopwatch.Stop();
@@ -126,14 +113,8 @@ namespace EmberCrpg.Simulation.Forge
                         "image/png",
                         stopwatch.ElapsedMilliseconds,
                         true,
-                        string.IsNullOrEmpty(initError) ? "placeholder" : initError,
+                        LastInitError,
                         isPlaceholder: true); // EMB-042: mark provenance — these bytes are a fallback, not a real generation.
-                }
-
-                if (!string.IsNullOrEmpty(hardFailure))
-                {
-                    stopwatch.Stop();
-                    return new AssetGenerationResult(request.RequestId, null, "image/png", stopwatch.ElapsedMilliseconds, false, hardFailure);
                 }
 
                 try
@@ -174,25 +155,11 @@ namespace EmberCrpg.Simulation.Forge
                 if (_initialised) return;
                 _initialised = true;
 
-                if (!_models.RequiredFilesExist(Flavor))
-                {
-                    _placeholderMode = true;
-                    _lastInitError = "model_files_missing";
-                    return;
-                }
-
-                if (!_pipeline.ProbeAvailability(out var error))
-                {
-                    _lastInitError = string.IsNullOrEmpty(error) ? "onnx_initialization_failed" : error;
-                    if (_lastInitError == "onnx_runtime_define_missing")
-                    {
-                        _placeholderMode = true;
-                    }
-                    else
-                    {
-                        _hardFailureReason = _lastInitError;
-                    }
-                }
+                if (!_models.RequiredFilesExist(Flavor)) _lastInitError = "model_files_missing";
+#if !USE_ONNX_RUNTIME
+                else _lastInitError = "onnx_runtime_define_missing";
+#endif
+                _placeholderMode = _lastInitError.Length > 0;
             }
         }
 

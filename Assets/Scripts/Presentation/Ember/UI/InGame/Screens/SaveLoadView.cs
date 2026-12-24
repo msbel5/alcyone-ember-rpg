@@ -10,10 +10,11 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
     public sealed class SaveLoadView
     {
         private readonly VisualElement _overlay;
-        private readonly VisualElement _body;
+        private readonly Action _onClose;
         private readonly Action<SaveSlotId> _onSaveSlot;
         private readonly Action<SaveSlotId> _onLoadSlot;
-        private readonly string _activeTab;
+        private VisualElement _body;
+        private string _activeTab;
 
         public SaveLoadView(
             VisualElement stageCanvas,
@@ -22,28 +23,40 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             Action<SaveSlotId> onLoadSlot = null,
             string activeTab = "Save")
         {
+            _onClose = onClose;
             _onSaveSlot = onSaveSlot;
             _onLoadSlot = onLoadSlot;
-            _activeTab = activeTab ?? "Save";
-            _overlay = IgModal.BuildTabbed(
-                "Save / Load",
-                false,
-                new[] { "Save", "Load" },
-                _activeTab,
-                tab => { Close(); new SaveLoadView(stageCanvas, onClose, onSaveSlot, onLoadSlot, tab); },
-                () => { Close(); onClose?.Invoke(); },
-                out _body);
-
+            _overlay = new VisualElement { pickingMode = PickingMode.Ignore };
+            _overlay.style.position = Position.Absolute;
+            _overlay.style.left = 0; _overlay.style.right = 0; _overlay.style.top = 0; _overlay.style.bottom = 0;
             stageCanvas.Add(_overlay);
-            Refresh();
+            ShowTab(activeTab ?? "Save");
         }
 
         public void Close() { _overlay?.RemoveFromHierarchy(); }
+
+        // The tab changes inside this view, so the owner's Refresh still reaches the list on screen.
+        private void ShowTab(string tab)
+        {
+            _activeTab = tab;
+            _overlay.Clear();
+            _overlay.Add(IgModal.BuildTabbed(
+                _onSaveSlot == null ? "Load Game" : "Save / Load",
+                false,
+                _onSaveSlot == null ? new[] { "Load" } : new[] { "Save", "Load" },
+                tab,
+                ShowTab,
+                () => { Close(); _onClose?.Invoke(); },
+                out _body));
+            Refresh();
+        }
 
         public void Refresh()
         {
             _body.Clear();
             _body.style.flexDirection = FlexDirection.Column;
+            _body.style.paddingTop = 16; _body.style.paddingBottom = 16;
+            _body.style.paddingLeft = 24; _body.style.paddingRight = 24;
             var data = IgSaveLoadData.Current ?? IgSaveLoadData.Default;
 
             var scroll = new ScrollView(ScrollViewMode.Vertical);
@@ -54,12 +67,13 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
 
             if (data.Slots == null || data.Slots.Length == 0)
             {
-                scroll.Add(EmptyState(_activeTab, "No save slots are available yet.", "The save repository is not exposed in this scene."));
+                scroll.Add(EmptyState(_activeTab, "There are no saves yet."));
             }
             else
             {
-                for (int i = 0; i < data.Slots.Length; i++)
-                    scroll.Add(BuildSlot(data.Slots[i]));
+                foreach (var slot in data.Slots)
+                    if (_activeTab != "Save" || slot.SlotId.Kind != SaveSlotKind.Legacy)
+                        scroll.Add(BuildSlot(slot));
             }
 
             var status = Text(data.StatusLine, Sans, 12, data.StatusLine.StartsWith("Saved", StringComparison.Ordinal) || data.StatusLine.StartsWith("Loaded", StringComparison.Ordinal) ? Success : ParchDim);

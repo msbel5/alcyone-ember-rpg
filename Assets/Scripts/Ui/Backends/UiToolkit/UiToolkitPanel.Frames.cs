@@ -157,7 +157,8 @@ namespace EmberCrpg.Ui.Backends.UiToolkit
                 var buttons = new VisualElement();
                 buttons.style.width = 380;
                 buttons.style.flexDirection = FlexDirection.Column;
-                RegisterInto(buttons, "new_game", MakeButton("New Game"));
+                RegisterInto(buttons, "new_game", MakeButton("New Game  ·  The Missing"));
+                RegisterInto(buttons, "open_world", MakeButton("New Game  ·  Open World"));
                 RegisterInto(buttons, "continue", MakeButton("Resume"));
                 RegisterInto(buttons, "load", MakeButton("Load Game"));
                 RegisterInto(buttons, "options", MakeButton("Options"));

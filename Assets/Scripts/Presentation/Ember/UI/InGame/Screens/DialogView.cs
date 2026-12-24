@@ -29,6 +29,10 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         private readonly Label _lineLabel;
         private VisualElement _portraitBox;
         private Label _portraitGlyph;
+        private Sprite _portrait;
+        private readonly Label _hint;
+        private readonly string _hintText;
+        private readonly Button _again;
 
         public bool HasPortrait { get; private set; }
         public bool HasPendingResponse
@@ -70,7 +74,8 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             Action<string> onTopic,
             Action<string> onFreeAsk,
             Action onTrade,
-            Action onFarewell)
+            Action onFarewell,
+            Action onAskAgain = null)
         {
             _overlay = new VisualElement();
             _overlay.style.position = Position.Absolute;
@@ -89,12 +94,14 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             _thread.style.maxHeight = 200;
             _thread.style.minHeight = 0;
             StyleScroll(_thread);   // slim gold themed scrollbar, not the default OS up/down arrows
+            FollowNewest(_thread);
             _threadCard.Add(_thread);
             _overlay.Add(_threadCard);
 
             var panel = new VisualElement();
             panel.style.width = Length.Percent(72);
             panel.style.maxWidth = 980;
+            panel.style.minHeight = 0;
             panel.style.backgroundColor = Parch;
             Border(panel, Gold, 1);
             Radius(panel, 20);
@@ -106,6 +113,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
 
             var top = Row();
             top.style.marginBottom = 14;
+            top.style.flexShrink = 0;
             panel.Add(top);
 
             top.Add(BuildPortraitPane(npcName, portraitPath));
@@ -120,19 +128,17 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             top.Add(right);
 
             var hasTopics = topics != null && topics.Count > 0;
-            _topicsPane = new VisualElement();
+            var topicsPane = new ScrollView(); // of everything here only the topics give way
+            topicsPane.style.minHeight = 0;
+            StyleScroll(topicsPane);
+            _topicsPane = topicsPane;
             _onTopic = onTopic;
-            var topicsPane = _topicsPane;
             topicsPane.style.borderTopWidth = 1;
             topicsPane.style.borderTopColor = Alpha(Ink, 0.12f);
             topicsPane.style.paddingTop = 10;
             panel.Add(topicsPane);
 
-            if (hasTopics)
-            {
-                for (int i = 0; i < topics.Count; i++)
-                    topicsPane.Add(BuildTopicButton(i + 1, topics[i], onTopic));
-            }
+            if (hasTopics) SetTopics(topics);
             else
             {
                 topicsPane.Add(EmptyState(
@@ -145,16 +151,30 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                 panel.Add(BuildFreeAskRow(npcName, onFreeAsk));
 
             var bottom = Row();
+            bottom.style.flexShrink = 0;
             bottom.style.justifyContent = Justify.SpaceBetween;
             bottom.style.alignItems = Align.Center;
             bottom.style.marginTop = 10;
             bottom.style.borderTopWidth = 1;
             bottom.style.borderTopColor = Alpha(Ink, 0.10f);
             bottom.style.paddingTop = 10;
-            bottom.Add(Text(hasTopics ? "ESC · topics by number · TYPE to ask or ANSWER — they remember what you tell them" : "ESC · Close", Sans, 11, Alpha(Ink, 0.38f)));
+            _hintText = hasTopics ? "ESC to leave · 1-9 to pick a line · or type anything. They remember what you tell them." : "ESC · Close";
+            _hint = Text(_hintText, Sans, 11, Alpha(Ink, 0.38f));
+            _hint.style.whiteSpace = WhiteSpace.Normal;
+            _hint.style.flexShrink = 1;
+            bottom.Add(_hint);
 
             var actions = Row();
             actions.style.alignItems = Align.Center;
+            actions.style.flexShrink = 0;
+            _again = BuildActionButton("ASK AGAIN", Alpha(Gold, 0.18f), Amber, () =>
+            {
+                if (_threadEntries.Count > 0) _threadEntries[_threadEntries.Count - 1].SetAnswer("Thinking…", true);
+                onAskAgain?.Invoke();
+            });
+            _again.style.marginRight = 8;
+            _again.style.display = DisplayStyle.None;
+            actions.Add(_again);
             if (hasTopics && onTrade != null)
             {
                 var trade = BuildActionButton("TRADE", Alpha(Gold, 0.18f), Amber, onTrade);
@@ -169,7 +189,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             close.style.paddingRight = 16;
             close.style.backgroundColor = Alpha(Ink, 0.10f);
             close.style.color = Ink;
-            close.style.fontSize = 12;
+            close.style.fontSize = Px(12);
             ApplyFont(close, Sans);
             Border(close, Alpha(Ink, 0.22f), 1);
             Radius(close, 7);
@@ -181,6 +201,14 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         }
 
         public void Close() { _overlay?.RemoveFromHierarchy(); }
+
+        /// <summary>Says that the line above is the game's own and why, and offers to ask once more.</summary>
+        public void SetNote(string note, bool canAskAgain)
+        {
+            _hint.text = note ?? _hintText;
+            _hint.style.color = Alpha(Ink, note == null ? 0.38f : 0.75f);
+            _again.style.display = note != null && canAskAgain ? DisplayStyle.Flex : DisplayStyle.None;
+        }
 
         public void SetResponseLine(string text) => ResolveLatestResponse(text);
 
@@ -204,15 +232,25 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             }
         }
 
+        /// <summary>A face of their own, which may still be on its way.</summary>
+        public void ShowPortrait(VisualElement picture)
+        {
+            HasPortrait = true;
+            _portraitBox.style.display = DisplayStyle.None;
+            _portraitBox.parent.Insert(0, picture);
+        }
+
         public void SetPortrait(Sprite sprite)
         {
             if (sprite == null || _portraitBox == null)
                 return;
 
+            HasPortrait = true;
+            if (_portrait == sprite) return;
+            _portrait = sprite;
             _portraitBox.style.backgroundImage = new StyleBackground(sprite);
             if (_portraitGlyph != null)
                 _portraitGlyph.style.display = DisplayStyle.None;
-            HasPortrait = true;
         }
 
         public void BeginQuestion(string question)
@@ -222,10 +260,11 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                 return;
 
             _threadCard.style.display = DisplayStyle.Flex;
+            foreach (var open in _threadEntries) // the answer that is still coming belongs to the new question
+                if (open.Loading) open.SetAnswer("You moved on before the answer came.", false);
             var entry = BuildThreadPair(trimmed, "Thinking…", true);
             _threadEntries.Add(entry);
             _thread.Add(entry.Root);
-            ScrollThreadTo(entry.Root);
         }
 
         public void ResolveLatestResponse(string text)
@@ -238,7 +277,6 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                 if (_threadEntries[i].Loading)
                 {
                     _threadEntries[i].SetAnswer(text, false);
-                    ScrollThreadTo(_threadEntries[i].Root);
                     return;
                 }
             }
@@ -250,6 +288,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             card.style.width = Length.Percent(64);
             card.style.maxWidth = 860;
             card.style.maxHeight = 200;
+            card.style.flexShrink = 0;
             card.style.marginBottom = 10;
             card.style.paddingTop = 10;
             card.style.paddingBottom = 10;
@@ -284,33 +323,30 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             var name = Text((npcName ?? "Unknown").ToUpperInvariant(), Sans, 11, Ink, FontStyle.Bold);
             name.style.letterSpacing = 0.6f;
             name.style.unityTextAlign = TextAnchor.MiddleCenter;
+            name.style.whiteSpace = WhiteSpace.Normal;
             name.style.marginTop = 8;
             left.Add(name);
-
-            if (!string.IsNullOrWhiteSpace(portraitPath))
-            {
-                var path = Text("PORTRAIT LINKED", Sans, 9, Alpha(Ink, 0.28f));
-                path.style.letterSpacing = 0.8f;
-                path.style.unityTextAlign = TextAnchor.MiddleCenter;
-                path.style.marginTop = 4;
-                left.Add(path);
-            }
 
             return left;
         }
 
-        private Button BuildTopicButton(int index, DialogTopicOption topic, Action<string> onTopic)
+        private IReadOnlyList<DialogTopicOption> _topicList = Array.Empty<DialogTopicOption>();
+
+        /// <summary>The number in front of a topic is also its key.</summary>
+        public void ChooseTopic(int number)
         {
-            var button = new Button(() =>
-            {
-                BeginQuestion(topic.Label != null && topic.Label.Contains("?") ? topic.Label : "Ask about " + topic.Label);
-                onTopic?.Invoke(topic.Id);
-            })
-            {
-                text = topic.Label != null && topic.Label.Contains("?")
-                    ? index + ". " + topic.Label
-                    : index + ". Ask about " + topic.Label
-            };
+            if (number >= 1 && number <= _topicList.Count) Choose(_topicList[number - 1]);
+        }
+
+        private void Choose(DialogTopicOption topic)
+        {
+            BeginQuestion(topic.Label);
+            _onTopic?.Invoke(topic.Id);
+        }
+
+        private Button BuildTopicButton(int index, DialogTopicOption topic)
+        {
+            var button = new Button(() => Choose(topic)) { text = index + ". " + topic.Label };
             ResetButton(button);
             button.style.width = Length.Percent(100);
             button.style.height = 38;
@@ -319,7 +355,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             button.style.paddingRight = 12;
             button.style.backgroundColor = Alpha(Ink, 0.06f);
             button.style.color = Ink;
-            button.style.fontSize = 14;
+            button.style.fontSize = Px(14);
             ApplyFont(button, Sans);
             Border(button, Alpha(Ink, 0.14f), 1);
             Radius(button, 8);
@@ -335,17 +371,20 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         {
             if (_topicsPane == null || topics == null || topics.Count == 0) return;
             _topicsPane.Clear();
+            _topicList = topics;
             for (int i = 0; i < topics.Count; i++)
-                _topicsPane.Add(BuildTopicButton(i + 1, topics[i], _onTopic));
+                _topicsPane.Add(BuildTopicButton(i + 1, topics[i]));
         }
 
         private VisualElement BuildFreeAskRow(string npcName, Action<string> onFreeAsk)
         {
             var row = Row();
+            row.style.flexShrink = 0;
             row.style.marginTop = 8;
             row.style.marginBottom = 4;
 
             var field = new TextField();
+            KeepInside(field);
             field.value = string.Empty;
             field.style.flexGrow = 1;
             field.style.height = 40;
@@ -365,7 +404,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             {
                 input.style.backgroundColor = Alpha(Ink, 0.09f);
                 input.style.color = Ink;
-                input.style.fontSize = 14;
+                input.style.fontSize = Px(14);
                 input.style.unityFontStyleAndWeight = FontStyle.Italic;
                 ApplyFont(input, Serif);
             }
@@ -394,7 +433,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             ask.style.paddingRight = 18;
             ask.style.backgroundColor = Gold;
             ask.style.color = Ink;
-            ask.style.fontSize = 11;
+            ask.style.fontSize = Px(11);
             ask.style.letterSpacing = 1f;
             ask.style.unityFontStyleAndWeight = FontStyle.Bold;
             ApplyFont(ask, Sans);
@@ -424,7 +463,10 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
 
             var question = field.value == null ? string.Empty : field.value.Trim();
             if (string.IsNullOrEmpty(question))
+            {
+                field.Focus(); // nothing to ask yet, so show where to write it
                 return;
+            }
 
             field.value = string.Empty;
             BeginQuestion(question);
@@ -441,21 +483,13 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             button.style.paddingRight = 16;
             button.style.backgroundColor = background;
             button.style.color = Ink;
-            button.style.fontSize = 12;
+            button.style.fontSize = Px(12);
             button.style.letterSpacing = 0.7f;
             button.style.unityFontStyleAndWeight = FontStyle.Bold;
             ApplyFont(button, Sans);
             Border(button, border, 1);
             Radius(button, 7);
             return button;
-        }
-
-        private void ScrollThreadTo(VisualElement target)
-        {
-            if (_thread == null || target == null)
-                return;
-
-            _thread.schedule.Execute(() => _thread.ScrollTo(target)).StartingIn(0);
         }
 
         private static ThreadEntryView BuildThreadPair(string question, string answer, bool loading)
@@ -477,7 +511,10 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             qBubble.style.backgroundColor = C(60, 40, 10, 0.80f);
             Border(qBubble, C(154, 122, 18, 0.30f), 1);
             Radius(qBubble, 10);
-            qBubble.Add(Text(question, Sans, 12, ParchDim));
+            var qLabel = Text(question, Sans, 12, ParchDim);
+            qLabel.enableRichText = false; // the player's own words
+            qLabel.style.whiteSpace = WhiteSpace.Normal;
+            qBubble.Add(qLabel);
             wrap.Add(qBubble);
 
             var aBubble = new VisualElement();
@@ -518,7 +555,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             {
                 Loading = loading;
                 _answerLabel.text = answer;
-                _answerLabel.style.fontSize = loading ? 11 : 13;
+                _answerLabel.style.fontSize = Px(loading ? 11 : 13);
                 _answerLabel.style.color = loading ? C(230, 217, 179, 0.45f) : C(230, 217, 179, 0.75f);
                 var border = loading ? PA(0.10f) : Alpha(Amber, 0.27f);
                 _answerBubble.style.borderTopColor = border;

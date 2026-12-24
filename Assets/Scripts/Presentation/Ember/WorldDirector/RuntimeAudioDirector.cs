@@ -10,7 +10,9 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     /// </summary>
     public static class RuntimeAudioForge
     {
-        public static AudioClip Wind, Sting, Click, DoorCreak, Hit, Rain, Swing;
+        public static AudioClip Wind, Sting, Click, DoorCreak, Hit, Rain, Swing, Inn;
+        // The foe's side of a fight: it draws back, the player is hurt, steel stops the blow, a ward does.
+        public static AudioClip Windup, Hurt, Block, Ward, Fizzle;
         // F30 SES v3: biome ambience layers (day birds / night crickets) + two new grounds.
         public static AudioClip BirdLoop, CricketLoop;
         public static AudioClip[] FootstepSnow, FootstepGravel;
@@ -45,9 +47,17 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             }
             BirdLoop = ForgeMetered("biome_birds", RuntimeAudioSynth.RenderBirdChirps(0xB19Du));
             CricketLoop = ForgeMetered("biome_crickets", RuntimeAudioSynth.RenderCrickets(0xC91Cu));
+            Inn = ForgeMetered("inn", RuntimeAudioSynth.RenderInn(0x1AA7u));
             DoorCreak = ForgeMetered("door_creak", RuntimeAudioSynth.RenderDoorCreak(0xC4EA7u));
             Hit = ForgeMetered("hit_impact", RuntimeAudioSynth.RenderHitImpact(0x1417u));
             Swing = ForgeMetered("swing_whoosh", RuntimeAudioSynth.RenderSwingWhoosh(0x51117u));
+            var drawnBack = RuntimeAudioSynth.RenderSwingWhoosh(0x51118u);
+            System.Array.Reverse(drawnBack); // it swells instead of dying away
+            Windup = ForgeMetered("windup", drawnBack);
+            Hurt = ForgeMetered("hurt", RuntimeAudioSynth.RenderHitImpact(0x141Cu, pitch: 0.65f, decayScale: 1.3f, thumpAmount: 1.3f));
+            Block = ForgeMetered("block", RuntimeAudioSynth.RenderHitImpact(0x141Du, pitch: 3.4f, decayScale: 1.6f, thumpAmount: 0.3f));
+            Ward = ForgeMetered("ward", RuntimeAudioSynth.RenderHitImpact(0x141Eu, pitch: 5f, decayScale: 3f, thumpAmount: 0f));
+            Fizzle = ForgeMetered("fizzle", RuntimeAudioSynth.RenderFootstepSnow(0x5A0Cu)); // a handful of sparks going out
             _hitVariants = new System.Collections.Generic.Dictionary<string, AudioClip>
             {
                 ["flesh"] = Hit,
@@ -132,11 +142,16 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     public sealed class RuntimeAudioDirector : MonoBehaviour
     {
         private CharacterController _controller;
-        private AudioSource _ambience;
+        private static RuntimeAudioDirector s_current;
+        private AudioSource _ambience, _inn;
         private Vector3 _lastPos;
         private float _stepClock;
         private int _stepVariant;
-        private int _hitStampSeen;
+        // From now on: the stamps outlive the scene, and a new rig must not play the last fight again.
+        private int _hitStampSeen = WorldCombatFeedbackFeed.HitStamp;
+        private int _windupSeen = WorldCombatFeedbackFeed.WindupStamp;
+        private int _myBlowSeen = WorldCombatFeedbackFeed.MyBlowStamp;
+        private int _foeBlowSeen = WorldCombatFeedbackFeed.FoeBlowStamp;
 
         // DOOM channel pool: 8 channels, each remembers its origin id + priority.
         private readonly AudioSource[] _channels = new AudioSource[8];
@@ -144,7 +159,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private readonly int[] _channelPriority = new int[8];
         private AudioSource _oneShot; // legacy alias = channel 0 (sting/click callers)
 
-        /// <summary>Play a clip on the pool: same-origin replaces, else free slot, else evict lower priority.</summary>
+        /// <summary>Play a clip on the pool: same-origin replaces, else free slot, else evict lower priority.
+        /// Louder when near, and from the side where it happens.</summary>
         public void PlayAt(int originId, AudioClip clip, float volume, int priority, Vector3 worldPos)
         {
             // F32: the user's SFX volume rides every one-shot.
@@ -173,8 +189,32 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             _channelOrigin[slot] = originId;
             _channelPriority[slot] = priority;
             _channels[slot].pitch = 0.94f + ((originId * 2654435761u) % 13u) / 100f; // DOOM pitch variation
+            var aside = worldPos - transform.position;
+            aside.y = 0f;
+            _channels[slot].panStereo = aside.sqrMagnitude < 0.25f ? 0f : 0.8f * Vector3.Dot(transform.right, aside.normalized);
             _channels[slot].PlayOneShot(clip, volume * atten);
         }
+
+        private Vector3 PlaceOf(ulong actorId)
+        {
+            var figure = EmberCrpg.Presentation.Ember.Views.ActorView.Of(actorId);
+            return figure != null ? figure.position : transform.position;
+        }
+
+        /// <summary>A foe takes a step. One hears it before one sees it, and from which side.</summary>
+        public static void PlayFoeStep(Vector3 feet, int foe)
+        {
+            if (s_current == null) return;
+            float near = 1f - Vector3.Distance(s_current.transform.position, feet) / 16f;
+            if (near <= 0f) return;
+            var pool = s_current.StepsOn(s_current._groundKind);
+            s_current.PlayAt(2000 + foe % 1000, pool[++s_current._stepVariant % pool.Length], 0.9f * near, priority: 1, feet);
+        }
+
+        private AudioClip[] StepsOn(string ground) => ground == "gravel" ? RuntimeAudioForge.FootstepGravel
+            : ground == "stone" ? RuntimeAudioForge.FootstepStone
+            : ground == "snow" ? RuntimeAudioForge.FootstepSnow
+            : RuntimeAudioForge.FootstepDirt;
 
         public static void Attach(GameObject playerRig)
         {
@@ -184,9 +224,6 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             // F28: signature-spell consumer rides the same rig (lantern orb + recall snap).
             if (playerRig.GetComponent<RuntimeSpellFxView>() == null)
                 playerRig.AddComponent<RuntimeSpellFxView>();
-            // F31: the finale overlay consumer (the main quest's final screen + credits).
-            if (playerRig.GetComponent<RuntimeFinaleView>() == null)
-                playerRig.AddComponent<RuntimeFinaleView>();
             // F33: the post-FX rig (bloom + vignette + context grade).
             if (playerRig.GetComponent<RuntimePostFxView>() == null)
                 playerRig.AddComponent<RuntimePostFxView>();
@@ -235,12 +272,9 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         /// The old wiring literally played the 1320Hz UI click.</summary>
         public static void PlayDoorCreak(Vector3 doorWorldPos)
         {
-            RuntimeAudioForge.EnsureForged();
-            var rig = GameObject.Find("PlayerRig");
-            var self = rig != null ? rig.GetComponent<RuntimeAudioDirector>() : null;
-            if (self == null) return;
+            if (s_current == null) return;
             int origin = 100 + (Mathf.RoundToInt(doorWorldPos.x) * 73856093 ^ Mathf.RoundToInt(doorWorldPos.z) * 19349663) % 1000;
-            self.PlayAt(origin, RuntimeAudioForge.DoorCreak, 0.8f, priority: 2, doorWorldPos);
+            s_current.PlayAt(origin, RuntimeAudioForge.DoorCreak, 0.8f, priority: 2, doorWorldPos);
         }
 
         private AudioSource _rain;
@@ -248,9 +282,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         /// <summary>F25: the rain hiss loop — on while it rains, off otherwise (lazy looping source).</summary>
         public static void SetRainLoop(bool on)
         {
-            RuntimeAudioForge.EnsureForged();
-            var rig = GameObject.Find("PlayerRig");
-            var self = rig != null ? rig.GetComponent<RuntimeAudioDirector>() : null;
+            var self = s_current;
             if (self == null) return;
             if (self._rain == null)
             {
@@ -258,33 +290,33 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 self._rain.loop = true;
                 self._rain.playOnAwake = false;
                 self._rain.clip = RuntimeAudioForge.Rain;
-                self._rain.volume = 0.55f;
             }
             if (on && !self._rain.isPlaying) { self._rain.Play(); Debug.Log("[Weather] rain loop ON."); }
             else if (!on && self._rain.isPlaying) { self._rain.Stop(); Debug.Log("[Weather] rain loop OFF."); }
         }
 
         /// <summary>Buyer feel: the swing cuts air even on a MISS.</summary>
-        public static void PlaySwing(Vector3 atWorldPos)
+        public static void PlaySwing(Vector3 atWorldPos) => PlayOwn(RuntimeAudioForge.Swing, atWorldPos);
+
+        /// <summary>A spell swells while the hands gather it and rings when it leaves them. A fizzle comes with the blow feed.</summary>
+        public static void PlaySpellGathers(Vector3 atWorldPos) => PlayOwn(RuntimeAudioForge.Windup, atWorldPos);
+        public static void PlaySpellLeaves(Vector3 atWorldPos) => PlayOwn(RuntimeAudioForge.Ward, atWorldPos);
+
+        private static void PlayOwn(AudioClip clip, Vector3 atWorldPos)
         {
-            RuntimeAudioForge.EnsureForged();
-            var rig = GameObject.Find("PlayerRig");
-            var self = rig != null ? rig.GetComponent<RuntimeAudioDirector>() : null;
-            if (self == null) return;
-            self.PlayAt(31, RuntimeAudioForge.Swing, 0.5f, priority: 3, atWorldPos);
+            if (s_current != null) s_current.PlayAt(31, clip, 0.5f, priority: 3, atWorldPos);
         }
 
         public static void PlayUiClick()
         {
-            RuntimeAudioForge.EnsureForged();
-            var rig = GameObject.Find("PlayerRig");
-            var self = rig != null ? rig.GetComponent<RuntimeAudioDirector>() : null;
-            if (self != null && self._oneShot != null)
-                self._oneShot.PlayOneShot(RuntimeAudioForge.Click, 0.7f);
+            if (s_current == null) return;
+            s_current._oneShot.panStereo = 0f;
+            s_current._oneShot.PlayOneShot(RuntimeAudioForge.Click, 0.7f * EmberCrpg.Presentation.Ember.UI.Options.RuntimePlayerSettings.SfxVolume);
         }
 
         private void Awake()
         {
+            s_current = this;
             _controller = GetComponent<CharacterController>();
             for (int i = 0; i < _channels.Length; i++)
             {
@@ -297,33 +329,51 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             _ambience = gameObject.AddComponent<AudioSource>();
             _ambience.clip = RuntimeAudioForge.Wind;
             _ambience.loop = true;
-            _ambience.volume = 0.35f;
             _ambience.Play();
             // F30: the biome layer rides OVER the wind — birds by day, crickets by night,
             // silent under a roof (built floor = interior/delve).
             _biome = gameObject.AddComponent<AudioSource>();
             _biome.loop = true;
-            _biome.volume = 0.12f;
+            // The hearth of the inn: the way there can be found by ear.
+            if (RuntimeInteriorInfo.TavernWorld != Vector3.zero)
+            {
+                _inn = new GameObject("InnSound").AddComponent<AudioSource>();
+                _inn.transform.position = RuntimeInteriorInfo.TavernWorld + Vector3.up;
+                _inn.clip = RuntimeAudioForge.Inn;
+                _inn.loop = true;
+                _inn.spatialBlend = 1f;
+                _inn.dopplerLevel = 0f;
+                _inn.rolloffMode = AudioRolloffMode.Linear;
+                _inn.minDistance = 3f;
+                _inn.maxDistance = 24f;
+                _inn.Play();
+            }
             _lastPos = transform.position;
             Debug.Log("[Audio] rig attached — ambience playing, footsteps armed.");
         }
 
         private AudioSource _biome;
         private string _biomeLayer = "none";
-        private float _nextBiomePoll;
+        private float _nextBiomePoll, _shelter;
+        private bool _underRoof;
 
         // F30: pick the biome layer from the world clock + the roof over your head.
         private void TickBiomeLayer()
         {
-            if (Time.unscaledTime < _nextBiomePoll) return;
-            _nextBiomePoll = Time.unscaledTime + 2f;
-            // F32: the user's SFX volume rides the loops too (slider applies within 2s).
-            float sfxVol = EmberCrpg.Presentation.Ember.UI.Options.RuntimePlayerSettings.SfxVolume;
-            if (_ambience != null) _ambience.volume = 0.35f * sfxVol;
-            if (_biome != null && _biomeLayer != "none") _biome.volume = 0.12f * sfxVol;
+            float level = EmberCrpg.Presentation.Ember.UI.Options.RuntimePlayerSettings.AmbienceVolume;
+            if (Time.unscaledTime >= _nextBiomePoll)
+            {
+                _nextBiomePoll = Time.unscaledTime + 0.25f;
+                _underRoof = IsOnBuiltFloor();
+            }
+            // Under a roof the weather is something one hears through the walls.
+            _shelter = Mathf.MoveTowards(_shelter, _underRoof ? 1f : 0f, Time.unscaledDeltaTime * 2f);
+            _ambience.volume = 0.35f * level * Mathf.Lerp(1f, 0.3f, _shelter);
+            _biome.volume = 0.12f * level * (1f - _shelter);
+            if (_rain != null) _rain.volume = 0.55f * level * Mathf.Lerp(1f, 0.4f, _shelter);
+            if (_inn != null) _inn.volume = 0.7f * level;
             int hour = RuntimeFieldMirror.HourOfDay;
-            bool indoors = IsOnBuiltFloor();
-            string layer = indoors ? "none" : (hour >= 20 || hour < 6 ? "crickets" : "birds");
+            string layer = _shelter >= 1f ? "none" : hour >= 20 || hour < 6 ? "crickets" : "birds";
             if (layer == _biomeLayer) return;
             _biomeLayer = layer;
             if (layer == "none")
@@ -335,7 +385,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 _biome.clip = layer == "birds" ? RuntimeAudioForge.BirdLoop : RuntimeAudioForge.CricketLoop;
                 _biome.Play();
             }
-            Debug.Log($"[Audio] biome layer={layer} (hour={hour}, indoors={indoors}).");
+            Debug.Log($"[Audio] biome layer={layer} (hour={hour}).");
         }
 
         private void Update()
@@ -356,18 +406,15 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                     _stepClock = 0f;
                     // F11 surface pick → F30 four grounds: the ray names the slab (delve = gravel,
                     // interior = stone) and the sky names the powder (snow weather) — else dirt.
-                    var ground = GroundKind();
-                    var pool = ground == "gravel" ? RuntimeAudioForge.FootstepGravel
-                        : ground == "stone" ? RuntimeAudioForge.FootstepStone
-                        : ground == "snow" ? RuntimeAudioForge.FootstepSnow
-                        : RuntimeAudioForge.FootstepDirt;
+                    var pool = StepsOn(GroundKind());
                     _stepVariant = (_stepVariant + 1) % pool.Length;
                     PlayAt(originId: 1, pool[_stepVariant], 0.8f, priority: 1, transform.position);
                 }
             }
 
-            if (EmberCrpg.Presentation.Ember.Adapters.WorldEncounterStingFeed.Consume())
-                PlayAt(originId: 2, RuntimeAudioForge.Sting, 0.9f, priority: 5, transform.position);
+            ulong enemy = EmberCrpg.Presentation.Ember.Adapters.WorldEncounterStingFeed.Consume();
+            if (enemy != 0UL)
+                PlayAt(originId: 2, RuntimeAudioForge.Sting, 0.9f, priority: 5, PlaceOf(enemy));
 
             // F10/F11 hit feel: the modal thud is the red flash's audible twin (stamp feed, see
             // WorldCombatFeedbackFeed — strikes resolve while the combat modal pauses timeScale).
@@ -377,7 +424,28 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 // F29: the thud matches the BODY — bone clicks, hide thuds, chitin snaps, wisps ring.
                 var material = WorldCombatFeedbackFeed.HitMaterial;
                 Debug.Log($"[Audio] hit variant={material}");
-                PlayAt(originId: 5, RuntimeAudioForge.HitVariant(material), 0.85f, priority: 4, transform.position);
+                PlayAt(originId: 5, RuntimeAudioForge.HitVariant(material), 0.85f, priority: 4, PlaceOf(WorldCombatFeedbackFeed.HitTargetId));
+            }
+            if (WorldCombatFeedbackFeed.MyBlowStamp != _myBlowSeen)
+            {
+                _myBlowSeen = WorldCombatFeedbackFeed.MyBlowStamp;
+                // A miss needs nothing more: the whoosh of the swing is its sound.
+                if (WorldCombatFeedbackFeed.MyBlow == Blow.Blocked)
+                    PlayAt(originId: 5, RuntimeAudioForge.Block, 0.7f, priority: 4, PlaceOf(WorldCombatFeedbackFeed.MyBlowTargetId));
+                else if (WorldCombatFeedbackFeed.MyBlow == Blow.Fizzled)
+                    PlayAt(originId: 31, RuntimeAudioForge.Fizzle, 0.7f, priority: 4, transform.position);
+            }
+            if (WorldCombatFeedbackFeed.WindupStamp != _windupSeen)
+            {
+                _windupSeen = WorldCombatFeedbackFeed.WindupStamp;
+                PlayAt(originId: 3, RuntimeAudioForge.Windup, 0.7f, priority: 4, PlaceOf(WorldCombatFeedbackFeed.WindupId));
+            }
+            if (WorldCombatFeedbackFeed.FoeBlowStamp != _foeBlowSeen)
+            {
+                _foeBlowSeen = WorldCombatFeedbackFeed.FoeBlowStamp;
+                var blow = WorldCombatFeedbackFeed.FoeBlow;
+                PlayAt(originId: 4, blow == Blow.Hit ? RuntimeAudioForge.Hurt : blow == Blow.Blocked ? RuntimeAudioForge.Block
+                    : blow == Blow.Warded ? RuntimeAudioForge.Ward : RuntimeAudioForge.Swing, 0.85f, priority: 5, PlaceOf(WorldCombatFeedbackFeed.EnemyStrikeId));
             }
         }
     }

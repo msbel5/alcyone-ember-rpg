@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.WorldDirector
@@ -9,6 +10,14 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     [DisallowMultipleComponent]
     public sealed class BuildingAccessibilityVolume : MonoBehaviour
     {
+        private static readonly List<BuildingAccessibilityVolume> Standing = new List<BuildingAccessibilityVolume>();
+
+        /// <summary>Every house of the place the player is in.</summary>
+        public static IReadOnlyList<BuildingAccessibilityVolume> All => Standing;
+
+        private void OnEnable() => Standing.Add(this);
+        private void OnDisable() => Standing.Remove(this);
+
         private float _halfX;
         private float _halfZ;
         private float _margin;
@@ -18,6 +27,12 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             _halfX = Mathf.Max(0.1f, sizeX * 0.5f);
             _halfZ = Mathf.Max(0.1f, sizeZ * 0.5f);
             _margin = Mathf.Max(0.1f, margin);
+        }
+
+        public bool Contains(Vector3 worldPosition)
+        {
+            var local = transform.InverseTransformPoint(worldPosition);
+            return Mathf.Abs(local.x) < _halfX && Mathf.Abs(local.z) < _halfZ;
         }
 
         public bool TryPushOutside(Vector3 worldPosition, out Vector3 adjusted)

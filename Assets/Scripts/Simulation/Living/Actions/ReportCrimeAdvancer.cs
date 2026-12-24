@@ -39,6 +39,14 @@ namespace EmberCrpg.Simulation.Living.Actions
                 return;
             }
 
+            // What the player did is told to the guard. The player is not chased as an actor: their simulated
+            // body stays at the plaza while they walk, so the watch looks for them where they really stand.
+            if (attacker.Role == ActorRole.Player && actor.Position.ChebyshevDistanceTo(guard.Position) <= ReportReach)
+            {
+                NpcExchangeService.ReportToWatch(world, actor, guard, stamp);
+                TransitionTo(world, actor, state.Succeeded(), ActionLogReason.Completed, stamp);
+                return;
+            }
             if (actor.Position.ChebyshevDistanceTo(guard.Position) <= ReportReach)
             {
                 var memory = world.NpcMemory.GetOrCreate(actor.Id);
@@ -85,6 +93,12 @@ namespace EmberCrpg.Simulation.Living.Actions
             string reason)
         {
             if (target.IsEmpty || world.NpcMemory == null) return;
+            if (CompanionService.FindPlayer(world)?.Id.Equals(target) == true)
+            {
+                // Without a way to the watch this witness keeps it to themselves. No guard near: they try again later.
+                if (reason == "unreachable") PlayerCrimeRules.GiveUpReporting(world, witness);
+                return;
+            }
             world.NpcMemory.GetOrCreate(witness.Id).RecordEvent(new InteractionEvent(
                 stamp, "report_closed", target, reason, string.Empty, 0, witness.Position));
         }

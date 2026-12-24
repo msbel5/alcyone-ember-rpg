@@ -6,7 +6,8 @@ using EmberCrpg.Domain.World;
 namespace EmberCrpg.Simulation.Living.Actions
 {
     /// <summary>
-    /// Advances the persistent companion-follow action by at most one route step.
+    /// Advances the persistent companion-follow action: one route step in a headless world, a run
+    /// along the player's own path behind a walking body.
     /// Player position is deliberately re-read each tick; the action stores no stale cell.
     /// </summary>
     public sealed class FollowPlayerAdvancer : ActionAdvancer
@@ -31,14 +32,13 @@ namespace EmberCrpg.Simulation.Living.Actions
                 return;
             }
 
-            if (actor.Position.ChebyshevDistanceTo(player.Position) <= CompanionSystem.HeelCells)
+            if (CompanionSystem.AtHeel(world, actor, player))
             {
                 TransitionTo(world, actor, state.Succeeded(), ActionLogReason.Arrived, stamp);
                 return;
             }
 
-            var movement = MovementService.RouteToward(
-                actor.Position, player.Position, world.NavView, CompanionSystem.HeelCells);
+            var movement = CompanionSystem.NextStep(world, actor, player);
             if (!movement.Moved)
             {
                 Fail(world, actor, ActionFailureReason.Unreachable, stamp);

@@ -13,6 +13,21 @@ namespace EmberCrpg.Simulation.Forge
         public const string PortraitNegative =
             "shirtless, bare chest, topless, nude, muscular savage, loincloth, missing armor, missing clothes";
 
+        /// <summary>A request in the shape its kind asks for: one face, one object or one scene.</summary>
+        public static AssetGenerationRequest Of(string requestId, AssetKind kind, string subject, WorldStyle style, WorldGenre genre,
+            string mood, uint seed, string negative = null)
+        {
+            var shape = ImageGenKindTemplate.For(kind);
+            string prompt = shape.PromptScaffold.Replace("{subject}", subject);
+            return new AssetGenerationRequest(requestId, kind.ToSubjectKind(), style, genre, mood, PromptHash.Sha256(prompt),
+                shape.Width, shape.Height, seed, prompt, negative ?? shape.NegativePrompt, steps: shape.Steps);
+        }
+
+        /// <summary>SDXL Turbo is made to paint without guidance; with it a face comes out burnt. Only a full figure, taller
+        /// than wide, needs its negative words, against two people in one picture.</summary>
+        public static float TurboGuidance(AssetGenerationRequest request)
+            => request.Subject == AssetSubjectKind.Npc && request.Height > request.Width ? 3f : 0f;
+
         public static AssetGenerationRequest NpcPortrait(NpcSeedRecord npc, WorldProfile profile)
         {
             if (npc == null) throw new ArgumentNullException(nameof(npc));
@@ -44,6 +59,8 @@ namespace EmberCrpg.Simulation.Forge
             return Build("item:" + item.Id.Value, AssetSubjectKind.Item, profile, prompt, negative, MixSeed(profile.Seed, item.Id.Value), 1024, 1024);
         }
 
+        public const string CacheKeyVersion = "v2";
+
         public static string CacheKey(AssetGenerationRequest request)
         {
             if (request == null) throw new ArgumentNullException(nameof(request));
@@ -53,7 +70,7 @@ namespace EmberCrpg.Simulation.Forge
             // a clean MISS (never a wrong hit). ModelHint stays out (fold in as v3 if model
             // switching ships); TimeoutSeconds never changes output pixels.
             return PromptHash.Sha256(
-                "v2|" + request.Prompt + "|" + request.Style + "|" + request.Seed
+                CacheKeyVersion + "|" + request.Prompt + "|" + request.Style + "|" + request.Seed
                 + "|" + request.Width + "x" + request.Height
                 + "|" + request.NegativePrompt
                 + "|" + request.Steps);

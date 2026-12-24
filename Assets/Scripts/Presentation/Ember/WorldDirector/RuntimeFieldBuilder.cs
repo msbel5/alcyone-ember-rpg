@@ -80,9 +80,9 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         private void Update()
         {
-            if (Time.unscaledTime >= _nextPoll)
+            if (Time.time >= _nextPoll)
             {
-                _nextPoll = Time.unscaledTime + 2f;
+                _nextPoll = Time.time + 2f;
                 int stage = ExternalStage >= 0 ? ExternalStage : RuntimeFieldMirror.StageIndex;
                 if (stage != _shownStage)
                 {
@@ -179,8 +179,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         private void Update()
         {
-            if (Time.unscaledTime < _nextPoll) return;
-            _nextPoll = Time.unscaledTime + 1.5f;
+            if (Time.time < _nextPoll) return;
+            _nextPoll = Time.time + 1.5f;
 
             bool soilsChanged = RuntimeFieldMirror.SoilsStamp != _seenSoilsStamp;
             bool plantsChanged = RuntimeFieldMirror.PlantsStamp != _seenPlantsStamp;

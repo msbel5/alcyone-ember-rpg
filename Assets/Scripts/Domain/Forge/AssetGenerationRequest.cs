@@ -52,6 +52,12 @@ namespace EmberCrpg.Domain.Forge
         }
 
         public string RequestId { get; }
+
+        /// <summary>The player is looking at the place where this picture belongs. Everything else is decoration.</summary>
+        public bool IsAwaited => RequestId.StartsWith("cc_portrait_", StringComparison.Ordinal)
+            || RequestId.StartsWith("portrait_", StringComparison.Ordinal)
+            || RequestId.StartsWith("picture_", StringComparison.Ordinal);
+
         public AssetSubjectKind Subject { get; }
         public WorldStyle Style { get; }
         public WorldGenre Genre { get; }

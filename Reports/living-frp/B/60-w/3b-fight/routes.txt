@@ -1,0 +1,4 @@
+ember-crpg-test, 1280x720, NVIDIA GeForce RTX 3070, Ultra, vsync 0, frame limit 30, W is key 17
+BEGIN LiveFightTests.OnePress_IsOneBlow_AndAWallStopsIt
+  slow frame: 2982 ms, a page, GeneratedWorld, 0,0 s after the scene was loaded
+  slow frame: 1062 ms, stand, GeneratedWorld, 0,0 s after the scene was loaded

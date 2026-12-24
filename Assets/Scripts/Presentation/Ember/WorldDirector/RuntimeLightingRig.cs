@@ -10,15 +10,13 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     /// </summary>
     public static class RuntimeLightingRig
     {
-        public static void Apply(Transform parent, BiomeKind biome)
+        public static void Apply(Transform parent, BiomeKind biome, bool underground = false)
         {
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            // R2 (live-editor probe): raw biome ground colour as FLAT ambient washed the whole
-            // scene mint-green. Keep a 35% biome mood over a neutral base - shader-independent,
-            // so this lever works in stripped-fog player builds as well.
+            // Cool skylight picks out timber and stone details even in rain.
             RenderSettings.ambientLight = Color.Lerp(
-                new Color(0.44f, 0.44f, 0.46f),
-                RuntimeMaterialPalette.GroundColor(biome), 0.35f) * 1.15f;
+                new Color(0.58f, 0.61f, 0.68f),
+                RuntimeMaterialPalette.GroundColor(biome), 0.12f);
             RenderSettings.ambientIntensity = 1f;
             RenderSettings.fog = false;
 
@@ -35,7 +33,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             // black and the game's days/nights are visible. The controller drives the sun + ambient each frame.
             sun.AddComponent<SkyController>().Bind(light);
             // F25: per-day deterministic weather (rain/fog/snow particles + fog + rain hiss) by biome+season.
-            sun.AddComponent<RuntimeWeatherController>().Bind(biome);
+            sun.AddComponent<RuntimeWeatherController>().Bind(biome, underground);
         }
     }
 }

@@ -97,22 +97,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             return stats.TryGetValue(key, out var value) ? value : 0;
         }
 
-        private static string AlignmentName(string id)
-        {
-            switch ((id ?? string.Empty).Trim().ToLowerInvariant())
-            {
-                case "lawful_good": return "Lawful Good";
-                case "neutral_good": return "Neutral Good";
-                case "chaotic_good": return "Chaotic Good";
-                case "lawful_neutral": return "Lawful Neutral";
-                case "true_neutral": return "True Neutral";
-                case "chaotic_neutral": return "Chaotic Neutral";
-                case "lawful_evil": return "Lawful Evil";
-                case "neutral_evil": return "Neutral Evil";
-                case "chaotic_evil": return "Chaotic Evil";
-                default: return "Unaligned";
-            }
-        }
+        private static string AlignmentName(string id) => CharacterCreationCatalog.AlignmentName(id);
 
         private static string ClassName(string classId)
         {
@@ -137,22 +122,6 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             };
 
             return string.Join(", ", scores.OrderByDescending(v => v.Value).Take(2).Select(v => v.Key));
-        }
-
-        private List<string> BuildSkillCatalog()
-        {
-            var list = new List<string>();
-            foreach (var klass in CharacterCreationCatalog.Classes)
-            {
-                foreach (var skill in klass.MinorSkills)
-                {
-                    if (list.Contains(skill, StringComparer.OrdinalIgnoreCase)) continue;
-                    list.Add(skill);
-                }
-            }
-
-            list.Sort(StringComparer.OrdinalIgnoreCase);
-            return list;
         }
 
         private static string LinkedAbility(string skill)

@@ -1,5 +1,7 @@
 using EmberCrpg.Domain.Actors;
+using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.Magic;
+using EmberCrpg.Simulation.Living;
 
 // Design note:
 // SpellTargetValidator is the deterministic Sprint 5 target/route gate that sits between the cast
@@ -16,7 +18,11 @@ namespace EmberCrpg.Simulation.Magic
     /// <summary>Pure deterministic validator that routes a spell to its concrete target actor.</summary>
     public sealed class SpellTargetValidator
     {
-        public SpellTargetValidationResult Validate(SpellDefinition spell, ActorRecord caster, ActorRecord requestedTarget)
+        /// <param name="castFrom">Where the caster's live body stands. With it the rules of the walked world hold:
+        /// metres in a straight line, a clear view, and an arm's length for a touch, which the caster may turn on
+        /// itself. Without it the authored grid rules hold, measured from the caster's record.</param>
+        public SpellTargetValidationResult Validate(SpellDefinition spell, ActorRecord caster, ActorRecord requestedTarget,
+            GridPosition? castFrom = null, IWorldNavigability nav = null)
         {
             if (spell == null)
                 return SpellTargetValidationResult.Fail(SpellTargetValidationError.InvalidSpell, null, "No spell supplied for target validation.");
@@ -24,6 +30,9 @@ namespace EmberCrpg.Simulation.Magic
                 return SpellTargetValidationResult.Fail(SpellTargetValidationError.InvalidCaster, spell, "No caster supplied for target validation.");
             if (!caster.IsAlive)
                 return SpellTargetValidationResult.Fail(SpellTargetValidationError.InvalidCaster, spell, $"{caster.Name} cannot target while incapacitated.");
+
+            if (castFrom.HasValue && (spell.TargetKind == SpellTargetKind.Touch || spell.TargetKind == SpellTargetKind.SingleTarget))
+                return ValidateInTheWorld(spell, caster, requestedTarget, castFrom.Value, nav);
 
             switch (spell.TargetKind)
             {
@@ -45,6 +54,28 @@ namespace EmberCrpg.Simulation.Magic
                         spell,
                         $"{spell.DisplayName} declares an unsupported target kind ({spell.TargetKind}).");
             }
+        }
+
+        private static SpellTargetValidationResult ValidateInTheWorld(SpellDefinition spell, ActorRecord caster, ActorRecord target,
+            GridPosition from, IWorldNavigability nav)
+        {
+            bool touch = spell.TargetKind == SpellTargetKind.Touch;
+            bool self = target != null && target.Id.Equals(caster.Id);
+            if (target == null || !target.IsAlive || (self && !touch))
+                return SpellTargetValidationResult.Fail(SpellTargetValidationError.InvalidTarget, spell, $"{spell.DisplayName} needs a living target.");
+            if (self)
+                return SpellTargetValidationResult.Ok(spell, caster, $"{spell.DisplayName} routed to caster {caster.Name}.");
+
+            int dx = from.X - target.Position.X, dy = from.Y - target.Position.Y;
+            int reach = spell.RangeInTiles + 1; // the crosshair has measured the metres, a body may lag a cell behind
+            if (touch ? !HostilePursuit.InReach(null, from, target.Position) : spell.RangeInTiles > 0 && dx * dx + dy * dy > reach * reach)
+                return SpellTargetValidationResult.Fail(
+                    touch ? SpellTargetValidationError.TargetNotAdjacent : SpellTargetValidationError.TargetOutOfRange,
+                    spell,
+                    $"{spell.DisplayName} cannot reach {target.Name}.");
+            if (!Sight.Clear(nav, from, target.Position))
+                return SpellTargetValidationResult.Fail(SpellTargetValidationError.NoClearView, spell, $"Something stands between {caster.Name} and {target.Name}.");
+            return SpellTargetValidationResult.Ok(spell, target, $"{spell.DisplayName} routed to {target.Name}.");
         }
 
         private static SpellTargetValidationResult ValidateCasterSelf(SpellDefinition spell, ActorRecord caster, ActorRecord requestedTarget)

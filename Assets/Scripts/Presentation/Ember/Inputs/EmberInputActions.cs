@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using EmberCrpg.Domain.Configuration;
 using UnityEngine.InputSystem;
 
@@ -7,6 +8,7 @@ namespace EmberCrpg.Presentation.Ember.Inputs
     internal sealed class EmberInputActions : IDisposable
     {
         private readonly InputActionMap _map = new("Gameplay");
+        private readonly Dictionary<string, InputAction> _keys = new();
 
         public EmberInputActions()
         {
@@ -26,7 +28,11 @@ namespace EmberCrpg.Presentation.Ember.Inputs
             Attack = Button("Attack", options.AttackPath);
             Secondary = Button("Secondary", options.SecondaryPath);
             MeleeSwing = Button("MeleeSwing", options.MeleeSwingPath);
+            foreach (var row in EmberKeys.All) _keys[row.Id] = Button("Key " + row.Id, row.Read(options));
         }
+
+        /// <summary>The action of one <see cref="EmberKeys"/> row.</summary>
+        public InputAction Key(string id) => _keys[id];
 
         public InputAction Move { get; }
         public InputAction Look { get; }

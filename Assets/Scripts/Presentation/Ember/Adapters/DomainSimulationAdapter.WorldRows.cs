@@ -104,16 +104,12 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             }
         }
 
-        public IReadOnlyList<string> SpellSlots
-        {
-            get
-            {
-                if (_world.PlayerKnownSpellIds != null && _world.PlayerKnownSpellIds.Count > 0)
-                    return _world.PlayerKnownSpellIds;
+        public IReadOnlyList<string> KnownSpells => _world.PlayerKnownSpellIds;
 
-                return EmberCrpg.Simulation.Magic.WorldSpellCatalog.All.Select(s => s.TemplateId).ToList();
-            }
-        }
+        public void AssignSpell(string spellId, int slot) =>
+            EmberCrpg.Simulation.Magic.SpellBar.TryAssign(_world.PlayerKnownSpellIds, spellId, slot);
+
+        public IReadOnlyList<string> SpellSlots => _world.PlayerKnownSpellIds;
 
     }
 }

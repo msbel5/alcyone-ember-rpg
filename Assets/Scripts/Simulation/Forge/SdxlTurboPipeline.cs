@@ -23,8 +23,6 @@ namespace EmberCrpg.Simulation.Forge
         // terminal sigma is 0. See BuildEulerSchedule. (sigma(999)=14.6146 verified.)
         private const int DefaultSteps = 1; // fidelity is request-driven (request.Steps); set per AssetKind via ImageGenSpec.Steps
         private const int TrainTimesteps = 1000;
-        private const float BetaStart = 0.00085f;
-        private const float BetaEnd = 0.012f;
 
         // SDXL conditions cross-attention on the PENULTIMATE CLIP hidden state (diffusers: hidden_states[-2]),
         // NOT last_hidden_state. The exported encoders expose every layer:
@@ -96,61 +94,52 @@ namespace EmberCrpg.Simulation.Forge
             int latentHeight = Math.Max(1, height / 8);
             int latentLength = 4 * latentWidth * latentHeight;
 
-            var tokenizer = ClipBpeTokenizer.LoadFromVocab(_models.TokenizerVocab);
-            var tokens = ToIntTokens(tokenizer.Tokenize(request.Prompt, ClipTokenLength, ClipBosId, ClipEosId));
-
-            var hidden768 = EncodeText(_models.TextEncoder, tokens, Encoder1PenultimateHiddenState);
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var encoder2 = EncodeText2(tokens);
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var conditioning = SdxlConditioning.Concat(hidden768, encoder2.HiddenStates1280, encoder2.Pooled1280);
-            var timeIds = new[] { (float)height, (float)width, 0f, 0f, (float)height, (float)width };
-
-            // Classifier-free guidance. SDXL-Turbo ships at guidance 0, so the negative prompt is normally dead.
-            // When a request asks for guidance > 1 we encode the negative the same way and blend per Euler step, so
-            // anti-malformation negatives ("two heads, multiple, deformed, extra limbs") actually steer the sample
-            // AWAY from those failures instead of being ignored text.
-            // NPC sprites get classifier-free guidance so the anti-malformation negative ("two heads, multiple,
-            // deformed, extra limbs") actually steers the sample AWAY from those failures. Other kinds keep the
-            // fast guidance-0 path. Self-contained here so no request/spec plumbing is needed.
-            var cfgGuidance = request.Subject == AssetSubjectKind.Npc ? 3f : 0f;
+            // Without guidance the negative prompt is dead text. With it the negative is encoded the same way and blended
+            // per Euler step, so its words ("two heads, multiple, extra limbs") steer the sample away from those failures.
+            var cfgGuidance = PromptComposers.TurboGuidance(request);
             var useCfg = cfgGuidance > 1f;
-            SdxlConditioning negConditioning = null;
+
+            var tokenizer = ClipBpeTokenizer.LoadFromVocab(_models.TokenizerVocab);
+            int[] Tokens(string text) => ToIntTokens(tokenizer.Tokenize(text, ClipTokenLength, ClipBosId, ClipEosId));
+            var prompts = new List<int[]> { Tokens(request.Prompt) };
             if (useCfg)
-            {
-                var cfgNegative = string.IsNullOrWhiteSpace(request.NegativePrompt)
+                prompts.Add(Tokens(string.IsNullOrWhiteSpace(request.NegativePrompt)
                     ? "two heads, multiple people, second person, extra limbs, extra head, deformed, mutated, character sheet, duplicate, group, collage"
-                    : request.NegativePrompt;
-                var negTokens = ToIntTokens(tokenizer.Tokenize(cfgNegative, ClipTokenLength, ClipBosId, ClipEosId));
-                var negHidden768 = EncodeText(_models.TextEncoder, negTokens, Encoder1PenultimateHiddenState);
-                var negEncoder2 = EncodeText2(negTokens);
-                negConditioning = SdxlConditioning.Concat(negHidden768, negEncoder2.HiddenStates1280, negEncoder2.Pooled1280);
-            }
+                    : request.NegativePrompt));
+
+            // Opening a model takes seconds and running it a fraction of one, so each is opened once per picture.
+            var conditionings = Encode(prompts, cancellationToken);
+            var conditioning = conditionings[0];
+            var timeIds = new[] { (float)height, (float)width, 0f, 0f, (float)height, (float)width };
 
             int steps = request.Steps >= 1 ? request.Steps : DefaultSteps;
             if (useCfg && steps < 4) steps = 4;   // CFG needs a few denoise steps to take effect
             BuildEulerSchedule(steps, out var timesteps, out var sigmas);
             var latents = LatentNoiseSampler.SampleGaussian(request.Seed, latentLength, sigmas[0]);
 
-            for (int step = 0; step < steps; step++)
+            cancellationToken.ThrowIfCancellationRequested();
+            using (var unet = _sessionFactory.CreateSession(_models.Unet))
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                float sigma = sigmas[step];
-                var scaled = ScaleLatentsForEulerInput(latents, sigma);
-                var eps = RunUnet(scaled, latentHeight, latentWidth, timesteps[step], conditioning, timeIds);
-                if (useCfg)
+                for (int step = 0; step < steps; step++)
                 {
-                    var epsUncond = RunUnet(scaled, latentHeight, latentWidth, timesteps[step], negConditioning, timeIds);
-                    for (int i = 0; i < eps.Length; i++)
-                        eps[i] = epsUncond[i] + (cfgGuidance * (eps[i] - epsUncond[i]));
+                    cancellationToken.ThrowIfCancellationRequested();
+                    float sigma = sigmas[step];
+                    var scaled = ScaleLatentsForEulerInput(latents, sigma);
+                    var eps = RunUnet(unet, scaled, latentHeight, latentWidth, timesteps[step], conditioning, timeIds);
+                    if (useCfg)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var epsUncond = RunUnet(unet, scaled, latentHeight, latentWidth, timesteps[step], conditionings[1], timeIds);
+                        for (int i = 0; i < eps.Length; i++)
+                            eps[i] = epsUncond[i] + (cfgGuidance * (eps[i] - epsUncond[i]));
+                    }
+                    // Euler (epsilon-pred): x_{i+1} = x_i + (sigma_next - sigma) * eps
+                    float dt = sigmas[step + 1] - sigma;
+                    for (int i = 0; i < latents.Length; i++)
+                        latents[i] = latents[i] + (dt * eps[i]);
                 }
-                // Euler (epsilon-pred): x_{i+1} = x_i + (sigma_next - sigma) * eps
-                float dt = sigmas[step + 1] - sigma;
-                for (int i = 0; i < latents.Length; i++)
-                    latents[i] = latents[i] + (dt * eps[i]);
             }
+            cancellationToken.ThrowIfCancellationRequested();
 
             for (int i = 0; i < latents.Length; i++)
                 latents[i] /= VaeScale;
@@ -159,27 +148,27 @@ namespace EmberCrpg.Simulation.Forge
             return OnnxPngEncoder.EncodeRgba(width, height, DecodedNchwToRgba(decoded, width, height));
         }
 
-        private float[] EncodeText(string modelPath, int[] tokens, string outputName)
+        private List<SdxlConditioning> Encode(List<int[]> prompts, CancellationToken cancellationToken)
         {
-            using (var session = _sessionFactory.CreateSession(modelPath))
-            using (var outputs = session.Run(new[] { _sessionFactory.CreateTokenInput(session, tokens) }))
-            {
-                return OnnxSessionFactory.ReadFloatTensor(outputs, outputName);
-            }
-        }
+            var hidden768 = new List<float[]>();
+            using (var session = _sessionFactory.CreateSession(_models.TextEncoder))
+                foreach (var tokens in prompts)
+                    using (var outputs = session.Run(new[] { _sessionFactory.CreateTokenInput(session, tokens) }))
+                        hidden768.Add(OnnxSessionFactory.ReadFloatTensor(outputs, Encoder1PenultimateHiddenState));
 
-        private SdxlEncoder2Output EncodeText2(int[] tokens)
-        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var conditionings = new List<SdxlConditioning>();
             using (var session = _sessionFactory.CreateSession(_models.TextEncoder2))
-            using (var outputs = session.Run(new[] { _sessionFactory.CreateTokenInput(session, tokens) }))
-            {
-                var pooled = OnnxSessionFactory.ReadFloatTensor(outputs, "text_embeds");
-                var hidden = OnnxSessionFactory.ReadFloatTensor(outputs, Encoder2PenultimateHiddenState);
-                return new SdxlEncoder2Output(hidden, pooled);
-            }
+                foreach (var tokens in prompts)
+                    using (var outputs = session.Run(new[] { _sessionFactory.CreateTokenInput(session, tokens) }))
+                        conditionings.Add(SdxlConditioning.Concat(hidden768[conditionings.Count],
+                            OnnxSessionFactory.ReadFloatTensor(outputs, Encoder2PenultimateHiddenState),
+                            OnnxSessionFactory.ReadFloatTensor(outputs, "text_embeds")));
+            return conditionings;
         }
 
         private float[] RunUnet(
+            InferenceSession session,
             float[] sample,
             int latentHeight,
             int latentWidth,
@@ -187,20 +176,17 @@ namespace EmberCrpg.Simulation.Forge
             SdxlConditioning conditioning,
             float[] timeIds)
         {
-            using (var session = _sessionFactory.CreateSession(_models.Unet))
+            var inputs = new List<NamedOnnxValue>
             {
-                var inputs = new List<NamedOnnxValue>
-                {
-                    _sessionFactory.CreateFloatInput(session, "sample", sample, new[] { 1, 4, latentHeight, latentWidth }),
-                    _sessionFactory.CreateFloatInput(session, "timestep", new[] { timestep }, new[] { 1 }),
-                    _sessionFactory.CreateFloatInput(session, "encoder_hidden_states", conditioning.HiddenStates2048, new[] { 1, ClipTokenLength, 2048 }),
-                    _sessionFactory.CreateFloatInput(session, "text_embeds", conditioning.Pooled1280, new[] { 1, 1280 }),
-                    _sessionFactory.CreateFloatInput(session, "time_ids", timeIds, new[] { 1, 6 }),
-                };
-                using (var outputs = session.Run(inputs))
-                {
-                    return OnnxSessionFactory.ReadFloatTensor(outputs, "out_sample");
-                }
+                _sessionFactory.CreateFloatInput(session, "sample", sample, new[] { 1, 4, latentHeight, latentWidth }),
+                _sessionFactory.CreateFloatInput(session, "timestep", new[] { timestep }, new[] { 1 }),
+                _sessionFactory.CreateFloatInput(session, "encoder_hidden_states", conditioning.HiddenStates2048, new[] { 1, ClipTokenLength, 2048 }),
+                _sessionFactory.CreateFloatInput(session, "text_embeds", conditioning.Pooled1280, new[] { 1, 1280 }),
+                _sessionFactory.CreateFloatInput(session, "time_ids", timeIds, new[] { 1, 6 }),
+            };
+            using (var outputs = session.Run(inputs))
+            {
+                return OnnxSessionFactory.ReadFloatTensor(outputs, "out_sample");
             }
         }
 
@@ -239,17 +225,7 @@ namespace EmberCrpg.Simulation.Forge
         // steps=1 -> timesteps=[999], sigmas=[14.6146, 0] -> the prior single-step behaviour.
         private static void BuildEulerSchedule(int steps, out float[] timesteps, out float[] sigmas)
         {
-            double sqrtStart = Math.Sqrt(BetaStart);
-            double sqrtEnd = Math.Sqrt(BetaEnd);
-            var sigmaTable = new double[TrainTimesteps];
-            double cumprod = 1.0;
-            for (int t = 0; t < TrainTimesteps; t++)
-            {
-                double s = sqrtStart + ((sqrtEnd - sqrtStart) * (t / (double)(TrainTimesteps - 1)));
-                double beta = s * s;
-                cumprod *= 1.0 - beta;
-                sigmaTable[t] = Math.Sqrt((1.0 - cumprod) / cumprod);
-            }
+            var sigmaTable = DpmSolver.NoiseLevels();
 
             timesteps = new float[steps];
             sigmas = new float[steps + 1];
@@ -296,18 +272,6 @@ namespace EmberCrpg.Simulation.Forge
             if (value <= 0f) return 0;
             if (value >= 1f) return 255;
             return (byte)(value * 255f);
-        }
-
-        private sealed class SdxlEncoder2Output
-        {
-            public SdxlEncoder2Output(float[] hiddenStates1280, float[] pooled1280)
-            {
-                HiddenStates1280 = hiddenStates1280;
-                Pooled1280 = pooled1280;
-            }
-
-            public float[] HiddenStates1280 { get; }
-            public float[] Pooled1280 { get; }
         }
 
         private sealed class SdxlConditioning

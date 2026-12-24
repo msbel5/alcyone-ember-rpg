@@ -18,7 +18,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     /// </summary>
     public static class WorldSceneDirector
     {
-        public static void Realize(IWorldViewReadModel view)
+        public static void Realize(IWorldViewReadModel view, string start = null)
         {
             if (view == null)
             {
@@ -42,10 +42,11 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 return;
             }
 
-            var homeTile = ResolveHomeTile(map, view.PlayerOverlandTile);
-            var kind = ResolveKind(map, view.PlayerOverlandTile);
+            var plan = TownPlan.At(map, view.PlayerOverlandTile);
+            var homeTile = plan.Tile;
+            var kind = plan.Kind;
             string name = string.IsNullOrEmpty(view.StartingSettlementName) ? "the wilds" : view.StartingSettlementName;
-            uint seed = homeTile.PropVariationSeed == 0u ? 1u : homeTile.PropVariationSeed;
+            uint seed = plan.Seed;
 
             // Project-standard logger seam: Simulation code logs through EmberLog once a sink exists.
             if (EmberCrpg.Simulation.Diagnostics.EmberLog.Sink == null)
@@ -58,8 +59,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             RuntimeNpcDensity.Cap = NpcCapFor(kind);
             Debug.Log($"[WorldDirector] npc billboard cap for {kind}: {RuntimeNpcDensity.Cap}");
 
-            var context = new SettlementContext(name, kind, homeTile.Biome, seed);
-            var layout = SettlementLayoutStrategyFactory.For(kind).Plan(context);
+            var layout = plan.Layout;
 
             var root = new GameObject("GeneratedLocation");
 
@@ -80,27 +80,31 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             // F26: the first three shells become FUNCTIONAL — tavern (sleep), temple (heal),
             // shop (trade counter). A glowing sign cube keys each from the street.
             var functionalWorld = new Vector3[3];
-            for (int i = 0; i < layout.Buildings.Count; i++)
+            int buildingCount = plan.Buildings.Count;
+            for (int i = 0; i < buildingCount; i++)
             {
                 var building = RuntimeBuildingBuilder.Build(root.transform, layout.Buildings[i]);
                 if (building == null || i >= 3) continue;
                 functionalWorld[i] = building.transform.position;
                 AttachFunctionalRole(building, i);
             }
-            if (layout.Buildings.Count >= 3)
+            if (buildingCount >= 3)
             {
                 RuntimeInteriorInfo.Record(functionalWorld[0], functionalWorld[1], functionalWorld[2]);
                 var hostAdapter = EmberCrpg.Presentation.Ember.Adapters.EmberDomainAdapterLocator.Current
                     as EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter;
-                hostAdapter?.PinHostInsideTavern(functionalWorld[0]);
+                hostAdapter?.PublishTavern(functionalWorld[0]);
                 Debug.Log("[WorldDirector] functional interiors: tavern/temple/shop on buildings 0/1/2.");
             }
-            Debug.Log($"[WorldDirector] {layout.Buildings.Count} buildings built");
+            else RuntimeInteriorInfo.Record(Vector3.zero, Vector3.zero, Vector3.zero);
+            if (buildingCount > 0)
+                RuntimeForgeView.Build(root.transform, new Vector3(plan.Bench.X, 0f, plan.Bench.Y), functionalWorld[TownPlan.Shop]);
+            Debug.Log($"[WorldDirector] {buildingCount} buildings built");
 
             // MINES (content phase): the planet's ore layer reaches the ground — a rich IronOre/Coal tile
             // under the settlement realizes a mine mouth at the town edge (the sim's mining worksites get
             // their visible anchor; the richer ore picks the face).
-            if (EmberCrpg.Simulation.Overland.PlanetAtlas.TryGetTileOre(
+            if (kind != SettlementKind.Dungeon && EmberCrpg.Simulation.Overland.PlanetAtlas.TryGetTileOre(
                     map, view.PlayerOverlandTile.X, view.PlayerOverlandTile.Y, out double iron, out double coal)
                 && (iron > 0.5d || coal > 0.5d))
             {
@@ -127,10 +131,10 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 Debug.Log($"[WorldDirector] fields={plots} plots for pop={pop} ({kind}) — farm belt at the town edge.");
             }
 
-            // F26: a glowing sign cube above the shell keys the role from the street; the matching
-            // trigger view (E inside, chest-view family) does the actual work.
+            // Readable signs at the actual entrance. Tall buildings hid the old roof marker.
             static void AttachFunctionalRole(GameObject building, int roleIndex)
             {
+                var hinge = building.transform.Find("DoorHinge");
                 var signColor = roleIndex == 0 ? new Color(1.0f, 0.72f, 0.25f)   // tavern amber
                     : roleIndex == 1 ? new Color(0.92f, 0.94f, 1.0f)             // temple white
                     : new Color(0.35f, 0.85f, 0.40f);                            // shop green
@@ -138,14 +142,26 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 sign.name = roleIndex == 0 ? "TavernSign" : roleIndex == 1 ? "TempleSign" : "ShopSign";
                 Object.Destroy(sign.GetComponent<Collider>());
                 sign.transform.SetParent(building.transform, worldPositionStays: false);
-                sign.transform.localPosition = new Vector3(0f, 4.6f, 0f);
-                sign.transform.localScale = new Vector3(0.9f, 0.9f, 0.9f);
-                sign.GetComponent<MeshRenderer>().sharedMaterial = RuntimeMaterialPalette.Solid(signColor);
-                var glow = sign.AddComponent<Light>();
+                sign.transform.rotation = hinge.rotation;
+                sign.transform.position = hinge.position + hinge.right * 0.8f + hinge.forward * 0.24f + Vector3.up * 1.68f;
+                sign.transform.localScale = new Vector3(2.4f, 0.48f, 0.12f);
+                sign.GetComponent<MeshRenderer>().sharedMaterial = RuntimeMaterialPalette.Solid(new Color(0.24f, 0.14f, 0.09f));
+                var label = new GameObject("DoorSign").AddComponent<TMPro.TextMeshPro>(); // a TextMesh is drawn over every wall in front of it
+                label.transform.SetParent(building.transform, false);
+                label.transform.SetPositionAndRotation(sign.transform.position + hinge.forward * 0.075f,
+                    Quaternion.LookRotation(-hinge.forward));
+                label.rectTransform.sizeDelta = new Vector2(2.3f, 0.48f);
+                label.fontSize = 3.2f; // tenths of a metre
+                label.alignment = TMPro.TextAlignmentOptions.Center;
+                label.color = signColor;
+                label.text = roleIndex == 0 ? "TAVERN" : roleIndex == 1 ? "TEMPLE" : "FORGE & SHOP";
+                var glow = new GameObject("SignGlow").AddComponent<Light>(); // away from the board, or it burns a white spot into the word
+                glow.transform.SetParent(building.transform, false);
+                glow.transform.position = sign.transform.position + hinge.forward * 1.1f + Vector3.up * 0.7f;
                 glow.type = LightType.Point;
                 glow.color = signColor;
                 glow.range = 7f;
-                glow.intensity = 1.6f;
+                glow.intensity = 3.0f;
                 glow.shadows = LightShadows.None;
 
                 if (roleIndex == 0) building.AddComponent<RuntimeTavernView>();
@@ -153,21 +169,15 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 else building.AddComponent<RuntimeShopCounterView>();
             }
 
-            // DUNGEON MOUTH: a Dungeon "settlement" is a delve, not a hamlet — realize a big dark cave mouth
-            // by the plaza (the mine builder's construction at delve scale) so the location reads as what
-            // the map legend promises. Interior cells are the queued v2.
+            // A Dungeon "settlement" is a delve, not a hamlet: the player starts in its first room, under the shaft
+            // they climbed down. No mine mouth outside, its mound stood in the doorway of whatever room lay there.
+            var dwellerAdapter = EmberDomainAdapterLocator.Current as DomainSimulationAdapter;
+            bool shortAdventure = dwellerAdapter != null && dwellerAdapter.World.IsShortAdventure;
             if (kind == SettlementKind.Dungeon)
             {
-                float delveAngle = seed % 360u;
-                RuntimeMineBuilder.Build(root.transform, 9f, delveAngle, coal: true);
-                // F2/dungeon interiors v1: the mouth now leads into a torch-lit corridor and a chamber with
-                // a loot chest — walk past the mound and into the dark. Encounters bind in the next F2 item.
-                // F18: the barrow grew into the deterministic 5-10 room graph (rooms+corridors+boss).
-                RuntimeDungeonBuilder.Build(root.transform, 9f, delveAngle, (int)seed);
+                RuntimeDungeonBuilder.Build(root.transform, EmberCrpg.Simulation.World.DelveGround.For(seed), shortAdventure);
 
                 // F10→F18 dwellers: 0-2 Outlaws per room + the Warden (2× HP, 1.5× dmg) by the hoard.
-                var dwellerAdapter = EmberCrpg.Presentation.Ember.Adapters.EmberDomainAdapterLocator.Current
-                    as EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter;
                 int dwellers = dwellerAdapter != null
                     ? dwellerAdapter.EnsureDungeonDwellers(
                         RuntimeDungeonLayoutInfo.DwellerSpots, RuntimeDungeonLayoutInfo.BossSpot,
@@ -176,6 +186,58 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 Debug.Log($"[WorldDirector] delve dwellers ensured: +{dwellers} across {RuntimeDungeonLayoutInfo.RoomCount} rooms (idempotent — corpses stay down).");
             }
 
+            if (kind != SettlementKind.Dungeon)
+                BuildPlaza(root, homeTile.RegionId.Value);
+
+            RuntimeLightingRig.Apply(root.transform, homeTile.Biome, underground: kind == SettlementKind.Dungeon);
+
+            // The layout origin is occupied by the communal table. Face the inn
+            // from the clear side of the square, or start by the chosen doorway.
+            var spawn = new Vector3(-3f, 0.2f, -2.5f);
+            var facing = Quaternion.Euler(0f, layout.PlayerFacingDeg, 0f);
+            if (buildingCount >= 3)
+            {
+                var building = layout.Buildings[start == "forge" ? 2 : 0];
+                var door = RuntimeBuildingBuilder.Entrance(building, out var outward);
+                if (start == "tavern" || start == "forge")
+                    spawn = door + outward * 2.2f + Vector3.up * 0.2f;
+                else
+                    spawn = new Vector3(door.x < 0f ? -2.8f : 2.8f, 0.2f, door.z < 0f ? -1.8f : 1.8f);
+                facing = Quaternion.LookRotation(Vector3.ProjectOnPlane(door - spawn, Vector3.up));
+            }
+            // TAVAN-SPAWN FIX ("zindanlarin tavaninda goruyorum kendimi"): the fixed (0,0.2,0)
+            // spawn sits INSIDE the crest-floated dungeon interior; CharacterController
+            // depenetration ejected the player onto the ROOF stack. The middle of the first room is
+            // always clear and at floor level. Face what comes first: the chest, or the first corridor.
+            if (kind == SettlementKind.Dungeon)
+            {
+                spawn = RuntimeDungeonLayoutInfo.StartRoomWorld + Vector3.up * 0.4f;
+                facing = Quaternion.LookRotation(Vector3.ProjectOnPlane(
+                    (shortAdventure ? RuntimeDungeonLayoutInfo.ChestWorld : RuntimeDungeonLayoutInfo.TrapWorld) - spawn, Vector3.up));
+            }
+            RuntimePlayerSpawn.Record(spawn); // F15: the death-screen awaken teleports the rig back here
+            RuntimePlayerRig.Build(spawn, facing);
+
+            // F3/audio v1: procedural minimum sound set — wind ambience, motion footsteps, encounter sting.
+            RuntimeAudioDirector.Attach(GameObject.Find("PlayerRig"));
+
+            // F8/music: GemRB DAY/NIGHT/BATTLE slots, procedurally synthesized, slot follows sim hour +
+            // the battle mirror, variant rotates — slot transitions logged for the shipcheck.
+            RuntimeMusicDirector.Attach(GameObject.Find("PlayerRig"), underground: kind == SettlementKind.Dungeon);
+
+            // F3/swim v1: underwater blue fog below the local waterline (water index fed by the streamer).
+            RuntimeWaterIndex.Clear(); // fresh location → fresh levels (travel reload)
+            SwimView.Attach(GameObject.Find("PlayerRig"));
+
+            // Realize READINESS REPORT (asset-gate v1): one summary line a playtest log is checked against.
+            // v2 (queued) blocks behind the loading screen until missing forge sprites are generated.
+            bool shore = geoSampler != null && geoSampler.HasLocalShore;
+            Debug.Log($"[WorldDirector] realize complete for '{name}': kind={kind}, buildings={buildingCount}, " +
+                      $"geo={(geoSampler != null ? "REAL" : "LEGACY")}, localShore={shore}, npcCap={RuntimeNpcDensity.Cap}, rig at {spawn}.");
+        }
+
+        private static void BuildPlaza(GameObject root, ulong region)
+        {
             // TRADE CART (F1/caravans): realized once, VISIBLE only while a caravan is at this site — the
             // CaravanCartView polls the mirror the adapter feeds each tick.
             RuntimeCaravanBuilder.Build(root.transform);
@@ -184,7 +246,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             // REGION BANNER (political identity v1): a pole + flag at the plaza edge, coloured
             // deterministically from the tile's RegionId — neighbouring towns of the same region fly the
             // same colours, crossing a border changes them. Faction-level refinement is the queued v2.
-            BuildRegionBanner(root.transform, homeTile.RegionId.Value);
+            BuildRegionBanner(root.transform, region);
 
             // Paved plaza: the spawn circle was bare ground pretending to be a square. A flat
             // stone disc marks the town heart every layout already keeps clear.
@@ -225,39 +287,6 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             wellRing.transform.localScale = new Vector3(1.4f, 0.45f, 1.4f);
             wellRing.GetComponent<MeshRenderer>().sharedMaterial = plazaStone;
             PlazaProp(root.transform, "WellPost", new Vector3(4.6f, 1.45f, 3.8f), new Vector3(0.12f, 1.2f, 0.12f), plazaWoodDark);
-
-            RuntimeLightingRig.Apply(root.transform, homeTile.Biome);
-
-            var spawn = new Vector3(layout.PlayerSpawnX, 0.2f, layout.PlayerSpawnZ);
-            // TAVAN-SPAWN FIX ("zindanlarin tavaninda goruyorum kendimi"): the fixed (0,0.2,0)
-            // spawn sits INSIDE the crest-floated dungeon interior; CharacterController
-            // depenetration ejected the player onto the ROOF stack. Spawn at the recorded mouth
-            // instead — always on the entry floor, facing the corridor.
-            if (kind == SettlementKind.Dungeon && RuntimeDungeonLayoutInfo.RoomCount > 0)
-                // LIVE BUG ('dungeona isinlandik ama disina'): EntryWorld is the proof-camera
-                // anchor JUST OUTSIDE the mouth (the interior digs -Z while this sits at +1.5),
-                // and the mine's solid Mound collider stands on the same spot. StartRoomWorld is
-                // the generator's entry-room centre - guaranteed clear, floor-level after crest.
-                spawn = RuntimeDungeonLayoutInfo.StartRoomWorld + Vector3.up * 0.4f;
-            RuntimePlayerSpawn.Record(spawn); // F15: the death-screen awaken teleports the rig back here
-            RuntimePlayerRig.Build(spawn, Quaternion.Euler(0f, layout.PlayerFacingDeg, 0f));
-
-            // F3/audio v1: procedural minimum sound set — wind ambience, motion footsteps, encounter sting.
-            RuntimeAudioDirector.Attach(GameObject.Find("PlayerRig"));
-
-            // F8/music: GemRB DAY/NIGHT/BATTLE slots, procedurally synthesized, slot follows sim hour +
-            // the battle mirror, variant rotates — slot transitions logged for the shipcheck.
-            RuntimeMusicDirector.Attach(GameObject.Find("PlayerRig"));
-
-            // F3/swim v1: underwater blue fog below the local waterline (water index fed by the streamer).
-            RuntimeWaterIndex.Clear(); // fresh location → fresh levels (travel reload)
-            SwimView.Attach(GameObject.Find("PlayerRig"));
-
-            // Realize READINESS REPORT (asset-gate v1): one summary line a playtest log is checked against.
-            // v2 (queued) blocks behind the loading screen until missing forge sprites are generated.
-            bool shore = geoSampler != null && geoSampler.HasLocalShore;
-            Debug.Log($"[WorldDirector] realize complete for '{name}': kind={kind}, buildings={layout.Buildings.Count}, " +
-                      $"geo={(geoSampler != null ? "REAL" : "LEGACY")}, localShore={shore}, npcCap={RuntimeNpcDensity.Cap}, rig at {spawn}.");
         }
 
         private static void BuildRegionBanner(Transform parent, ulong regionValue)
@@ -292,7 +321,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             switch (kind)
             {
                 case SettlementKind.City: return 24;
-                case SettlementKind.Town: return 16;
+                case SettlementKind.Town: return 24;
                 case SettlementKind.Village: return 10;
                 case SettlementKind.Hamlet: return 6;
                 case SettlementKind.Inn: return 5;
@@ -302,22 +331,5 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             }
         }
 
-        private static RegionTile ResolveHomeTile(OverlandMap map, GridPosition tilePosition)
-        {
-            if (map.TryGetTile(tilePosition.X, tilePosition.Y, out var tile)) return tile;
-            return map.TileAt(map.Width / 2, map.Height / 2);
-        }
-
-        private static SettlementKind ResolveKind(OverlandMap map, GridPosition tilePosition)
-        {
-            var settlements = map.Settlements;
-            for (int i = 0; i < settlements.Count; i++)
-            {
-                var pos = settlements[i].TilePosition;
-                if (pos.X == tilePosition.X && pos.Y == tilePosition.Y)
-                    return settlements[i].Kind;
-            }
-            return SettlementKind.Village; // standing on open land → treat as a small village hub
-        }
     }
 }

@@ -17,26 +17,19 @@ namespace EmberCrpg.Presentation.Ember.Views
 
         private void LateUpdate()
         {
-            if (Time.unscaledTime >= _nextProbe)
+            if (Time.time >= _nextProbe)
             {
-                _nextProbe = Time.unscaledTime + 0.25f;
+                _nextProbe = Time.time + 0.25f;
                 var origin = new Vector3(transform.position.x, transform.position.y + 60f, transform.position.z);
-                // RaycastAll: the actor carries its own interact hitbox — skip our own hierarchy. Of the
-                // remaining surfaces pick the HIGHEST that is not overhead cover (roofs, tree canopies),
-                // so an indoor actor lands on the floor slab, not on the roof above it.
+                // Pick only actual walking surfaces. Well posts, signs, actors and
+                // furniture used to lift the billboard several metres into the air.
                 var hits = Physics.RaycastAll(origin, Vector3.down, 160f);
                 float best = float.MinValue;
                 for (int i = 0; i < hits.Length; i++)
                 {
                     var t = hits[i].transform;
                     if (t == null || t.IsChildOf(transform)) continue;
-                    // PLAYTEST FIX ("iki NPC cakisinca biri digerinin ustune cikti"): a NEIGHBOUR
-                    // actor's interact hitbox counted as ground — two converging NPCs laddered up
-                    // each other. Actors are never ground.
-                    if (t.GetComponent<EmberCrpg.Presentation.Ember.Interaction.EmberInteractable>() != null) continue;
-                    string n = t.name;
-                    if (n.Contains("Roof") || n.Contains("Canopy") || n.Contains("canopy")) continue;
-                    if (n.Contains("Table") || n.Contains("Bench") || n.Contains("Trestle")) continue; // furniture is not ground
+                    if (!(hits[i].collider is TerrainCollider) && !IsWalkingSurface(t.name)) continue;
                     if (hits[i].point.y > best) best = hits[i].point.y;
                 }
                 if (best > float.MinValue)
@@ -49,5 +42,10 @@ namespace EmberCrpg.Presentation.Ember.Views
             if (_hasGround && Mathf.Abs(transform.position.y - _groundY) > 0.05f)
                 transform.position = new Vector3(transform.position.x, _groundY, transform.position.z);
         }
+
+        public static bool IsWalkingSurface(string objectName) =>
+            objectName.EndsWith("Floor", System.StringComparison.Ordinal)
+            || objectName.StartsWith("Doorstep", System.StringComparison.Ordinal)
+            || objectName == "GeneratedGround";
     }
 }

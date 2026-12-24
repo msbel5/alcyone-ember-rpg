@@ -9,7 +9,6 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     public static class RuntimeDungeonLayoutInfo
     {
         public static int RoomCount { get; private set; }
-        public static Vector3 EntryWorld { get; private set; }       // just outside the mouth
         public static Vector3 StartRoomWorld { get; private set; }   // room 0 centre
         public static Vector3 BossRoomWorld { get; private set; }    // last room centre
         public static Vector3 ChestWorld { get; private set; }
@@ -31,12 +30,11 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         }
 
         public static void Record(
-            int roomCount, Vector3 entry, Vector3 startRoom, Vector3 bossRoom, Vector3 chest,
+            int roomCount, Vector3 startRoom, Vector3 bossRoom, Vector3 chest,
             Vector3 footprintCenter, float footprintExtent, List<Vector3> dwellerSpots, Vector3 bossSpot,
             Vector3 trap, Vector3 key, Vector3 bossDoor)
         {
             RoomCount = roomCount;
-            EntryWorld = entry;
             StartRoomWorld = startRoom;
             BossRoomWorld = bossRoom;
             ChestWorld = chest;

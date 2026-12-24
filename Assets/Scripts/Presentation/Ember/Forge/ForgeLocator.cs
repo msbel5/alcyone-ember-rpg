@@ -10,18 +10,28 @@ namespace EmberCrpg.Presentation.Ember.Forge
         public static IAssetForge AssetForge { get; private set; }
         public static NativeLlmClient NativeLlm { get; private set; }
         public static ILlmRouter LlmRouter { get; private set; }
-        public static EmbeddingClient Embedding { get; private set; }
 
-        public static void Register(IAssetForge forge, NativeLlmClient llm, ILlmRouter router)
+        /// <summary>One line for everybody who asks a text model. It outlives a world, so a new game never talks
+        /// over a request of the old one.</summary>
+        public static readonly TextTurnQueue TextTurns = new TextTurnQueue();
+
+        /// <summary>Who really wrote the last line and drew the last picture on screen. Shown with the models.</summary>
+        public static string TextSource { get; set; } = "none yet";
+        public static string PictureSource { get; set; } = "none yet";
+
+        /// <summary>Whether asking the text model can help at all, and what is wrong with it when something is.
+        /// Set by whoever starts the models.</summary>
+        public static Func<(bool CanAnswer, string Problem)> TextHealth { get; set; }
+
+        public static void Register(IAssetForge forge, NativeLlmClient llm, ILlmRouter router, bool disposePrevious = true)
         {
-            SetAssetForge(forge);
+            // A session switch temporarily borrows the locator. The bootstrap retains both owners.
+            if (disposePrevious) SetAssetForge(forge);
+            else AssetForge = forge;
             NativeLlm = llm;
             LlmRouter = router;
         }
 
-        // ModelBootstrap rebinds the asset forge once it has verified model paths
-        // on disk — it must NOT clobber the LLM router that ForgeBootstrap already
-        // wired. Hence these targeted setters.
         public static void SetAssetForge(IAssetForge forge)
         {
             // Just store the forge + dispose the previous one. Serialization (one-at-a-time + the RAM guard)
@@ -33,18 +43,13 @@ namespace EmberCrpg.Presentation.Ember.Forge
             AssetForge = forge;
         }
 
-        public static void SetEmbeddingClient(EmbeddingClient client)
-        {
-            Embedding = client;
-        }
-
         public static void Clear()
         {
             (AssetForge as IDisposable)?.Dispose();
             AssetForge = null;
             NativeLlm = null;
             LlmRouter = null;
-            Embedding = null;
+            TextHealth = null;
         }
     }
 }
