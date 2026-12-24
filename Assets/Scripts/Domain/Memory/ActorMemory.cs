@@ -17,6 +17,8 @@ namespace EmberCrpg.Domain.Memory
         public const int MaxEvents = 64;
         /// <summary>Remembering one of these sends a witness to the watch.</summary>
         public const string WitnessedAttack = "witnessed_attack", PlayerCrime = "player_crime";
+        /// <summary>A noise somebody heard and did not see made. It gets a sleeper out of bed.</summary>
+        public const string HeardNoise = "heard_noise";
 
         private readonly List<InteractionEvent> _events = new List<InteractionEvent>();
         private readonly HashSet<string> _dialogueSeen = new HashSet<string>();
@@ -47,10 +49,15 @@ namespace EmberCrpg.Domain.Memory
                 _events.RemoveAt(talk < 0 ? 0 : talk);
             }
             _events.Add(interactionEvent);
-            if (Store != null && (interactionEvent.EventType == WitnessedAttack || interactionEvent.EventType == PlayerCrime)) Store.NewWitnesses.Add(ActorId);
+            if (interactionEvent.EventType == HeardNoise) HeardAt = Math.Max(HeardAt, interactionEvent.Timestamp.TotalMinutes);
+            if (Store != null && (interactionEvent.EventType == WitnessedAttack || interactionEvent.EventType == PlayerCrime
+                || interactionEvent.EventType == HeardNoise)) Store.NewWitnesses.Add(ActorId);
             _kinds = null;
             _untoldKnown = false;
         }
+
+        /// <summary>The minute of the last noise, or a long time ago.</summary>
+        public long HeardAt { get; private set; } = long.MinValue / 2;
 
         /// <summary>Whether any event of this type is remembered. Everyone is asked every game minute, so the answer
         /// is kept until the events change.</summary>

@@ -57,13 +57,26 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 if (plan?.Kind == EmberCrpg.Domain.Overland.SettlementKind.Dungeon)
                     EmberCrpg.Simulation.World.DelveGround.For(plan.Seed).BlockWalls(BillboardOrigin(), _world.Blocked, DelveDoorOpen, _world.IsShortAdventure);
                 _town = plan;
+                if (Town != null) EmberCrpg.Simulation.Interaction.TownThings.HangDoors(Town, _world.Blocked);
+                EmberCrpg.Simulation.Interaction.ComfortRules.StandUp(_world); // whoever comes here or loads is on their feet
                 EmberCrpg.Simulation.Living.TownWorkplaces.Ensure(_world, CurrentSettlementOrStart);
                 if (_world.IsShortAdventure && _world.MainQuest.ReturnedHome && AtHome) // a game finished before the three had bodies
                     EmberCrpg.Simulation.Quest.Homecoming.MoveIn(_world, StartingSettlement);
                 EmberCrpg.Simulation.Living.TownHousing.GiveEverybodyABed(_world, plan, CurrentSettlementOrStart);
                 ListTownPrices();
+                OpenTheCounters();
+                var middle = BillboardOrigin();
+                EmberCrpg.Simulation.Living.TownAnimals.Settle(_world, plan, CurrentSettlementOrStart, middle, FarmersHere(),
+                    Ground == null ? (System.Func<int, int, bool>)null : (x, z) => !Ground.At(WorldSpot.At(middle).Moved(x, z, Ground.Map)).IsWater);
             }
             catch (System.Exception ex) { UnityEngine.Debug.LogError("[Town] laying out the place failed: " + ex); }
+        }
+
+        private int FarmersHere()
+        {
+            int farmers = 0;
+            foreach (var seed in _world.NpcSeeds) if (seed != null && seed.Role == EmberCrpg.Domain.Worldgen.NpcRole.Farmer && seed.Home.Equals(CurrentSettlementOrStart)) farmers++;
+            return farmers;
         }
 
         /// <summary>Where a load may put the player. A delve has one floor and no outside, and its rooms stood

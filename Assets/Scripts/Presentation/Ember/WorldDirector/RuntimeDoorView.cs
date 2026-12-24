@@ -1,70 +1,46 @@
+using EmberCrpg.Presentation.Ember.Views;
+using EmberCrpg.Simulation.WorldDirector;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.WorldDirector
 {
     /// <summary>
-    /// A proximity-activated door swings into the room
-    /// when somebody comes within reach and swings shut when they leave. Only the player's own use of it creaks.
+    /// The leaf in a doorway. It stands as the world says, and besides it lets through whoever's way leads through this
+    /// very door and falls shut behind them. Shut, it stops the player. While it moves or stands open it is in nobody's way.
+    /// It makes no sound: no effect with cleared rights is there yet.
     /// </summary>
-    public sealed class RuntimeDoorView : MonoBehaviour
+    public sealed class RuntimeDoorView : RuntimeHingeView
     {
-        private const float OpenAngle = 90f;
-        private const float SwingSeconds = 0.38f;
-        private const float OpenRange = 3.7f;
-        private const float CloseRange = 4.5f;
-        private const float ResidentRange = 1.6f; // from the middle of the doorway
-
+        private const float FarthestSeen = 60f;
         private Transform _player;
-        private float _nextPoll;
-        private bool _open;
-        private float _t; // 0 closed .. 1 open
-        private Quaternion _closedRot;
+        private Collider[] _leaf;
 
-        private void Awake() => _closedRot = transform.localRotation;
+        private Vector3 _outward;
 
-        private bool ResidentPasses()
+        /// <summary>The way out through it, and the middle of the gap it hangs in.</summary>
+        public Vector3 Outward => _outward;
+        public Vector3 Doorway => transform.position + Vector3.Cross(Vector3.up, _outward) * (TownPlan.DoorWidth / 2f);
+
+        private void Awake() => _outward = transform.forward; // it is hung shut
+
+        protected override bool ShouldStandOpen()
         {
-            var shut = transform.parent != null ? transform.parent.rotation * _closedRot : _closedRot;
-            var doorway = transform.position + shut * Vector3.right * (EmberCrpg.Simulation.WorldDirector.TownPlan.DoorWidth / 2f);
-            foreach (var resident in EmberCrpg.Presentation.Ember.Views.ActorView.Shown)
-            {
-                var gap = resident.transform.position - doorway;
-                if (gap.x * gap.x + gap.z * gap.z < ResidentRange * ResidentRange) return true;
-            }
+            if (base.ShouldStandOpen()) return true;
+            if (_player == null) _player = GameObject.Find("PlayerRig")?.transform;
+            if (_player == null || (_player.position - transform.position).sqrMagnitude > FarthestSeen * FarthestSeen) return false;
+            var aside = Vector3.Cross(Vector3.up, _outward);
+            var doorway = Doorway;
+            var body = _player.position - doorway;
+            if (!IsShut && Mathf.Abs(Vector3.Dot(body, _outward)) < 0.5f && Mathf.Abs(Vector3.Dot(body, aside)) < TownPlan.DoorWidth / 2f) return true; // it waits until they are through
+            foreach (var resident in ActorView.Shown)
+                if (resident.PassesThrough(doorway, _outward)) return true;
             return false;
         }
 
-        private void Update()
+        protected override void Moved(float share)
         {
-            if (Time.time >= _nextPoll)
-            {
-                _nextPoll = Time.time + 0.08f;
-                if (_player == null)
-                {
-                    var rig = GameObject.Find("PlayerRig");
-                    _player = rig != null ? rig.transform : null;
-                }
-                if (_player != null)
-                {
-                    float d = Vector3.Distance(_player.position, transform.position);
-                    bool byPlayer = _open ? d < CloseRange : d < OpenRange;
-                    bool want = byPlayer || (d < 60f && ResidentPasses()); // nobody sees a door from farther away
-                    if (want != _open)
-                    {
-                        _open = want;
-                        // F11 ("kapı sesi tiz zil gibiydi" root fix): the v1 latch literally played the
-                        // 1320Hz UI click. Doors now creak — EKS stick-slip clip, door-origin dedup.
-                        if (d < 12f) RuntimeAudioDirector.PlayDoorCreak(transform.position);
-                    }
-                }
-            }
-
-            float target = _open ? 1f : 0f;
-            if (!Mathf.Approximately(_t, target))
-            {
-                _t = Mathf.MoveTowards(_t, target, Time.deltaTime / SwingSeconds);
-                transform.localRotation = _closedRot * Quaternion.Euler(0f, OpenAngle * _t, 0f);
-            }
+            _leaf ??= GetComponentsInChildren<Collider>();
+            foreach (var part in _leaf) part.isTrigger = share > 0f; // one can still aim at it
         }
     }
 }

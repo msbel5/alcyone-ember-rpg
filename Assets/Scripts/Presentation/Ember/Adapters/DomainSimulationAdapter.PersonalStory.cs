@@ -272,6 +272,15 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 + $"and they go free while you take their place. No key or blade is needed, and nobody has to bleed for it. {price}";
         }
 
+        // A short question gets a short answer. The whole of it is told when the word is asked for, and to whoever asks for it.
+        private string OathInShort(StoryWish wish)
+        {
+            if (wish == StoryWish.AskPrice)
+                return char.ToUpperInvariant(Homecoming.NightsSaid[0]) + Homecoming.NightsSaid.Substring(1) + " nights of watch, one for every life that comes back. You take the place they keep below.";
+            var delve = NearestDungeonRow();
+            return $"At the sealed door of {FinalDelveName()}" + (delve.DistanceTiles > 0 ? $", {DaysAway(delve)} of here." : ".");
+        }
+
         // Asking, learning, giving one's word and keeping it at the door are four things. The door is not here.
         private string Oath(StoryWish wish)
         {
@@ -280,6 +289,11 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             _topicsStale = true;
             if (!ReadsCopper(StorySpeaker()))
                 return OathIsKnown && StoryContact(NpcRole.Sage) is { } sage ? $"I never learned those words. Ask {sage.Name}." : "I know nothing about an oath.";
+            if ((wish == StoryWish.AskPrice || wish == StoryWish.AskPlace) && (OathIsOpen || _world.MainQuest.OfferedPact && !_world.MainQuest.KeptPact))
+            {
+                _oathOffered = offered && OathIsOpen;
+                return OathInShort(wish) + (_oathOffered ? " Do you give me your word?" : string.Empty);
+            }
             if (!OathIsOpen) return OathTerms();
             if (wish == StoryWish.Refuse) return "Then do not. The key and the blade are a way too, and I will teach you the words while that door is shut.";
             if (wish == StoryWish.Swear && offered && _world.MainQuest.TryOfferPact(HasWatchPassage))

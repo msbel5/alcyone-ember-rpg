@@ -366,7 +366,7 @@ namespace EmberCrpg.Tests.EditMode.Overland
         {
             var adapter = Begin(out var world);
             ulong home = adapter.CurrentSettlementKey;
-            string old = Regex.Replace(adapter.ExportStateJson(), "\"schemaVersion\": 4", "\"schemaVersion\": 3");
+            string old = Regex.Replace(adapter.ExportStateJson(), "\"schemaVersion\": \\d+", "\"schemaVersion\": 3");
             old = Regex.Replace(old, "\\s*\"(?:inOpenLand|openLandX|openLandY|journey)\": (?:false|0|null),", string.Empty);
             Assert.That(old, Does.Not.Contain("openLand"));
             DomainSimulationAdapter Open(string json, out WorldState opened)

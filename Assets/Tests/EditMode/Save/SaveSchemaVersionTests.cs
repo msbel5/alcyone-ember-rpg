@@ -17,8 +17,8 @@ namespace EmberCrpg.Tests.EditMode.Save
         {
             var data = WorldSaveMapper.ToData(new WorldFactory().Create(1337));
             Assert.That(data.schemaVersion, Is.EqualTo(WorldSaveMapper.CurrentSchemaVersion));
-            Assert.That(data.schemaVersion, Is.EqualTo(4),
-                "a party between two places requires v4 so older builds do not put it back into a town");
+            Assert.That(data.schemaVersion, Is.EqualTo(5),
+                "emptied chests, stolen goods and the counters of each trader require v5 so older builds do not fill them up again");
         }
 
         [Test]

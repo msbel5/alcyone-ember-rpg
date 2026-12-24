@@ -24,6 +24,7 @@ namespace EmberCrpg.Data.Save
                 equipmentSlotCode = item.EquipmentSlot.Code,
                 accuracyBonus = item.AccuracyBonus,
                 damageBonus = item.DamageBonus,
+                ownerId = item.Owner.Value,
             };
         }
 
@@ -32,7 +33,7 @@ namespace EmberCrpg.Data.Save
             var slot = string.IsNullOrWhiteSpace(item.equipmentSlotCode)
                 ? EquipmentSlot.FromLegacyValue(item.equipmentSlot)
                 : EquipmentSlot.FromCode(item.equipmentSlotCode);
-            return new InventoryItem(new ItemId((ulong)item.id), item.templateId, item.displayName, item.quantity, slot, item.accuracyBonus, item.damageBonus);
+            return new InventoryItem(new ItemId((ulong)item.id), item.templateId, item.displayName, item.quantity, slot, item.accuracyBonus, item.damageBonus, new ActorId(item.ownerId));
         }
 
         public static PickupSaveData ToData(RoomPickup pickup)

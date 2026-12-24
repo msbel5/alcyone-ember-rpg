@@ -347,6 +347,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             var under = EmberCrpg.Presentation.Ember.Interaction.EmberPlayerInteractRaycaster.Prompt;
             d.Prompt = string.IsNullOrEmpty(under) ? EmberCrpg.Presentation.Ember.Interaction.EmberPlayerInteractRaycaster.Hint
                 : "[" + EmberKeys.Name("interact") + "] " + under;
+            if (EmberCrpg.Presentation.Ember.Interaction.EmberPlayerInteractRaycaster.HasMore) d.Prompt += $"   [{EmberKeys.Name("ways")}] other ways";
             var worldOptions = EmberRuntimeOptionsProvider.Current.WorldHost;
             if ((worldOptions.ShowQuestGuidance || worldOptions.ShowQuestCompass) && _host is IQuestGuidanceSource guidance)
             {
@@ -471,6 +472,10 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 case "dialog":    new DialogView(c, CloseScreen); break;
                 case "combat":
                     _activeCombat = new CombatView(c, StepBack, ReadCombatScreenState(), CombatAction);
+                    break;
+                case EmberCrpg.Presentation.Ember.WorldDirector.RuntimeThing.Page:
+                    new ThingView(c, StepBack, EmberDomainAdapterLocator.Current as DomainSimulationAdapter,
+                        EmberCrpg.Presentation.Ember.WorldDirector.RuntimeThing.OnPage, EmberCrpg.Presentation.Ember.WorldDirector.RuntimeThing.Pending);
                     break;
                 case "loot":
                     new LootView(c, StepBack, EmberCrpg.Presentation.Ember.WorldDirector.RuntimeChestView.Nearby());
@@ -761,7 +766,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
 
         private void OpenTrade(VisualElement canvas, ulong traderId)
         {
-            (_host as ITradeSource)?.ChooseTrader(traderId);
+            if (traderId != 0UL) (_host as ITradeSource)?.ChooseTrader(traderId); // else whoever was chosen at the counter
             RefreshLiveTrade();
             _activeTrade = new TradeView(canvas, StepBack, TradeAction);
         }

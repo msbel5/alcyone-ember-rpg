@@ -27,6 +27,10 @@ namespace EmberCrpg.Simulation.WorldDirector
         public float Height { get; }
         public int MaterialIndex { get; }
 
+        /// <summary>The ground it stands on in one number: decimetres from the middle of the settlement, up to two hundred
+        /// metres each way. No two houses share it, and it is the same however the plan lists them.</summary>
+        public int Address => ((int)Math.Round(OriginX * 10f) + 2048 & 0xFFF) << 12 | ((int)Math.Round(OriginZ * 10f) + 2048 & 0xFFF);
+
         /// <summary>The door looks toward the middle of the settlement: one of these is 1 or -1, the other 0.</summary>
         public int DoorX => Math.Abs(OriginX) > Math.Abs(OriginZ) ? (OriginX >= 0f ? -1 : 1) : 0;
         public int DoorZ => DoorX != 0 ? 0 : OriginZ >= 0f ? -1 : 1;

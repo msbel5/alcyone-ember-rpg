@@ -21,6 +21,18 @@ namespace EmberCrpg.Presentation.Ember.Interaction
         /// <summary>False when the prop is a whole room, where looking at a wall does not mean aiming at it.</summary>
         public virtual bool CanBeAimedAt => true;
 
+        /// <summary>True when <see cref="InReach"/> has looked for walls itself. A door belongs to both sides of one.</summary>
+        public virtual bool KnowsItsWalls => false;
+
+        /// <summary>One of many small things side by side: it is meant only when the crosshair is on it.</summary>
+        public virtual bool NeedsAim => false;
+
+        /// <summary>There is more to do with it than the one thing the key does.</summary>
+        public virtual bool HasMore => false;
+
+        /// <summary>Opens the page with everything that can be done.</summary>
+        public virtual void ShowMore() { }
+
         public abstract bool InReach(Vector3 player);
 
         public abstract void Use();
@@ -28,16 +40,26 @@ namespace EmberCrpg.Presentation.Ember.Interaction
         protected virtual void OnEnable() => Enabled.Add(this);
         protected virtual void OnDisable() => Enabled.Remove(this);
 
-        public static InteractProp Nearest(Vector3 player)
+        private const float InView = 60f, AtHand = 0.7f, Room = 1000f;
+
+        /// <summary>What one means who looks this way and at nothing in particular: the service of the room, else the nearest
+        /// thing before the eyes. A chest in the temple has to be looked at.</summary>
+        public static InteractProp Nearest(Vector3 player, Vector3 forward)
         {
             InteractProp best = null;
-            float bestSqr = float.MaxValue;
+            float least = float.MaxValue;
+            forward.y = 0f;
             foreach (var prop in Enabled)
             {
-                float sqr = (prop.transform.position - player).sqrMagnitude;
-                if (sqr >= bestSqr || !prop.InReach(player) || !UnderOneRoof(player, prop.transform.position)) continue;
+                if (prop.NeedsAim) continue;
+                var gap = prop.transform.position - player;
+                gap.y = 0f;
+                float far = gap.magnitude;
+                if (!prop.CanBeAimedAt) far -= Room;
+                else if (far > AtHand && Vector3.Angle(forward, gap) > InView) continue;
+                if (far >= least || !prop.InReach(player) || !prop.KnowsItsWalls && !UnderOneRoof(player, prop.transform.position)) continue;
                 best = prop;
-                bestSqr = sqr;
+                least = far;
             }
             return best;
         }

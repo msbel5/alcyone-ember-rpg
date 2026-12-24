@@ -8,7 +8,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
     /// Who serves is decided by <see cref="HouseServices"/>.</summary>
     public sealed partial class DomainSimulationAdapter
     {
-        private const int BedPrice = 5, HealPrice = 8;
+        private const int BedPrice = HouseServices.BedPrice, HealPrice = 8;
 
         /// <summary>The one who would serve the player in this house now, or null and why nobody does.</summary>
         public ActorRecord HostOf(int house, out string refusal)

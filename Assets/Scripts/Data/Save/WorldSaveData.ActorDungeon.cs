@@ -197,6 +197,7 @@ namespace EmberCrpg.Data.Save
         public string equipmentSlotCode;
         public int accuracyBonus;
         public int damageBonus;
+        public ulong ownerId; // v5: whose it is by right, 0 for the one who has it
     }
 
     [Serializable]

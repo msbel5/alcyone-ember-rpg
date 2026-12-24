@@ -184,6 +184,13 @@ namespace EmberCrpg.Presentation.Ember.Views
                 BestiaryBillboardSpriteFactory.TargetHeightFor(spriteRole, _billboardTargetHeight));
             var facing = billboard.AddComponent<CameraFacingBillboard>();
 
+            if (spriteRole == "monster_wolf") // a wolf has the body of one, from every side
+            {
+                billboard.transform.localPosition = Vector3.zero;
+                billboard.transform.localScale = Vector3.one * (BestiaryBillboardSpriteFactory.TargetHeightFor(spriteRole, _billboardTargetHeight) / 1.1f);
+                BeastTurn.Attach(billboard, "wolf", Vector3.forward);
+            }
+
             // PAPER-DOLL v1: deterministic cloth tint per actor - same art, different cast.
             // Applied BEFORE the feedback Bind so the flash/corpse restore keeps the tint.
             var tint = EmberCrpg.Simulation.AiDm.NpcVariantTintService.TintFor((ulong)candidate.Seed);

@@ -19,6 +19,7 @@ namespace EmberCrpg.Domain.World
 
         private readonly HashSet<long> _cells = new HashSet<long>();
         private readonly HashSet<long> _low = new HashSet<long>(); // solid too, but one looks and strikes over it
+        private readonly Dictionary<long, FixtureId> _doorways = new Dictionary<long, FixtureId>(); // one walks through, and looks through while the door is open
         private long _revision;
         private int _minX, _maxX, _minY, _maxY; // the ground all of them lie on
 
@@ -29,6 +30,11 @@ namespace EmberCrpg.Domain.World
         public bool Contains(GridPosition cell) => _cells.Contains(Pack(cell.X, cell.Y));
 
         public bool IsWall(GridPosition cell) => Contains(cell) && !_low.Contains(Pack(cell.X, cell.Y));
+
+        /// <summary>The door that hangs in this cell. Empty where none does.</summary>
+        public FixtureId DoorAt(GridPosition cell) => _doorways.TryGetValue(Pack(cell.X, cell.Y), out var door) ? door : default;
+
+        public void Hang(FixtureId door, GridPosition doorway) => _doorways[Pack(doorway.X, doorway.Y)] = door;
 
         /// <param name="low">A table or a chest: in the way of the feet, not of the eye. A wall in the same cell wins.</param>
         public void Add(GridPosition cell, bool low = false)
@@ -56,6 +62,7 @@ namespace EmberCrpg.Domain.World
 
         public void Clear()
         {
+            _doorways.Clear();
             if (_cells.Count == 0) return;
             _cells.Clear();
             _low.Clear();

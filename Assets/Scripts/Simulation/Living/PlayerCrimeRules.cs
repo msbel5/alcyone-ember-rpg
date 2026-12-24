@@ -28,6 +28,7 @@ namespace EmberCrpg.Simulation.Living
         public const int NightFaceCells = 3;
 
         private const string Judged = "judged/", Paid = "fine_paid/", GaveUp = "gave_up/";
+        private static readonly string[] Accusations = { "told/assault/", "told/murder/", "told/theft/", "told/breakin/", "told/damage/" };
 
         /// <summary>Call after every blow. One victim, one day, one crime, however many blows fall. Killing them
         /// is a second one. The watch knows at once when the victim cries out or a guard stands there; anyone
@@ -49,27 +50,38 @@ namespace EmberCrpg.Simulation.Living
             var alarm = new List<ActorRecord>();
             foreach (var witness in world.Actors.Records)
             {
-                if (witness == null || !witness.IsAlive || witness.Role == ActorRole.Enemy || witness.Role == ActorRole.Player) continue;
+                if (!CanBearWitness(witness)) continue;
                 bool victimSelf = witness.Id.Equals(victim.Id);
-                int distance = witness.Position.ChebyshevDistanceTo(culprit);
-                if (!victimSelf && (witness.ActionState.CurrentAction == ActorActionType.Sleep || distance > SightCells
-                    || (present != null && !present(witness)) || !Sight.Clear(world.NavView, witness.Position, culprit))) continue;
+                if (!victimSelf && ((present != null && !present(witness)) || !Sees(world, witness, culprit))) continue;
                 seen = true;
-                var memory = world.NpcMemory.GetOrCreate(witness.Id);
-                if (!memory.Events.Any(e => e.EventType == Seen && e.ItemTemplateId == incident))
-                {
-                    bool knowsFace = victimSelf || distance <= NightFaceCells || (now.Hour >= 6 && now.Hour < 20);
-                    memory.RecordEvent(new InteractionEvent(now, Seen, knowsFace ? player.Id : default, victim.Name,
-                        incident, killed ? MurderFine : AssaultFine, victim.Position));
-                    world.Events?.Append(new WorldEvent(now, WorldEventKind.WitnessRecorded, witness.Id,
-                        PredationSystem.FallbackSite(world, victim.Position), "witnessed player_crime"));
-                    news = true;
-                }
+                news |= Remember(world, witness, player.Id, culprit, victim.Name, incident, killed ? MurderFine : AssaultFine, now, victim);
                 if (victimSelf || (witness.Role == ActorRole.Guard && !CompanionService.IsCompanion(world, witness.Id)))
                     alarm.Add(witness);
             }
             foreach (var witness in alarm) fined |= FileReport(world, witness, now);
             return fined ? CrimeOutcome.Fined : news ? CrimeOutcome.Seen : seen ? CrimeOutcome.Known : CrimeOutcome.Unseen;
+        }
+
+        internal static bool CanBearWitness(ActorRecord person)
+            => person != null && person.IsAlive && person.Role != ActorRole.Enemy && person.Role != ActorRole.Player;
+
+        /// <summary>Awake, near enough and with no wall and no shut door between.</summary>
+        internal static bool Sees(WorldState world, ActorRecord witness, GridPosition culprit)
+            => witness.ActionState.CurrentAction != ActorActionType.Sleep && witness.Position.ChebyshevDistanceTo(culprit) <= SightCells
+                && Sight.Clear(world.NavView, witness.Position, culprit);
+
+        /// <summary>One witness keeps one memory of it, with the face only if they could make it out. True when it is new to them.</summary>
+        internal static bool Remember(WorldState world, ActorRecord witness, ActorId culprit, GridPosition stands, string subject, string incident,
+            int fine, GameTime now, ActorRecord victim = null)
+        {
+            var memory = world.NpcMemory.GetOrCreate(witness.Id);
+            if (memory.Events.Any(e => e.EventType == Seen && e.ItemTemplateId == incident)) return false;
+            bool knowsFace = witness == victim || witness.Position.ChebyshevDistanceTo(stands) <= NightFaceCells || (now.Hour >= 6 && now.Hour < 20);
+            var place = victim?.Position ?? stands;
+            memory.RecordEvent(new InteractionEvent(now, Seen, knowsFace ? culprit : default, subject, incident, fine, place));
+            world.Events?.Append(new WorldEvent(now, WorldEventKind.WitnessRecorded, witness.Id,
+                PredationSystem.FallbackSite(world, place), "witnessed player_crime"));
+            return true;
         }
 
         /// <summary>A crime this person saw, whose culprit they know, and which nobody has been fined for yet.</summary>
@@ -142,14 +154,15 @@ namespace EmberCrpg.Simulation.Living
         {
             if (world.NpcMemory == null || !world.NpcMemory.TryGet(guard, out var memory)) return null;
             return memory.Events.LastOrDefault(e => e.EventType == "heard_news"
-                && (e.ItemTemplateId.StartsWith("told/assault/", StringComparison.Ordinal)
-                    || e.ItemTemplateId.StartsWith("told/murder/", StringComparison.Ordinal))).SubjectId;
+                && Accusations.Any(kind => e.ItemTemplateId.StartsWith(kind, StringComparison.Ordinal))).SubjectId;
         }
 
         public static bool IsVictim(InteractionEvent crime, ActorId person)
             => crime.ItemTemplateId.StartsWith("assault/" + person.Value.ToString(CultureInfo.InvariantCulture) + "/", StringComparison.Ordinal);
 
         public static bool IsMurder(InteractionEvent crime) => crime.ItemTemplateId.StartsWith("murder/", StringComparison.Ordinal);
+
+        internal static int FinesPaid(WorldState world, ActorRecord player) => FinesPaid(world.NpcMemory.GetOrCreate(player.Id));
 
         private static int FinesPaid(ActorMemory law) => law.DialogueSeen.Count(e => e.StartsWith(Paid, StringComparison.Ordinal));
     }

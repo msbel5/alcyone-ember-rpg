@@ -123,6 +123,31 @@ namespace EmberCrpg.Presentation.Ember.Views
         private void OnEnable() => Shown.Add(this);
         private void OnDisable() => Shown.Remove(this);
 
+        /// <summary>Whether this figure stands in that doorway, or its next steps lead through it. Going by does not count.</summary>
+        public bool PassesThrough(Vector3 doorway, Vector3 outward)
+        {
+            const float within = 1.8f, wide = TownPlan.DoorWidth / 2f;
+            var aside = Vector3.Cross(Vector3.up, outward);
+            float Depth(Vector3 spot) => Vector3.Dot(spot - doorway, outward);
+            float Aside(Vector3 spot) => Mathf.Abs(Vector3.Dot(spot - doorway, aside));
+            var at = _feet;
+            float left = within;
+            if (Mathf.Abs(Depth(at)) < 0.3f) return Aside(at) < wide;
+            bool through = false;
+            float side = Depth(at);
+            foreach (var next in _way)
+            {
+                float before = Depth(at), after = Depth(next);
+                if (before * after <= 0f && Aside(Vector3.Lerp(at, next, before / (before - after))) < wide) through = !through;
+                // A way along the front of the house may brush the threshold. Going in means standing clear of it on the other side.
+                if (through && after * side < 0f && Mathf.Abs(after) > 0.6f) return true;
+                left -= Vector3.Distance(at, next);
+                if (left <= -within) return false;
+                at = next;
+            }
+            return false;
+        }
+
         /// <summary>While true, an external pose (sleep/death) owns the billboard transform.</summary>
         public bool ExternalPoseOverride;
 

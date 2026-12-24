@@ -116,6 +116,22 @@ namespace EmberCrpg.Simulation.WorldDirector
         public static bool IsInside(BuildingPlacement house, float x, float z, float clear)
             => IsInMainRoom(house, x, z, clear) || IsInSideRoom(house, x, z, clear);
 
+        /// <summary>True when no wall lies between two spots, in metres from the middle of the house. One reaches through a
+        /// doorway, whether its door is open or not, and never through a window.</summary>
+        public static bool IsOpenBetween(BuildingPlacement house, float fromX, float fromZ, float toX, float toZ)
+        {
+            foreach (var wall in Walls(house))
+            {
+                float from = wall.AlongX ? fromZ - wall.Z : fromX - wall.X, to = wall.AlongX ? toZ - wall.Z : toX - wall.X;
+                if (from * to >= 0f) continue; // both on the same side
+                float share = from / (from - to);
+                float along = wall.AlongX ? fromX + (toX - fromX) * share - wall.X : fromZ + (toZ - fromZ) * share - wall.Z;
+                if (Math.Abs(along) > wall.Length / 2f) continue; // round its end
+                if (wall.Gap == WallGap.None || wall.Gap == WallGap.Window || Math.Abs(along - wall.GapAt) > wall.GapWidth / 2f) return false;
+            }
+            return true;
+        }
+
         /// <summary>Where a spot lies in the house, and how far its walls are from its middle.</summary>
         public static void Measure(BuildingPlacement house, float x, float z,
             out float depth, out float side, out float halfDepth, out float halfSide)

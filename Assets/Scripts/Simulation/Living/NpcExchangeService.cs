@@ -111,7 +111,9 @@ namespace EmberCrpg.Simulation.Living
             switch (fact.EventType)
             {
                 case PlayerCrimeRules.Seen: return 4;
-                case "witnessed_attack": return 3;
+                case "witnessed_attack":
+                case PropertyCrimeRules.Missed: return 3;
+                case PropertyCrimeRules.Heard: return 2;
                 case "companion_joined":
                 case "companion_left": return 2;
                 case "player_action_succeeded": return fact.ItemTemplateId == "Distraction" || fact.ItemTemplateId == "FirstAid" ? 1 : 0;
@@ -173,10 +175,13 @@ namespace EmberCrpg.Simulation.Living
                     string who = fact.ActorSeen.IsEmpty ? "someone I could not make out"
                         : world.NpcMemory.GetOrCreate(speaker.Id).HasDialogueSeen("met_player")
                             ? CompanionService.FindPlayer(world)?.Name ?? "a stranger" : "a stranger";
+                    if (PropertyCrimeRules.Is(fact)) return $"I saw {who} {fact.SubjectId}.";
                     if (PlayerCrimeRules.IsVictim(fact, speaker.Id)) return $"I was struck by {who}.";
                     return PlayerCrimeRules.IsMurder(fact) ? $"I saw {who} strike down {fact.SubjectId}."
                         : $"I saw {who} raise a hand against {fact.SubjectId}.";
                 case "witnessed_attack": return "I saw an attack in town.";
+                case PropertyCrimeRules.Heard: return $"I heard {fact.SubjectId}. I could not see who it was.";
+                case PropertyCrimeRules.Missed: return $"Somebody took {fact.SubjectId}, and I do not know who.";
                 case "companion_joined": return $"I set out with {fact.SubjectId}.";
                 case "companion_left": return $"I parted ways with {fact.SubjectId}.";
                 case "player_action_succeeded":

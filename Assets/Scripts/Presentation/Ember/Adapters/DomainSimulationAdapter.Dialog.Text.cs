@@ -181,7 +181,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             }
 
             var head = cut >= 0 ? raw.Substring(0, cut) : raw;
-            return EmberCrpg.Simulation.AiDm.NpcMemoryLlmEnvelope.SpokenText(head);
+            return EmberCrpg.Simulation.AiDm.SpokenLineGuard.WithoutEcho(EmberCrpg.Simulation.AiDm.NpcMemoryLlmEnvelope.SpokenText(head));
         }
 
         private static bool LooksLikeLlmProviderFailure(string raw)

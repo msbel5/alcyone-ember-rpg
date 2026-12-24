@@ -38,6 +38,7 @@ namespace EmberCrpg.Presentation.Ember.Inputs
             new Row("sprint", "Sprint", o => o.SprintPath, (o, p) => o.SprintPath = p),
             new Row("jump", "Jump", o => o.JumpPath, (o, p) => o.JumpPath = p),
             new Row("interact", "Talk / use / open", o => o.InteractPath, (o, p) => o.InteractPath = p),
+            new Row("ways", "Other ways to do it", o => o.WaysPath, (o, p) => o.WaysPath = p),
             new Row("attack", "Attack", o => o.MeleeSwingPath, (o, p) => o.MeleeSwingPath = p),
             new Row("save", "Quick save", o => o.SaveQuickPath, (o, p) => o.SaveQuickPath = p),
             new Row("load", "Quick load", o => o.LoadQuickPath, (o, p) => o.LoadQuickPath = p),

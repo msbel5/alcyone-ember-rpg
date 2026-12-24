@@ -81,6 +81,7 @@ namespace EmberCrpg.Tests.EditMode.Inventory
             world.PlayerInventory.TryAdd(second);
             Assert.That(adapter.ReadPack().Items.Count(i => i.Name == first.DisplayName), Is.EqualTo(2), "two swords are two things");
             adapter.ApplyPackAction(adapter.ReadPack().Items.Single(i => i.Id == second.Id.Value));
+            AtTheCounter(adapter, world);
             var sale = adapter.ExecuteTrade(new TradeActionRequest(TradeActionKind.Sell, first.TemplateId, first.Id.Value));
             Assert.That(sale.Success, Is.True, sale.Message);
             adapter = Reload(adapter, out world);
@@ -108,6 +109,7 @@ namespace EmberCrpg.Tests.EditMode.Inventory
             var sword = adapter.ReadPack().Items.Single(i => i.Name == "Worn Iron Sword");
             adapter.ApplyPackAction(sword); // it went straight to the hand, and nobody sells off the belt
             int gold = world.PlayerGold;
+            AtTheCounter(adapter, world);
             var sell = new TradeActionRequest(TradeActionKind.Sell, WorldItemCatalog.WornIronSwordTemplateId, sword.Id);
             Assert.That(adapter.ExecuteTrade(sell).Success, Is.True);
             int paid = world.PlayerGold;

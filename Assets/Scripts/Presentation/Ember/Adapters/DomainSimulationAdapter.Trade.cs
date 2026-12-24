@@ -8,6 +8,7 @@ using EmberCrpg.Domain.Memory;
 using EmberCrpg.Domain.Worldgen;
 using EmberCrpg.Presentation.Ember.UI;
 using EmberCrpg.Simulation.Inventory;
+using EmberCrpg.Simulation.WorldDirector;
 
 namespace EmberCrpg.Presentation.Ember.Adapters
 {
@@ -22,16 +23,57 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         /// <summary>Only somebody with wares of their own trades. The rest of the town are customers too.</summary>
         public ulong TraderId => Speaker is ActorRecord speaker && speaker.IsAlive && TradeRank(speaker) == 0 ? speaker.Id.Value : 0UL;
 
+        /// <summary>The counter of whoever the player trades with, or null when nobody here does.</summary>
+        private EmberCrpg.Domain.World.Shop CounterOf(ActorRecord trader)
+            => trader == null ? null : ShopRules.Of(_world, CurrentSettlementKey, trader, UsualGoods());
+
+        /// <summary>Close enough to hand something over, and awake. Asked when the page opens and again for each trade.</summary>
+        private bool IsAtTheCounter(ActorRecord trader, out string refusal)
+        {
+            refusal = trader == null ? "Nobody here has anything to sell." : !trader.IsAlive ? trader.Name + " is dead."
+                : trader.ActionState.CurrentAction == ActorActionType.Sleep ? trader.Name + " is asleep. Come back in the morning."
+                : trader.Position.ChebyshevDistanceTo(PlayerCombatPosition(_world.Actors.FirstByRole(ActorRole.Player))) > CounterCells ? "Step up to " + trader.Name + " first." : null;
+            return refusal == null;
+        }
+
+        private const int CounterCells = 6;
+
+        /// <summary>The counter of the first or second trader of a house, or null.</summary>
+        public EmberCrpg.Domain.World.Shop CounterIn(int house, int which)
+        {
+            var traders = EmberCrpg.Simulation.Interaction.ShopShelves.TradersOf(_world, Town, house);
+            return which < traders.Count ? ShopRules.Find(_world, CurrentSettlementKey, traders[which].Id) : null;
+        }
+
+        // Before anybody looks: what stands on a shelf is there because the trader has it, not because it is seen.
+        private void OpenTheCounters()
+        {
+            ShopRules.MoveTheOldTill(_world);
+            for (int house = 0; Town != null && house < Math.Min(TownPlan.Services, Town.Plan.Buildings.Count); house++)
+                foreach (var trader in EmberCrpg.Simulation.Interaction.ShopShelves.TradersOf(_world, Town, house)) CounterOf(trader);
+        }
+
+        /// <summary>What the player reads on a shelf: "Candle · 15 left · 1 gp each".</summary>
+        public string LabelOf(ActorId keeper, ItemId item)
+        {
+            var heap = ShopRules.Find(_world, CurrentSettlementKey, keeper)?.Stock.FindById(item);
+            return heap == null ? string.Empty : $"{heap.DisplayName} · {heap.Quantity} left · {PriceOf(heap.TemplateId, buys: true)} gp each";
+        }
+
+        public bool CanTradeWith(ActorId keeper, out string refusal)
+            => IsAtTheCounter(_world.Actors.TryGet(keeper, out var trader) ? trader : null, out refusal);
+
         public TradeLedgerState ReadTradeState()
         {
-            EnsureTradeStock();
+            var trader = Trader();
             var pack = _world.PlayerInventory;
-            var shelf = _world.MerchantInventory;
+            var shop = CounterOf(trader);
+            var shelf = shop?.Stock;
             return new TradeLedgerState(
-                Trader()?.Name ?? "The shop",
+                trader?.Name ?? "The shop",
                 ResolveStartingSettlementName() ?? string.Empty,
                 _world.PlayerGold,
-                _world.MerchantGold,
+                shop?.Gold ?? 0,
                 BuildTradeRows(shelf, isSellSide: false),
                 BuildTradeRows(pack, isSellSide: true),
                 pack?.Items.Count ?? 0, pack?.Capacity ?? 0, shelf?.Items.Count ?? 0, shelf?.Capacity ?? 0);
@@ -46,12 +88,16 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             if (request.UnitPrice > 0 && request.UnitPrice != price)
                 return new TradeActionResult(false, $"The price is {price} gp now, not {request.UnitPrice}. Look again before you agree.");
 
+            var trader = Trader();
+            if (!IsAtTheCounter(trader, out var refusal)) return new TradeActionResult(false, refusal);
             var here = SettlementSiteId(CurrentSettlementOrStart);
             var item = new ItemId(request.ItemId);
+            var shop = CounterOf(trader);
             var result = buys
-                ? _tradeService.TryBuy(_world, request.TemplateId, price, request.Quantity, item, here)
-                : _tradeService.TrySell(_world, request.TemplateId, price, request.Quantity, item, here);
-            if (result.Success && Trader() is ActorRecord trader && _world.Actors.FirstByRole(ActorRole.Player) is ActorRecord player)
+                ? _tradeService.TryBuy(_world, request.TemplateId, price, request.Quantity, item, here, shop)
+                : _tradeService.TrySell(_world, request.TemplateId, price, request.Quantity, item, here, shop);
+            ShopLog.Info($"action={request.Kind} actor={trader.Id.Value} item={request.TemplateId} quantity={request.Quantity} price={price} result={(result.Success ? "done" : "denied")} till={shop.Gold} purse={_world.PlayerGold} tick={_world.Time.TotalMinutes}");
+            if (result.Success && _world.Actors.FirstByRole(ActorRole.Player) is ActorRecord player)
                 _world.NpcMemory?.GetOrCreate(trader.Id).RecordEvent(new InteractionEvent(_world.Time, ActorMemoryEventTypes.TradedWith,
                     player.Id, buys ? "bought" : "sold", request.TemplateId, request.Quantity, trader.Position));
             return new TradeActionResult(result.Success, result.Message);
@@ -114,15 +160,17 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     _world.Prices.SetPrice(here, tag, price);
         }
 
-        private void EnsureTradeStock()
-        {
-            if (_world == null || _world.MerchantInventory == null)
-                return;
+        private static readonly EmberCrpg.Simulation.Diagnostics.EmberLogger ShopLog = EmberCrpg.Simulation.Diagnostics.EmberLog.For("shop");
+        private List<TradeSeedItem> _usualGoods;
 
+        // What comes into a town with a trader. Each trade picks its own out of it, see ShopRules.
+        private IReadOnlyList<TradeSeedItem> UsualGoods()
+        {
+            if (_usualGoods != null) return _usualGoods;
             var content = ContentDatabaseProvider.Current;
             var defaults = content?.EconomyConfig?.default_store_inventory;
             if (defaults == null || defaults.Count == 0)
-                return;
+                return null;
 
             var seed = new List<TradeSeedItem>(defaults.Count);
             for (int i = 0; i < defaults.Count; i++)
@@ -133,10 +181,10 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 var meta = ResolveTradeMeta(row.item_def_id);
                 if (meta.BasePrice <= 0 || string.IsNullOrWhiteSpace(meta.DisplayName))
                     continue;
-                seed.Add(new TradeSeedItem(row.item_def_id, meta.DisplayName, row.quantity));
+                seed.Add(new TradeSeedItem(row.item_def_id, meta.DisplayName, row.quantity, Commodity(content, row.item_def_id)?.category));
             }
 
-            _tradeService.EnsureMerchantStock(_world, seed);
+            return _usualGoods = seed;
         }
 
         private TradeMeta ResolveTradeMeta(string templateId, string fallbackName = null)
@@ -189,7 +237,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         /// <summary>The one the player chose while talking, else whoever keeps the shop in this town.</summary>
         private ActorRecord Trader()
         {
-            if (!_chosenTrader.IsEmpty && _world.Actors.TryGet(_chosenTrader, out var chosen) && chosen.IsAlive) return chosen;
+            if (!_chosenTrader.IsEmpty && _world.Actors.TryGet(_chosenTrader, out var chosen) && chosen.IsAlive && IsInThisPlace(chosen)) return chosen;
             ActorRecord keeper = null;
             int best = int.MaxValue;
             foreach (var actor in _world.Actors.Records)
@@ -201,7 +249,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private int TradeRank(ActorRecord actor)
         {
             var seed = ResolveNpcForActor(actor);
-            if (seed == null) return actor.Role == ActorRole.Merchant ? 0 : int.MaxValue;
+            if (seed == null) return actor.Role == ActorRole.Merchant && _world.NpcSeeds.Count == 0 ? 0 : int.MaxValue; // only in a scene without a town
             if (!seed.Home.Equals(CurrentSettlementOrStart)) return int.MaxValue;
             switch (seed.Role)
             {

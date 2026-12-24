@@ -23,7 +23,8 @@ namespace EmberCrpg.Domain.Inventory
             int quantity,
             EquipmentSlot equipmentSlot,
             int accuracyBonus,
-            int damageBonus)
+            int damageBonus,
+            ActorId owner = default)
         {
             if (string.IsNullOrWhiteSpace(templateId))
                 throw new ArgumentException("Template id is required.", nameof(templateId));
@@ -43,6 +44,7 @@ namespace EmberCrpg.Domain.Inventory
             EquipmentSlot = equipmentSlot;
             AccuracyBonus = accuracyBonus;
             DamageBonus = damageBonus;
+            Owner = owner;
         }
 
         public ItemId Id { get; }
@@ -52,6 +54,8 @@ namespace EmberCrpg.Domain.Inventory
         public EquipmentSlot EquipmentSlot { get; }
         public int AccuracyBonus { get; }
         public int DamageBonus { get; }
+        /// <summary>Whose it is by right, when that is not whoever carries it: it was taken without leave. Empty for all else.</summary>
+        public ActorId Owner { get; }
         public bool IsEquipment => EquipmentSlot != EquipmentSlot.None;
 
         public void AddQuantity(int amount)
@@ -72,7 +76,15 @@ namespace EmberCrpg.Domain.Inventory
 
         public InventoryItem Clone()
         {
-            return new InventoryItem(Id, TemplateId, DisplayName, Quantity, EquipmentSlot, AccuracyBonus, DamageBonus);
+            return new InventoryItem(Id, TemplateId, DisplayName, Quantity, EquipmentSlot, AccuracyBonus, DamageBonus, Owner);
         }
+
+        /// <summary>So many of these under another number or in other hands. The rest is the business of the caller.</summary>
+        public InventoryItem Part(ItemId id, int quantity, ActorId owner)
+            => new InventoryItem(id, TemplateId, DisplayName, quantity, EquipmentSlot, AccuracyBonus, DamageBonus, owner);
+
+        /// <summary>One heap: the same thing, and the same person's.</summary>
+        public bool StacksWith(InventoryItem other)
+            => !IsEquipment && !other.IsEquipment && TemplateId == other.TemplateId && Owner.Equals(other.Owner);
     }
 }

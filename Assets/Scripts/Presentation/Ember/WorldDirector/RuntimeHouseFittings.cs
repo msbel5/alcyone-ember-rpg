@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using EmberCrpg.Domain.World;
+using EmberCrpg.Simulation.Interaction;
 using EmberCrpg.Simulation.WorldDirector;
 using UnityEngine;
 
@@ -12,7 +14,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private static readonly Color Timber = new Color(0.24f, 0.17f, 0.10f);
 
         // The leaf hangs at the edge of the gap and swings into the room.
-        public static void AddDoor(Transform root, HouseWall wall)
+        public static void AddDoor(Transform root, HouseWall wall, FixtureId id)
         {
             const float width = TownPlan.DoorWidth, floor = HouseShape.FloorTop, high = HouseShape.DoorHeight - HouseShape.FloorTop - 0.01f;
             var outward = new Vector3(wall.OutX, 0f, wall.OutZ);
@@ -21,22 +23,23 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             hinge.transform.SetParent(root, worldPositionStays: false);
             hinge.transform.localPosition = new Vector3(wall.X, floor + high / 2f, wall.Z) + facing * Vector3.left * (width / 2f);
             hinge.transform.localRotation = facing;
-            hinge.AddComponent<RuntimeDoorView>();
 
             var leaf = new RuntimeBoxBatch();
             var plank = RuntimeMaterialPalette.Solid(new Color(0.33f, 0.22f, 0.11f));
             var iron = RuntimeMaterialPalette.Solid(new Color(0.15f, 0.15f, 0.16f));
-            leaf.Add("DoorPanel", new Vector3(width / 2f, 0f, 0f), new Vector3(width - 0.06f, high, 0.07f), plank, solid: false);
+            leaf.Add("DoorPanel", new Vector3(width / 2f, 0f, 0f), new Vector3(width - 0.06f, high, 0.07f), plank);
             for (int side = -1; side <= 1; side += 2)
             {
                 leaf.Add("DoorBand", new Vector3(width / 2f, high * 0.28f * side, 0f), new Vector3(width - 0.14f, 0.09f, 0.095f), iron, solid: false);
                 leaf.Add("DoorHandle", new Vector3(width - 0.18f, -0.08f, 0.075f * side), new Vector3(0.05f, 0.16f, 0.06f), iron, solid: false);
             }
             leaf.Build(hinge.transform);
+            hinge.AddComponent<RuntimeDoorView>().Hang(id, Vector3.up, 90f);
+            RuntimeThing.Attach(hinge, id);
         }
 
         /// <summary>A frame round the gap and a pane in it: one looks through, and does not get through.</summary>
-        public static void AddWindow(Transform root, HouseWall wall)
+        public static void AddWindow(Transform root, HouseWall wall, FixtureId id)
         {
             const float bar = 0.1f, deep = TownPlan.WallThickness + 0.06f;
             var window = new GameObject("Window");
@@ -54,9 +57,24 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             frame.Add("WindowFrame", Vector3.zero, new Vector3(0.05f, height - bar, 0.05f), timber, solid: false);
             frame.Build(window.transform);
 
+            // The pane hangs at its side and opens into the room.
+            var sash = new GameObject("WindowSash");
+            sash.transform.SetParent(window.transform, worldPositionStays: false);
+            sash.transform.localPosition = new Vector3(bar - width / 2f, 0f, 0f);
             var pane = new RuntimeBoxBatch();
-            pane.Add(PaneName, Vector3.zero, new Vector3(width - bar * 2f, height - bar * 2f, 0.02f), RuntimeMaterialPalette.Glass(lit: true)); // like the fire
-            pane.Build(window.transform);
+            pane.Add(PaneName, new Vector3(width / 2f - bar, 0f, 0f), new Vector3(width - bar * 2f, height - bar * 2f, 0.02f), RuntimeMaterialPalette.Glass(lit: true)); // like the fire
+            pane.Build(sash.transform);
+            var shards = new GameObject("WindowShards");
+            shards.transform.SetParent(window.transform, worldPositionStays: false);
+            var glass = new RuntimeBoxBatch();
+            for (int i = 0; i < 5; i++)
+                glass.Add("Shard", new Vector3(width * (0.2f * i - 0.4f), HouseShape.FloorTop + 0.012f - (wall.GapBottom + wall.GapTop) / 2f, -0.35f - 0.13f * (i * 2 % 5)),
+                    new Vector3(0.1f + 0.03f * (i % 3), 0.012f, 0.14f - 0.03f * (i % 2)), RuntimeMaterialPalette.Glass(lit: false), solid: false);
+            glass.Build(shards.transform);
+            var view = sash.AddComponent<RuntimeWindowView>();
+            view.Hang(id, Vector3.up, 75f);
+            view.HasShards(shards);
+            RuntimeThing.Attach(window, id);
         }
 
         /// <summary>The light of the house with its lamp. RuntimeHouseLights puts it out.</summary>
@@ -77,7 +95,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         }
 
         // People walk round these, so the plan decides where they stand.
-        public static void Furnish(Transform root, IReadOnlyList<HousePiece> things)
+        public static void Furnish(Transform root, IReadOnlyList<HousePiece> things, ulong town, BuildingPlacement house)
         {
             var wood = RuntimeMaterialPalette.Solid(new Color(0.55f, 0.40f, 0.24f));   // lighter: readable in hearth-lit murk
             var dark = RuntimeMaterialPalette.Solid(new Color(0.36f, 0.26f, 0.15f));
@@ -99,14 +117,30 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                         break;
                     default:
                         thing.Add("Crate", new Vector3(0f, 0.33f, 0f), new Vector3(piece.SizeX - 0.06f, 0.66f, piece.SizeZ - 0.06f), wood);
-                        thing.Add("CrateLid", new Vector3(0f, 0.69f, 0f), new Vector3(piece.SizeX, 0.06f, piece.SizeZ), dark);
                         break;
                 }
                 var stand = new GameObject(piece.Thing.ToString());
                 stand.transform.SetParent(root, worldPositionStays: false);
                 stand.transform.localPosition = new Vector3(piece.X, 0f, piece.Z);
                 thing.Build(stand.transform);
+                var id = new FixtureId(town, house.Address, TownThings.KindOf(piece.Thing), piece.Number);
+                if (piece.Thing == HouseThing.Crate) AddLid(stand.transform, piece, id, dark);
+                RuntimeThing.Attach(stand, id);
             }
+        }
+
+        // It hangs at the side away from the middle of the room, so whoever opens it looks in.
+        private static void AddLid(Transform chest, HousePiece piece, FixtureId id, Material wood)
+        {
+            var toRoom = Mathf.Abs(piece.X) > Mathf.Abs(piece.Z) ? new Vector3(-Mathf.Sign(piece.X), 0f, 0f) : new Vector3(0f, 0f, -Mathf.Sign(piece.Z));
+            var hinge = new GameObject("LidHinge");
+            hinge.transform.SetParent(chest, worldPositionStays: false);
+            hinge.transform.localPosition = new Vector3(0f, 0.66f, 0f) - toRoom * (piece.SizeX / 2f);
+            hinge.transform.localRotation = Quaternion.LookRotation(toRoom);
+            var lid = new RuntimeBoxBatch();
+            lid.Add("CrateLid", new Vector3(0f, 0.03f, piece.SizeX / 2f), new Vector3(piece.SizeZ, 0.06f, piece.SizeX), wood);
+            lid.Build(hinge.transform);
+            hinge.AddComponent<RuntimeHingeView>().Hang(id, Vector3.right, -72f);
         }
     }
 }

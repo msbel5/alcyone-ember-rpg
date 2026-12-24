@@ -95,20 +95,20 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Simulation/Magic/SpellResolver.cs", 132, "context.TargetActor.ApplyVitals(context.TargetActor.Vitals.WithHealth(context.TargetActor.Vitals.Health.Damage(operation.Magnitude)));"),
             // Player-issued one-shot commands, not tick writers.
             Callsite("Assets/Scripts/Simulation/AiDm/PlayerActionRules.cs", 179, "target.ApplyVitals(target.Vitals.WithHealth(healed));"),
-            Callsite("Assets/Scripts/Simulation/Inventory/PackConsumable.cs", 71, "player.ApplyVitals(food ? vitals.WithFatigue(after)"),
+            Callsite("Assets/Scripts/Simulation/Inventory/PackConsumable.cs", 86, "player.ApplyVitals(!potion ? vitals.WithFatigue(after) : _mana ? vitals.WithMana(after) : vitals.WithHealth(after));"),
         };
 
         public static readonly IReadOnlyList<string> AllowedApplyNeedsCallsites = new[]
         {
-            Callsite("Assets/Scripts/Simulation/Composition/DefaultTickSystems.cs", 408, "actor.ApplyNeeds(_needs.TickNeeds(actor.Role, actor.Needs));"),
+            Callsite("Assets/Scripts/Simulation/Composition/DefaultTickSystems.cs", 412, "actor.ApplyNeeds(_needs.TickNeeds(actor.Role, actor.Needs));"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/ConsumeFoodAdvancer.cs", 54, "actor.ApplyNeeds(fed);"),
-            Callsite("Assets/Scripts/Simulation/Living/Actions/SleepAdvancer.cs", 81, "actor.ApplyNeeds(needs);"),
+            Callsite("Assets/Scripts/Simulation/Living/Actions/SleepAdvancer.cs", 87, "actor.ApplyNeeds(needs);"),
             Callsite("Assets/Scripts/Simulation/Overland/JourneyRules.cs", 112, "actor.ApplyNeeds(fed ? needs.WithHunger(new NeedValue(0)).WithThirst(new NeedValue(0)) : needs);"),
             Callsite("Assets/Scripts/Simulation/Living/NeedRecoverySystem.cs", 92, "actor.ApplyNeeds(nextNeeds);"),
             Callsite("Assets/Scripts/Simulation/Living/NeedsSystem.cs", 107, "actor.ApplyNeeds(nextNeeds);"),
             // Player-issued one-shot commands, not tick writers.
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 519, "friend.ApplyNeeds(friend.Needs.WithFatigue(new NeedValue(friend.Needs.Fatigue.Value * System.Math.Max(0, 8 - hoursSlept) / 8)));"),
-            Callsite("Assets/Scripts/Simulation/Inventory/PackConsumable.cs", 73, "if (fed > 0) player.ApplyNeeds(player.Needs.WithHunger(hunger.Decrease(fed)));"),
+            Callsite("Assets/Scripts/Simulation/Inventory/PackConsumable.cs", 87, "if (eased > 0) player.ApplyNeeds(IsFood ? player.Needs.WithHunger(need.Decrease(eased)) : player.Needs.WithThirst(need.Decrease(eased)));"),
         };
 
         public const string ActionStateAuthoritative = "authoritative-transition";
@@ -133,14 +133,14 @@ namespace EmberCrpg.Simulation.Composition
         {
             Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.Economy.cs", 72, "stockpile.Add(entry.itemTag, entry.count);"),
             Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.Economy.cs", 74, "stockpiles.Add(stockpile);"),
-            Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.cs", 291, "world.Stockpiles = ToStockpiles(data.stockpiles);"),
+            Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.cs", 301, "world.Stockpiles = ToStockpiles(data.stockpiles);"),
             Callsite("Assets/Scripts/Domain/Process/StockpileRecipeInventory.cs", 25, "return _pile.Remove(itemTag, quantity) == quantity;"),
             Callsite("Assets/Scripts/Domain/Process/StockpileRecipeInventory.cs", 33, "_pile.Add(itemTag, quantity);"),
             Callsite("Assets/Scripts/Domain/World/WorldState.cs", 53, "public List<StockpileComponent> Stockpiles = new List<StockpileComponent>();"),
             Callsite("Assets/Scripts/Domain/World/WorldState.cs", 92, "Stockpiles ??= new List<StockpileComponent>();"),
-            Callsite("Assets/Scripts/Domain/World/WorldState.cs", 312, "Stockpiles = other.Stockpiles;"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 142, "larder.Add(\"wheat\", 150);"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 143, "_world.Stockpiles.Add(larder);"),
+            Callsite("Assets/Scripts/Domain/World/WorldState.cs", 329, "Stockpiles = other.Stockpiles;"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 155, "larder.Add(\"wheat\", 150);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 156, "_world.Stockpiles.Add(larder);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/ActionAdvancer.cs", 99, "FoodOperations.FindPile(world, row.SiteId)?.Add(row.ItemTag, 1);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/ActionAdvancer.cs", 141, "pile.Add(itemTag, state.CarriedUnits);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/ActionLifecycleSystem.cs", 357, "pile.Add(input.ItemTag, input.Quantity);"),
@@ -152,8 +152,8 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Simulation/Living/TownWorkplaces.cs", 47, "pile.Add(\"iron_ore\", FirstOre);"),
             Callsite("Assets/Scripts/Simulation/Living/TownWorkplaces.cs", 48, "pile.Add(\"fuel\", FirstFuel);"),
             Callsite("Assets/Scripts/Simulation/Living/AmbientLifeSystem.cs", 59, "var removed = pile.Remove(tag, 1);"),
-            Callsite("Assets/Scripts/Simulation/Inventory/SettlementTradeService.cs", 135, "if (fromTown > 0) stockpile.Remove(templateId, fromTown);"),
-            Callsite("Assets/Scripts/Simulation/Inventory/SettlementTradeService.cs", 169, "if (stockpile != null) stockpile.Add(templateId, quantity);"),
+            Callsite("Assets/Scripts/Simulation/Inventory/SettlementTradeService.cs", 138, "if (fromTown > 0) stockpile.Remove(templateId, fromTown);"),
+            Callsite("Assets/Scripts/Simulation/Inventory/SettlementTradeService.cs", 175, "if (stockpile != null) stockpile.Add(templateId, quantity);"),
             Callsite("Assets/Scripts/Simulation/Quest/Homecoming.cs", 47, "pile.Add(\"wheat\", LoadOfWheat);"),
             Callsite("Assets/Scripts/Simulation/Quest/Homecoming.cs", 48, "pile.Add(\"iron_ore\", LoadOfOre);"),
             Callsite("Assets/Scripts/Simulation/Quest/Homecoming.cs", 49, "pile.Add(\"fuel\", LoadOfFuel);"),
@@ -256,6 +256,7 @@ namespace EmberCrpg.Simulation.Composition
                 },
                 ["World.Rumors"] = new[] { "living.rumors@Hourly:55" },
                 ["World.SiteUnrest"] = new[] { "living.witness@Hourly:45" },
+                ["World.Fixtures"] = new[] { "living.witness@Hourly:45" }, // the household locks up, mends and misses; all else is done by hand (DeedRules)
 
                 // W35 (B04): fields formerly outside ownership. Only writers that resolve
                 // to a REAL registered step id go here - the reverse lint refuses the rest.

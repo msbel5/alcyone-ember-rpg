@@ -48,6 +48,7 @@ namespace EmberCrpg.Simulation.Living
 
                 foreach (var critter in own)
                 {
+                    critter.Cell = TownAnimals.OutOfTheWall(world, critter.Cell);
                     if (critter.Kind == "rat")
                     {
                         critter.Cell = MovementService.StepToward(critter.Cell, larder, world.NavView);
@@ -67,6 +68,9 @@ namespace EmberCrpg.Simulation.Living
                         }
                     }
                 }
+
+                foreach (var critter in own)
+                    if (critter.Kind == "goat" || critter.Kind == "deer") TownAnimals.Graze(world, critter, stamp);
 
                 var cats = new List<AmbientCritter>();
                 foreach (var critter in own)

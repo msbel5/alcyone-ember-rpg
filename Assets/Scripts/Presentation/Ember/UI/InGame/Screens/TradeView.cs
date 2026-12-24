@@ -14,9 +14,16 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         private readonly Action<TradeActionRequest> _onTrade;
         private readonly Dictionary<string, int> _amounts = new Dictionary<string, int>();
 
+        private static ulong s_lookedAt;
+        private readonly ulong _first;
+
+        /// <summary>The next page begins with this one, because the player was looking at it on the shelf.</summary>
+        public static void Look(EmberCrpg.Domain.Core.ItemId item) => s_lookedAt = item.Value;
+
         public TradeView(VisualElement stageCanvas, Action onClose, Action<TradeActionRequest> onTrade)
         {
             _onTrade = onTrade;
+            (_first, s_lookedAt) = (s_lookedAt, 0UL);
             _overlay = IgModal.Build("Trade", false, () => { Close(); onClose?.Invoke(); }, out _content);
             stageCanvas.Add(_overlay);
             Refresh();
@@ -92,8 +99,9 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                 return pane;
             }
 
-            for (int i = 0; i < offers.Length; i++)
-                scroll.Add(BuildOffer(offers[i]));
+            foreach (bool looked in new[] { true, false })
+                foreach (var offer in offers)
+                    if ((first && _first != 0UL && offer.ItemId == _first) == looked) scroll.Add(BuildOffer(offer));
             return pane;
         }
 

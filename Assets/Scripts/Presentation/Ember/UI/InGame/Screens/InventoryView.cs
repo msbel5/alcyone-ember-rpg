@@ -208,6 +208,14 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                 button.style.marginTop = 16;
                 pane.Add(button);
             }
+            if (item.NotYours) pane.Add(Text("It belongs to somebody else.", Sans, 13, Orange));
+            if (!item.Equipped)
+                foreach (int many in item.Quantity > 1 ? new[] { 1, item.Quantity } : new[] { 1 })
+                {
+                    var down = BuildSecondaryButton(many > 1 ? "Put all down" : item.Quantity > 1 ? "Put one down" : "Put down", true, () => Refresh(item.Id, _source.PutDown(item, many)));
+                    down.style.marginTop = 8;
+                    pane.Add(down);
+                }
             return pane;
         }
 

@@ -45,6 +45,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return TravelTo(delve);
 
             yield return Brave(Beside(RuntimeDungeonLayoutInfo.ChestWorld, 2.1f), 0.3f, road);
+            yield return Face(RuntimeDungeonLayoutInfo.ChestWorld); // the key means what one looks at
+            yield return Frames(4);
             yield return Tap(Keys.eKey);
             yield return Until(() => Shows("TAKE ALL"), "the chest");
             yield return Click("TAKE ALL");

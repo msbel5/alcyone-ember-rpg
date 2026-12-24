@@ -64,7 +64,9 @@ namespace EmberCrpg.Data.Save
         // drop those rows and refill looted chests, so it must refuse the save.
         // v4 adds a place outside every settlement and the journey underway. An older build would put the
         // party into the nearest town and take the road away from it.
-        public const int CurrentSchemaVersion = 4;
+        // v5 adds what was touched in the houses of a town, who was asked in, what lies about and whose it is. An older
+        // build would fill emptied chests again and make stolen goods the player's own.
+        public const int CurrentSchemaVersion = 5;
 
         public static WorldSaveData ToData(WorldState world)
         {
@@ -154,6 +156,10 @@ inventory = ToInventoryData(world.PlayerInventory),
                 critterXs = world.Critters?.ConvertAll(c => c.Cell.X).ToArray() ?? System.Array.Empty<int>(),
                 critterYs = world.Critters?.ConvertAll(c => c.Cell.Y).ToArray() ?? System.Array.Empty<int>(),
                 critterKinds = world.Critters?.ConvertAll(c => c.Kind).ToArray() ?? System.Array.Empty<string>(),
+                critterHomeXs = world.Critters?.ConvertAll(c => c.Home.X).ToArray(),
+                critterHomeYs = world.Critters?.ConvertAll(c => c.Home.Y).ToArray(),
+                critterTrust = world.Critters?.ConvertAll(c => c.Trust).ToArray(),
+                critterShyUntil = world.Critters?.ConvertAll(c => c.ShyUntil).ToArray(),
                 rumorBornMinutes = world.Rumors?.ConvertAll(r => r.BornMinutes).ToArray() ?? System.Array.Empty<long>(),
                 rumorSiteIds = world.Rumors?.ConvertAll(r => r.SiteId.Value).ToArray() ?? System.Array.Empty<ulong>(),
                 rumorTexts = world.Rumors?.ConvertAll(r => r.Text).ToArray() ?? System.Array.Empty<string>(),
@@ -190,6 +196,10 @@ inventory = ToInventoryData(world.PlayerInventory),
                     doorOpen = site.DoorOpen,
                     trapSprung = site.TrapSprung,
                 }).ToArray(),
+                fixtures = ToFixtureData(world.Fixtures),
+                housePermits = ToPermitData(world.HousePermits),
+                looseItems = ToLooseItemData(world.LooseItems),
+                shops = ToShopData(world.Shops),
                 playerKnownSpellIds = (world.PlayerKnownSpellIds ?? new List<string>()).ToArray(),
                 playerKnownSpellIdsAuthored = world.PlayerKnownSpellIds != null, // B20
                 playerGold = world.PlayerGold,
@@ -374,6 +384,9 @@ world.Items = ToItemStore(data.itemRecords);
                         SiteId = new SiteId(data.critterSiteIds[i]),
                         Cell = new GridPosition(data.critterXs[i], data.critterYs[i]),
                         Kind = data.critterKinds[i],
+                        Home = data.critterHomeXs != null && data.critterHomeYs != null && i < data.critterHomeXs.Length && i < data.critterHomeYs.Length ? new GridPosition(data.critterHomeXs[i], data.critterHomeYs[i]) : default,
+                        Trust = data.critterTrust != null && i < data.critterTrust.Length ? data.critterTrust[i] : 0,
+                        ShyUntil = data.critterShyUntil != null && i < data.critterShyUntil.Length ? data.critterShyUntil[i] : 0L,
                     });
             world.Rumors = new System.Collections.Generic.List<RumorEntry>();
             if (data.rumorTexts != null)
@@ -421,6 +434,10 @@ world.Items = ToItemStore(data.itemRecords);
                 NightsOwed = Math.Max(0, data.mainQuestNightsOwed),
             };
             world.DelveSites = ToDelveSites(data);
+            world.Fixtures = ToFixtures(data.fixtures);
+            world.HousePermits = ToPermits(data.housePermits);
+            world.LooseItems = ToLooseItems(data.looseItems);
+            world.Shops = ToShops(data.shops);
             world.Camp = data.inCamp ? new GridPosition(data.campX, data.campY) : (GridPosition?)null;
             world.OpenLand = data.inOpenLand ? new GridPosition(data.openLandX, data.openLandY) : (GridPosition?)null;
             world.Journey = ToJourney(data.journey);

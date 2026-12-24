@@ -57,6 +57,7 @@ namespace EmberCrpg.Domain.Configuration
         public string JumpPath { get; set; } = "<Keyboard>/space";
         public string SprintPath { get; set; } = "<Keyboard>/leftShift";
         public string InteractPath { get; set; } = "<Keyboard>/e";
+        public string WaysPath { get; set; } = "<Keyboard>/v";
         public string ToggleCursorPath { get; set; } = "<Keyboard>/f1";
         public string RegenWorldPath { get; set; } = "<Keyboard>/r";
         public string ToggleInventoryPath { get; set; } = "<Keyboard>/tab";

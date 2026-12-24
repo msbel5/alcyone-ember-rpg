@@ -16,6 +16,8 @@ using EmberCrpg.Presentation.Ember.UI;
 using EmberCrpg.Presentation.Ember.UI.InGame;
 using EmberCrpg.Presentation.Ember.UI.Options;
 using EmberCrpg.Presentation.Ember.Views;
+using EmberCrpg.Presentation.Ember.WorldDirector;
+using EmberCrpg.Simulation.Interaction;
 using EmberCrpg.Simulation.WorldDirector;
 using NUnit.Framework;
 using UnityEngine;
@@ -293,6 +295,12 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                         Walk(false);
                         yield break;
                     }
+                    if (ShutDoorOnTheWay(path, i, out bool brushes) is { } door)
+                    {
+                        if (brushes) break; // the next step only cuts the corner of a doorway: one walks past
+                        yield return OpenDoor(door, $" on the way from {Rig.position} to {path[path.Count - 1]}");
+                        left = seconds;
+                    }
                     Steer(path[i]);
                     yield return null;
                     left -= Real ? Time.unscaledDeltaTime : Time.captureDeltaTime; // also runs while an open page stops the clock
@@ -319,6 +327,56 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             }
             Walk(false);
             yield return Frames(8); // to come to a stand
+        }
+
+        // One that the next steps lead through, not one they lead past.
+        private static RuntimeDoorView ShutDoorOnTheWay(IReadOnlyList<Vector3> path, int next, out bool brushes)
+        {
+            brushes = false;
+            var way = path[next] - Rig.position;
+            way.y = 0f;
+            if (way.sqrMagnitude < 0.01f || !Physics.CapsuleCast(Rig.position + Vector3.up * 0.4f, Rig.position + Vector3.up * 1.5f, 0.3f, way.normalized, out var hit, 0.7f, ~(1 << 2), QueryTriggerInteraction.Ignore)) return null;
+            var door = hit.collider.GetComponentInParent<RuntimeDoorView>();
+            if (door == null) return null;
+            Vector3 outward = door.Outward, doorway = door.Doorway;
+            float Side(Vector3 spot) => Vector3.Dot(spot - doorway, outward);
+            bool Within(Vector3 spot) => new Vector2(spot.x - doorway.x, spot.z - doorway.z).magnitude < 1.2f;
+            float here = Side(Rig.position);
+            for (int i = next; i < Mathf.Min(next + 4, path.Count); i++)
+                if (Side(path[i]) * here < 0f && Mathf.Abs(Side(path[i])) > 0.6f && Within(path[Mathf.Max(i - 1, 0)])) return door;
+            brushes = Side(path[next]) * here <= 0f && next < path.Count - 1;
+            return brushes ? door : null;
+        }
+
+        /// <summary>The people of this house have asked the player in and left the door on the latch. For routes that are about
+        /// its rooms and not about its people.</summary>
+        protected static void AskedInto(int house)
+        {
+            var id = TownThings.DoorOf(Game.Town, house);
+            var state = World.Fixtures.Touch(id);
+            state.Locked = false;
+            state.Keeper = Household.KeeperOf(World, Game.Town, house)?.Id ?? default;
+            World.HousePermits.Add(new HousePermit { House = id.HouseKey, Guest = Hero.Id, GivenBy = state.Keeper, UntilMinutes = World.Time.TotalMinutes + 24 * 60 });
+        }
+
+        /// <summary>What anybody does before a shut door: look at it and press the key it names. A stranger's door is knocked on
+        /// first, and asking to come in is one roll.</summary>
+        protected IEnumerator OpenDoor(RuntimeDoorView door, string where = "")
+        {
+            Walk(false);
+            string seen = null;
+            for (int i = 0; i < 6 && door.IsShut; i++)
+            {
+                yield return Face(door.Doorway);
+                yield return Frames(5);
+                seen = EmberPlayerInteractRaycaster.Prompt + EmberPlayerInteractRaycaster.Hint;
+                yield return Tap(Keys.eKey);
+                yield return Frames(5);
+                if (Shows("DO IT")) yield return Click("DO IT");
+                if (!Free) yield return Tap(Keys.escapeKey);
+                yield return Frames(5);
+            }
+            yield return Until(() => door.IsOpen, $"the door at {door.Doorway}{where} to open; the key said '{seen}', and then {Everything}", 60);
         }
 
         private IEnumerator Sidestep()

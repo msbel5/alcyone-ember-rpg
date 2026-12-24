@@ -126,6 +126,10 @@ namespace EmberCrpg.Domain.World
             Rumors ??= new List<RumorEntry>();
             SiteUnrest ??= new List<SiteUnrestRecord>();
             DelveSites ??= new List<DelveSiteState>();
+            Fixtures ??= new FixtureStore();
+            HousePermits ??= new List<HousePermit>();
+            LooseItems ??= new List<LooseItem>();
+            Shops ??= new List<Shop>();
             PlayerSpellCooldowns ??= new SpellCooldownState();
             PlayerShieldBuffs ??= new ShieldBuffState();
             HealOrphanPlants();
@@ -153,7 +157,11 @@ namespace EmberCrpg.Domain.World
         }
 
         bool EmberCrpg.Domain.Core.IWorldNavigability.BlocksSight(EmberCrpg.Domain.Actors.GridPosition cell)
-            => Blocked != null && Blocked.IsWall(cell);
+        {
+            if (Blocked == null) return false;
+            var door = Blocked.DoorAt(cell);
+            return Blocked.IsWall(cell) || !door.IsEmpty && Fixtures?.Find(door)?.Open != true;
+        }
 
         bool EmberCrpg.Domain.Core.IWorldNavigability.IsOpenBetween(EmberCrpg.Domain.Actors.GridPosition from, EmberCrpg.Domain.Actors.GridPosition to)
             => Blocked == null || Blocked.IsClearBetween(from, to);
@@ -266,6 +274,15 @@ namespace EmberCrpg.Domain.World
         public List<SiteUnrestRecord> SiteUnrest = new List<SiteUnrestRecord>();
         /// <summary>Chests, keys, seals and plates the player already used, one row per touched delve.</summary>
         public List<DelveSiteState> DelveSites = new List<DelveSiteState>();
+        /// <summary>Doors, windows, chests and seats of towns, as far as somebody has touched them.</summary>
+        public FixtureStore Fixtures = new FixtureStore();
+        /// <summary>Who was asked in, by whom and for how long.</summary>
+        public List<HousePermit> HousePermits = new List<HousePermit>();
+        /// <summary>Every counter somebody has traded at. MerchantInventory and MerchantGold below are the one shelf and purse
+        /// of older games: they are moved to a trader once, see ShopRules.</summary>
+        public List<Shop> Shops = new List<Shop>();
+        /// <summary>What was put down somewhere and lies there.</summary>
+        public List<LooseItem> LooseItems = new List<LooseItem>();
         public SpellCooldownState PlayerSpellCooldowns = new SpellCooldownState();
         public ShieldBuffState PlayerShieldBuffs = new ShieldBuffState();
         public bool DoorOpen;
@@ -352,6 +369,10 @@ namespace EmberCrpg.Domain.World
             RumorEventCursorSeq = other.RumorEventCursorSeq;
             SiteUnrest = other.SiteUnrest;
             DelveSites = other.DelveSites;
+            Fixtures = other.Fixtures;
+            HousePermits = other.HousePermits;
+            LooseItems = other.LooseItems;
+            Shops = other.Shops;
             PlayerSpellCooldowns = other.PlayerSpellCooldowns;
             PlayerShieldBuffs = other.PlayerShieldBuffs;
             DoorOpen = other.DoorOpen;

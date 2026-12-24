@@ -1,0 +1,250 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace EmberCrpg.Presentation.Ember.Views
+{
+    /// <summary>
+    /// Pictures of animals, made here and taken from nowhere. An animal is a handful of rounded limbs. They are melted
+    /// together, lit from the upper left and looked at from eight sides, so it turns like a body and still stands beside
+    /// the painted people as a flat figure. Pure arithmetic: it may run on any thread.
+    /// </summary>
+    internal static class BeastSculptor
+    {
+        public const int Sides = 8, Poses = 2;
+        private const float LookDown = 0.14f; // the player's eye is higher than any of them
+
+        private readonly struct Limb
+        {
+            public Limb(float ax, float ay, float az, float bx, float by, float bz, float ra, float rb, int colour, float swing = 0f)
+            {
+                A = new Vector3(ax, ay, az);
+                B = new Vector3(bx, by, bz);
+                Ra = ra;
+                Rb = rb;
+                Colour = colour;
+                Swing = swing;
+            }
+
+            public readonly Vector3 A, B;
+            public readonly float Ra, Rb;
+            public readonly int Colour;
+            /// <summary>How far the lower end goes forward with each step, in metres.</summary>
+            public readonly float Swing;
+        }
+
+        private sealed class Beast
+        {
+            public Limb[] Limbs;
+            public Color[] Colours; // back, belly, then whatever the limbs name
+            public float Width, Height, Melt, Grain;
+            public int PixelsPerMetre;
+        }
+
+        // Metres: x to the front, y up, z to its left. Each pair of legs swings against the other.
+        private static readonly Dictionary<string, Beast> Beasts = new Dictionary<string, Beast>
+        {
+            ["rat"] = new Beast
+            {
+                Width = 0.46f, Height = 0.16f, Melt = 0.012f, Grain = 90f, PixelsPerMetre = 330,
+                Colours = new[] { Rgb(0x5B5048), Rgb(0x9A8A7A), Rgb(0xB88C82), Rgb(0x14100E) },
+                Limbs = new[]
+                {
+                    new Limb(-0.075f, 0.05f, 0f, 0.05f, 0.047f, 0f, 0.042f, 0.03f, 0), new Limb(0.05f, 0.05f, 0f, 0.115f, 0.038f, 0f, 0.028f, 0.011f, 0),
+                    new Limb(0.06f, 0.078f, 0.02f, 0.062f, 0.086f, 0.022f, 0.012f, 0.01f, 2), new Limb(0.06f, 0.078f, -0.02f, 0.062f, 0.086f, -0.022f, 0.012f, 0.01f, 2),
+                    new Limb(0.088f, 0.055f, 0.016f, 0.09f, 0.055f, 0.017f, 0.005f, 0.005f, 3), new Limb(0.088f, 0.055f, -0.016f, 0.09f, 0.055f, -0.017f, 0.005f, 0.005f, 3),
+                    new Limb(-0.11f, 0.035f, 0f, -0.17f, 0.012f, 0.02f, 0.008f, 0.005f, 2), new Limb(-0.17f, 0.012f, 0.02f, -0.225f, 0.014f, -0.01f, 0.005f, 0.003f, 2),
+                    new Limb(-0.06f, 0.03f, 0.028f, -0.045f, 0.006f, 0.034f, 0.014f, 0.007f, 2, 0.02f), new Limb(-0.06f, 0.03f, -0.028f, -0.045f, 0.006f, -0.034f, 0.014f, 0.007f, 2, -0.02f),
+                    new Limb(0.03f, 0.03f, 0.02f, 0.04f, 0.006f, 0.024f, 0.01f, 0.006f, 2, -0.02f), new Limb(0.03f, 0.03f, -0.02f, 0.04f, 0.006f, -0.024f, 0.01f, 0.006f, 2, 0.02f),
+                },
+            },
+            ["cat"] = new Beast
+            {
+                Width = 0.84f, Height = 0.52f, Melt = 0.03f, Grain = 46f, PixelsPerMetre = 220,
+                Colours = new[] { Rgb(0x8C6A42), Rgb(0xD9C6A4), Rgb(0x5A4028), Rgb(0x2B3A1C), Rgb(0xC98C80) },
+                Limbs = new[]
+                {
+                    new Limb(-0.17f, 0.215f, 0f, 0.13f, 0.225f, 0f, 0.075f, 0.07f, 0), new Limb(0.13f, 0.24f, 0f, 0.2f, 0.3f, 0f, 0.055f, 0.05f, 0),
+                    new Limb(0.225f, 0.325f, 0f, 0.245f, 0.32f, 0f, 0.062f, 0.055f, 0), new Limb(0.285f, 0.305f, 0f, 0.3f, 0.3f, 0f, 0.028f, 0.022f, 1),
+                    new Limb(0.205f, 0.37f, 0.035f, 0.2f, 0.415f, 0.045f, 0.024f, 0.006f, 2), new Limb(0.205f, 0.37f, -0.035f, 0.2f, 0.415f, -0.045f, 0.024f, 0.006f, 2),
+                    new Limb(0.283f, 0.335f, 0.026f, 0.285f, 0.335f, 0.027f, 0.011f, 0.011f, 3), new Limb(0.283f, 0.335f, -0.026f, 0.285f, 0.335f, -0.027f, 0.011f, 0.011f, 3),
+                    new Limb(0.322f, 0.305f, 0f, 0.324f, 0.305f, 0f, 0.007f, 0.007f, 4),
+                    new Limb(-0.225f, 0.24f, 0f, -0.32f, 0.3f, 0.01f, 0.026f, 0.022f, 0), new Limb(-0.32f, 0.3f, 0.01f, -0.36f, 0.42f, 0.02f, 0.022f, 0.014f, 2),
+                    new Limb(-0.15f, 0.2f, 0.045f, -0.16f, 0.015f, 0.05f, 0.036f, 0.019f, 0, 0.055f), new Limb(-0.15f, 0.2f, -0.045f, -0.16f, 0.015f, -0.05f, 0.036f, 0.019f, 0, -0.055f),
+                    new Limb(0.11f, 0.2f, 0.04f, 0.115f, 0.015f, 0.042f, 0.03f, 0.018f, 0, -0.055f), new Limb(0.11f, 0.2f, -0.04f, 0.115f, 0.015f, -0.042f, 0.03f, 0.018f, 0, 0.055f),
+                },
+            },
+            ["goat"] = new Beast
+            {
+                Width = 1.6f, Height = 1.36f, Melt = 0.07f, Grain = 24f, PixelsPerMetre = 120,
+                Colours = new[] { Rgb(0xCFC3AC), Rgb(0xEDE5D4), Rgb(0x6B5136), Rgb(0x1A1512), Rgb(0x8C7A5E) },
+                Limbs = new[]
+                {
+                    new Limb(-0.34f, 0.66f, 0f, 0.27f, 0.68f, 0f, 0.2f, 0.19f, 0), new Limb(-0.05f, 0.56f, 0f, 0.1f, 0.56f, 0f, 0.17f, 0.16f, 1),
+                    new Limb(0.3f, 0.76f, 0f, 0.47f, 1.0f, 0f, 0.115f, 0.08f, 0), new Limb(0.49f, 1.03f, 0f, 0.67f, 0.95f, 0f, 0.088f, 0.05f, 0),
+                    new Limb(0.46f, 1.06f, 0.08f, 0.4f, 1.02f, 0.19f, 0.03f, 0.018f, 2), new Limb(0.46f, 1.06f, -0.08f, 0.4f, 1.02f, -0.19f, 0.03f, 0.018f, 2),
+                    new Limb(0.48f, 1.1f, 0.035f, 0.42f, 1.24f, 0.05f, 0.026f, 0.018f, 4), new Limb(0.42f, 1.24f, 0.05f, 0.3f, 1.28f, 0.07f, 0.018f, 0.007f, 4),
+                    new Limb(0.48f, 1.1f, -0.035f, 0.42f, 1.24f, -0.05f, 0.026f, 0.018f, 4), new Limb(0.42f, 1.24f, -0.05f, 0.3f, 1.28f, -0.07f, 0.018f, 0.007f, 4),
+                    new Limb(0.57f, 1.03f, 0.066f, 0.573f, 1.03f, 0.068f, 0.016f, 0.016f, 3), new Limb(0.57f, 1.03f, -0.066f, 0.573f, 1.03f, -0.068f, 0.016f, 0.016f, 3),
+                    new Limb(0.62f, 0.88f, 0f, 0.6f, 0.76f, 0f, 0.03f, 0.008f, 1), new Limb(-0.5f, 0.76f, 0f, -0.58f, 0.88f, 0f, 0.04f, 0.02f, 1),
+                    new Limb(-0.33f, 0.56f, 0.1f, -0.35f, 0.03f, 0.11f, 0.075f, 0.032f, 0, 0.12f), new Limb(-0.33f, 0.56f, -0.1f, -0.35f, 0.03f, -0.11f, 0.075f, 0.032f, 0, -0.12f),
+                    new Limb(0.25f, 0.56f, 0.09f, 0.26f, 0.03f, 0.1f, 0.062f, 0.03f, 0, -0.12f), new Limb(0.25f, 0.56f, -0.09f, 0.26f, 0.03f, -0.1f, 0.062f, 0.03f, 0, 0.12f),
+                },
+            },
+            ["deer"] = new Beast
+            {
+                Width = 2.1f, Height = 2.0f, Melt = 0.08f, Grain = 20f, PixelsPerMetre = 100,
+                Colours = new[] { Rgb(0x8A5E38), Rgb(0xD8C3A0), Rgb(0x5C3E26), Rgb(0x15100D), Rgb(0xA08A66) },
+                Limbs = new[]
+                {
+                    new Limb(-0.45f, 0.95f, 0f, 0.38f, 0.98f, 0f, 0.21f, 0.2f, 0), new Limb(-0.1f, 0.86f, 0f, 0.15f, 0.87f, 0f, 0.17f, 0.17f, 1),
+                    new Limb(0.42f, 1.06f, 0f, 0.62f, 1.42f, 0f, 0.13f, 0.08f, 0), new Limb(0.64f, 1.46f, 0f, 0.86f, 1.38f, 0f, 0.09f, 0.045f, 0),
+                    new Limb(0.6f, 1.5f, 0.08f, 0.53f, 1.57f, 0.2f, 0.035f, 0.015f, 2), new Limb(0.6f, 1.5f, -0.08f, 0.53f, 1.57f, -0.2f, 0.035f, 0.015f, 2),
+                    new Limb(0.62f, 1.54f, 0.04f, 0.55f, 1.74f, 0.13f, 0.02f, 0.016f, 4), new Limb(0.55f, 1.74f, 0.13f, 0.62f, 1.92f, 0.17f, 0.016f, 0.006f, 4), new Limb(0.56f, 1.72f, 0.13f, 0.72f, 1.76f, 0.16f, 0.013f, 0.005f, 4),
+                    new Limb(0.62f, 1.54f, -0.04f, 0.55f, 1.74f, -0.13f, 0.02f, 0.016f, 4), new Limb(0.55f, 1.74f, -0.13f, 0.62f, 1.92f, -0.17f, 0.016f, 0.006f, 4), new Limb(0.56f, 1.72f, -0.13f, 0.72f, 1.76f, -0.16f, 0.013f, 0.005f, 4),
+                    new Limb(0.72f, 1.46f, 0.07f, 0.723f, 1.46f, 0.072f, 0.018f, 0.018f, 3), new Limb(0.72f, 1.46f, -0.07f, 0.723f, 1.46f, -0.072f, 0.018f, 0.018f, 3), new Limb(0.9f, 1.37f, 0f, 0.905f, 1.37f, 0f, 0.02f, 0.02f, 3),
+                    new Limb(-0.64f, 1.02f, 0f, -0.7f, 0.92f, 0f, 0.05f, 0.03f, 1),
+                    new Limb(-0.43f, 0.82f, 0.1f, -0.46f, 0.03f, 0.11f, 0.09f, 0.028f, 0, 0.17f), new Limb(-0.43f, 0.82f, -0.1f, -0.46f, 0.03f, -0.11f, 0.09f, 0.028f, 0, -0.17f),
+                    new Limb(0.35f, 0.82f, 0.09f, 0.36f, 0.03f, 0.1f, 0.07f, 0.026f, 0, -0.17f), new Limb(0.35f, 0.82f, -0.09f, 0.36f, 0.03f, -0.1f, 0.07f, 0.026f, 0, 0.17f),
+                },
+            },
+            ["wolf"] = new Beast
+            {
+                Width = 2.0f, Height = 1.16f, Melt = 0.07f, Grain = 22f, PixelsPerMetre = 120,
+                Colours = new[] { Rgb(0x565A60), Rgb(0x9C9A94), Rgb(0x2C2E33), Rgb(0xE0A028), Rgb(0xE8E2D4) },
+                Limbs = new[]
+                {
+                    new Limb(-0.42f, 0.62f, 0f, 0.32f, 0.66f, 0f, 0.155f, 0.195f, 0), new Limb(-0.1f, 0.55f, 0f, 0.3f, 0.55f, 0f, 0.13f, 0.16f, 1),
+                    new Limb(-0.05f, 0.8f, 0f, 0.4f, 0.88f, 0f, 0.07f, 0.09f, 2), new Limb(0.36f, 0.72f, 0f, 0.56f, 0.86f, 0f, 0.15f, 0.12f, 0),
+                    new Limb(0.58f, 0.88f, 0f, 0.66f, 0.87f, 0f, 0.115f, 0.1f, 0), new Limb(0.7f, 0.85f, 0f, 0.88f, 0.8f, 0f, 0.06f, 0.042f, 0), new Limb(0.68f, 0.79f, 0f, 0.83f, 0.755f, 0f, 0.035f, 0.025f, 1),
+                    new Limb(0.76f, 0.8f, 0.035f, 0.76f, 0.772f, 0.036f, 0.008f, 0.004f, 4), new Limb(0.81f, 0.79f, 0.03f, 0.81f, 0.76f, 0.031f, 0.008f, 0.004f, 4),
+                    new Limb(0.76f, 0.8f, -0.035f, 0.76f, 0.772f, -0.036f, 0.008f, 0.004f, 4), new Limb(0.81f, 0.79f, -0.03f, 0.81f, 0.76f, -0.031f, 0.008f, 0.004f, 4),
+                    new Limb(0.92f, 0.815f, 0f, 0.925f, 0.815f, 0f, 0.022f, 0.022f, 2), new Limb(0.72f, 0.9f, 0.06f, 0.722f, 0.9f, 0.062f, 0.014f, 0.014f, 3), new Limb(0.72f, 0.9f, -0.06f, 0.722f, 0.9f, -0.062f, 0.014f, 0.014f, 3),
+                    new Limb(0.57f, 0.97f, 0.07f, 0.54f, 1.09f, 0.085f, 0.045f, 0.01f, 2), new Limb(0.57f, 0.97f, -0.07f, 0.54f, 1.09f, -0.085f, 0.045f, 0.01f, 2),
+                    new Limb(-0.55f, 0.64f, 0f, -0.88f, 0.42f, 0.02f, 0.06f, 0.05f, 0), new Limb(-0.88f, 0.42f, 0.02f, -0.94f, 0.34f, 0.02f, 0.045f, 0.015f, 2),
+                    new Limb(-0.4f, 0.55f, 0.1f, -0.44f, 0.03f, 0.11f, 0.095f, 0.036f, 0, 0.17f), new Limb(-0.4f, 0.55f, -0.1f, -0.44f, 0.03f, -0.11f, 0.095f, 0.036f, 0, -0.17f),
+                    new Limb(0.3f, 0.55f, 0.1f, 0.31f, 0.03f, 0.11f, 0.075f, 0.036f, 0, -0.17f), new Limb(0.3f, 0.55f, -0.1f, 0.31f, 0.03f, -0.11f, 0.075f, 0.036f, 0, 0.17f),
+                },
+            },
+        };
+
+        public static bool Knows(string kind) => kind != null && Beasts.ContainsKey(kind);
+        public static int PixelsPerMetre(string kind) => Beasts[kind].PixelsPerMetre;
+
+        /// <param name="side">Where one stands: 0 before its nose, 2 at its left flank, 4 behind it.</param>
+        /// <param name="pose">0 and 1 are the two halves of a stride.</param>
+        public static Color32[] Look(string kind, int side, int pose, out int width, out int height)
+        {
+            var beast = Beasts[kind];
+            width = Mathf.CeilToInt(beast.Width * beast.PixelsPerMetre);
+            height = Mathf.CeilToInt(beast.Height * beast.PixelsPerMetre);
+            var limbs = new Limb[beast.Limbs.Length];
+            for (int i = 0; i < limbs.Length; i++)
+            {
+                var limb = beast.Limbs[i];
+                float step = limb.Swing * (pose == 0 ? 1f : -1f);
+                limbs[i] = new Limb(limb.A.x, limb.A.y, limb.A.z, limb.B.x + step, limb.B.y + Mathf.Abs(limb.Swing) * 0.12f * (step > 0f ? 1f : 0f), limb.B.z, limb.Ra, limb.Rb, limb.Colour);
+            }
+
+            float angle = side * Mathf.PI * 2f / Sides;
+            var forward = new Vector3(-Mathf.Cos(angle), -LookDown, -Mathf.Sin(angle)).normalized;
+            var right = Vector3.Cross(Vector3.up, forward).normalized;
+            var up = Vector3.Cross(forward, right);
+            var light = (up * 0.8f - right * 0.45f - forward * 0.55f).normalized;
+            var picture = new Color32[width * height];
+            float pixel = 1f / beast.PixelsPerMetre, foot = beast.Height * 0.03f;
+            const float eyeOff = 3f;
+            var near = new Limb[limbs.Length];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    float acrossAt = (x + 0.5f - width / 2f) * pixel, upAt = (y + 0.5f) * pixel - foot;
+                    // Only the limbs this very ray comes near to are asked, and only from where the first of them begins.
+                    int count = 0;
+                    float along = float.MaxValue, end = 0f;
+                    foreach (var limb in limbs)
+                    {
+                        float ax = Vector3.Dot(limb.A, right) - acrossAt, ay = Vector3.Dot(limb.A, up) - upAt, bx = Vector3.Dot(limb.B, right) - acrossAt, by = Vector3.Dot(limb.B, up) - upAt;
+                        float dx = bx - ax, dy = by - ay, share = Mathf.Clamp01(-(ax * dx + ay * dy) / (dx * dx + dy * dy + 1e-9f));
+                        float reach = Mathf.Max(limb.Ra, limb.Rb) + beast.Melt + pixel;
+                        if ((ax + dx * share) * (ax + dx * share) + (ay + dy * share) * (ay + dy * share) > reach * reach) continue;
+                        near[count++] = limb;
+                        float depthA = Vector3.Dot(limb.A, forward) + eyeOff, depthB = Vector3.Dot(limb.B, forward) + eyeOff;
+                        along = Mathf.Min(along, Mathf.Min(depthA, depthB) - reach);
+                        end = Mathf.Max(end, Mathf.Max(depthA, depthB) + reach);
+                    }
+                    if (count == 0) continue;
+                    var eye = right * acrossAt + up * upAt - forward * eyeOff;
+                    float closest = 1f, closestAt = along;
+                    float gap = 1f;
+                    for (int i = 0; i < 40 && along < end; i++)
+                    {
+                        gap = Distance(near, count, beast.Melt, eye + forward * along, out _);
+                        if (gap < closest) (closest, closestAt) = (gap, along);
+                        if (gap < pixel * 0.2f) break;
+                        along += gap * 0.92f;
+                    }
+                    float cover = Mathf.Clamp01(1f - closest / pixel); // a pixel half beside it is half of it
+                    if (cover <= 0f) continue;
+                    var spot = eye + forward * closestAt;
+                    var colour = Shade(beast, near, count, spot, light, forward);
+                    picture[y * width + x] = new Color(colour.r, colour.g, colour.b, cover);
+                }
+            return picture;
+        }
+
+        private static Color Shade(Beast beast, Limb[] limbs, int count, Vector3 spot, Vector3 light, Vector3 forward)
+        {
+            const float e = 0.004f;
+            float here = Distance(limbs, count, beast.Melt, spot, out int nearest);
+            var normal = new Vector3(Distance(limbs, count, beast.Melt, spot + new Vector3(e, 0f, 0f), out _) - here,
+                Distance(limbs, count, beast.Melt, spot + new Vector3(0f, e, 0f), out _) - here, Distance(limbs, count, beast.Melt, spot + new Vector3(0f, 0f, e), out _) - here).normalized;
+            int which = limbs[nearest].Colour;
+            var colour = which == 0 ? Color.Lerp(beast.Colours[0], beast.Colours[1], Mathf.Clamp01(-normal.y * 1.4f)) : beast.Colours[which];
+            // Fur runs along the body, so its grain is long there and short across.
+            float fur = Noise(spot.x * beast.Grain * 0.45f, spot.y * beast.Grain * 1.5f, spot.z * beast.Grain * 1.5f) * 0.6f + Noise(spot.x * beast.Grain * 1.1f, spot.y * beast.Grain * 3.4f, spot.z * beast.Grain * 3.4f) * 0.4f;
+            float lit = 0.42f + 0.62f * Mathf.Clamp01(Vector3.Dot(normal, light)) + 0.1f * Mathf.Clamp01(normal.y);
+            lit *= 1f - 0.35f * Mathf.Pow(1f - Mathf.Clamp01(-Vector3.Dot(normal, forward)), 3f); // the edge turns away
+            lit *= which == 3 ? 1.15f : 0.84f + 0.32f * fur;
+            return new Color(Mathf.Clamp01(colour.r * lit), Mathf.Clamp01(colour.g * lit), Mathf.Clamp01(colour.b * lit), 1f);
+        }
+
+        // To the melted skin of all limbs. The nearest single one gives the colour.
+        private static float Distance(Limb[] limbs, int count, float melt, Vector3 spot, out int nearest)
+        {
+            float skin = 10f, best = 10f;
+            nearest = 0;
+            for (int i = 0; i < count; i++)
+            {
+                var limb = limbs[i];
+                float bx = limb.B.x - limb.A.x, by = limb.B.y - limb.A.y, bz = limb.B.z - limb.A.z;
+                float px = spot.x - limb.A.x, py = spot.y - limb.A.y, pz = spot.z - limb.A.z;
+                float share = Mathf.Clamp01((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz));
+                px -= bx * share;
+                py -= by * share;
+                pz -= bz * share;
+                float far = (float)Math.Sqrt(px * px + py * py + pz * pz) - (limb.Ra + (limb.Rb - limb.Ra) * share);
+                if (far < best) (best, nearest) = (far, i);
+                float soft = Mathf.Min(melt, limb.Ra * 1.2f), overlap = Mathf.Max(soft - Mathf.Abs(skin - far), 0f) / soft;
+                skin = Mathf.Min(skin, far) - overlap * overlap * soft * 0.25f;
+            }
+            return skin;
+        }
+
+        private static float Noise(float x, float y, float z)
+        {
+            int ix = Mathf.FloorToInt(x), iy = Mathf.FloorToInt(y), iz = Mathf.FloorToInt(z);
+            float fx = x - ix, fy = y - iy, fz = z - iz;
+            float Corner(int dx, int dy, int dz)
+            {
+                uint mixed = unchecked((uint)(ix + dx) * 374761393u + (uint)(iy + dy) * 668265263u + (uint)(iz + dz) * 2147483647u);
+                mixed = unchecked((mixed ^ mixed >> 13) * 1274126177u);
+                return ((mixed ^ mixed >> 16) & 0xFFFF) / 65535f;
+            }
+            float Along(int dy, int dz) => Mathf.Lerp(Corner(0, dy, dz), Corner(1, dy, dz), fx);
+            return Mathf.Lerp(Mathf.Lerp(Along(0, 0), Along(1, 0), fy), Mathf.Lerp(Along(0, 1), Along(1, 1), fy), fz);
+        }
+
+        private static Color Rgb(int rgb) => new Color((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f);
+    }
+}

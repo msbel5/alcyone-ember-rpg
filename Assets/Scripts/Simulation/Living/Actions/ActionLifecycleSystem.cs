@@ -160,7 +160,7 @@ namespace EmberCrpg.Simulation.Living.Actions
                 if (!isCompanion && SleepOperations.IsNightHour(stamp.Hour)
                     && actor.Needs.Fatigue.Value >= SleepOperations.FatigueSleepThreshold)
                 {
-                    TryDecideRest(world, actor, stamp);
+                    if (!SleepOperations.IsRoused(world, actor, stamp)) TryDecideRest(world, actor, stamp);
                     if (actor.CurrentAction != ActorActionType.None) continue;
                     open = true;
                 }

@@ -30,6 +30,7 @@ namespace EmberCrpg.Tests.EditMode.Living
         public void ThePriceIsAskedAgain_WhenThePlayerAgrees()
         {
             var adapter = TownDayTests.ShortAdventure(out var world);
+            Presentation.AdventureStage.AtTheCounter(adapter, world);
             var ingot = OnSale(adapter, "iron_ingot");
             int usual = ingot.UnitPrice, gold = world.PlayerGold;
             world.Prices.SetPrice(Here(adapter), "iron_ingot", world.Prices.GetPrice(Here(adapter), "iron_ingot") + 6);
@@ -102,8 +103,10 @@ namespace EmberCrpg.Tests.EditMode.Living
             var worn = new TradeActionRequest(TradeActionKind.Sell, world.PlayerInventory.FindById(new ItemId(sword.Id)).TemplateId, sword.Id);
             Assert.That(adapter.ExecuteTrade(worn).Success, Is.False, "not off the player's belt");
 
-            var later = new DomainSimulationAdapter(new WorldFactory().Create(roomSeed: 99));
+            var laterWorld = new WorldFactory().Create(roomSeed: 99);
+            var later = new DomainSimulationAdapter(laterWorld);
             later.RestoreStateJson(adapter.ExportStateJson());
+            Presentation.AdventureStage.AtTheCounter(later, laterWorld);
             var same = later.ReadPack().Items.First(i => i.Id == sword.Id);
             Assert.That((same.Name, same.Equipped, same.Damage, same.Accuracy), Is.EqualTo((sword.Name, true, sword.Damage, sword.Accuracy)));
             later.ApplyPackAction(same);

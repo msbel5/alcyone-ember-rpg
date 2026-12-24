@@ -24,7 +24,7 @@ namespace EmberCrpg.Domain.Inventory
 
         public bool TryAdd(InventoryItem item)
         {
-            var existing = item.IsEquipment ? null : _items.FirstOrDefault(candidate => !candidate.IsEquipment && candidate.TemplateId == item.TemplateId);
+            var existing = _items.FirstOrDefault(item.StacksWith);
             if (existing != null)
             {
                 existing.AddQuantity(item.Quantity);
@@ -40,7 +40,7 @@ namespace EmberCrpg.Domain.Inventory
 
         /// <summary>True when <see cref="TryAdd"/> would take the item.</summary>
         public bool HasRoomFor(InventoryItem item)
-            => !IsFull || (!item.IsEquipment && _items.Any(held => !held.IsEquipment && held.TemplateId == item.TemplateId));
+            => !IsFull || _items.Any(item.StacksWith);
 
         /// <summary>Takes from this very item, not from the first one of its kind.</summary>
         public bool TryRemove(EmberCrpg.Domain.Core.ItemId itemId, int quantity)
@@ -75,13 +75,19 @@ namespace EmberCrpg.Domain.Inventory
         {
             // Codex audit (second pass A-P2): mirror the TryRemove guard.
             if (quantity <= 0) return false;
-            var existing = _items.FirstOrDefault(candidate => !candidate.IsEquipment && candidate.TemplateId == templateId);
-            if (existing == null || existing.Quantity < quantity)
+            // One's own first, then what belongs to others: they lie in heaps of their own.
+            var heaps = _items.Where(candidate => !candidate.IsEquipment && candidate.TemplateId == templateId).OrderBy(heap => heap.Owner.Value).ToList();
+            if (heaps.Sum(heap => (long)heap.Quantity) < quantity)
                 return false;
 
-            existing.RemoveQuantity(quantity);
-            if (existing.Quantity == 0)
-                _items.Remove(existing);
+            foreach (var heap in heaps)
+            {
+                int part = System.Math.Min(quantity, heap.Quantity);
+                heap.RemoveQuantity(part);
+                if (heap.Quantity == 0) _items.Remove(heap);
+                quantity -= part;
+                if (quantity == 0) break;
+            }
 
             return true;
         }

@@ -216,6 +216,22 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             return mat;
         }
 
+        /// <summary>One material for a mesh of many colours: each corner points at its colour in a small picture.</summary>
+        public static Material Painted(System.Collections.Generic.IReadOnlyList<Color32> colours, out System.Func<int, Vector2> spotOf)
+        {
+            const int side = 16;
+            var picture = new Texture2D(side, side, TextureFormat.RGBA32, mipChain: false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            var dots = new Color32[side * side];
+            for (int i = 0; i < dots.Length; i++) dots[i] = i < colours.Count ? colours[i] : new Color32(255, 0, 255, 255);
+            picture.SetPixels32(dots);
+            picture.Apply(updateMipmaps: false, makeNoLongerReadable: true);
+            var material = Opaque(Color.white);
+            if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", picture);
+            if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", picture);
+            spotOf = index => new Vector2((index % side + 0.5f) / side, (index / side + 0.5f) / side);
+            return material;
+        }
+
         public static Color GroundColor(BiomeKind biome)
         {
             switch (biome)

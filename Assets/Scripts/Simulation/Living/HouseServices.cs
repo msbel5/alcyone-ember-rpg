@@ -16,6 +16,9 @@ namespace EmberCrpg.Simulation.Living
         /// <summary>As far from the middle of a wall as a body stands that has come in.</summary>
         public const float Indoors = 0.35f;
 
+        /// <summary>In gold.</summary>
+        public const int BedPrice = 5;
+
         /// <summary>The one who serves there now, or null and the reason a guest can act on.</summary>
         public static ActorRecord HostOf(WorldState world, TownPlan plan, SettlementId town, GridPosition centre, int house,
             float guestX, float guestZ, out string refusal)
@@ -55,7 +58,8 @@ namespace EmberCrpg.Simulation.Living
             return host;
         }
 
-        private static int RankOf(int house, NpcRole role)
+        /// <summary>0 for the one whose house it is, more for a helper, and the largest number for everybody else.</summary>
+        public static int RankOf(int house, NpcRole role)
         {
             switch (house)
             {

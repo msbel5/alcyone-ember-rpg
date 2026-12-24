@@ -46,6 +46,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 int index = Enumerable.Range(0, plan.Buildings.Count).OrderBy(i => Apart(Spot(plan.Doorstep(i)), Rig.position)).First(i => Floor(plan, i, part).Count > 0);
                 var house = plan.Buildings[index];
                 bool Inside() => part(house, Rig.position.x - house.OriginX, Rig.position.z - house.OriginZ) || Floor(plan, index, part).Any(spot => Apart(spot, Rig.position) < 0.5f);
+                AskedInto(index);
                 yield return WalkTo(Spot(plan.Doorstep(index)));
                 Assert.That(Inside(), Is.False);
                 yield return WalkTo(Floor(plan, index, part).OrderBy(spot => Apart(spot, Rig.position)).Last(), 0.35f);
@@ -143,6 +144,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             var door = RuntimeBuildingBuilder.Entrance(temple, out var outward);
             foreach (float metres in new[] { 1.4f, 0.15f })
             {
+                if (metres < 1f) yield return OpenDoor(Object.FindObjectsByType<RuntimeDoorView>(FindObjectsSortMode.None).OrderBy(leaf => Apart(leaf.Doorway, door)).First());
                 yield return WalkTo(door + outward * metres, 0.15f);
                 yield return Frames(12);
                 var before = (World.PlayerGold, Hero.Vitals.Health.Current);

@@ -282,7 +282,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         {
             result = null;
             var action = PlayerActionRules.Parse(text);
-            if (action == PlayerAttempt.None || !TryGetPlayer(out var player)) return false;
+            if (action == PlayerAttempt.None) return TryDeedInWords(text, out result);
+            if (!TryGetPlayer(out var player)) return false;
             if (PlayerActionRules.IsCompound(text))
             {
                 result = "One step at a time. " + OfferAction(action, null);

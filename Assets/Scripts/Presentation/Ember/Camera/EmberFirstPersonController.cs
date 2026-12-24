@@ -140,10 +140,44 @@ namespace EmberCrpg.Presentation.Ember.Camera
             _eye.localRotation = Quaternion.Euler(_pitchDegrees, 0f, 0f);
         }
 
+        private const float SittingLower = 0.55f;
+        private System.Action _gotUp;
+        private Vector3 _stoodAt;
+
+        /// <summary>The body goes to the seat and the eye sinks. The first step gets it up again.</summary>
+        public void SitDown(Vector3 seat, System.Action gotUp)
+        {
+            _stoodAt = transform.position;
+            _gotUp = gotUp;
+            _currentMoveVelocity = _moveVelocityDamp = Vector3.zero;
+            _controller.enabled = false;
+            transform.position = seat;
+            _eyeBaseLocalPos += Vector3.down * SittingLower;
+        }
+
+        public bool IsSitting => _gotUp != null;
+
+        public void StandUp()
+        {
+            if (!IsSitting) return;
+            _gotUp = null;
+            transform.position = _stoodAt;
+            _controller.enabled = true;
+            _eyeBaseLocalPos += Vector3.up * SittingLower;
+        }
+
         private void ApplyMove()
         {
             float horizontal = EmberInput.Move.x;
             float vertical = EmberInput.Move.y;
+            if (IsSitting)
+            {
+                if (EmberInput.Move.sqrMagnitude < 0.01f && !EmberInput.JumpKeyDown) return;
+                var gotUp = _gotUp;
+                StandUp();
+                gotUp();
+                return;
+            }
             bool isSprinting = EmberInput.Sprint && vertical > 0.1f;
 
             Vector3 targetInput = (transform.forward * vertical + transform.right * horizontal).normalized;

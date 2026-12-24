@@ -105,7 +105,7 @@ namespace EmberCrpg.Tests.EditMode.Save
             Assert.That(laterWorld.GuardDoorAccessGranted, Is.False);
             Assert.That(laterWorld.MainQuest.WatchPassages, Is.EqualTo(new[] { later.CurrentSettlementKey }), "the watch keeps its word at home only");
             Pass(later, 60);
-            Assert.That(later.ExportStateJson(), Does.Contain("\"schemaVersion\": 4"));
+            Assert.That(later.ExportStateJson(), Does.Contain("\"schemaVersion\": 5"));
         }
 
         // An autosave is written while the game goes on, so what was taken down may share nothing with the living world.

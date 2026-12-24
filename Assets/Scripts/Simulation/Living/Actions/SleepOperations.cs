@@ -77,6 +77,12 @@ namespace EmberCrpg.Simulation.Living.Actions
         public static bool IsNightHour(int hour)
             => hour >= NeedConsumptionSystem.NightStartHour || hour < NeedConsumptionSystem.NightEndHour;
 
+        /// <summary>A noise gets people up, and it is a while before they lie down again.</summary>
+        public static bool IsRoused(EmberCrpg.Domain.World.WorldState world, ActorRecord actor, GameTime stamp)
+            => world.NpcMemory != null && world.NpcMemory.TryGet(actor.Id, out var memory) && stamp.TotalMinutes - memory.HeardAt < RousedMinutes;
+
+        private const int RousedMinutes = 15;
+
         /// <summary>Minutes from the stamp to the next 06:00 dawn (TTL sizing, 1 tick = 1 minute).</summary>
         public static long MinutesUntilDawn(GameTime stamp)
             => ((NeedConsumptionSystem.NightEndHour - stamp.Hour + 24) % 24) * 60L - stamp.Minute;

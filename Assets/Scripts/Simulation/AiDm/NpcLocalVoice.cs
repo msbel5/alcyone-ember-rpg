@@ -85,7 +85,8 @@ namespace EmberCrpg.Simulation.AiDm
                     case PlayerCrimeRules.Seen:
                         if (fact.ActorSeen.IsEmpty) break;
                         string amends = PlayerCrimeRules.Holds(world, speaker) ? "Keep your distance." : "You paid for it, so I will let it rest.";
-                        return PlayerCrimeRules.IsVictim(fact, speaker) ? $"{when} you raised a hand against me. {amends}"
+                        return PropertyCrimeRules.Is(fact) ? $"{when} I saw you {subject}. {amends}"
+                            : PlayerCrimeRules.IsVictim(fact, speaker) ? $"{when} you raised a hand against me. {amends}"
                             : $"{when} I saw what you did to {subject}. {amends}";
                     case "fine_paid": return $"{when} you paid your fine. Keep it that way.";
                     case "met_player": return asked; // anything older is their own life, not a shared one
@@ -148,6 +149,8 @@ namespace EmberCrpg.Simulation.AiDm
                 known = news != null;
                 return news ?? "Nothing has reached my ears.";
             }
+            var liking = speaker == null ? null : Likings.About(EmberCrpg.Simulation.Living.Residents.SeedOf(world, speaker.Id), text);
+            if (liking != null) { known = true; return liking; }
             return Pick(pick, "I do not know. I would only be guessing.", "That is beyond me.",
                 "No one has told me anything about that.");
         }

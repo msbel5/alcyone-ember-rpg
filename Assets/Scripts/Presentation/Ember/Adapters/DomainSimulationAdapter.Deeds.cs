@@ -1,0 +1,158 @@
+using EmberCrpg.Domain.World;
+using EmberCrpg.Simulation.Diagnostics;
+using EmberCrpg.Simulation.Interaction;
+using EmberCrpg.Simulation.Living;
+
+namespace EmberCrpg.Presentation.Ember.Adapters
+{
+    public sealed record ThingDeed(DeedCommand Wish, string Label, string Note, bool Possible);
+    public sealed record ThingRow(EmberCrpg.Domain.Core.ItemId Id, string Name, int Quantity, string Note);
+    /// <param name="Inside">What lies in an open chest, null for everything else.</param>
+    /// <param name="Pack">What the player could put there, null where nothing can be put.</param>
+    public sealed record ThingPage(string Title, ThingDeed[] Deeds, ThingRow[] Inside, ThingRow[] Pack);
+
+    /// <summary>What the player does with their hands. The rules are in DeedRules. This says who acts and where the body
+    /// stands, writes one line of log for each decision and tells what came of it.</summary>
+    public sealed partial class DomainSimulationAdapter
+    {
+        private static readonly EmberLogger DeedLog = EmberLog.For("deed");
+        private TownScene _townScene;
+
+        /// <summary>The town as one lays hands on it, or null in open land.</summary>
+        public TownScene Town
+        {
+            get
+            {
+                if (_town == null || _world.OpenLand != null) return null;
+                if (_townScene?.Plan != _town) _townScene = new TownScene(_town, CurrentSettlementOrStart, BillboardOrigin());
+                return _townScene;
+            }
+        }
+
+        /// <summary>The player as somebody who can do something here, or null.</summary>
+        public DeedScene Hands => Town != null && _bodyMetres is { } body && TryGetPlayer(out var player)
+            ? new DeedScene(_world, Town, player, body.X, body.Z, IsInThisPlace) : null;
+
+        public bool Reaches(FixtureId id) => Hands is { } at && TownThings.TryFind(at.Town, id, out var thing) && at.Reaches(thing);
+
+        /// <summary>What the interact key does with this thing, and why it does nothing when it does not.</summary>
+        public (Deed Verb, string Prompt, string Obstacle, bool HasMore) OfferOf(FixtureId id)
+        {
+            var at = Hands;
+            if (at != null && id.Kind == FixtureKind.Animal)
+            {
+                var animal = AnimalRules.Find(at, id);
+                if (animal == null) return default;
+                var may = DeedRules.Judge(at, new DeedCommand(Deed.Pet, id));
+                return (Deed.Pet, DeedNames.Phrase(Deed.Pet, "the " + animal.Kind), may.Refusal, false);
+            }
+            if (at == null || !TownThings.TryFind(at.Town, id, out var thing)) return default;
+            var deeds = DeedRules.DeedsFor(at, thing);
+            string name = DeedNames.Of(at, thing);
+            var verdict = deeds[0] == Deed.Put ? DeedVerdict.Fine : DeedRules.Judge(at, new DeedCommand(deeds[0], id)); // what is put there is chosen on the page
+            return (deeds[0], DeedNames.Phrase(deeds[0], name), verdict.Refusal == null ? null : char.ToUpperInvariant(name[0]) + name.Substring(1) + ". " + verdict.Refusal, deeds.Count > 1);
+        }
+
+        public DeedResult Do(DeedCommand wish)
+        {
+            var at = Hands;
+            var result = at == null ? new DeedResult(false, "nowhere", "There is nothing like that out here.") : DeedRules.Do(at, wish);
+            if (result.Done && wish.Verb == Deed.Sleep) result = new DeedResult(true, "ok", TrySleepAtTavern());
+            DeedLog.Info($"action={wish.Verb} actor={at?.Actor.Id.Value ?? 0} target={wish.Target} item={wish.Item.Value} quantity={wish.Quantity} "
+                + $"result={(result.Done ? "done" : "denied")} reason={result.Reason} crime={result.Crime} tick={_world.Time.TotalMinutes}");
+            LogCombat(result.Text);
+            TellCrime(result.Crime);
+            return result;
+        }
+
+        // The deed that was told with its odds and waits for a yes. Anything else in between withdraws it.
+        private DeedCommand? _offeredDeed;
+
+        /// <summary>A sentence that says what the player does with a thing here. It finds the same thing the key would find
+        /// and does the same with it. False when it is about something else.</summary>
+        private bool TryDeedInWords(string text, out string result)
+        {
+            result = null;
+            var offered = _offeredDeed;
+            _offeredDeed = null;
+            bool compound = DeedWords.IsCompound(text, out var wish);
+            if (!compound && !DeedWords.TryParse(text, out wish) || !(Hands is { } at)) return false;
+            if (!DeedFinder.TryFind(at, wish, out var command, out result)) return false;
+            if (compound)
+            {
+                result = "One step at a time. " + (result ?? OfferDeed(at, command, false));
+                return true;
+            }
+            if (result != null) return true;
+            // "Anyway" is a yes to what was just told, and to nothing else.
+            bool agreed = command.Agreed && offered is { } told && told.WithConsent().Equals(command);
+            var done = Do(new DeedCommand(command.Verb, command.Target, command.Item, command.Quantity, agreed));
+            result = done.Reason == "consent" ? done.Text + " " + OfferDeed(at, command, true) : done.Text;
+            if (done.Done) WorldDirector.RuntimeThing.Happened(command);
+            return true;
+        }
+
+        private string OfferDeed(DeedScene at, DeedCommand command, bool warned)
+        {
+            string name = command.Target.Kind == FixtureKind.Animal ? "the " + AnimalRules.Find(at, command.Target)?.Kind : TownThings.TryFind(at.Town, command.Target, out var thing) ? DeedNames.Of(at, thing) : "it";
+            string phrase = "I " + char.ToLowerInvariant(DeedNames.Phrase(command.Verb, name)[0]) + DeedNames.Phrase(command.Verb, name).Substring(1);
+            if (command.Verb == Deed.Take) phrase = "I take the " + NameOfGoods(at, command);
+            if (warned)
+            {
+                phrase += " " + DeedWords.Anyway;
+                _offeredDeed = new DeedCommand(command.Verb, command.Target, command.Item, command.Quantity);
+            }
+            _pendingFateFollowups = new System.Collections.Generic.List<string> { phrase };
+            return warned ? $"Say “{phrase}” to do it." : $"You could try “{phrase}”.";
+        }
+
+        private static string NameOfGoods(DeedScene at, DeedCommand command)
+        {
+            var item = command.Target.IsEmpty ? at.World.LooseItems.Find(loose => loose.Item.Id.Equals(command.Item))?.Item : at.World.Fixtures.Find(command.Target)?.Contents?.FindById(command.Item);
+            string name = item?.DisplayName.ToLowerInvariant() ?? "it";
+            return command.Quantity > 1 ? command.Quantity + " " + name : name;
+        }
+
+        /// <summary>Everything the page of a thing shows. Reading it changes nothing.</summary>
+        public ThingPage ReadThing(FixtureId id)
+        {
+            var at = Hands;
+            if (at == null || !TownThings.TryFind(at.Town, id, out var thing)) return null;
+            string name = DeedNames.Of(at, thing);
+            var state = at.StateOf(thing);
+            bool isOpenChest = id.Kind == FixtureKind.Chest && state?.Open == true;
+            var deeds = new System.Collections.Generic.List<ThingDeed>();
+            foreach (var verb in DeedRules.DeedsFor(at, thing))
+            {
+                if (verb == Deed.Put || verb == Deed.Look && isOpenChest) continue; // the lists below do that
+                var wish = new DeedCommand(verb, id);
+                var verdict = DeedRules.Judge(at, wish);
+                deeds.Add(new ThingDeed(wish, DeedNames.Phrase(verb, name), verdict.Refusal ?? verdict.Stakes, verdict.Possible));
+            }
+            return new ThingPage(char.ToUpperInvariant(name[0]) + name.Substring(1), deeds.ToArray(),
+                isOpenChest ? ThingRows(state.Contents, at) : null, isOpenChest || id.Kind == FixtureKind.Table ? ThingRows(_world.PlayerInventory, at) : null);
+        }
+
+        /// <summary>The same for something that lies about.</summary>
+        public ThingPage ReadLoose(DeedCommand take)
+        {
+            var at = Hands;
+            var loose = at == null ? null : LooseItemRules.Find(at, take.Item);
+            if (loose == null) return null;
+            var verdict = DeedRules.Judge(at, take);
+            return new ThingPage(loose.Item.DisplayName, new[] { new ThingDeed(new DeedCommand(take.Verb, take.Target, take.Item, take.Quantity), "Take it", verdict.Refusal ?? verdict.Stakes, verdict.Possible) }, null, null);
+        }
+
+        private ThingRow[] ThingRows(EmberCrpg.Domain.Inventory.InventoryState goods, DeedScene at) => System.Linq.Enumerable.ToArray(
+            System.Linq.Enumerable.Select(goods.Items, item => new ThingRow(item.Id, item.DisplayName, item.Quantity,
+                item.Owner.IsEmpty || item.Owner.Equals(at.Actor.Id) ? null : "not yours")));
+
+        // Whether nobody saw it is not told: one cannot know that.
+        private void TellCrime(CrimeOutcome crime)
+        {
+            if (crime != CrimeOutcome.Fined && crime != CrimeOutcome.Seen) return;
+            EnsureWatchOfficers(); // a witness needs someone to tell
+            LogCombat(crime == CrimeOutcome.Fined ? $"The watch saw that. It wants {_world.PlayerBountyGold} gold from you." : "Somebody saw that. The watch may hear of it.");
+        }
+    }
+}

@@ -32,7 +32,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 {
                     Fire = house.transform.Find(RuntimeHouseFittings.HearthName).GetComponent<Light>(),
                     Lamp = house.transform.Find(RuntimeHouseFittings.HearthName).GetChild(0).gameObject,
-                    Panes = house.GetComponentsInChildren<MeshRenderer>().Where(part => part.name == RuntimeHouseFittings.PaneName).ToArray(),
+                    Panes = house.GetComponentsInChildren<MeshRenderer>(includeInactive: true).Where(part => part.name == RuntimeHouseFittings.PaneName).ToArray(),
                     Lit = true, // as the builder leaves them
                 });
         }

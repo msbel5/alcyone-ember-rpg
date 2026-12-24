@@ -32,6 +32,7 @@ namespace EmberCrpg.Simulation.Living.Actions
         public bool SleepsOn(WorldState world, ActorRecord actor, GameTime stamp)
         {
             var state = actor.ActionState;
+            if (SleepOperations.IsRoused(world, actor, stamp)) return false;
             if (state.Phase != ActionPhase.Running || CompanionService.IsCompanion(world, actor.Id)
                 || FarmOperations.Chebyshev(actor.Position, actor.Home) > SleepOperations.BedReachCells || !HasTheBed(world, actor, state)) return false;
             TransitionTo(world, actor, OneMoreMinute(actor, state), ActionLogReason.ProgressTicked, stamp);
@@ -48,6 +49,11 @@ namespace EmberCrpg.Simulation.Living.Actions
         protected override void Step(WorldState world, ActorRecord actor, GameTime stamp)
         {
             var state = actor.ActionState;
+            if (SleepOperations.IsRoused(world, actor, stamp))
+            {
+                Fail(world, actor, ActionFailureReason.Interrupted, stamp);
+                return;
+            }
             if (!HasTheBed(world, actor, state))
             {
                 Fail(world, actor, ActionFailureReason.ReservationLost, stamp);

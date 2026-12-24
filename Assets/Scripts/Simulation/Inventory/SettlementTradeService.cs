@@ -14,9 +14,12 @@ namespace EmberCrpg.Simulation.Inventory
         public readonly string TemplateId;
         public readonly string DisplayName;
         public readonly int Quantity;
+        /// <summary>"food", "ore" and the like, as the market calls it.</summary>
+        public readonly string Category;
 
-        public TradeSeedItem(string templateId, string displayName, int quantity)
+        public TradeSeedItem(string templateId, string displayName, int quantity, string category = null)
         {
+            Category = category ?? string.Empty;
             TemplateId = templateId ?? string.Empty;
             DisplayName = displayName ?? string.Empty;
             Quantity = quantity;
@@ -40,7 +43,7 @@ namespace EmberCrpg.Simulation.Inventory
     /// town store, so a smith, a cook and a customer all draw on the same units. A trade that cannot be completed in
     /// full changes nothing on either side.
     /// </summary>
-    // shortcut: one shelf and one purse serve every town, give each town its own when their shops should differ.
+    /// <remarks>Without a shop both use the one shelf and purse of older games, which only the slice scenes still have.</remarks>
     public sealed class SettlementTradeService
     {
         private static readonly HashSet<string> TownTags = CollectTownTags();
@@ -100,14 +103,14 @@ namespace EmberCrpg.Simulation.Inventory
         }
 
         public TradeOperationResult TryBuy(WorldState world, string templateId, int unitPrice, int quantity = 1,
-            ItemId itemId = default, SiteId town = default)
+            ItemId itemId = default, SiteId town = default, Shop shop = null)
         {
-            if (world == null || world.PlayerInventory == null || world.MerchantInventory == null)
+            if (world == null || world.PlayerInventory == null || shop == null && world.MerchantInventory == null)
                 return new TradeOperationResult(false, "Trade state is unavailable.");
             if (quantity < 1 || unitPrice < 1)
                 return new TradeOperationResult(false, "Choose how many you want.");
 
-            var shelf = world.MerchantInventory;
+            var shelf = shop?.Stock ?? world.MerchantInventory;
             var item = Find(shelf, templateId, itemId, null);
             int fromShelf = Math.Min(quantity, item?.Quantity ?? 0);
             int fromTown = quantity - fromShelf;
@@ -126,7 +129,7 @@ namespace EmberCrpg.Simulation.Inventory
             var id = InventoryState.NextItemIdAcross(world.PlayerInventory, shelf);
             var bought = item == null
                 ? new InventoryItem(id, templateId, name, quantity)
-                : new InventoryItem(id, templateId, name, quantity, item.EquipmentSlot, item.AccuracyBonus, item.DamageBonus);
+                : item.Part(id, quantity, item.Owner); // stolen goods stay stolen in every hand
             if (!world.PlayerInventory.HasRoomFor(bought))
                 return new TradeOperationResult(false, "Your pack has no room for that purchase.");
 
@@ -135,15 +138,15 @@ namespace EmberCrpg.Simulation.Inventory
             if (fromTown > 0) stockpile.Remove(templateId, fromTown);
             world.PlayerInventory.TryAdd(bought);
             world.PlayerGold -= (int)total;
-            world.MerchantGold += (int)total;
+            if (shop != null) shop.Gold += (int)total; else world.MerchantGold += (int)total;
             world.LastNarrative = "Bought " + Amount(name, quantity) + " for " + total + " gp.";
             return new TradeOperationResult(true, world.LastNarrative);
         }
 
         public TradeOperationResult TrySell(WorldState world, string templateId, int unitPrice, int quantity = 1,
-            ItemId itemId = default, SiteId town = default)
+            ItemId itemId = default, SiteId town = default, Shop shop = null)
         {
-            if (world == null || world.PlayerInventory == null || world.MerchantInventory == null)
+            if (world == null || world.PlayerInventory == null || shop == null && world.MerchantInventory == null)
                 return new TradeOperationResult(false, "Trade state is unavailable.");
             if (quantity < 1 || unitPrice < 1)
                 return new TradeOperationResult(false, "Choose how many you want.");
@@ -156,20 +159,23 @@ namespace EmberCrpg.Simulation.Inventory
             if (item.Quantity < quantity)
                 return new TradeOperationResult(false, "You only carry " + item.Quantity + ".");
             long total = (long)unitPrice * quantity;
-            if (world.MerchantGold < total)
+            if ((shop?.Gold ?? world.MerchantGold) < total)
                 return new TradeOperationResult(false, "The merchant cannot cover that price.");
 
-            var stockpile = TownStore(world, town, templateId);
-            var sold = new InventoryItem(InventoryState.NextItemIdAcross(world.PlayerInventory, world.MerchantInventory),
-                item.TemplateId, item.DisplayName, quantity, item.EquipmentSlot, item.AccuracyBonus, item.DamageBonus);
-            if (stockpile == null && !world.MerchantInventory.HasRoomFor(sold))
+            if (shop != null && !item.Owner.IsEmpty && item.Owner.Equals(shop.Keeper))
+                return new TradeOperationResult(false, "That is mine, and it was not for sale. Put it back.");
+            var shelf = shop?.Stock ?? world.MerchantInventory;
+            // The town store keeps no names, so what was stolen is not mixed into it.
+            var stockpile = item.Owner.IsEmpty ? TownStore(world, town, templateId) : null;
+            var sold = item.Part(InventoryState.NextItemIdAcross(world.PlayerInventory, shelf), quantity, item.Owner);
+            if (stockpile == null && !shelf.HasRoomFor(sold))
                 return new TradeOperationResult(false, "The merchant has no room for more stock.");
 
             world.PlayerInventory.TryRemove(item.Id, quantity);
             if (stockpile != null) stockpile.Add(templateId, quantity);
-            else world.MerchantInventory.TryAdd(sold);
+            else shelf.TryAdd(sold);
             world.PlayerGold += (int)total;
-            world.MerchantGold -= (int)total;
+            if (shop != null) shop.Gold -= (int)total; else world.MerchantGold -= (int)total;
             world.LastNarrative = "Sold " + Amount(sold.DisplayName, quantity) + " for " + total + " gp.";
             return new TradeOperationResult(true, world.LastNarrative);
         }

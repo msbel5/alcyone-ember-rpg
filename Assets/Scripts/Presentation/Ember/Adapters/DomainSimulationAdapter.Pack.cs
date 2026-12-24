@@ -11,6 +11,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
     {
         /// <summary>Only the things the story hands out have a picture of their own.</summary>
         public EmberCrpg.Domain.Forge.AssetGenerationRequest Picture { get; init; }
+        /// <summary>It was taken without leave.</summary>
+        public bool NotYours { get; init; }
     }
 
     public sealed record PackSnapshot(PackItem[] Items, int Capacity, int Gold);
@@ -19,6 +21,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
     {
         PackSnapshot ReadPack();
         string ApplyPackAction(PackItem selected);
+        /// <summary>Lays it at the player's feet. Only in a town or a delve, where it can be found again.</summary>
+        string PutDown(PackItem selected, int quantity);
     }
 
     public sealed partial class DomainSimulationAdapter : IPlayerPack
@@ -40,7 +44,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     meta?.weight ?? 0f, ResolveTradeMeta(item.TemplateId).BasePrice, item.Quantity, item.IsEquipment,
                     item.IsEquipment && _world.PlayerEquipment.IsEquipped(item.Id),
                     item.AccuracyBonus, item.DamageBonus, restorative.Description, meta?.description)
-                    { Picture = EmberCrpg.Simulation.Forge.StoryPictures.Keepsake(_world, item.TemplateId) };
+                    { Picture = EmberCrpg.Simulation.Forge.StoryPictures.Keepsake(_world, item.TemplateId), NotYours = !item.Owner.IsEmpty };
             }
             return new PackSnapshot(rows, pack.Capacity, _world.PlayerGold);
         }
@@ -68,6 +72,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             LogCombat(message);
             return message;
         }
+
+        public string PutDown(PackItem selected, int quantity)
+            => Do(new EmberCrpg.Simulation.Interaction.DeedCommand(EmberCrpg.Simulation.Interaction.Deed.Drop, default, new ItemId(selected?.Id ?? 0UL), quantity)).Text;
 
         public (bool Sword, bool Inscription) ReadDelveChest() =>
             EmberCrpg.Simulation.World.DelveSiteRules.ReadChest(_world, CurrentSettlementKey);

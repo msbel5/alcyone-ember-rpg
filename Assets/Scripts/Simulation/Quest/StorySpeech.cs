@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace EmberCrpg.Simulation.Quest
 {
     /// <summary>What somebody wants who speaks of the story in their own words.</summary>
-    public enum StoryWish { None, Caravan, Copper, Watch, AskOath, LearnOath, Swear, Refuse }
+    public enum StoryWish { None, Caravan, Copper, Watch, AskOath, LearnOath, Swear, Refuse, AskPrice, AskPlace }
 
     /// <summary>
     /// Reads one typed sentence. The word "oath" alone decides nothing: a question stays a question, "I was told to
@@ -24,6 +24,10 @@ namespace EmberCrpg.Simulation.Quest
             + @"(?: it| (?:the |this )?(?:oath|vow)| to (?:keep|take) the night watch)?"
             + @"|i (?:will |do |now )*(?:give|take) (?:you |the town )?(?:my word|the oath)"
             + @"|i do|yes|aye|so be it)[ .!]*$";
+        // Copper pans, a lost ring and the next trade caravan are no part of the story.
+        private const string Wares = @"\b(?:pans?|pots?|kettles?|coins?|ore|ingots?|wire|rings?|goods|wares|sells?|selling|buy|trades?|trading|prices?|cheap)\b";
+        private const string People = @"\b(?:who|people|folk|they|them|those|travell?ers?|family|kin|brother|sister|mother|father|son|daughter|cousin|husband|wife|friends?|captives?|prisoners?|any(?:one|body)|some(?:one|body)|others?|names?|last ones?)\b|\bthe missing\b(?: ones)?(?=[ ]*(?:[?.!,]|$))";
+        private const string Price = @"\b(?:owe|costs?|price)\b|\bhow (?:long|many nights)\b";
         private const string Leaving = @"^(?:back|later|leave|stop|wait|nevermind)\b";
 
         /// <param name="reader">Whether they speak to somebody who can read the copper. Only there is a price the oath's.</param>
@@ -36,11 +40,12 @@ namespace EmberCrpg.Simulation.Quest
             if (!asks && !not && offered && Is(text, Giving)) return StoryWish.Swear;
             if (!asks && offered && (not || Is(text, Leaving))) return StoryWish.Refuse;
             if (!asks && !not && Is(text, @"\b(?:here|ready|come|came|take)\b.*\b(?:my|the) (?:night ?)?(?:watch|lantern)\b") && !Is(text, @"\b(?:oath|teach)\b")) return StoryWish.Watch;
+            if (asks && !not && (reader || oath) && Is(text, Price) && Is(text, @"\?|^(?:and |so |but )*(?:what|how)\b")) return StoryWish.AskPrice;
+            if (asks && !not && (oath || offered) && Is(text, @"\b(?:where|which way|how far)\b")) return StoryWish.AskPlace;
             if (oath) return not && !asks ? StoryWish.Refuse : Is(text, Learning) || Is(text, Giving) ? StoryWish.LearnOath : StoryWish.AskOath;
-            if (reader && asks && Is(text, @"\b(?:owe|cost|price)\b")) return StoryWish.AskOath;
             if (not) return StoryWish.None;
-            if (Is(text, @"\b(?:copper|inscription)\b")) return StoryWish.Copper;
-            return Is(text, @"\b(?:caravan|missing|vanished|disappeared)\b") ? StoryWish.Caravan : StoryWish.None;
+            if (Is(text, @"\binscription\b") || Is(text, @"\bcopper\b") && !Is(text, Wares)) return StoryWish.Copper;
+            return Is(text, @"\bcaravan\b") && !Is(text, Wares) || Is(text, @"\b(?:missing|vanished|disappeared)\b") && Is(text, People) ? StoryWish.Caravan : StoryWish.None;
         }
 
         private static bool Is(string text, string pattern)

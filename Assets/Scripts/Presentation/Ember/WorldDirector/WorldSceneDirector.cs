@@ -182,7 +182,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             for (int i = 0; i < buildingCount; i++)
             {
                 var building = RuntimeBuildingBuilder.Build(root.transform, plan, i,
-                    adapter == null ? (System.Func<float, float, float>)null : (x, z) => adapter.HeightAt(layout.Buildings[i].OriginX + x, layout.Buildings[i].OriginZ + z));
+                    adapter == null ? (System.Func<float, float, float>)null : (x, z) => adapter.HeightAt(layout.Buildings[i].OriginX + x, layout.Buildings[i].OriginZ + z),
+                    adapter?.CurrentSettlementKey ?? 0UL);
                 houses[i] = building;
                 if (i >= 3) continue;
                 functionalWorld[i] = building.transform.position;
@@ -283,12 +284,14 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 Debug.Log($"[WorldDirector] delve dwellers ensured: +{dwellers} across {RuntimeDungeonLayoutInfo.RoomCount} rooms (idempotent — corpses stay down).");
             }
 
+            root.AddComponent<RuntimeLooseItems>();
+            root.AddComponent<RuntimeAnimals>();
             if (kind != SettlementKind.Dungeon)
-                BuildPlaza(root, plan.Tile.RegionId.Value);
+                BuildPlaza(root, plan.Tile.RegionId.Value, adapter?.Town);
             return root;
         }
 
-        private static void BuildPlaza(GameObject root, ulong region)
+        private static void BuildPlaza(GameObject root, ulong region, EmberCrpg.Simulation.Interaction.TownScene town)
         {
             // TRADE CART (F1/caravans): realized once, VISIBLE only while a caravan is at this site — the
             // CaravanCartView polls the mirror the adapter feeds each tick.
@@ -330,15 +333,24 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             PlazaProp(root.transform, "TableTop", new Vector3(0f, 0.78f, 0f), new Vector3(3.0f, 0.10f, 1.1f), plazaWood);
             PlazaProp(root.transform, "TableTrestleA", new Vector3(-1.2f, 0.38f, 0f), new Vector3(0.18f, 0.76f, 0.9f), plazaWoodDark);
             PlazaProp(root.transform, "TableTrestleB", new Vector3(1.2f, 0.38f, 0f), new Vector3(0.18f, 0.76f, 0.9f), plazaWoodDark);
-            PlazaProp(root.transform, "BenchNorth", new Vector3(0f, 0.24f, 1.05f), new Vector3(2.6f, 0.45f, 0.34f), plazaWoodDark);
-            PlazaProp(root.transform, "BenchSouth", new Vector3(0f, 0.24f, -1.05f), new Vector3(2.6f, 0.45f, 0.34f), plazaWoodDark);
+            const float bench = EmberCrpg.Simulation.Interaction.TownThings.BenchZ, wellX = EmberCrpg.Simulation.Interaction.TownThings.WellX, wellZ = EmberCrpg.Simulation.Interaction.TownThings.WellZ;
+            PlazaProp(root.transform, "BenchNorth", new Vector3(0f, 0.24f, bench), new Vector3(2.6f, 0.45f, 0.34f), plazaWoodDark);
+            PlazaProp(root.transform, "BenchSouth", new Vector3(0f, 0.24f, -bench), new Vector3(2.6f, 0.45f, 0.34f), plazaWoodDark);
             var wellRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             wellRing.name = "WellRing";
             wellRing.transform.SetParent(root.transform, worldPositionStays: false);
-            wellRing.transform.localPosition = new Vector3(4.6f, 0.45f, 3.8f);
+            wellRing.transform.localPosition = new Vector3(wellX, 0.45f, wellZ);
             wellRing.transform.localScale = new Vector3(1.4f, 0.45f, 1.4f);
             wellRing.GetComponent<MeshRenderer>().sharedMaterial = plazaStone;
-            PlazaProp(root.transform, "WellPost", new Vector3(4.6f, 1.45f, 3.8f), new Vector3(0.12f, 1.2f, 0.12f), plazaWoodDark);
+            PlazaProp(root.transform, "WellPost", new Vector3(wellX, 1.45f, wellZ), new Vector3(0.12f, 1.2f, 0.12f), plazaWoodDark);
+            if (town == null) return;
+            foreach (var thing in EmberCrpg.Simulation.Interaction.TownThings.OfSquare(town))
+            {
+                var spot = new GameObject(thing.Id.Kind.ToString());
+                spot.transform.SetParent(root.transform, worldPositionStays: false);
+                spot.transform.localPosition = new Vector3(thing.X, 0f, thing.Z);
+                RuntimeThing.Attach(spot, thing.Id);
+            }
         }
 
         private static void BuildRegionBanner(Transform parent, ulong regionValue)

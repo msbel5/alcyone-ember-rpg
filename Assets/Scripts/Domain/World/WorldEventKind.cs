@@ -58,5 +58,7 @@ namespace EmberCrpg.Domain.World
         MaulSurvived = 37,
         MatterRecovered = 38,
         CaravanStalled = 39,
+        /// <summary>A counter was opened or a caravan filled it up again. Nothing else puts wares on one.</summary>
+        ShopSupplied = 40,
     }
 }

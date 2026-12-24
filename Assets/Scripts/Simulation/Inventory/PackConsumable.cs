@@ -56,23 +56,36 @@ namespace EmberCrpg.Simulation.Inventory
             if (world.Actors == null || !world.Actors.TryFirstByRole(ActorRole.Player, out var player) || !player.IsAlive)
                 return "You cannot use this now.";
 
-            var vitals = player.Vitals;
-            bool food = effect.Type == "Food";
-            var pool = food ? vitals.Fatigue : effect._mana ? vitals.Mana : vitals.Health;
-            var after = pool.Restore(effect._amount);
-            int restored = after.Current - pool.Current;
-            var hunger = player.Needs.Hunger;
-            int fed = food ? Math.Min(hunger.Value, effect._amount * 2) : 0;
-            var label = food ? "stamina" : effect._mana ? "mana" : "health";
+            var label = effect.IsFood ? "stamina" : effect._mana ? "mana" : "health";
+            var (restored, fed) = effect.GiveTo(player, justAsk: true);
             if (restored == 0 && fed == 0) return $"Your {label} is full. You keep the {item.DisplayName}.";
-            if (!world.PlayerInventory.TryRemoveStackable(item.TemplateId, 1))
+            if (!world.PlayerInventory.TryRemove(itemId, 1))
                 return "That item is no longer in your pack.";
 
-            player.ApplyVitals(food ? vitals.WithFatigue(after)
-                : effect._mana ? vitals.WithMana(after) : vitals.WithHealth(after));
-            if (fed > 0) player.ApplyNeeds(player.Needs.WithHunger(hunger.Decrease(fed)));
+            effect.GiveTo(player);
             var result = $"+{restored} {label}" + (fed > 0 ? $", −{fed} hunger" : "");
             return $"Used {item.DisplayName}. {result}.";
+        }
+
+        /// <summary>A rest, or a drink of water. Returns the stamina that came back.</summary>
+        public static int Refresh(ActorRecord player, int stamina, bool drink = false)
+            => new PackConsumable(drink ? Water : "Rest", stamina).GiveTo(player).Restored;
+
+        private const string Water = "Water";
+
+        // Whatever does a body good goes through here: food and rest give stamina back, a potion health or mana.
+        private (int Restored, int Eased) GiveTo(ActorRecord player, bool justAsk = false)
+        {
+            var vitals = player.Vitals;
+            bool potion = Type == "Potion";
+            var pool = !potion ? vitals.Fatigue : _mana ? vitals.Mana : vitals.Health;
+            var after = pool.Restore(_amount);
+            var need = Type == Water ? player.Needs.Thirst : player.Needs.Hunger;
+            int eased = IsFood || Type == Water ? Math.Min(need.Value, _amount * 2) : 0;
+            if (justAsk) return (after.Current - pool.Current, eased);
+            player.ApplyVitals(!potion ? vitals.WithFatigue(after) : _mana ? vitals.WithMana(after) : vitals.WithHealth(after));
+            if (eased > 0) player.ApplyNeeds(IsFood ? player.Needs.WithHunger(need.Decrease(eased)) : player.Needs.WithThirst(need.Decrease(eased)));
+            return (after.Current - pool.Current, eased);
         }
     }
 }

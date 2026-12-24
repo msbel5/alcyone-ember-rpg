@@ -367,7 +367,11 @@ namespace EmberCrpg.Simulation.Composition
             private readonly EmberCrpg.Simulation.Living.WitnessResponseSystem _witness =
                 new EmberCrpg.Simulation.Living.WitnessResponseSystem();
             public WitnessStep() : base("living.witness", TickCadence.Hourly, 45) { }
-            public override void Run(in TickContext context) => _witness.Tick(context.World, context.Stamp);
+            public override void Run(in TickContext context)
+            {
+                _witness.Tick(context.World, context.Stamp);
+                EmberCrpg.Simulation.Interaction.HouseholdSystem.Tick(context.World, context.Stamp); // what is found out at home
+            }
         }
 
         // CAN SUYU H1+H3: shortage detector sweep + the planting-job response. Order 27 sits
@@ -444,8 +448,15 @@ namespace EmberCrpg.Simulation.Composition
             public override void Run(in TickContext context)
             {
                 var world = context.World;
-                if (world.Caravans != null)
-                    _caravans.Tick(world.Caravans, world.FindTradeRoute, world.FindStockpile, context.Stamp, world.Events);
+                if (world.Caravans == null) return;
+                long told = world.Events?.TotalAppended ?? 0L;
+                _caravans.Tick(world.Caravans, world.FindTradeRoute, world.FindStockpile, context.Stamp, world.Events);
+                if (world.Shops.Count == 0 || world.Events == null) return;
+                // Whatever came in with the goods of the town is for the counters of its traders.
+                int since = Math.Max(0, world.Events.Events.Count - (int)(world.Events.TotalAppended - told)), until = world.Events.Events.Count;
+                for (int i = since; i < until; i++)
+                    if (world.Events.Events[i].Kind == WorldEventKind.CaravanArrived)
+                        EmberCrpg.Simulation.Inventory.ShopRules.Deliver(world, world.Events.Events[i].SiteId, context.Stamp);
             }
         }
 

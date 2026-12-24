@@ -46,7 +46,7 @@ namespace EmberCrpg.Tests.EditMode.WorldDirector
             var touched = Physics.OverlapCapsule(from + feet, from + head, radius).Select(c => c.name);
             if (way.sqrMagnitude > 0f)
                 touched = touched.Concat(Physics.CapsuleCastAll(from + feet, from + head, radius, way.normalized, way.magnitude).Select(hit => hit.collider.name));
-            return touched.Distinct().ToList();
+            return touched.Where(name => name != "DoorPanel").Distinct().ToList(); // a shut door is opened, a wall is not
         }
 
         [TestCaseSource(nameof(Worlds))]

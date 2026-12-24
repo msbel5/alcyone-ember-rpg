@@ -11,7 +11,13 @@ namespace EmberCrpg.Domain.World
         public ulong Id;
         public EmberCrpg.Domain.Core.SiteId SiteId;
         public EmberCrpg.Domain.Actors.GridPosition Cell;
-        /// <summary>"rat" | "cat"</summary>
+        /// <summary>"rat", "cat", "goat" or "deer".</summary>
         public string Kind;
+        /// <summary>The middle of its pasture or cover. Rats and cats have none, they follow the food.</summary>
+        public EmberCrpg.Domain.Actors.GridPosition Home;
+        /// <summary>What it thinks of the player: 0 for a stranger, 3 and more for somebody it knows.</summary>
+        public int Trust;
+        /// <summary>The minute until which it stays away from the player.</summary>
+        public long ShyUntil;
     }
 }

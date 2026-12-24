@@ -92,6 +92,16 @@ namespace EmberCrpg.Tests.EditMode.Presentation
             Walk(adapter, (spot.X, spot.Y));
         }
 
+        /// <summary>Steps up to whoever sells the most in this town, close enough to hand something over.</summary>
+        public static ActorRecord AtTheCounter(DomainSimulationAdapter adapter, WorldState world)
+        {
+            var trader = Resident(adapter, world, NpcRole.Merchant);
+            var middle = adapter.BillboardOriginCell();
+            adapter.StandAt(trader.Position.X - middle.X, trader.Position.Y - middle.Y);
+            adapter.ChooseTrader(trader.Id.Value);
+            return trader;
+        }
+
         public static GridPosition Body(DomainSimulationAdapter adapter, WorldState world) =>
             CompanionService.PlayerCell(world, Player(world));
 

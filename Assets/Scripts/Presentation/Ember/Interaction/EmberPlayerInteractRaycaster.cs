@@ -50,6 +50,7 @@ namespace EmberCrpg.Presentation.Ember.Interaction
             if (EmberCrpg.Presentation.Ember.Bootstrap.EmberWorldHost.IsModalOpen())
             {
                 Prompt = Hint = string.Empty;
+                HasMore = false;
                 UpdateDofFocus();
                 return;
             }
@@ -58,11 +59,18 @@ namespace EmberCrpg.Presentation.Ember.Interaction
                 if (_dof != null) _dof.active = false;
             }
 
-            bool pressed = EmberInput.Interact;
-            if (!pressed && Time.time < _nextPromptAt) return;
+            bool pressed = EmberInput.Interact, more = EmberInput.Pressed("ways");
+            if (!pressed && !more && Time.time < _nextPromptAt) return;
             _nextPromptAt = Time.time + 0.1f;
 
             bool found = TryFindTarget(out var target);
+            HasMore = found && target.Prop != null && target.Prop.HasMore;
+            if (more && HasMore)
+            {
+                Prompt = Hint = string.Empty;
+                target.Prop.ShowMore();
+                return;
+            }
             Hint = (found && target.Prop != null ? target.Prop.Obstacle : null) ?? string.Empty;
             found &= Hint.Length == 0;
             Prompt = found ? target.Describe() : string.Empty;
@@ -73,12 +81,18 @@ namespace EmberCrpg.Presentation.Ember.Interaction
             else target.Prop.Use();
         }
 
-        private void OnDisable() => Prompt = Hint = string.Empty;
+        private void OnDisable()
+        {
+            Prompt = Hint = string.Empty;
+            HasMore = false;
+        }
 
         /// <summary>What the interact key would do right now, for example "Talk to Fraide"; empty for nothing.</summary>
         public static string Prompt { get; private set; } = string.Empty;
         /// <summary>Why it would do nothing with the thing at hand; empty when it would do something.</summary>
         public static string Hint { get; private set; } = string.Empty;
+        /// <summary>The thing at hand has a page of other ways.</summary>
+        public static bool HasMore { get; private set; }
         private float _nextPromptAt;
 
         private struct Target
@@ -108,7 +122,7 @@ namespace EmberCrpg.Presentation.Ember.Interaction
                 target.Portal = hit.collider.GetComponentInParent<EmberScenePortal>();
                 if (target.Portal != null) return true;
                 var aimed = hit.collider.GetComponentInParent<InteractProp>();
-                if (aimed != null && aimed.CanBeAimedAt && aimed.InReach(transform.position) && UnderOneRoof(aimed.transform.position))
+                if (aimed != null && aimed.CanBeAimedAt && aimed.InReach(transform.position) && (aimed.KnowsItsWalls || UnderOneRoof(aimed.transform.position)))
                 {
                     target.Prop = aimed;
                     return true;
@@ -123,7 +137,7 @@ namespace EmberCrpg.Presentation.Ember.Interaction
                 target.Point = target.Person.transform.position;
                 return true;
             }
-            target.Prop = InteractProp.Nearest(transform.position);
+            target.Prop = InteractProp.Nearest(transform.position, _eye.forward);
             return target.Prop != null;
         }
 

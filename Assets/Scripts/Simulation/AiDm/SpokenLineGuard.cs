@@ -34,6 +34,20 @@ namespace EmberCrpg.Simulation.AiDm
             return new DmKnowledge().Add(string.Empty, told).Supports(line, question);
         }
 
+        /// <summary>A model that runs out of things to say repeats itself. Each sentence of an answer is kept once.</summary>
+        public static string WithoutEcho(string line)
+        {
+            if (string.IsNullOrEmpty(line)) return string.Empty;
+            var said = new System.Collections.Generic.HashSet<string>();
+            var kept = new System.Collections.Generic.List<string>();
+            foreach (var sentence in Regex.Split(line, @"(?<=[.!?…][”""']?)\s+"))
+            {
+                string words = Regex.Replace(sentence.ToLowerInvariant(), @"[^\p{L}\p{N}]+", " ").Trim();
+                if (words.Length == 0 || said.Add(words)) kept.Add(sentence);
+            }
+            return string.Join(" ", kept);
+        }
+
         /// <summary>Whether an old line of a talk claims what only the rules can know. It is not told to a model again.</summary>
         public static bool Binds(string line) => Binding.IsMatch(line ?? string.Empty);
     }

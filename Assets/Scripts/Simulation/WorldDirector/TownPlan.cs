@@ -25,6 +25,10 @@ namespace EmberCrpg.Simulation.WorldDirector
         public float Z { get; }
         public float SizeX { get; }
         public float SizeZ { get; }
+
+        /// <summary>Its place in the house as a number, to a quarter of a metre. It does not depend on what else stands there.</summary>
+        public int Number => NumberAt(X, Z);
+        public static int NumberAt(float x, float z) => ((int)Math.Round(x * 4f) + 32 & 63) << 6 | ((int)Math.Round(z * 4f) + 32 & 63);
     }
 
     /// <summary>Where one person lies at night: a bed, or a mat on the floor. In metres from the middle of the settlement,

@@ -230,7 +230,6 @@ namespace EmberCrpg.Tests.EditMode.AiDm
 
         [TestCase("Tell me about oath.")]
         [TestCase("tell me ABOUT the OATH!!")]
-        [TestCase("What will I owe?")]
         [TestCase("What do I have to do for the oath?")]
         [TestCase("I was told to swear")]
         [TestCase("Teach me the oath.")]
@@ -245,6 +244,24 @@ namespace EmberCrpg.Tests.EditMode.AiDm
                 Assert.That(line, Does.Contain(delve).And.Contain("one day").And.Contain("one night of watch for every life").And.Contain("three").And.Contain("No key or blade").IgnoreCase);
             adapter.EndConversation();
             Assert.That(Stakes(world), Is.EqualTo(before));
+        }
+
+        /// <summary>FRP-33E: how many nights and why, or which door and which way. The rest is told with the offer.</summary>
+        [Test]
+        public void AShortQuestion_GetsItsOwnAnswerFirst_AndTheOfferStillNamesEverything()
+        {
+            var adapter = BeforeTheOath(out var world);
+            string delve = NameOf(world, world.MainQuest.FinalDelveId), before = Stakes(world);
+            var talk = adapter.GetDialogSource(IdOf(adapter, world, NpcRole.Sage));
+            Assert.That(Type(adapter, talk, "What will I owe?"), Is.EqualTo("Three nights of watch, one for every life that comes back. You take the place they keep below."));
+            Assert.That(Type(adapter, talk, "Where do I say the oath?"), Does.StartWith("At the sealed door of " + delve).And.Contain("one day"));
+            Assert.That(Option(talk, Word), Is.Null, "nothing was offered");
+            string offer = Type(adapter, talk, "Teach me the oath.");
+            Assert.That(offer, Does.Contain(delve).And.Contain("one night of watch for every life").And.Contain("No key or blade").And.EndWith("Do you give me your word?"));
+            Assert.That(Type(adapter, talk, "What will I owe?"), Does.StartWith("Three nights").And.EndWith("Do you give me your word?"), "asked while it is on the table, it stays there");
+            Assert.That(Option(talk, Word), Is.Not.Null);
+            Assert.That(Stakes(world), Is.EqualTo(before));
+            Assert.That(Type(adapter, talk, "Do you like stew?"), Is.EqualTo(Type(adapter, talk, "Do you like stew?")), "a liking does not change");
         }
 
         [TestCase("I don't want to swear.")]
@@ -388,7 +405,8 @@ namespace EmberCrpg.Tests.EditMode.AiDm
                 foreach (string words in new[] { "tell me about oath", "What is the oath?", "What do I have to do for the oath?", "What will I owe?", "Teach me the oath.", "No.", "I will take the oath." })
                 {
                     string line = Type(adapter, talk, words);
-                    if (words != "No.") Assert.That(line, Does.Contain(delve).And.Contain("one night of watch").And.Not.Contain(lie), words);
+                    if (words == "What will I owe?") Assert.That(line, Does.Contain("Three nights of watch").And.Not.Contain(lie), words);
+                    else if (words != "No.") Assert.That(line, Does.Contain(delve).And.Contain("one night of watch").And.Not.Contain(lie), words);
                 }
                 adapter.EndConversation();
                 talk = adapter.GetDialogSource(sage);

@@ -122,6 +122,8 @@ public DungeonRoomSaveData[] dungeonRooms;
         public int[] critterXs;
         public int[] critterYs;
         public string[] critterKinds;
+        public int[] critterHomeXs, critterHomeYs, critterTrust; // v5: absent in older saves, whose animals knew nobody
+        public long[] critterShyUntil;
         // P1 RumorMill.
         public long[] rumorBornMinutes;
         public ulong[] rumorSiteIds;
@@ -158,6 +160,11 @@ public DungeonRoomSaveData[] dungeonRooms;
         public bool inCamp;
         public int campX, campY;
         public JourneySaveData journey;
+        // v5: see WorldSaveData.Fixtures. Null in older saves, in whose towns nothing had been touched.
+        public FixtureSaveData[] fixtures;
+        public HousePermitSaveData[] housePermits;
+        public LooseItemSaveData[] looseItems;
+        public ShopSaveData[] shops;
         public string[] playerKnownSpellIds;
         /// <summary>B20 W36-tail: presence flag. Old saves land as false → mapper falls back to the
         /// world's own list; new saves stamp true so an EXPLICITLY empty list survives roundtrip.</summary>

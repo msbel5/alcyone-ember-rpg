@@ -1,4 +1,5 @@
 using System;
+using EmberCrpg.Domain.World;
 using EmberCrpg.Simulation.WorldDirector;
 using UnityEngine;
 
@@ -16,7 +17,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private const float StepHeight = 0.25f; // a foot gets up 0.3
 
         /// <param name="groundAt">Height of the land under a spot of the town, seen from the middle of the house. Level when null.</param>
-        public static GameObject Build(Transform parent, TownPlan plan, int index, Func<float, float, float> groundAt = null)
+        /// <param name="town">Whose town it is, so that doors and chests know their address. 0 in a scene without a world.</param>
+        public static GameObject Build(Transform parent, TownPlan plan, int index, Func<float, float, float> groundAt = null, ulong town = 0UL)
         {
             var house = plan.Buildings[index];
             var root = new GameObject("Building");
@@ -33,11 +35,12 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             AddRoofs(batch, house, wall);
             batch.Build(root.transform);
 
-            RuntimeHouseFittings.Furnish(root.transform, plan.Things(index));
-            RuntimeHouseFittings.AddDoor(root.transform, walls[HouseShape.Front]);
+            RuntimeHouseFittings.Furnish(root.transform, plan.Things(index), town, house);
+            RuntimeHouseFittings.AddDoor(root.transform, walls[HouseShape.Front], new FixtureId(town, house.Address, FixtureKind.Door, HouseShape.Front));
             foreach (var piece in walls)
-                if (piece.Gap == WallGap.Window) RuntimeHouseFittings.AddWindow(root.transform, piece);
+                if (piece.Gap == WallGap.Window) RuntimeHouseFittings.AddWindow(root.transform, piece, new FixtureId(town, house.Address, FixtureKind.Window, piece.Number));
             RuntimeHouseFittings.AddHearth(root.transform, house);
+            if (EmberCrpg.Simulation.Interaction.Household.IsPublic(index)) RuntimeShelves.Hang(root.transform, house, index);
             return root;
         }
 
