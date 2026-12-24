@@ -17,9 +17,13 @@ namespace EmberCrpg.Simulation.Quest
         private const string Learning = @"\b(?:teach|give) me\b|\bhow\b.*\b(?:swear|take|give|say|make|speak)\b"
             + @"|\b(?:want|wish|ready|like|let me|i will|i'll|i shall|can i|could i|may i)\b(?: \w+){0,3} (?:swear|take|keep|give|learn|say)\b";
         private const string Yes = @"^(?:(?:yes|aye|very well|so be it|all right|okay|ok)\b[ ,.!]*)*";
-        // "I swear I saw it" is a manner of speaking. Nothing may follow but the oath itself.
-        private const string Giving = Yes + @"(?:(?:i )?(?:do |hereby |now |solemnly )*(?:swear|vow|accept|confirm)(?=[ .!,]*$| (?:it|this|the|to|by|on|oath)\b)"
-            + @"|i (?:will |do |now )*(?:give|take) (?:you |the town )?(?:my word|the oath)\b|i do[ .!]*$)|^(?:yes|aye|so be it)[ .!]*$";
+        public const string OathReply = "I swear it. One night of watch for every life that comes back.";
+
+        // Only a complete reply can bind the player. "I accept the trade" starts like consent.
+        private const string Giving = Yes + @"(?:(?:i )?(?:do |hereby |now |solemnly )*(?:swear|vow|accept|confirm)"
+            + @"(?: it| (?:the |this )?(?:oath|vow)| to (?:keep|take) the night watch)?"
+            + @"|i (?:will |do |now )*(?:give|take) (?:you |the town )?(?:my word|the oath)"
+            + @"|i do|yes|aye|so be it)[ .!]*$";
         private const string Leaving = @"^(?:back|later|leave|stop|wait|nevermind)\b";
 
         /// <param name="reader">Whether they speak to somebody who can read the copper. Only there is a price the oath's.</param>
@@ -27,6 +31,7 @@ namespace EmberCrpg.Simulation.Quest
         public static StoryWish Read(string text, bool reader, bool offered)
         {
             text = Regex.Replace((text ?? string.Empty).Replace('’', '\''), @"\s+", " ").Trim();
+            if (offered && string.Equals(text, OathReply, System.StringComparison.OrdinalIgnoreCase)) return StoryWish.Swear;
             bool asks = Is(text, Asking), not = Is(text, Not), oath = Is(text, Swearing);
             if (!asks && !not && offered && Is(text, Giving)) return StoryWish.Swear;
             if (!asks && offered && (not || Is(text, Leaving))) return StoryWish.Refuse;

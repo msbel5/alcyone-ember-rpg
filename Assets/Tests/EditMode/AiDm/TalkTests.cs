@@ -296,6 +296,19 @@ namespace EmberCrpg.Tests.EditMode.AiDm
         }
 
         [Test]
+        public void AcceptingATrade_DoesNotPromiseTheWatch()
+        {
+            var adapter = BeforeTheOath(out var world);
+            var talk = adapter.GetDialogSource(IdOf(adapter, world, NpcRole.Sage));
+            Type(adapter, talk, "Teach me the oath.");
+            Assert.That(Option(talk, Word), Is.Not.Null);
+            string before = Stakes(world);
+            Type(adapter, talk, "I accept the trade.");
+            Assert.That(Stakes(world), Is.EqualTo(before));
+            Assert.That(world.MainQuest.OfferedPact, Is.False);
+        }
+
+        [Test]
         public void TheWordIsGivenOnce_TypedOrPicked_AndNothingRevivesAnOffer([Values] bool typed)
         {
             var adapter = BeforeTheOath(out var world);

@@ -170,7 +170,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         // The price is on the table: the word, a way back, and the price once more.
         private void AddTheWord(List<AskAboutTopic> topics)
         {
-            topics.Add(new AskAboutTopic(SwearTopic, "I swear it. One night of watch for every life that comes back.", "My word.", TopicKind.Deed));
+            topics.Add(new AskAboutTopic(SwearTopic, StorySpeech.OathReply, "My word.", TopicKind.Deed));
             topics.Add(new AskAboutTopic(RefuseTopic, "Not yet. I will think about it.", "No word.", TopicKind.Deed));
             topics.Add(new AskAboutTopic(OathTopic, "What does the oath ask of me?", OathTerms(), TopicKind.Fact));
         }

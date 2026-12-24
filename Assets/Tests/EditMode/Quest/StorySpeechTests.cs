@@ -45,6 +45,13 @@ namespace EmberCrpg.Tests.EditMode.Quest
             => Assert.That(StorySpeech.Read(words, reader: true, offered: false), Is.EqualTo(wish));
 
         [TestCase("I swear it.", StoryWish.Swear)]
+        [TestCase("I accept the oath.", StoryWish.Swear)]
+        [TestCase("I swear it. One night of watch for every life that comes back.", StoryWish.Swear)]
+        [TestCase("I accept the trade.", StoryWish.None)]
+        [TestCase("I confirm the names are wrong.", StoryWish.None)]
+        [TestCase("I swear the guard stole my coin.", StoryWish.AskOath)]
+        [TestCase("I give you my word about the price.", StoryWish.None)]
+        [TestCase("I accept the oath, but only for one night.", StoryWish.AskOath)]
         [TestCase("I SWEAR!", StoryWish.Swear)]
         [TestCase("Yes, I swear to keep the night watch", StoryWish.Swear)]
         [TestCase("Confirm oath", StoryWish.Swear)]
