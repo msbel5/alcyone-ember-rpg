@@ -58,6 +58,7 @@ namespace EmberCrpg.Presentation.Ember.Bootstrap
             // not-yet-collected component would pass through as non-null.
             // Use an explicit null check for safety even though Awake is
             // typically pre-destruction.
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             var existingTick = GetComponent<EmberTickDriver>();
             _tick = existingTick == null ? gameObject.AddComponent<EmberTickDriver>() : existingTick;
             _tick.Listener = this;
@@ -105,6 +106,7 @@ namespace EmberCrpg.Presentation.Ember.Bootstrap
 
             if (pending != null || !EmberCrpg.Presentation.Ember.Save.EmberSaveService.RestorePendingWorld())
                 _clock.AdvanceTick(0);
+            double world = clock.Elapsed.TotalSeconds;
 
             // World pivot (procedural Scene Director): in the runtime-generated world scene, REALIZE the
             // player's starting settlement from world data — ground / building shells / lighting / player rig —
@@ -113,6 +115,7 @@ namespace EmberCrpg.Presentation.Ember.Bootstrap
             // vertical-slice scenes keep their authored geometry and are completely untouched.
             if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == EmberScenes.GeneratedWorld)
                 EmberCrpg.Presentation.Ember.WorldDirector.WorldSceneDirector.Realize(_worldView, pending?.Start);
+            double place = clock.Elapsed.TotalSeconds;
 
             // The CharCreation -> worldgen flow shows a DontDestroyOnLoad LoadingScreen overlay
             // and loads this scene underneath it, but nothing dismissed the overlay once the
@@ -184,6 +187,18 @@ namespace EmberCrpg.Presentation.Ember.Bootstrap
             // Hide inventory by default
             foreach (var inv in _inventoryGrids)
                 inv.gameObject.SetActive(false);
+            StartCoroutine(TellTheOpening(clock, world, place, clock.Elapsed.TotalSeconds));
+        }
+
+        // The first picture of a place can take seconds. This says which part of it does. The models load beside the game
+        // and write down their own time.
+        private static System.Collections.IEnumerator TellTheOpening(System.Diagnostics.Stopwatch clock, double world, double place, double people)
+        {
+            yield return null;
+            double first = clock.Elapsed.TotalSeconds;
+            yield return null;
+            UnityEngine.Debug.Log(System.FormattableString.Invariant(
+                $"[Opening] the world {world:0.00} s, the place {place - world:0.00} s, people and pages {people - place:0.00} s, the first picture {first - people:0.00} s, the second {clock.Elapsed.TotalSeconds - first:0.00} s"));
         }
 
         private void OnDestroy()

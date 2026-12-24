@@ -114,6 +114,7 @@ namespace EmberCrpg.Presentation.Ember.Inputs
                 KeyCode.Alpha9 => UnityEngine.InputSystem.Key.Digit9,
                 KeyCode.Space => UnityEngine.InputSystem.Key.Space,
                 KeyCode.Escape => UnityEngine.InputSystem.Key.Escape,
+                KeyCode.Return => UnityEngine.InputSystem.Key.Enter,
                 KeyCode.Tab => UnityEngine.InputSystem.Key.Tab,
                 KeyCode.LeftShift => UnityEngine.InputSystem.Key.LeftShift,
                 KeyCode.RightShift => UnityEngine.InputSystem.Key.RightShift,

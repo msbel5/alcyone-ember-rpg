@@ -51,7 +51,7 @@ namespace EmberCrpg.Tests.EditMode.Living
             Assert.That(adapter.GetSpawnableActors().Count(a => a.Id == friend.Id.Value), Is.EqualTo(1));
             Assert.That(adapter.TryReadActor(friend.Id, out var seen) && seen.Visible && seen.WithPlayer, Is.True);
 
-            adapter.GetDialogSource(friend.Id).SelectTopic("companion_leave: Part ways");
+            adapter.GetDialogSource(friend.Id).SelectTopic("companion_leave");
             Assert.That(world.CompanionIds, Is.Empty);
             Assert.That(friend.Position, Is.EqualTo(friend.Home));
             Assert.That(adapter.GetSpawnableActors().Any(a => a.Id == friend.Id.Value), Is.False);
@@ -72,8 +72,7 @@ namespace EmberCrpg.Tests.EditMode.Living
 
             var talk = adapter.GetDialogSource(sage.Id);
             const string Read = "Will you read this copper inscription?";
-            Assert.That(talk.GetTopics(), Does.Contain(Read));
-            talk.SelectTopic(Read);
+            talk.SelectTopic(Presentation.AdventureStage.Option(talk, Read));
             Assert.That(world.MainQuest.Act, Is.EqualTo(3));
         }
 

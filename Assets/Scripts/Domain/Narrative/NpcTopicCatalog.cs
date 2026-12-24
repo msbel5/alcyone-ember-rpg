@@ -13,6 +13,11 @@ namespace EmberCrpg.Domain.Narrative
     /// </summary>
     public static class NpcTopicCatalog
     {
+        public const string Caravan = "caravan";
+
+        /// <summary>Old saves know the one question of the story they marked by its words.</summary>
+        public static string IdOf(string saved) => saved == "Who went missing with the last caravan?" ? Caravan : saved;
+
         /// <summary>Build the per-actor topic list. <paramref name="sharedWorldTopics"/> (the seeded
         /// world rumours/lore) are appended after the role/faction topics so world lore stays reachable
         /// through any NPC, but the actor-specific topics lead.</summary>

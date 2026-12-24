@@ -190,7 +190,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 if (!string.Equals(topicsSig, _activeDialogTopicsSig, System.StringComparison.Ordinal))
                 {
                     _activeDialogTopicsSig = topicsSig;
-                    _activeDialog.SetTopics(liveTopics); // consumed options pop, followups grow in
+                    _activeDialog.SetTopics(liveTopics);
                 }
                 _activeDialog.SetNote(_activeDialogSource.AnswerNote, DomainSimulationAdapter.ModelCanAnswer);
                 if (_activeDialogSource.IsThinking)
@@ -561,18 +561,15 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
 
         private string _activeDialogTopicsSig;
 
-        // W31 ('ruhsuz' + 'sabit sorular geri geldi'): labels become questions a person would
-        // SAY, and the list re-renders live so ConsumeOption pops and FOLLOWUPS growth actually
-        // reach the screen instead of dying inside the adapter memo.
+        // The list as it stands now. An id is never shown: an option without words is none.
         private List<DialogTopicOption> BuildDialogTopics(IDialogSource src, out string signature)
         {
             var topics = new List<DialogTopicOption>();
             var ids = src.GetTopics();
             if (ids != null)
                 foreach (var id in ids)
-                    topics.Add(new DialogTopicOption(id, src.GetTopicLabel(id)
-                        ?? EmberCrpg.Simulation.AiDm.DialogStreamText.NaturalQuestion(id)));
-            signature = string.Join("\u0001", topics.ConvertAll(t => t.Id));
+                    if (src.GetTopicLabel(id) is { Length: > 0 } label) topics.Add(new DialogTopicOption(id, label, src.WasAsked(id)));
+            signature = string.Join("\u0001", topics.ConvertAll(t => t.Label + t.Asked));
             return topics;
         }
 
@@ -1258,6 +1255,9 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 _activeDialog.ChooseTopic(EmberInput.NumberKeyDown());
                 return;
             }
+            if (_activeDialog != null && EmberInput.KeyDown(KeyCode.DownArrow)) _activeDialog.MarkTopic(1);
+            else if (_activeDialog != null && EmberInput.KeyDown(KeyCode.UpArrow)) _activeDialog.MarkTopic(-1);
+            else if (_activeDialog != null && EmberInput.KeyDown(KeyCode.Return)) _activeDialog.TakeMarkedTopic();
             foreach (var row in EmberKeys.All)
             {
                 if (!EmberInput.Pressed(row.Id)) continue;

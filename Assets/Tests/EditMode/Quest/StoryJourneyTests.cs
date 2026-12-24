@@ -26,6 +26,7 @@ namespace EmberCrpg.Tests.EditMode.Quest
         private const string Witness = "Who went missing with the last caravan?";
         private const string Sage = "Will you read this copper inscription?";
         private const string Oath = "I will take the night watch. Teach me the oath.";
+        private const string Word = "I swear it. One night of watch for every life that comes back.";
         private const string Home = "How are the people we brought back?";
         private const string Watch = "I am here for my night watch.";
 
@@ -69,8 +70,10 @@ namespace EmberCrpg.Tests.EditMode.Quest
         private static string Ask(DomainSimulationAdapter adapter, ActorId who, string topic)
         {
             var talk = adapter.GetDialogSource(who);
-            Assert.That(talk.GetTopics(), Does.Contain(topic));
-            talk.SelectTopic(topic);
+            string option = Option(talk, topic);
+            Assert.That(option, Is.Not.Null, topic);
+            talk.SelectTopic(option);
+            if (topic == Oath) talk.SelectTopic(Option(talk, Word));
             string line = talk.GetCurrentLine();
             adapter.EndConversation();
             return line;
@@ -78,7 +81,7 @@ namespace EmberCrpg.Tests.EditMode.Quest
 
         private static bool Offers(DomainSimulationAdapter adapter, ActorId who, string topic)
         {
-            bool offered = adapter.GetDialogSource(who).GetTopics().Contains(topic);
+            bool offered = Option(adapter.GetDialogSource(who), topic) != null;
             adapter.EndConversation();
             return offered;
         }

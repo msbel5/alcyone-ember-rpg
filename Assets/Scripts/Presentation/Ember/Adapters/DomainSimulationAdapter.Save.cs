@@ -57,7 +57,6 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             _meleeStrikeSerial = 0;
             _sparedId = default;
             _storySerial++;
-            _liveOptions.Clear();
             _topicAskCounts.Clear();
             PlayerPortraitHandoff.Restore(_world.PlayerProfile?.PortraitPng);
             WorldDirector.RuntimeMainQuestMirror.FinaleRequested = false; // the last page of the story that was left

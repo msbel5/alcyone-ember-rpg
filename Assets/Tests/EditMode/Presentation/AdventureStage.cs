@@ -32,6 +32,9 @@ namespace EmberCrpg.Tests.EditMode.Presentation
             return adapter;
         }
 
+        /// <summary>The option that says this on the page, or null when nobody offers it.</summary>
+        public static string Option(IDialogSource talk, string sentence) => talk.GetTopics().FirstOrDefault(id => talk.GetTopicLabel(id) == sentence);
+
         /// <summary>What a cold start of the game would open.</summary>
         public static DomainSimulationAdapter Reload(DomainSimulationAdapter adapter, out WorldState world)
         {

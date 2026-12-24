@@ -52,6 +52,7 @@ namespace EmberCrpg.Presentation.Ember.Bootstrap
         }
 
         string IDialogSource.GetTopicLabel(string topicId) => (_adapter as IDialogSource)?.GetTopicLabel(topicId);
+        bool IDialogSource.WasAsked(string topicId) => (_adapter as IDialogSource)?.WasAsked(topicId) ?? false;
         ulong IDialogSource.VoiceKey => (_adapter as IDialogSource)?.VoiceKey ?? 0UL;
         bool? IDialogSource.SpeaksAsWoman => (_adapter as IDialogSource)?.SpeaksAsWoman;
         ulong IDialogSource.TraderId => (_adapter as IDialogSource)?.TraderId ?? 0UL;

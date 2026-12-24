@@ -269,9 +269,9 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         private void Walk(bool on) => Hold(Keys.wKey, on);
 
         /// <summary>Holds W and steers with the mouse, along the way the town's own people would take.</summary>
-        protected IEnumerator WalkTo(Vector3 goal, float near = 0.6f, Func<bool> stop = null) => Follow(Route(goal), near, stop);
+        protected IEnumerator WalkTo(Vector3 goal, float near = 0.6f, Func<bool> stop = null) => Follow(Route(goal), near, stop, () => Route(goal));
 
-        protected IEnumerator Follow(IReadOnlyList<Vector3> path, float near = 0.6f, Func<bool> stop = null)
+        protected IEnumerator Follow(IReadOnlyList<Vector3> path, float near = 0.6f, Func<bool> stop = null, Func<IReadOnlyList<Vector3>> anew = null)
         {
             const float seconds = 90f;
             float left = seconds, stuck = 0f;
@@ -295,6 +295,12 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                     {
                         stuck = 0f;
                         yield return Sidestep();
+                        if (anew != null) // the step may have led through a door
+                        {
+                            path = anew();
+                            i = -1;
+                            break;
+                        }
                     }
                     if (left <= 0f)
                     {
@@ -445,9 +451,10 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 }
                 yield return Face(at);
                 yield return Frames(4); // the prompt follows a moment later
-                if (EmberPlayerInteractRaycaster.Prompt.Length > 0 && !EmberPlayerInteractRaycaster.Prompt.EndsWith(World.Actors.Get(who).Name))
+                if (!EmberPlayerInteractRaycaster.Prompt.EndsWith(World.Actors.Get(who).Name))
                 {
-                    yield return Sidestep(); // somebody else, or a thing, is in front of them
+                    // Nobody speaks across the threshold of their house. Otherwise something else is in front of them.
+                    yield return EmberPlayerInteractRaycaster.Prompt.Length == 0 ? WalkTo(at, 0.9f) : Sidestep();
                     continue;
                 }
                 yield return Tap(Keys.eKey);
@@ -481,6 +488,23 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return null;
             yield return Tap(Pointer.leftButton);
             yield return Frames(1);
+        }
+
+        /// <summary>Puts words into the field of the page. Real hands write them letter by letter.</summary>
+        protected IEnumerator Write(string words)
+        {
+            var field = Page().Q<TextField>();
+            if (!Real) field.value = words;
+            else
+            {
+                yield return Click(field);
+                foreach (char letter in words)
+                {
+                    WindowsHands.Type(letter);
+                    yield return null;
+                }
+                yield return Until(() => field.value == words, "the words in the field");
+            }
         }
 
         /// <summary>Puts the free cursor on a spot of the screen, counted from its upper left corner.</summary>

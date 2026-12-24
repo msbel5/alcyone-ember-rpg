@@ -874,7 +874,7 @@ namespace EmberCrpg.Presentation.Ember.Diagnostics
                 }
                 Debug.Log($"[Invariant] label checks done - fails={labelFails}, eating={eatingSeen}.");
 
-                src.SelectTopic("companion_join: Travel with me");
+                src.SelectTopic("companion_join");
                 Debug.Log($"[AgentCheck] recruit reply: {src.GetCurrentLine()}");
                 yield return new WaitForSecondsRealtime(8f);
                 Debug.Log($"[AgentCheck] census after recruit: {adapter.ProofLivingCensus()}");

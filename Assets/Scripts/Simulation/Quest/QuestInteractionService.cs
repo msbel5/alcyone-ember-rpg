@@ -37,12 +37,12 @@ namespace EmberCrpg.Simulation.Quest
                 return new[]
                 {
                     new AskAboutTopic(SmithCommissionTopicId, "forge a blade",
-                        $"{npc?.Name ?? "The smith"} will work {IngotsForSword} ingots into a blade for {CommissionGold} gold.")
+                        $"{npc?.Name ?? "The smith"} will work {IngotsForSword} ingots into a blade for {CommissionGold} gold.", TopicKind.Deed)
                 };
 
             return new[]
             {
-                new AskAboutTopic(ForgeIronIngotTopicId, BuildLabel(state), BuildPreview(state, npc))
+                new AskAboutTopic(ForgeIronIngotTopicId, BuildLabel(state), BuildPreview(state, npc), TopicKind.Deed)
             };
         }
 

@@ -90,7 +90,9 @@ namespace EmberCrpg.Simulation.AiDm
                     case "player_asked":
                         if (!justNow) words.Add($"The traveller asked “{subject.Replace("free_text:", "").Replace('_', ' ')}”.");
                         break;
-                    case "npc_said": words.Add($"You answered “{subject}”."); break;
+                    case "npc_said":
+                        if (!SpokenLineGuard.Binds(subject)) words.Add($"You answered “{subject}”."); // an old invention does not grow
+                        break;
                 }
             }
             var lines = new List<string>();

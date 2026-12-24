@@ -21,8 +21,11 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         IReadOnlyList<string> GetTopics();
         void SelectTopic(string topicId);
 
-        /// <summary>The topic as the player would say it, or null when the id already is a sentence.</summary>
+        /// <summary>The topic as the player would say it. One without words is not shown.</summary>
         string GetTopicLabel(string topicId) => null;
+
+        /// <summary>Whether the player already has the answer they would get now.</summary>
+        bool WasAsked(string topicId) => false;
         void AskFreeText(string question) { }
 
         /// <summary>

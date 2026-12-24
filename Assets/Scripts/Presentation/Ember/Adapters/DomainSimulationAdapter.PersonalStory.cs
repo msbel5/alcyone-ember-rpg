@@ -1,8 +1,10 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.AiDm;
 using EmberCrpg.Domain.Core;
+using EmberCrpg.Domain.Narrative;
 using EmberCrpg.Domain.Quest;
 using EmberCrpg.Domain.Worldgen;
 using EmberCrpg.Presentation.Ember.Forge;
@@ -19,11 +21,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
     /// changes is decided in MissingStory and Homecoming.</summary>
     public sealed partial class DomainSimulationAdapter
     {
-        private const string WitnessTopic = "Who went missing with the last caravan?";
-        private const string SageTopic = "Will you read this copper inscription?";
-        private const string PactTopic = "I will take the night watch. Teach me the oath.";
-        private const string HomeTopic = "How are the people we brought back?";
-        private const string WatchTopic = "I am here for my night watch.";
+        private const string CaravanTopic = NpcTopicCatalog.Caravan, ReaderTopic = "copper_reader", CopperTopic = "copper", HomeTopic = "homecoming",
+            WatchTopic = "night_watch", OathTopic = "oath", LearnTopic = "oath_learn", SwearTopic = "oath_swear", RefuseTopic = "oath_refuse";
+        private bool _oathOffered; // its price was named in this very talk and nothing else was said since
         internal const string NightWatchScreen = "night_watch";
 
         internal void SetAdventureMode(bool compact) => _world.IsShortAdventure = compact;
@@ -36,8 +36,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
         // The words are said to a shut door. Once the key has turned there is only the Warden left to face.
         private bool SealBroken => DelveSiteRules.Read(_world, _world.MainQuest.FinalDelveId).DoorOpen;
-        private bool OathIsOpen => _world.MainQuest.Act == 3 && !_world.MainQuest.OfferedPact && !SealBroken
-            && (_world.MainQuest.HeardWitness || HasWatchPassage);
+        private bool OathIsOpen => _world.IsShortAdventure && _world.MainQuest.Act == 3 && !_world.MainQuest.OfferedPact && !SealBroken && OathIsKnown;
+        // The watch roll tells of it, and so does the seal or the copper once the witness has spoken.
+        private bool OathIsKnown => HasWatchPassage || (_world.MainQuest.HeardWitness && _world.MainQuest.Act >= 3);
 
         private NpcSeedRecord StoryContact(NpcRole role) => MissingStory.Living(_world, StartingSettlement, role);
 
@@ -124,80 +125,172 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 ? "I keep a light in the window while you have the watch." : null;
         }
 
-        private void AppendStoryTopics(List<string> topics)
-        {
-            var quest = _world?.MainQuest;
-            var speaker = StorySpeaker();
-            if (quest == null || speaker == null) return;
-            if (!_world.IsShortAdventure)
-            {
-                if (quest.Act == 2 && (speaker.Role == NpcRole.Sage
-                    || (speaker.Role == NpcRole.Scholar && speaker.Equals(InscriptionReader())))) topics.Insert(0, SageTopic);
-                return;
-            }
-            // Someone from home who travels with you can answer on the road as well.
-            if (!speaker.Home.Equals(StartingSettlement) || (!AtHome && !TravelsWithYou(speaker))) return;
-            if (quest.ReturnedHome)
-            {
-                topics.Insert(0, HomeTopic);
-                if (quest.NightsOwed > 0 && AtHome && Homecoming.IsWatchHour(_world.Time)
-                    && (speaker.Role == NpcRole.Guard || StoryContact(NpcRole.Guard) == null)) topics.Insert(0, WatchTopic);
-                return;
-            }
-            bool reads = speaker.Role == NpcRole.Sage || StoryContact(NpcRole.Sage) == null;
-            if (quest.Act == 2 && reads) topics.Insert(0, SageTopic);
-            // The seal tells a part of it too, but only this person knows the rest.
-            if (quest.Act <= 3 && speaker.Role == Missing.WitnessRole && (!quest.HeardWitness
-                || !_world.NpcMemory.GetOrCreate(_conversation.ActorId).HasDialogueSeen(WitnessTopic))) topics.Insert(0, WitnessTopic);
-            if (OathIsOpen && reads) topics.Insert(0, PactTopic);
-        }
+        // Someone from home who travels with you can answer on the road as well.
+        private bool TellsTheStory(NpcSeedRecord speaker) => speaker != null && speaker.Home.Equals(StartingSettlement) && (AtHome || TravelsWithYou(speaker));
 
-        private bool TryHandleStoryTopic(string topic)
+        private bool ReadsCopper(NpcSeedRecord speaker) => TellsTheStory(speaker) && (speaker.Role == NpcRole.Sage || StoryContact(NpcRole.Sage) == null);
+
+        private void AddStoryTopics(List<AskAboutTopic> topics)
         {
-            if (topic != WitnessTopic && topic != SageTopic && topic != PactTopic && topic != HomeTopic && topic != WatchTopic)
-                return false;
-            var available = new List<string>();
-            AppendStoryTopics(available);
-            if (!available.Contains(topic)) { _currentDialogLine = "That moment has passed."; return true; }
             var quest = _world.MainQuest;
             var speaker = StorySpeaker();
-            var story = Missing;
-            string traveller = TryGetPlayer(out var player) ? player.Name : "the traveller", shared;
+            if (quest == null || speaker == null) return;
+            const string read = "Will you read this copper inscription?", unread = "It waits to be read.";
+            if (!_world.IsShortAdventure)
+            {
+                if (quest.Act == 2 && (speaker.Role == NpcRole.Sage || (speaker.Role == NpcRole.Scholar && speaker.Equals(InscriptionReader()))))
+                    topics.Add(new AskAboutTopic(CopperTopic, read, unread, TopicKind.Deed));
+                return;
+            }
+            if (!TellsTheStory(speaker)) return;
+            if (quest.ReturnedHome)
+            {
+                if (quest.NightsOwed > 0 && AtHome && Homecoming.IsWatchHour(_world.Time)
+                    && (speaker.Role == NpcRole.Guard || StoryContact(NpcRole.Guard) == null))
+                    topics.Add(new AskAboutTopic(WatchTopic, "I am here for my night watch.", "The lantern.", TopicKind.Deed));
+                topics.Add(new AskAboutTopic(HomeTopic, "How are the people we brought back?", AboutTheReturn(speaker), TopicKind.Fact));
+                return;
+            }
+            bool reads = ReadsCopper(speaker);
+            if (reads && OathIsOpen) topics.Add(new AskAboutTopic(LearnTopic, "I will take the night watch. Teach me the oath.", OathTerms(), TopicKind.Deed));
+            if (reads && (OathIsOpen || quest.OfferedPact)) topics.Add(new AskAboutTopic(OathTopic, "What does the oath ask of me?", OathTerms(), TopicKind.Fact));
+            if (speaker.Role == Missing.WitnessRole && quest.Act <= 3)
+            {
+                // Its reason is fixed when it is told, so nothing is worded before.
+                var caravan = new AskAboutTopic(CaravanTopic, "Who went missing with the last caravan?",
+                    string.IsNullOrEmpty(quest.Reason) ? "They have not told you yet." : Missing.Account(FinalDelveName()), TopicKind.Fact);
+                topics.Add(caravan);
+                var sage = quest.Act <= 2 && Asked(caravan) ? StoryContact(NpcRole.Sage) : null;
+                if (sage != null) topics.Add(new AskAboutTopic(ReaderTopic, "Who can read old copper?", $"{sage.Name}, our sage. Bring it there.", TopicKind.Fact));
+            }
+            if (reads && (quest.Act == 2 || quest.Act == 3))
+                topics.Add(new AskAboutTopic(CopperTopic, read, quest.Act == 2 ? unread : Reading(), quest.Act == 2 ? TopicKind.Deed : TopicKind.Fact));
+        }
+
+        // The price is on the table: the word, a way back, and the price once more.
+        private void AddTheWord(List<AskAboutTopic> topics)
+        {
+            topics.Add(new AskAboutTopic(SwearTopic, "I swear it. One night of watch for every life that comes back.", "My word.", TopicKind.Deed));
+            topics.Add(new AskAboutTopic(RefuseTopic, "Not yet. I will think about it.", "No word.", TopicKind.Deed));
+            topics.Add(new AskAboutTopic(OathTopic, "What does the oath ask of me?", OathTerms(), TopicKind.Fact));
+        }
+
+        /// <summary>The player's own words about the story. They take the same way as the option that says it.</summary>
+        private bool TryHearStory(string text)
+        {
+            var wish = StorySpeech.Read(text, ReadsCopper(StorySpeaker()), _oathOffered);
+            string id = wish switch
+            {
+                StoryWish.Caravan => CaravanTopic, StoryWish.Copper => CopperTopic, StoryWish.Watch => WatchTopic, StoryWish.AskOath => OathTopic,
+                StoryWish.LearnOath => LearnTopic, StoryWish.Swear => SwearTopic, StoryWish.Refuse => RefuseTopic, _ => null,
+            };
+            var topic = id == null ? null : Topic(id) ?? (wish == StoryWish.Caravan ? Topic(MissingTopic) : null);
+            if (topic != null) { Take(topic); return true; }
+            if (wish >= StoryWish.AskOath && _world.IsShortAdventure)
+            {
+                _currentDialogLine = Oath(wish);
+                return true;
+            }
+            _topicsStale |= _oathOffered;
+            _oathOffered = false; // whatever else is said puts the price off the table
+            return false;
+        }
+
+        private bool TryHandleStoryTopic(string topic, bool again)
+        {
+            var quest = _world.MainQuest;
+            string traveller = TryGetPlayer(out var player) ? player.Name : "the traveller";
             switch (topic)
             {
                 case HomeTopic:
-                    _currentDialogLine = AboutTheReturn(speaker);
+                    _currentDialogLine = AboutTheReturn(StorySpeaker());
                     return true;
                 case WatchTopic:
                     BrokenOffBecause = _currentDialogLine = "You take the lantern and walk the wall.";
                     ScreenRequestSignal.Request(NightWatchScreen);
                     return true;
-                case WitnessTopic:
+                case CaravanTopic:
+                    bool told = again && quest.HeardWitness;
                     quest.HeardWitness = true;
-                    _world.NpcMemory.GetOrCreate(_conversation.ActorId).MarkDialogueSeen(WitnessTopic);
-                    _currentDialogLine = story.Account(FinalDelveName());
-                    shared = $"You told {traveller} what you know about {story.Lost} and the caravan.";
-                    break;
-                case SageTopic:
-                    quest.TryConsultSage(out var reading);
-                    _currentDialogLine = !_world.IsShortAdventure ? reading :
-                        $"{story.Lost}, {story.First.Name}, {story.Second.Name}. Three names, cut by three hands. {story.Clue()} " +
-                        $"The Warden of {FinalDelveName()} holds them. Take the key and bring it down. " +
-                        (quest.HeardWitness || HasWatchPassage ? "Or ask me for the oath, and keep the watch in their place."
-                            : StoryContact(story.WitnessRole) != null ? $"Ask the {story.WitnessTitle} about the caravan first. There may be a way without blood."
-                            : "Look closely at the seal. There may be a way without blood.");
-                    shared = $"You read the copper inscription for {traveller}.";
-                    break;
-                default:
-                    quest.TryOfferPact(HasWatchPassage);
-                    LayTheWardenToRest();
-                    _currentDialogLine = "Say their names at the sealed door. You owe the town a night of watch for every life returned. No key or blade is needed.";
-                    shared = $"You taught {traveller} the oath of the night watch.";
-                    break;
+                    _currentDialogLine = (told ? AsBefore : string.Empty) + Missing.Account(FinalDelveName());
+                    if (!told) TellTheStory($"You told {traveller} what you know about {LostName} and the caravan.");
+                    return true;
+                case CopperTopic:
+                    bool first = quest.TryConsultSage(out var reading);
+                    _currentDialogLine = _world.IsShortAdventure ? (again ? AsBefore : string.Empty) + Reading() : reading;
+                    if (first) TellTheStory($"You read the copper inscription for {traveller}.");
+                    return true;
+                case OathTopic:
+                    _currentDialogLine = (again ? AsBefore : string.Empty) + Oath(StoryWish.AskOath);
+                    Remember("player_asked", OathTopic);
+                    return true;
+                case LearnTopic: _currentDialogLine = Oath(StoryWish.LearnOath); return true;
+                case SwearTopic: _currentDialogLine = Oath(StoryWish.Swear); return true;
+                case RefuseTopic: _currentDialogLine = Oath(StoryWish.Refuse); return true;
+                default: return false;
             }
+        }
+
+        // The first telling moves the story: the speaker keeps it and the journal has it.
+        private void TellTheStory(string shared)
+        {
             MissingStory.Remember(_world, _conversation.ActorId, shared);
-            NarrateStory(speaker.Name + " told you: " + _currentDialogLine);
-            return true;
+            NarrateStory(StorySpeaker().Name + " told you: " + _currentDialogLine);
+        }
+
+        private string Reading()
+        {
+            var story = Missing;
+            var quest = _world.MainQuest;
+            return $"{story.Lost}, {story.First.Name}, {story.Second.Name}. Three names, cut by three hands. {story.Clue()} The Warden of {FinalDelveName()} holds them. "
+                + (SealBroken ? "The seal is open. Only the Warden is left to face."
+                    : quest.OfferedPact ? "You have the words for the door."
+                    : "Take the key and bring it down. " + (OathIsKnown ? "Or ask me for the oath, and keep the watch in their place." : AnotherWay()));
+        }
+
+        private string AnotherWay() => StoryContact(Missing.WitnessRole) != null
+            ? $"Ask the {Missing.WitnessTitle} about the caravan first. There may be a way without blood." : "Look closely at the seal. There may be a way without blood.";
+
+        // How the oath stands, in the words of the one who knows it. This only tells and never decides.
+        private string OathTerms()
+        {
+            var quest = _world.MainQuest;
+            var story = Missing;
+            string price = $"You will owe the town one night of watch for every life that comes back, {Homecoming.NightsSaid} in all.";
+            if (quest.KeptPact)
+                return !quest.ReturnedHome ? "The door took your word. " + price
+                    : quest.NightsOwed > 0 ? $"The door took your word. Nights of watch you still owe: {quest.NightsOwed}." : "You kept every night of it. Nothing is owed.";
+            if (quest.Act == 4) return "The Warden is dead. There is no watch left to take from anybody.";
+            if (SealBroken) return "Those words are said to a shut door. This seal is open, and only the Warden is left to face.";
+            var delve = NearestDungeonRow();
+            string door = $"the sealed door of {FinalDelveName()}" + (delve.DistanceTiles > 0 ? $", {DaysAway(delve)} of here" : string.Empty);
+            if (quest.OfferedPact) return $"You gave your word. Say their names at {door}. No key or blade is needed. {price}";
+            if (quest.Act == 2) return "First let me read the copper you carry. Such words need names.";
+            if (quest.Act < 2) return (OathIsKnown ? "There are such words, but they need names. " : "I do not know what you mean. ") + "If you find writing in the old tunnels, bring it to me.";
+            if (!OathIsKnown) return AnotherWay();
+            return $"{story.Lost}, {story.First.Name} and {story.Second.Name} keep a watch below that is not theirs. Say their names at {door}, "
+                + $"and they go free while you take their place. No key or blade is needed, and nobody has to bleed for it. {price}";
+        }
+
+        // Asking, learning, giving one's word and keeping it at the door are four things. The door is not here.
+        private string Oath(StoryWish wish)
+        {
+            bool offered = _oathOffered;
+            _oathOffered = false;
+            _topicsStale = true;
+            if (!ReadsCopper(StorySpeaker()))
+                return OathIsKnown && StoryContact(NpcRole.Sage) is { } sage ? $"I never learned those words. Ask {sage.Name}." : "I know nothing about an oath.";
+            if (!OathIsOpen) return OathTerms();
+            if (wish == StoryWish.Refuse) return "Then do not. The key and the blade are a way too, and I will teach you the words while that door is shut.";
+            if (wish == StoryWish.Swear && offered && _world.MainQuest.TryOfferPact(HasWatchPassage))
+            {
+                LayTheWardenToRest();
+                _currentDialogLine = OathTerms();
+                TellTheStory($"You taught {(TryGetPlayer(out var player) ? player.Name : "the traveller")} the oath of the night watch.");
+                return _currentDialogLine;
+            }
+            _oathOffered = offered || wish != StoryWish.AskOath;
+            return OathTerms() + (_oathOffered ? " Do you give me your word?" : string.Empty);
         }
 
         // The oath leaves nobody to fight behind the seal, not even a Warden the player has already woken.

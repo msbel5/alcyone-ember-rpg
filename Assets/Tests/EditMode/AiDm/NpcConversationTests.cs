@@ -236,7 +236,7 @@ namespace EmberCrpg.Tests.EditMode.AiDm
         {
             var adapter = ShortAdventure(out var world);
             var talk = adapter.GetDialogSource(Resident(adapter, world, NpcRole.Sage).Id);
-            var topic = talk.GetTopics().First(t => !string.IsNullOrEmpty(talk.GetTopicLabel(t)));
+            string topic = Presentation.AdventureStage.Option(talk, "What can you tell me about life hereabouts?");
             var router = UseRouter(open: false);
             talk.SelectTopic(topic);
             Assert.That(adapter.IsThinking, Is.True);
@@ -254,9 +254,8 @@ namespace EmberCrpg.Tests.EditMode.AiDm
             Assert.That((adapter.IsThinking, talk.AnswerNote), Is.EqualTo((true, (string)null)));
             router.Gate.Set();
             Pump(adapter, () => !adapter.IsThinking, "the second try ends");
-            Assert.That((talk.GetCurrentLine(), talk.AnswerNote), Is.EqualTo(("Fine words.", (string)null)));
+            Assert.That((talk.GetCurrentLine(), talk.AnswerNote), Is.EqualTo((local + " Fine words.", (string)null)), "what is known stays, the model only adds to it");
             Assert.That(ForgeLocator.TextSource, Is.EqualTo("this computer"));
-            Assert.That(local, Is.Not.EqualTo("Fine words."));
             string Asked(string save) => System.Text.RegularExpressions.Regex.Matches(save, "player_asked").Count.ToString();
             Assert.That(Asked(adapter.ExportStateJson()), Is.EqualTo(Asked(before)));
         }
@@ -287,7 +286,7 @@ namespace EmberCrpg.Tests.EditMode.AiDm
             Assert.That(adapter.FateNote, Does.Contain("did not match what you know"));
             Assert.That(ForgeLocator.TextSource, Is.EqualTo("the game's own notes"));
 
-            talk.SelectTopic("Any news?");
+            talk.SelectTopic(Presentation.AdventureStage.Option(talk, "Any news?"));
             Assert.That(talk.AnswerNote, Is.Null, "news come from the town and never from a model");
         }
 

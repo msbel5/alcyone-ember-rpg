@@ -43,7 +43,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
 
         private IEnumerator Say(string words, string button)
         {
-            Page().Q<TextField>().value = words;
+            yield return Write(words);
             float since = Now;
             yield return Click(button);
             Assert.That(Shows(words), Is.True, "the question is on the page as soon as the button is up");
@@ -54,6 +54,47 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         {
             yield return Tap(Keys.escapeKey);
             yield return Until(() => Free, "the talk to end");
+        }
+
+        // TALK-04 and FIELD-06. The quest is set to the day after the sage's reading, the talk itself is typed and picked.
+        [UnityTest]
+        public IEnumerator TheSage_TellsWhatIsTrue_AndTheModelOnlyLendsAVoice()
+        {
+            ForgeRuntimeHelpers.EnsureForgeBootstrap();
+            yield return Until(() => ForgeLocator.AssetForge != null, "the owner of the models");
+            yield return NewAdventure();
+            (World.MainQuest.Act, World.MainQuest.HeardWitness) = (3, true);
+            string delve = World.Overland.Settlements.First(s => s.Id.Value == World.MainQuest.FinalDelveId).Name;
+            var sage = EmberCrpg.Simulation.Living.Residents.BodyOf(World.NpcSeeds.First(n => n.Role == Domain.Worldgen.NpcRole.Sage && n.Home.Value == Game.CurrentSettlementKey).Id);
+            yield return TalkTo(sage);
+            yield return Answer(NameOf(sage));
+            foreach (string words in new[] { "tell me about oath", "What is the oath?", "What do I have to do for the oath?", "What will I owe?", "Teach me the oath.", "I do not want to swear." })
+            {
+                yield return Say(words, "ASK");
+                yield return Until(() => !Game.IsThinking, "the answer", 1800);
+                string line = Game.GetCurrentLine();
+                Note($"'{words}' -> {line}");
+                if (!words.Contains("not")) Assert.That(line, Does.Contain(delve).And.Contain("one day").And.Contain("one night of watch for every life"), words);
+            }
+            Assert.That((World.MainQuest.OfferedPact, World.MainQuest.Act), Is.EqualTo((false, 3)));
+            int refused = 0, spoken = 0;
+            foreach (string words in new[] { "What can you tell me about life hereabouts?", "What can you tell me about your allegiance?", "What can you tell me about the missing three?", "What can you tell me about the old tunnels?" })
+            {
+                yield return Click(words);
+                yield return Until(() => !Game.IsThinking, "the answer", 1800);
+                Note($"picked {words} -> {Game.GetCurrentLine()} [{Game.AnswerNote}]");
+            }
+            foreach (string words in new[] { "What do you make of strangers like me?", "Who taught you to read?", "Do you like stew?", "What do you know about the mill?", "Have I promised you anything?", "What should I be afraid of?" })
+            {
+                yield return Say(words, "ASK");
+                yield return Until(() => !Game.IsThinking, "the answer", 1800);
+                Note($"'{words}' -> {Game.GetCurrentLine()} [{Game.AnswerNote}]");
+                if (Game.AnswerNote == null) spoken++;
+                else refused++;
+            }
+            Note($"of six open questions the model answered {spoken}, {refused} went back to the game's own words");
+            Assert.That(World.NpcMemory.GetOrCreate(sage).Events.Where(e => e.EventType == "npc_said").Select(e => e.SubjectId).Where(EmberCrpg.Simulation.AiDm.SpokenLineGuard.Binds), Is.Empty);
+            yield return Leave();
         }
 
         [UnityTest]
@@ -72,7 +113,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return TalkTo(people[0]);
             float asked = Now;
             yield return Answer(NameOf(people[0]));
-            yield return Say("What do you know about the three who did not come back?", "ASK");
+            yield return Say("What do you make of strangers like me?", "ASK");
             yield return Answer(NameOf(people[0]));
             Assert.That(ForgeLocator.TextSource, Is.EqualTo(writer), Game.AnswerNote);
             Assert.That(string.IsNullOrEmpty(Game.AnswerNote), Is.EqualTo(text), Game.AnswerNote);

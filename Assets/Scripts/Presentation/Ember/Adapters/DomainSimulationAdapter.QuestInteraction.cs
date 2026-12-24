@@ -25,7 +25,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             merged.AddRange(questTopics);
             if (givesContracts)
                 merged.Add(new AskAboutTopic(ContractWorkTopicId, "work for pay",
-                    (npc?.Name ?? "They") + " may have a contract for reliable hands."));
+                    (npc?.Name ?? "They") + $" may have a contract for reliable hands on day {_world.Time.TotalMinutes / EmberCrpg.Domain.Core.GameTime.MinutesPerDay + 1}.", TopicKind.Deed));
             if (baseTopics != null)
                 merged.AddRange(baseTopics);
             return merged;

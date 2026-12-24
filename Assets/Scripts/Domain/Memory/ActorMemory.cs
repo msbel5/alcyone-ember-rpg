@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using EmberCrpg.Domain.Core;
+using EmberCrpg.Domain.Narrative;
 
 // Design note:
 // ActorMemory is Ember's deterministic per-NPC persistent memory module.
@@ -63,6 +65,11 @@ namespace EmberCrpg.Domain.Memory
         {
             return !string.IsNullOrEmpty(topicId) && _dialogueSeen.Contains(topicId);
         }
+
+        /// <summary>Whether this was asked since its answer last changed. A save from before answers were told apart
+        /// holds only the name of the topic, which counts until it is asked again.</summary>
+        public bool WasAsked(AskAboutTopic topic) => _dialogueSeen.Contains(topic.Mark)
+            || (_dialogueSeen.Contains(topic.Id) && !_dialogueSeen.Any(seen => seen.StartsWith(topic.Marks, StringComparison.Ordinal)));
 
         public int CountEvents(string eventType)
         {

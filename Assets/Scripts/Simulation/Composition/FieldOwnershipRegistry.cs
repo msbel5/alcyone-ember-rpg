@@ -23,7 +23,7 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 78, "player.MoveTo(CenterOfSite(SettlementSiteId(settlement.Id)));"),
             // FRP-13: the party arrives with the player, and someone let go in another town is sent home.
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 88, "friend.MoveTo(_world.NavView.IsWalkable(player.Position) ? player.Position : CommunalSeat.For(player.Position, i));"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Dialog.Source.cs", 258, "actor.MoveTo(actor.Home);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Dialog.Source.cs", 196, "actor.MoveTo(actor.Home);"),
             // FRP-16: a dweller of an older save moves to where its room is now.
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Haunters.cs", 151, "known.MoveTo(grid);"),
             // FRP-17: the live fight steps faster than the clock of the world.
@@ -146,9 +146,9 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Simulation/Living/AmbientLifeSystem.cs", 52, "var removed = pile.Remove(tag, 1);"),
             Callsite("Assets/Scripts/Simulation/Inventory/SettlementTradeService.cs", 135, "if (fromTown > 0) stockpile.Remove(templateId, fromTown);"),
             Callsite("Assets/Scripts/Simulation/Inventory/SettlementTradeService.cs", 169, "if (stockpile != null) stockpile.Add(templateId, quantity);"),
-            Callsite("Assets/Scripts/Simulation/Quest/Homecoming.cs", 46, "pile.Add(\"wheat\", LoadOfWheat);"),
-            Callsite("Assets/Scripts/Simulation/Quest/Homecoming.cs", 47, "pile.Add(\"iron_ore\", LoadOfOre);"),
-            Callsite("Assets/Scripts/Simulation/Quest/Homecoming.cs", 48, "pile.Add(\"fuel\", LoadOfFuel);"),
+            Callsite("Assets/Scripts/Simulation/Quest/Homecoming.cs", 47, "pile.Add(\"wheat\", LoadOfWheat);"),
+            Callsite("Assets/Scripts/Simulation/Quest/Homecoming.cs", 48, "pile.Add(\"iron_ore\", LoadOfOre);"),
+            Callsite("Assets/Scripts/Simulation/Quest/Homecoming.cs", 49, "pile.Add(\"fuel\", LoadOfFuel);"),
             Callsite("Assets/Scripts/Simulation/Magic/SpellResolver.cs", 129, "context.TerrainStockpile.Remove(requiredTag, 1);"),
             Callsite("Assets/Scripts/Simulation/Magic/SpellResolver.cs", 130, "context.TerrainStockpile.Add(context.ResultTerrainTag, 1);"),
             Callsite("Assets/Scripts/Simulation/World/CaravanSystem.cs", 50, "var loaded = origin?.Remove(route.ItemTag, route.QuantityPerCaravan) ?? 0;"),

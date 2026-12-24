@@ -74,7 +74,7 @@ namespace EmberCrpg.Data.Save
         {
             var memory = new ActorMemory(new ActorId((ulong)data.actorId));
             memory.ReplaceEvents((data.events ?? Array.Empty<InteractionEventSaveData>()).Select(ToInteractionEvent));
-            memory.ReplaceDialogueSeen(data.dialogueSeen);
+            memory.ReplaceDialogueSeen(data.dialogueSeen?.Select(EmberCrpg.Domain.Narrative.NpcTopicCatalog.IdOf));
             memory.ReplaceTransactions((data.transactions ?? Array.Empty<TransactionSaveData>()).Select(ToTransaction));
             return memory;
         }

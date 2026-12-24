@@ -83,8 +83,9 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Sweep("the " + role, () => Talk(who),
                 ("Who went missing", "lastNarrative mainQuestHeardWitness mainQuestReason mainQuestStory npcMemories"),
                 ("What can you tell me about", Told),
-                ("Do you have work for me?", "worldContracts"),
-                ("Do you need a hand at the forge?", "inventory quests worldEventNextSequence worldEvents"),
+                ("Any news?", "npcMemories"), // every question asked is remembered as asked
+                ("Do you have work for me?", "npcMemories worldContracts"),
+                ("Do you need a hand at the forge?", "inventory npcMemories quests worldEventNextSequence worldEvents"),
                 ("Will you travel with me?", role == NpcRole.Guard || role == NpcRole.Merchant ? "companionIds " + Told : "npcMemories"),
                 ("TRADE", "merchantInventory merchantStoreSeeded")); // the first look stocks the shelf
             Verdict();

@@ -15,6 +15,7 @@ namespace EmberCrpg.Simulation.Quest
     public static class Homecoming
     {
         public const int Reward = 35, Nights = 3;
+        public const string NightsSaid = "three";
         public const int DuskHour = 18;
         /// <summary>Public news: that they are home. How it was done stays with those who know.</summary>
         public const string News = "homecoming";
@@ -110,8 +111,8 @@ namespace EmberCrpg.Simulation.Quest
             var quest = world.MainQuest;
             var story = new MissingStory(world);
             string text = quest.KeptPact
-                ? $"Nobody had to die for it. {story.Others} walk through the gate of {town} because you gave your word in {delve}. "
-                    + $"Your {story.Kin} {story.Lost} hands you a lantern. You owe the town three nights of watch."
+                ? $"The Warden of {delve} took your word and laid down its watch. {story.Others} walk through the gate of {town}. "
+                    + $"Your {story.Kin} {story.Lost} hands you a lantern. You owe the town {NightsSaid} nights of watch."
                 : $"The Warden of {delve} is dead. {story.Others} walk through the gate of {town}. "
                     + $"Your {story.Kin} {story.Lost} sets a fourth bowl on the table at the inn. The town pays you {Reward} gold.";
             string party = string.Join(" and ", world.CompanionIds.ConvertAll(id =>

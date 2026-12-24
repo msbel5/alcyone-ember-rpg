@@ -31,8 +31,12 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         private static string Shape() => $"health {Hero.Vitals.Health.Current}/{Hero.Vitals.Health.Max}, mana {Hero.Vitals.Mana.Current}/{Hero.Vitals.Mana.Max}, "
             + $"level {World.PlayerLevel}, {World.PlayerXp} XP, {World.PlayerGold} gold, day {World.Time.TotalMinutes / 1440 + 1}";
 
-        // The witness, the chest, the key past its keepers, and the sage's reading.
-        private IEnumerator FromTheFirstMorningToTheSage(string classId, Tally road)
+        private const string Learn = "I will take the night watch. Teach me the oath.", Word = "I swear it. One night of watch", NotYet = "Not yet. I will think about it.";
+
+        private static bool HasKey => World.PlayerInventory.Items.Any(i => i.TemplateId == WorldItemCatalog.TarnishedKeyTemplateId);
+
+        // The witness, the chest, the key past its keepers for whoever wants it, and the sage's reading.
+        private IEnumerator FromTheFirstMorningToTheSage(string classId, Tally road, bool withKey = true)
         {
             yield return NewAdventure(7u, "crossroads", classId);
             ulong home = Game.CurrentSettlementKey, delve = World.MainQuest.FinalDelveId;
@@ -53,18 +57,65 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Tap(Keys.escapeKey);
             yield return Until(() => Free, "the bag to close");
 
-            yield return Brave(Beside(RuntimeDungeonLayoutInfo.KeyWorld, 1.3f), 0.3f, road);
-            yield return Until(() => World.PlayerInventory.Items.Any(i => i.TemplateId == WorldItemCatalog.TarnishedKeyTemplateId), "the key");
+            if (withKey)
+            {
+                yield return Brave(Beside(RuntimeDungeonLayoutInfo.KeyWorld, 1.3f), 0.3f, road);
+                yield return Until(() => HasKey, "the key");
+            }
             yield return TravelTo(home);
             yield return WaitForDaylight();
             yield return Ask(Who(NpcRole.Sage), "Will you read this copper inscription?");
             Assert.That(World.MainQuest.Act, Is.EqualTo(3));
         }
 
-        private IEnumerator TheLastPage(string title)
+        // Asked, refused, asked again and given, with the mouse or in the player's own words.
+        private IEnumerator GiveTheWord(bool typed)
+        {
+            IEnumerator Say(string words)
+            {
+                yield return Write(words);
+                if (Real) yield return Tap(Keys.enterKey);
+                else yield return Click("ASK");
+                yield return Frames(5);
+                Assert.That(Shows(words), Is.True, "what was typed stands on the page");
+            }
+            IEnumerator Want(string words, string option)
+            {
+                yield return typed ? Say(words) : Click(option);
+                yield return Frames(5);
+            }
+            var before = (World.MainQuest.Act, World.PlayerGold, World.PlayerXp, World.MainQuest.Story.Count);
+            if (typed)
+            {
+                yield return TalkTo(Who(NpcRole.Merchant));
+                yield return Say("teach me the oath");
+                Assert.That(Shows("I never learned those words."), Is.True, Everything);
+                yield return Tap(Keys.escapeKey);
+                yield return Until(() => Free, "the talk to end");
+            }
+            yield return TalkTo(Who(NpcRole.Sage));
+            yield return Want("tell me about oath", "What does the oath ask of me?");
+            Assert.That(Shows("one night of watch for every life that comes back"), Is.True, Everything);
+            Assert.That(Shows(Word), Is.False);
+            yield return Want("teach me the oath", Learn);
+            Assert.That(Shows(Word), Is.True, Everything);
+            yield return Want("i do not want to swear", NotYet);
+            Assert.That(Shows(Word), Is.False);
+            yield return Want("teach me the oath", Learn);
+            Assert.That((World.MainQuest.Act, World.PlayerGold, World.PlayerXp, World.MainQuest.Story.Count), Is.EqualTo(before));
+            Assert.That(World.MainQuest.OfferedPact, Is.False, "nobody has given a word yet");
+            yield return Want("i swear it", Word);
+            Assert.That((World.MainQuest.OfferedPact, World.MainQuest.KeptPact), Is.EqualTo((true, false)));
+            Assert.That(Shows("You gave your word."), Is.True, Everything);
+            yield return Tap(Keys.escapeKey);
+            yield return Until(() => Free, "the talk to end");
+        }
+
+        private IEnumerator TheLastPage(string title, string fate)
         {
             yield return Until(() => Shows(title), "the closing page");
             string page = Everything;
+            Assert.That(page, Does.Contain(fate).And.Not.Contain("Nobody had to die"), "the fate of the Warden, and nothing nobody has seen");
             yield return Click("CONTINUE");
             yield return Until(() => Free, "the story to let go");
             Note("last page: " + page);
@@ -97,34 +148,48 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Assert.That(duel.Seconds, Is.InRange(30f, 180f));
             Assert.That(World.PlayerGold - gold, Is.EqualTo(spoils));
 
+            // FIELD-05: what was won is won once, also after a load at the Warden's feet.
+            yield return Until(() => Threat() == null, "the end of the fight");
+            yield return Tap(Keys.f5Key);
+            yield return Frames(10);
+            var fallen = Rig;
+            yield return Tap(Keys.f9Key);
+            yield return Until(() => Rig != fallen && Rig != null, "the load");
+            yield return TheWorldStands();
+            Assert.That((World.MainQuest.Act, World.PlayerGold - gold), Is.EqualTo((4, spoils)));
+
             yield return TravelTo(home);
-            yield return TheLastPage("HOME AGAIN");
+            yield return TheLastPage("HOME AGAIN", "is dead");
             Assert.That(World.MainQuest.ReturnedHome, Is.True);
             Assert.That(World.PlayerGold - gold, Is.EqualTo(spoils + Homecoming.Reward));
             Assert.That(World.MainQuest.NightsOwed, Is.EqualTo(0));
+            Assert.That(Game.ConsultFate("What happened last?"), Does.Contain("is dead").And.Contain($"{Homecoming.Reward} gold"), "the Dungeon Master tells the same end");
         }
 
         [UnityTest]
-        public IEnumerator ByTheOath()
+        public IEnumerator ByTheOath([Values("picked", "typed", "picked with the key")] string how)
         {
             var road = new Tally();
-            yield return FromTheFirstMorningToTheSage("diplomat", road);
+            bool withKey = how.EndsWith("key");
+            yield return FromTheFirstMorningToTheSage("diplomat", road, withKey);
             ulong home = Game.CurrentSettlementKey;
-            yield return Ask(Who(NpcRole.Sage), "I will take the night watch. Teach me the oath.");
+            yield return GiveTheWord(typed: how == "typed");
             yield return TravelTo(World.MainQuest.FinalDelveId);
+            Assert.That((Game.DelveDoorOpen, World.MainQuest.KeptPact, HasKey), Is.EqualTo((false, false, withKey)));
             int gold = World.PlayerGold, xp = World.PlayerXp, level = World.PlayerLevel;
             var way = new Tally();
             yield return Brave(Beside(RuntimeDungeonLayoutInfo.BossDoorWorld, 1.8f), 0.3f, way);
             yield return Until(() => Game.DelveDoorOpen, "the seal to hear the oath");
             yield return Frames(90);
             Assert.That(World.MainQuest.KeptPact && World.MainQuest.Act == 4, Is.True);
+            Assert.That(HasKey, Is.EqualTo(withKey), "an oath turns no key");
             Assert.That(ActorView.Shown.Any(v => v.name.Contains("Warden of")), Is.False);
             if (way.Fallen == 0) Assert.That((World.PlayerGold, World.PlayerXp, World.PlayerLevel), Is.EqualTo((gold, xp, level)), "an oath is no kill");
 
             yield return TravelTo(home);
-            yield return TheLastPage("HOME AGAIN");
+            yield return TheLastPage("HOME AGAIN", "laid down its watch");
             Assert.That((World.MainQuest.ReturnedHome, World.MainQuest.NightsOwed), Is.EqualTo((true, Homecoming.Nights)));
-            Note($"diplomat, by the oath: {road}; then {way}. {Shape()}");
+            Note($"diplomat, by the oath, {how}: {road}; then {way}. {Shape()}");
         }
     }
 }

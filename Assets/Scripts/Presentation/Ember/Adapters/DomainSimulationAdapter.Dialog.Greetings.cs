@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using EmberCrpg.Domain.AiDm;
@@ -16,7 +17,6 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private const int SilentTicks = 24;
         private const string TooLate = "it has not answered in 20 seconds";
         private int _dialogWaitTicks;
-        private string _dialogWaitTopic;
         private System.Action _speakAgain;
 
         /// <summary>Why the line on screen is the game's own, or null while it is the model's.</summary>
@@ -35,17 +35,18 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             string recall = _knownBeforeVisit ? NpcLocalVoice.Recall(_world, _activeDialogActorId) : null;
             _ = SpeakAsync("npc_greeting", 100, 0UL, name, npc,
                 recall == null ? " Greet them briefly." : " Greet them briefly and mention this in your own words: " + recall,
-                _knownBeforeVisit ? "Good day. We meet again." : "Good day.", null);
+                _knownBeforeVisit ? "Good day. We meet again." : "Good day.");
         }
 
         /// <summary>
         /// One spoken line, for a generated or an authored person, for a greeting or an answer. The local line
-        /// is already set; the model only replaces it while the player is still waiting for exactly this one.
+        /// is already set. While the player still waits for exactly this one, the model may take the place of a line that
+        /// knows nothing or add to <paramref name="known"/>, as long as it stays within what it was told.
         /// </summary>
         private async Task SpeakAsync(string kind, int maxTokens, ulong salt, string name, NpcSeedRecord npc,
-            string instruction, string spoken, string topicId)
+            string instruction, string spoken, string known = null)
         {
-            _speakAgain = () => _ = SpeakAsync(kind, maxTokens, salt + 1UL, name, npc, instruction, spoken, topicId);
+            _speakAgain = () => _ = SpeakAsync(kind, maxTokens, salt + 1UL, name, npc, instruction, spoken, known);
             AnswerNote = null;
             var router = ForgeLocator.LlmRouter;
             if (router == null || string.IsNullOrEmpty(name))
@@ -61,32 +62,36 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
             _isDialogThinking = true;
             _dialogWaitTicks = 0;
-            _dialogWaitTopic = topicId;
+            _knownLine = known;
             _streamingPartialLine = string.Empty;
             string trade = npc == null ? "a resident" : WithArticle(npc.Role.ToString().ToLowerInvariant());
             ulong seed = (npc != null ? npc.Id.Value : Fnv1a.Fold64(1469598103934665603UL, name)) + salt;
             var prompt = new LlmRequest(kind, "npc:" + ActiveMemoKey, null, maxTokens, seed,
                 SpeakerPrompt(name, trade, spoken) + instruction, new[] { spoken });
+            string told = prompt.SystemPrompt + " " + NamesHere();
 
             var response = await Task.Run(() => TextTurns.Run(TextTurn.Player, Wanted,
                 () => CompleteLlmOrEmpty(router, prompt, Wanted,
-                    text => _mainThreadApply.Enqueue(() => { if (Wanted()) _streamingPartialLine = TrimStreamPartial(text); }))));
+                    text => _mainThreadApply.Enqueue(() => { if (Wanted()) _streamingPartialLine = TrimStreamPartial(text, told, spoken); }))));
             // DET-02: applied on the main-thread tick, never on the thread the await resumes on.
             _mainThreadApply.Enqueue(() =>
             {
                 if (!Wanted()) return;
-                var split = SplitFollowups(response?.Text);
-                var line = SpokenBy(name, split.Body);
-                if (line.Length > 0)
+                var line = SpokenBy(name, SplitFollowups(response?.Text).Body);
+                bool holds = SpokenLineGuard.Holds(line, told, spoken);
+                if (holds)
                 {
-                    _currentDialogLine = line;
-                    RecordNpcSaid(line);
+                    _currentDialogLine = known == null ? line : known + " " + line;
+                    RecordNpcSaid(line); // what was refused was never said
                 }
-                AnswerNote = NoteOn(router, response, line.Length > 0, "its answer could not be used");
-                AbsorbFollowups(split.Followups);
+                AnswerNote = NoteOn(router, response, holds, line.Length > 0 ? "its answer went beyond what this person knows" : "its answer could not be used");
                 _isDialogThinking = false;
             });
         }
+
+        // Neighbours, the town and those who are missing may be called by name.
+        private string NamesHere() => string.Join(" ", _world.Actors.Records.Where(IsInThisPlace).Select(actor => actor.Name)) + " " + ResolveStartingSettlementName()
+            + (_world.IsShortAdventure ? $" {HomeName} {LostName} {Missing.Others} {FinalDelveName()}" : string.Empty);
 
         private void GiveUpOnSilentModel()
         {
@@ -94,8 +99,6 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             {
                 SupersedeDialogRequest();
                 AnswerNote = OwnNotes(TooLate);
-                if (_dialogWaitTopic != null && ActiveOptions != null && !ActiveOptions.Contains(_dialogWaitTopic))
-                    ActiveOptions.Insert(0, _dialogWaitTopic); // it can be asked again
             }
             if (_isFateThinking && ++_fateWaitTicks > SilentTicks)
             {

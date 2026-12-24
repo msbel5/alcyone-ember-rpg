@@ -179,7 +179,7 @@ namespace EmberCrpg.Presentation.Ember.UI
             {
                 if (i < topics.Count)
                 {
-                    _topicLabels[i].text = $"{i + 1}. Ask about <color=#f1c40f>{topics[i]}</color>";
+                    _topicLabels[i].text = $"{i + 1}. " + (Source.GetTopicLabel(topics[i]) ?? $"Ask about <color=#f1c40f>{topics[i]}</color>");
                 }
                 else
                 {

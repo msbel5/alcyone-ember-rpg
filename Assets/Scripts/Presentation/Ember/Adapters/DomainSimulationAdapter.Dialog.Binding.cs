@@ -104,8 +104,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             BrokenOffBecause = AnswerNote = null;
             SpeakerLikeness = LikenessOf(actorId);
             _currentPortrait = SpeakerLikeness?.Key ?? ResolveConversationPortraitKey(npc, _activeDialogActor);
-            // Seed lazily in GetTopics. The prior conversation belongs to another speaker.
             _knownBeforeVisit = false;
+            _oathOffered = false;
+            _offer = null;
 
             // PLAYTEST FIX ("benimle tanistigini hatirlamiyor"): the first conversation is an event in this
             // person's life. The mark outlives the event, which a long history may push out.
@@ -120,9 +121,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     Remember("met_player", EmberCrpg.Simulation.Living.CompanionService.FindPlayer(_world)?.Name ?? "the traveller");
             }
 
-            var topics = npc == null ? TownTopics() : AddQuestInteractionTopics(actorId, npc,
-                NpcTopicCatalog.For(npc.Role, npc.Faction.Value, TownTopics()));
-            _conversation = new ConversationState(actorId, npcId, _activeDialogActor, _currentPortrait, topics);
+            _conversation = new ConversationState(actorId, npcId, _activeDialogActor, _currentPortrait, null);
+            _topicsStale = true;
 
             if (WantsFine(Speaker))
             {
@@ -204,6 +204,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             _knownBeforeVisit = false;
             _conversationSerial++;
             _conversation = ConversationState.None;
+            _oathOffered = false; // a closed talk gives no word
+            _offer = null;
             _activeDialogActor = string.Empty;
             _activeDialogActorId = default;
             _activeDialogNpcId = default;

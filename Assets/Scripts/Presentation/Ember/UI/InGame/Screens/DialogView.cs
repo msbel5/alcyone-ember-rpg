@@ -10,14 +10,16 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
 {
     public readonly struct DialogTopicOption
     {
-        public DialogTopicOption(string id, string label)
+        public DialogTopicOption(string id, string label, bool asked = false)
         {
             Id = id ?? string.Empty;
             Label = label ?? string.Empty;
+            Asked = asked;
         }
 
         public string Id { get; }
         public string Label { get; }
+        public bool Asked { get; }
     }
 
     public sealed class DialogView
@@ -158,7 +160,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             bottom.style.borderTopWidth = 1;
             bottom.style.borderTopColor = Alpha(Ink, 0.10f);
             bottom.style.paddingTop = 10;
-            _hintText = hasTopics ? "ESC to leave · 1-9 to pick a line · or type anything. They remember what you tell them." : "ESC · Close";
+            _hintText = hasTopics ? "ESC to leave · 1-9, or the arrows and Enter, to pick a line · or type anything. They remember what you tell them." : "ESC · Close";
             _hint = Text(_hintText, Sans, 11, Alpha(Ink, 0.38f));
             _hint.style.whiteSpace = WhiteSpace.Normal;
             _hint.style.flexShrink = 1;
@@ -338,6 +340,23 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             if (number >= 1 && number <= _topicList.Count) Choose(_topicList[number - 1]);
         }
 
+        private int _marked = -1;
+
+        /// <summary>The arrows go through all options, also those past the ninth, and Enter takes the marked one.</summary>
+        public void MarkTopic(int step)
+        {
+            if (_topicList.Count == 0) return;
+            _marked = Mathf.Clamp(_marked + step, 0, _topicList.Count - 1);
+            for (int i = 0; i < _topicsPane.childCount; i++)
+                Border(_topicsPane[i], i == _marked ? Gold : Alpha(Ink, _topicList[i].Asked ? 0.07f : 0.14f), 1);
+            _topicsPane.ScrollTo(_topicsPane[_marked]);
+        }
+
+        public void TakeMarkedTopic()
+        {
+            if (_marked >= 0 && _marked < _topicList.Count) Choose(_topicList[_marked]);
+        }
+
         private void Choose(DialogTopicOption topic)
         {
             BeginQuestion(topic.Label);
@@ -346,7 +365,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
 
         private Button BuildTopicButton(int index, DialogTopicOption topic)
         {
-            var button = new Button(() => Choose(topic)) { text = index + ". " + topic.Label };
+            var button = new Button(() => Choose(topic)) { text = index + ". " + topic.Label, focusable = false }; // Enter belongs to the marked one
             ResetButton(button);
             button.style.width = Length.Percent(100);
             button.style.height = 38;
@@ -354,24 +373,35 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             button.style.paddingLeft = 12;
             button.style.paddingRight = 12;
             button.style.backgroundColor = Alpha(Ink, 0.06f);
-            button.style.color = Ink;
+            button.style.color = topic.Asked ? Alpha(Ink, 0.5f) : Ink;
             button.style.fontSize = Px(14);
             ApplyFont(button, Sans);
-            Border(button, Alpha(Ink, 0.14f), 1);
+            Border(button, Alpha(Ink, topic.Asked ? 0.07f : 0.14f), 1);
             Radius(button, 8);
+            if (topic.Asked)
+            {
+                // Grey alone would not tell everybody.
+                var mark = Text("asked", Sans, 11, Alpha(Ink, 0.5f));
+                mark.pickingMode = PickingMode.Ignore;
+                mark.style.position = Position.Absolute;
+                mark.style.right = 12;
+                mark.style.top = mark.style.bottom = 0;
+                mark.style.unityTextAlign = TextAnchor.MiddleRight;
+                button.Add(mark);
+            }
             return button;
         }
 
-        private VisualElement _topicsPane;
+        private readonly ScrollView _topicsPane;
         private Action<string> _onTopic;
 
-        /// <summary>W31 ('ruhsuz'): the W23 state machine finally reaches the SCREEN - clicked
-        /// options pop, followup questions grow in, second meetings resume lived state.</summary>
+        /// <summary>The options as they stand now. What was asked stays in its place and is only grey.</summary>
         public void SetTopics(System.Collections.Generic.IReadOnlyList<DialogTopicOption> topics)
         {
             if (_topicsPane == null || topics == null || topics.Count == 0) return;
             _topicsPane.Clear();
             _topicList = topics;
+            _marked = -1;
             for (int i = 0; i < topics.Count; i++)
                 _topicsPane.Add(BuildTopicButton(i + 1, topics[i]));
         }

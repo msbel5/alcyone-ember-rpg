@@ -83,7 +83,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             Border(_crosshair, C(0, 0, 0, 0.7f), 1); Radius(_crosshair, 3);
             canvas.Add(_crosshair);
             _prompt = Banner(canvas, 18, Parch);
-            _prompt.parent.style.top = 580;
+            _prompt.parent.style.bottom = 190; // a place of its own, not on the face of whoever stands there
 
             // ── NOTICES: hits, refusals, "Saved." — above the compass, gone after a few seconds ──
             _notice = Banner(canvas, 17, Parch);

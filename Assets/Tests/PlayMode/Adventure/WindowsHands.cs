@@ -43,6 +43,14 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             else throw new ArgumentException(button.name);
         }
 
+        /// <summary>A letter as Windows hands it over, whatever the layout of the keyboard.</summary>
+        public static void Type(char letter)
+        {
+            MustBeFree();
+            Send(new Event { Type = 1, Scan = letter, KeyFlags = 4u });
+            Send(new Event { Type = 1, Scan = letter, KeyFlags = 6u });
+        }
+
         public static void LetGo()
         {
             foreach (var button in Down.ToList()) Press(button, false);

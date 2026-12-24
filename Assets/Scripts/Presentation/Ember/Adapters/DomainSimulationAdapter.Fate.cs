@@ -129,6 +129,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 known.Add("missing|lost|caravan|kin|friend|captives?|find", _world.MainQuest.ReturnedHome
                     ? $"Your {MissingKin} {LostName} is home again."
                     : $"{LostName}, your {MissingKin}, went below with the last caravan. {Missing.Others} are missing too.");
+            if (_world.MainQuest.OfferedPact && !_world.MainQuest.KeptPact)
+                known.Add("nights?|watch|oath|lantern|owe", $"You gave your word to keep one night of watch for every life that comes back. Say their names at the sealed door of {FinalDelveName()}.");
             if (_world.MainQuest.NightsOwed > 0)
                 known.Add("nights?|watch|oath|lantern|owe", $"You owe the town {_world.MainQuest.NightsOwed} more nights of watch.");
             if (TryGetPlayer(out var player))
