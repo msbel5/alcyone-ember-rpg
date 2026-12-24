@@ -69,14 +69,23 @@ namespace EmberCrpg.Simulation.Living
         /// <summary>A bed for somebody who comes to live there later: the emptiest house, nearest the square first.</summary>
         public static bool SpareBed(WorldState world, SettlementId town, out GridPosition bed)
         {
-            bed = default;
+            var beds = SpareBeds(world, town, 1);
+            bed = beds.Count > 0 ? beds[0] : default;
+            return beds.Count > 0;
+        }
+
+        /// <summary>The same for several who come together, each in what the one before left free. May be fewer than asked for.</summary>
+        public static List<GridPosition> SpareBeds(WorldState world, SettlementId town, int people)
+        {
+            var beds = new List<GridPosition>();
             if (world?.Overland == null || !world.Overland.TryGetSettlement(town, out var place)
-                || !NeedConsumptionSystem.TryGetSiteCentre(world, Residents.SiteOf(town), out var centre)) return false;
+                || !NeedConsumptionSystem.TryGetSiteCentre(world, Residents.SiteOf(town), out var centre)) return beds;
             var plan = TownPlan.At(world.Overland, place.TilePosition);
             var taken = new HashSet<GridPosition>();
             foreach (var actor in world.Actors.Records)
                 if (actor != null && actor.IsAlive) taken.Add(actor.Home);
-            return SpareBed(plan, centre, taken, plan.Homes(), ref bed);
+            for (GridPosition bed = default; beds.Count < people && SpareBed(plan, centre, taken, plan.Homes(), ref bed); taken.Add(bed)) beds.Add(bed);
+            return beds;
         }
 
         private static bool SpareBed(TownPlan plan, GridPosition centre, HashSet<GridPosition> taken, IEnumerable<int> houses, ref GridPosition bed)

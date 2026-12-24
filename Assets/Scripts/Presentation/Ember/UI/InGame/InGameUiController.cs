@@ -975,7 +975,8 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         }
 
         // What a key may wait for. The picture stands still that long, and all the pictures between take time from the road.
-        private const float TravelFrameSeconds = 0.05f;
+        // The last step may take as long again, at the end of a month for instance.
+        private const float TravelFrameSeconds = 0.04f;
 
         // A short way is over before one could say stop, so it takes at least a few seconds: two for a day, seven for a
         // week. A long one goes as fast as the world can live through it.

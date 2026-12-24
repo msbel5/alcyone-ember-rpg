@@ -84,7 +84,8 @@ namespace EmberCrpg.Simulation.WorldDirector
         private const float BedReach = 1.6f;
 
         private readonly List<HousePiece>[] _furniture;
-        private readonly GridPosition? _bench;
+        private GridPosition? _bench;
+        private bool _benchSought;
         private readonly List<Berth>[] _berths;
         private Dictionary<GridPosition, Berth> _berthBeside;
 
@@ -97,9 +98,21 @@ namespace EmberCrpg.Simulation.WorldDirector
             // A delve digs its rooms under the middle of the tile, houses there would block the way in.
             Buildings = kind == SettlementKind.Dungeon ? Array.Empty<BuildingPlacement>() : layout.Buildings;
             _furniture = new List<HousePiece>[Buildings.Count];
-            for (int i = 0; i < _furniture.Length; i++) _furniture[i] = Furniture(Buildings[i]);
             _berths = new List<Berth>[Buildings.Count];
-            if (Buildings.Count > 0) _bench = FindBench();
+        }
+
+        // Worked out house by house when somebody asks. Whoever looks for one free bed needs no more of a town than that.
+        private List<HousePiece> Pieces(int index) => _furniture[index] ??= Furniture(Buildings[index]);
+
+        private GridPosition? Anvil
+        {
+            get
+            {
+                if (_benchSought) return _bench;
+                _benchSought = true; // its room is looked over as if it were not there yet
+                if (Buildings.Count > 0) _bench = FindBench();
+                return _bench;
+            }
         }
 
         public RegionTile Tile { get; }
@@ -131,7 +144,7 @@ namespace EmberCrpg.Simulation.WorldDirector
         private bool IsSolid(int index, int x, int z)
         {
             var house = Buildings[index];
-            return IsWall(house, x - house.OriginX, z - house.OriginZ) || IsUnder(_furniture[index], x - house.OriginX, z - house.OriginZ);
+            return IsWall(house, x - house.OriginX, z - house.OriginZ) || IsUnder(Pieces(index), x - house.OriginX, z - house.OriginZ);
         }
 
         /// <summary>Only the walls of the houses hide anything, all else that stands about is low.</summary>
@@ -145,7 +158,7 @@ namespace EmberCrpg.Simulation.WorldDirector
             for (int z = (int)-Plaza; z <= Plaza; z++)
                 for (int x = (int)-Plaza; x <= Plaza; x++)
                     if (IsTaken(x, z)) cells.Add(centre.Translate(x, z), low: true);
-            if (_bench.HasValue) cells.Add(centre.Translate(_bench.Value.X, _bench.Value.Y), low: true);
+            if (Anvil is { } anvil) cells.Add(centre.Translate(anvil.X, anvil.Y), low: true);
         }
 
         /// <summary>The free floor of the front room, the spot nearest its middle first.</summary>
@@ -155,8 +168,8 @@ namespace EmberCrpg.Simulation.WorldDirector
             var floor = new List<GridPosition>();
             ForCells(house, (x, z) =>
             {
-                if (IsInside(house, x - house.OriginX, z - house.OriginZ) && !IsUnder(_furniture[index], x - house.OriginX, z - house.OriginZ)
-                    && !(_bench?.Equals(new GridPosition(x, z)) ?? false)) floor.Add(new GridPosition(x, z));
+                if (IsInside(house, x - house.OriginX, z - house.OriginZ) && !IsUnder(Pieces(index), x - house.OriginX, z - house.OriginZ)
+                    && !(Anvil?.Equals(new GridPosition(x, z)) ?? false)) floor.Add(new GridPosition(x, z));
             });
             floor.Sort((a, b) =>
             {
@@ -178,7 +191,7 @@ namespace EmberCrpg.Simulation.WorldDirector
             float partition = house.HasBackRoom ? -halfDepth * 2f * BackRoomDepth : float.NegativeInfinity;
             float Depth(float x, float z) => deepAlongX ? x * house.DoorX : z * house.DoorZ;
 
-            foreach (var piece in _furniture[index])
+            foreach (var piece in Pieces(index))
                 if (piece.Thing == HouseThing.Bed && Beside(piece.X, piece.Z) is { } side)
                     berths.Add(new Berth(side, house.OriginX + piece.X, house.OriginZ + piece.Z, piece.SizeX > piece.SizeZ, isBed: true));
 
@@ -219,7 +232,7 @@ namespace EmberCrpg.Simulation.WorldDirector
                     var cell = new GridPosition(cellX, cellZ);
                     if (far >= least || Math.Abs(Depth(atX, atZ)) >= halfDepth || Math.Abs(deepAlongX ? atZ : atX) >= halfSide
                         || Depth(atX, atZ) < partition != Depth(x, z) < partition // not through the inner wall
-                        || IsSolid(index, cellX, cellZ) || (_bench?.Equals(cell) ?? false) || berths.Exists(b => b.Beside.Equals(cell))) return;
+                        || IsSolid(index, cellX, cellZ) || (Anvil?.Equals(cell) ?? false) || berths.Exists(b => b.Beside.Equals(cell))) return;
                     least = far;
                     nearest = cell;
                 });
@@ -231,9 +244,9 @@ namespace EmberCrpg.Simulation.WorldDirector
                 float halfX = (alongX ? Berth.Length : Berth.Width) / 2f, halfZ = (alongX ? Berth.Width : Berth.Length) / 2f;
                 bool Meets(float otherX, float otherZ, float otherHalfX, float otherHalfZ)
                     => Math.Abs(x - otherX) < halfX + otherHalfX + 0.05f && Math.Abs(z - otherZ) < halfZ + otherHalfZ + 0.05f;
-                foreach (var piece in _furniture[index])
+                foreach (var piece in Pieces(index))
                     if (Meets(piece.X, piece.Z, piece.SizeX / 2f, piece.SizeZ / 2f)) return false;
-                if (_bench.HasValue && Meets(_bench.Value.X - house.OriginX, _bench.Value.Y - house.OriginZ, HalfCell, HalfCell)) return false;
+                if (Anvil is { } anvil && Meets(anvil.X - house.OriginX, anvil.Y - house.OriginZ, HalfCell, HalfCell)) return false;
                 foreach (var other in berths)
                     if (Meets(other.X - house.OriginX, other.Z - house.OriginZ, (other.AlongX ? Berth.Length : Berth.Width) / 2f,
                         (other.AlongX ? Berth.Width : Berth.Length) / 2f)) return false;
@@ -276,7 +289,7 @@ namespace EmberCrpg.Simulation.WorldDirector
 
         /// <summary>Where the anvil stands: in the workshop, or in the open where there is none. One works at it
         /// from the cells beside it.</summary>
-        public GridPosition Bench => _bench ?? default;
+        public GridPosition Bench => Anvil ?? default;
 
         private GridPosition FindBench()
         {
@@ -388,7 +401,7 @@ namespace EmberCrpg.Simulation.WorldDirector
             if (Kind == SettlementKind.Dungeon) return false;
             foreach (var thing in Square)
                 if (Math.Abs(x - thing.X) < thing.HalfX && Math.Abs(z - thing.Z) < thing.HalfZ) return true;
-            return _bench?.Equals(new GridPosition(x, z)) ?? false;
+            return Anvil?.Equals(new GridPosition(x, z)) ?? false;
         }
 
         private bool IsBuilt(int x, int z)

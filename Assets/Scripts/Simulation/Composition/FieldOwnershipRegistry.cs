@@ -44,7 +44,7 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Player.cs", 45, "player.MoveTo(CenterOfSite(SettlementSiteId(StartingSettlement)));"),
             Callsite("Assets/Scripts/Simulation/Living/ScheduleSystem.cs", 74, "actor.MoveTo(next);"),
             // FRP-05: the people of a town move into its houses once, before the player sees it.
-            Callsite("Assets/Scripts/Simulation/Living/TownHousing.cs", 123, "actor.MoveTo(old);"),
+            Callsite("Assets/Scripts/Simulation/Living/TownHousing.cs", 132, "actor.MoveTo(old);"),
             Callsite("Assets/Scripts/Simulation/Living/TownWorkplaces.cs", 76, "actor.MoveTo(ScheduleSystem.IsWorkHour(world.Time) ? place.Day : place.Home);"),
         };
 
@@ -161,7 +161,7 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Simulation/Magic/SpellResolver.cs", 130, "context.TerrainStockpile.Add(context.ResultTerrainTag, 1);"),
             Callsite("Assets/Scripts/Simulation/World/CaravanSystem.cs", 50, "var loaded = origin?.Remove(route.ItemTag, route.QuantityPerCaravan) ?? 0;"),
             Callsite("Assets/Scripts/Simulation/World/CaravanSystem.cs", 92, "destination.Add(route.ItemTag, caravan.PayloadRemaining);"),
-            Callsite("Assets/Scripts/Simulation/World/RuntimeHistorySystem.cs", 106, "destination.Add(\"wheat\", quantity);"),
+            Callsite("Assets/Scripts/Simulation/World/RuntimeHistorySystem.cs", 107, "destination.Add(\"wheat\", quantity);"),
             Callsite("Assets/Scripts/Simulation/World/WorldFactory.cs", 129, "furnaceStock.Add(\"iron\", 8);"),
             Callsite("Assets/Scripts/Simulation/World/WorldFactory.cs", 131, "stallStock.Add(\"coin\", 100);"),
             Callsite("Assets/Scripts/Simulation/World/WorldFactory.cs", 135, "stallStock.Add(\"wheat\", 320) /* PLAYTEST maul-survivors eat too: 13 mouths x 5 gate days */;"),
