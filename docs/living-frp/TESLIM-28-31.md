@@ -166,7 +166,7 @@ Son satırda oyuncu doğru yolda yürürken sınama pes etti. Yürüyüşü sür
 
 ## Sonraki tur için notlar
 
-Sahibin 24.12.2026'daki iki gözlemi ve turda çıkan bir yazım hatası. OWN-07 ve TUR-01 sahibin isteğiyle aynı gün düzeltildi (`afc216c2`). **Codex'e kalan iş OWN-08.** Onun satır numaraları `5a109bec` içindir. TUR-02 testler sırasında görülen bir risk.
+Sahibin 24.12.2026'daki iki gözlemi ve turda çıkan bir yazım hatası. OWN-07 ve TUR-01 sahibin isteğiyle aynı gün düzeltildi (`afc216c2`). **Codex'e kalan iş OWN-08.** Onun satır numaraları `5a109bec` içindir. TUR-02 testler sırasında görülen bir risk. Sahibin aynı akşam oynarken gördükleri ve sıradaki PRD önerileri [ikinci devir raporunda](CODEX-HANDOFF-02.md).
 
 ### OWN-08 · Yol karşılaşmalarında durabilmek
 

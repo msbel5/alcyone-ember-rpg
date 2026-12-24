@@ -17,7 +17,7 @@ Ember'in amacı, birlikte masaüstü FRP oynayacak bir grup bulamayan kişiye ke
 
 ## İkinci inceleme ve sıradaki iş
 
-[İnceleme ve oyun kanıtı](REVIEW-02.md) · [Claude için ilk görev](CLAUDE-HANDOFF.md) · [İlk devir raporu](CODEX-HANDOFF.md)
+[İnceleme ve oyun kanıtı](REVIEW-02.md) · [Claude için ilk görev](CLAUDE-HANDOFF.md) · [İlk devir raporu](CODEX-HANDOFF.md) · **[İkinci devir raporu, sıradaki PRD'ler için](CODEX-HANDOFF-02.md)**
 
 FRP-00–27 için temel uygulama `eb4b1c16`, ilk devir `4ca29ae0`. FRP-00'daki ilk derleme engeli giderildi. Önce FRP-28 ile kasabalıların eve varışını, sonra FRP-29 ile serbest konuşmayı ve yemini düzelt. LIFE-01, TOWN-02, NPC-01 ve NPC-02 yeniden açık. FRP-31 kanıtlarını her adımda topla. **24.12.2026:** FRP-28, 29 ve 30 uygulandı. Kanıtlar, açık kalanlar ve yeniden kapatılan maddeler ve sahibin sonraki tur için isteği (OWN-08) [teslim kaydında](TESLIM-28-31.md).
 
