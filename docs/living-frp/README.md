@@ -1,6 +1,6 @@
 # Ember · Tek başına oynanan FRP
 
-**Ürün gereksinimleri · İnceleme sürümü 2**
+**Ürün gereksinimleri · İnceleme sürümü 3**
 Unity 6000.3.13f1 · Windows x64 · İngilizce oyuncu arayüzü · Türkçe teknik tarif
 
 Ember'in amacı, birlikte masaüstü FRP oynayacak bir grup bulamayan kişiye kendi dünyasında hareket etme, birine güvenme, yaratıcı bir çözüm önerme ve sonuçlarıyla yaşama özgürlüğü vermektir. Oyuncu ayrıldığında başkasına anlatabileceği kişisel bir anı kalmalı.
@@ -15,13 +15,13 @@ Ember'in amacı, birlikte masaüstü FRP oynayacak bir grup bulamayan kişiye ke
 - **Üretim** · Karakter, portre, görsel kimlik, konuşma ve kabul edilmiş kişisel hikâye AI desteği alır. Yerel metin ve görsele alternatif olarak iki kanal da oyuncunun kendi hesabıyla uzaktan çalışır. Oyuncu karma kurulum seçebilir.
 - **Kapsam** · Aynı Unity reposu. Yeni motor, sıfırdan oyun, başka oyunun varlıklarını kopyalama, zorunlu abonelik, geniş dünya silme, pazarlama kampanyası ve otomatik yayın kapsamda yok.
 
-## İkinci inceleme ve sıradaki iş
+## Üçüncü inceleme ve sıradaki iş
 
-[İnceleme ve oyun kanıtı](REVIEW-02.md) · [Claude için ilk görev](CLAUDE-HANDOFF.md) · [İlk devir raporu](CODEX-HANDOFF.md) · **[İkinci devir raporu, sıradaki PRD'ler için](CODEX-HANDOFF-02.md)**
+[Üçüncü inceleme](REVIEW-03.md) · [Claude için görev](CLAUDE-HANDOFF.md) · [Uygulama kuralları](ENGINEERING-03.md) · [Kabul ve çalışma zamanı](37-proof-and-runtime.md)
 
-FRP-00–27 için temel uygulama `eb4b1c16`, ilk devir `4ca29ae0`. FRP-00'daki ilk derleme engeli giderildi. Önce FRP-28 ile kasabalıların eve varışını, sonra FRP-29 ile serbest konuşmayı ve yemini düzelt. LIFE-01, TOWN-02, NPC-01 ve NPC-02 yeniden açık. FRP-31 kanıtlarını her adımda topla. **24.12.2026:** FRP-28, 29 ve 30 uygulandı. Kanıtlar, açık kalanlar ve yeniden kapatılan maddeler ve sahibin sonraki tur için isteği (OWN-08) [teslim kaydında](TESLIM-28-31.md).
+[İkinci devir](CODEX-HANDOFF-02.md) ve [FRP-28–31 teslimi](TESLIM-28-31.md) sonrasında yemin onayı ve yol sınırı için iki düzeltme yapıldı. Kod tabanı `105c7b00`. [İlk devir](CODEX-HANDOFF.md) ve [önceki inceleme](REVIEW-02.md) tarihsel kanıtlardır. Önceden geçen bir test, yeni sürüm kabulü sayılmaz.
 
-FRP-30 büyük dünya yolculuğunu kapsar. Gerçek ölçek, köyler arası yürüyüş, karayolu, limanlar arası gemi, durma ve yol olayları korunur. Otomatik süre en fazla 60 saniye. FRP-15'in mevcut kısa rota kabulü de geçerli. Aşağıdaki A–E tablosu ilk sürümün kapsamını gösterir. Ücretli yayın kararı açık.
+Önce FRP-32 ile geçitleri ve görüntüyü düzelt. Kapı durumunu FRP-33 ile paylaş. Ardından FRP-33 → 34 → 35 → 36. FRP-37 her aşamanın kanıtını toplar. Kaynaklar yeterliyse bellek önlemini erkenden uygula. Eski kayıt düzeni, gerçek dünya ölçeği, otomatik yolculukta 60 saniye üst sınırı ve tek kasabalık macera korunur. A–E tablosu ilk sürümün kapsamıdır. Yayın kararı açık.
 
 ## Teslim sırası
 
@@ -71,6 +71,12 @@ FRP-30 büyük dünya yolculuğunu kapsar. Gerçek ölçek, köyler arası yür�
 | [FRP-29](29-dialogue-and-oath.md) | Konuşma sürekliliği ve bilgenin yemini | 09, 11, 14 |
 | [FRP-30](30-overland-journey.md) | Gerçek ölçekli yolculuk, yol üstünde durma ve gemiler | 01, 04, 15, 20, 26 |
 | [FRP-31](31-playtest.md) | Oyuncu gözünden regresyon ve yolculuk kabulü | 26, 28, 29, 30 |
+| [FRP-32](32-houses-and-figures.md) | İçeri girilebilen evler ve tutarlı figürler | 05, 06, 23, 25, 28, 31 |
+| [FRP-33](33-interactions.md) | Dünyaya dokunmak ve sonuçlarını yaşamak | 09, 10, 11, 12, 19, 20, 29, 32 |
+| [FRP-34](34-goods-and-animals.md) | Görünen mal, yerel dükkân ve hayvanlar | 07, 08, 19, 20, 33 |
+| [FRP-35](35-settlements.md) | Tarihinden büyüyen yerleşimler | 04, 07, 08, 20, 30, 34 |
+| [FRP-36](36-road-meetings.md) | Yol üstünde dur, tanış, ticaret yap veya savaş | 13, 15, 30, 33, 34 |
+| [FRP-37](37-proof-and-runtime.md) | Görüntü, oyun kuralları ve bellek güvenliği | 21, 23, 26, 31, 32, 33, 34, 35, 36 |
 
 Önkoşullar ilgili sözleşmenin mevcut olmasını belirtir. Bir ekranı test etmek için bütün sağlayıcıların bitmesini bekleme. Test çiftleriyle izole sonuç al, sonra birleşik kabulü ayrıca kanıtla.
 

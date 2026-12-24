@@ -1,14 +1,18 @@
 {
-  "version": 2,
+  "version": 3,
   "product": "Ember",
-  "baseline": "4ca29ae0",
+  "baseline": "105c7b00",
   "branch": "main",
   "local_changes_required": false,
   "status": "requirements_for_review",
-  "first": "FRP-28",
+  "first": "FRP-32",
   "guides": [
     "README.md",
     "CLAUDE-HANDOFF.md",
+    "REVIEW-03.md",
+    "ENGINEERING-03.md",
+    "CODEX-HANDOFF-02.md",
+    "TESLIM-28-31.md",
     "REVIEW-02.md",
     "CONTRACTS.md",
     "PLAYTEST.md"
@@ -361,6 +365,93 @@
         "FRP-30"
       ],
       "entry": "LiveStoryTests, JourneyTests, LiveInputTests, RealModelTests, WindowsHands"
+    },
+    {
+      "id": "FRP-32",
+      "file": "32-houses-and-figures.md",
+      "title": "İçeri girilebilen evler ve tutarlı figürler",
+      "depends": [
+        "FRP-05",
+        "FRP-06",
+        "FRP-23",
+        "FRP-25",
+        "FRP-28",
+        "FRP-31"
+      ],
+      "entry": "TownPlan, RuntimeBuildingBuilder, RuntimeDoorView, GeneratedNpcBillboardResolver, BillboardWalkAnimView, BillboardGearMarkView, HudNotice"
+    },
+    {
+      "id": "FRP-33",
+      "file": "33-interactions.md",
+      "title": "Dünyaya dokunmak ve sonuçlarını yaşamak",
+      "depends": [
+        "FRP-09",
+        "FRP-10",
+        "FRP-11",
+        "FRP-12",
+        "FRP-19",
+        "FRP-20",
+        "FRP-29",
+        "FRP-32"
+      ],
+      "entry": "EmberPlayerInteractRaycaster, PlayerActionRules, StorySpeech, WorldState, WorldSaveMapper"
+    },
+    {
+      "id": "FRP-34",
+      "file": "34-goods-and-animals.md",
+      "title": "Görünen mal, yerel dükkân ve hayvanlar",
+      "depends": [
+        "FRP-07",
+        "FRP-08",
+        "FRP-19",
+        "FRP-20",
+        "FRP-33"
+      ],
+      "entry": "MerchantTradeService, SettlementTradeService, AmbientLifeSystem, WorldSaveMapper.Economy"
+    },
+    {
+      "id": "FRP-35",
+      "file": "35-settlements.md",
+      "title": "Tarihinden büyüyen yerleşimler",
+      "depends": [
+        "FRP-04",
+        "FRP-07",
+        "FRP-08",
+        "FRP-20",
+        "FRP-30",
+        "FRP-34"
+      ],
+      "entry": "WorldHistorySimulation, PlanetToWorldMapper, OverlandWorldgen, TownPlan, SettlementLayoutStrategyFactory, WorldFactory, HydrateHistory"
+    },
+    {
+      "id": "FRP-36",
+      "file": "36-road-meetings.md",
+      "title": "Yol üstünde dur, tanış, ticaret yap veya savaş",
+      "depends": [
+        "FRP-13",
+        "FRP-15",
+        "FRP-30",
+        "FRP-33",
+        "FRP-34"
+      ],
+      "entry": "RoadEvents, JourneyRules, RoadNetwork, DomainSimulationAdapter.Road, DomainSimulationAdapter.Travel, SettlementTradeService"
+    },
+    {
+      "id": "FRP-37",
+      "file": "37-proof-and-runtime.md",
+      "title": "Görüntü, oyun kuralları ve bellek güvenliği",
+      "depends": [
+        "FRP-21",
+        "FRP-23",
+        "FRP-26",
+        "FRP-31",
+        "FRP-32",
+        "FRP-33",
+        "FRP-34",
+        "FRP-35",
+        "FRP-36"
+      ],
+      "entry": "FiguresTests, TalkTests, TownWalkTests, RoadTests, JourneyTests, ForgeBootstrap, LocalPictureForge, GenerationManager"
     }
   ]
 }

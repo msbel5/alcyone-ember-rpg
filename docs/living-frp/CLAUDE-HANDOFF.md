@@ -1,10 +1,16 @@
-# Claude için uygulama talimatı
+# Claude için uygulama talimatı · Üçüncü tur
 
 ## Doğrudan kullanılacak görev
 
-> D:/projects/alcyone-ember-rpg içinde docs/living-frp/REVIEW-02.md, CONTRACTS.md, 28-actor-grounding.md ve 31-playtest.md dosyalarını oku. Yerel main üzerinde 4ca29ae0 ve sonraki inceleme belgelerini doğrula. İlk olarak FRP-28'i uygula. Duvarın doğru tarafına ulaşmayı, yatakta uyumayı ve yükseklik kararlılığını aynı NPC için görüntü ve dünya verisiyle birlikte kanıtla. Ardından FRP-29'u uygula. Yazılı sorudan onaya giden yemini anahtar almadan tamamla. Sonra FRP-30'u 30A–30E sırasıyla uygula. Her adım için FRP-31'deki ilgili kabul maddelerini çalıştır, sonucu ve açık kalanları kaydet. Her modülü ayrı yerel commit ile teslim et. Bir kabul maddesi engelliyse nedeni ve eldeki kanıtı yaz, bağımsız işlere devam et. Onaysız harcama, dışarıya veri aktarımı, push veya yayın yapma.
+> D:/projects/alcyone-ember-rpg içinde yerel main ve 105c7b00 düzeltmelerini doğrula. Yeni çalışma dalında docs/living-frp/REVIEW-03.md, ENGINEERING-03.md, CONTRACTS.md, 32-houses-and-figures.md ve 37-proof-and-runtime.md dosyalarını oku. FRP-32A ile başla. Yan oda geçidindeki pencereyi ve eşikteki çakışmayı önce başarısız bir testle göster. Sonra düzelt. FRP-32B kapılarında FRP-33 ile ortak durum kullan. Sonraki sıra FRP-33 → 34 → 35 → 36. FRP-37'yi her aşamada çalıştır, görsel model testinden önce TUR-02'yi ele al. Oyun kodunu ve testlerini uygula. Her bağımsız işi ayrı yerel commit ile teslim et. Her modülde kanıt ve açık riski yaz, bağımsız işlere devam et. Sonunda TESLIM-32-37.md ve bir sonraki inceleme için kısa CODEX-HANDOFF-03.md bırak. Push, yayın, ücretli çağrı ve dışarıya veri aktarımı yapma.
 
-[İnceleme](REVIEW-02.md) · [Figürler](28-actor-grounding.md) · [Konuşma](29-dialogue-and-oath.md) · [Yolculuk](30-overland-journey.md) · [Kabul matrisi](31-playtest.md)
+[İnceleme](REVIEW-03.md) · [Mühendislik](ENGINEERING-03.md) · [Evler](32-houses-and-figures.md) · [Etkileşim](33-interactions.md) · [Eşya ve hayvanlar](34-goods-and-animals.md) · [Yerleşimler](35-settlements.md) · [Yol](36-road-meetings.md) · [Kabul](37-proof-and-runtime.md)
+
+## Kesinleşen seçimler
+
+- Eşyalar 3B, hayvanlar kişilere uygun yönlü figürler. Yeni yerleşimde nüfusa göre konut sayısı büyür. Eski dünyalar mevcut planlarında kalır. Hırsızlık ve zorla girme mevcut tanık, suç ve ilişki sistemiyle işler.
+- DM anlatır, son çare olarak öneride bulunur. Kurallar ve zarlar karar verir. Kişisel hikâye, bağımsız NPC'ler, yerel veya izinli uzak AI hedefi, büyük dünya ve iki kısa son korunur.
+- Sorulanı açık onay sanma ve yolun sonuna olay koyma düzeltmelerini geri alma. İlave dille ilgili sorunları FRP-33, sefer saatini ve erzak hesabını FRP-36 kapsar.
 
 ## Her görevde izlenecek yöntem
 
@@ -18,8 +24,8 @@
 
 ## Kayıt ve kanıt güvenliği
 
-- [İlk devir raporu](CODEX-HANDOFF.md) bölüm 7'deki ayrı ürün adı ve çıktı yöntemini kullan. ReleaseCandidate, sahibin kayıtları, geçmiş testler ve yerel model dosyaları korunacak. Masaüstünü devralmadan önce o oturum için sahibin onayını al.
-- Yalnız ilgili kaynak, test ve temiz özetleri tek tek ekle. Ham görselleri, videoları, kullanıcı günlüklerini, anahtarları ve model ağırlıklarını Git'e ekleme. Toplu ekleme kullanma. PR 218'i bu işin içinde birleştirme.
+- [İlk devir raporu](CODEX-HANDOFF.md) bölüm 7'deki ayrı ürün adı ve çıktı yöntemini kullan. Builds/WTest, ember-crpg-test kayıtları, ReleaseCandidate, diğer kişisel kayıtlar, geçmiş testler ve yerel model dosyaları korunacak. Masaüstünü devralmadan önce o oturum için sahibin onayını al.
+- Yalnız ilgili kaynak, test ve temiz özetleri tek tek ekle. Ham görselleri, videoları, kullanıcı günlüklerini, anahtarları ve model ağırlıklarını Git'e ekleme. Toplu ekleme kullanma. PR 218'i bu işin içinde birleştirme. Yerel test çıktıları Reports/living-frp altında yok sayılmış olabilir. Gerekli temiz raporu docs/living-frp içine yaz.
 - FRP-00'daki derleme arızası tarihsel. Önceki sürümde başarıyla koşan test, yeni sürüm için kanıt sayılmaz. Büyük dünyayı, küçük macerayı, eski kayıtları, yapay zekânın bilgi sınırlarını ve zarların yetkisini koru.
 
 ## Teslim formatı
