@@ -268,9 +268,9 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             var last = Body;
             float longest = 0f, seen = Time.realtimeSinceStartup; // by the clock, a covered window has a time of its own
             Press(Keys.leftShiftKey);
-            for (int i = 0; !there(); i++)
+            for (float left = Time.time; !there();) // by the time that passes: a player's screen shows many more pictures in it
             {
-                Assert.That(i, Is.LessThan(20000), $"never saw {what}, now at {Body.Spot}, touching {Touching()}. {Everything}");
+                Assert.That(Time.time - left, Is.LessThan(660f), $"never saw {what}, now at {Body.Spot}, touching {Touching()}. {Everything}");
                 var (east, north) = Body.Spot.To(goal, World.Overland);
                 Steer(Rig.position + new Vector3((float)east, 0f, (float)north));
                 yield return null;
@@ -374,7 +374,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             before = Rig;
             yield return WalkTowards(middle, () => Rig != before || GameObject.Find("DelveMouth") != null, "the mouth of the delve");
             PlayerRoutes.Picture("delve-mouth");
-            for (int i = 0; i < 6000 && Rig == before; i++)
+            for (float left = Time.time; Time.time - left < 200f && Rig == before;)
             {
                 var (e, n) = Body.Spot.To(middle, World.Overland);
                 Press(Keys.leftShiftKey);
@@ -407,7 +407,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             double deepest = 0d;
             var start = Body.Spot;
             Press(Keys.leftShiftKey);
-            for (int i = 0; i < 3000; i++)
+            for (float left = Time.time; Time.time - left < 100f;)
             {
                 Steer(Rig.position + new Vector3((float)Body.Spot.To(wet.Value, World.Overland).East, 0f, (float)Body.Spot.To(wet.Value, World.Overland).North));
                 yield return null;

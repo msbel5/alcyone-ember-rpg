@@ -19,7 +19,7 @@ Ember'in amacı, birlikte masaüstü FRP oynayacak bir grup bulamayan kişiye ke
 
 [İnceleme ve oyun kanıtı](REVIEW-02.md) · [Claude için ilk görev](CLAUDE-HANDOFF.md) · [İlk devir raporu](CODEX-HANDOFF.md)
 
-FRP-00–27 için temel uygulama `eb4b1c16`, ilk devir `4ca29ae0`. FRP-00'daki ilk derleme engeli giderildi. Önce FRP-28 ile kasabalıların eve varışını, sonra FRP-29 ile serbest konuşmayı ve yemini düzelt. LIFE-01, TOWN-02, NPC-01 ve NPC-02 yeniden açık. FRP-31 kanıtlarını her adımda topla. **24.12.2026:** FRP-28, 29 ve 30 uygulandı. Kanıtlar, açık kalanlar ve yeniden kapatılan maddeler [teslim kaydında](TESLIM-28-31.md).
+FRP-00–27 için temel uygulama `eb4b1c16`, ilk devir `4ca29ae0`. FRP-00'daki ilk derleme engeli giderildi. Önce FRP-28 ile kasabalıların eve varışını, sonra FRP-29 ile serbest konuşmayı ve yemini düzelt. LIFE-01, TOWN-02, NPC-01 ve NPC-02 yeniden açık. FRP-31 kanıtlarını her adımda topla. **24.12.2026:** FRP-28, 29 ve 30 uygulandı. Kanıtlar, açık kalanlar ve yeniden kapatılan maddeler ve sahibin sonraki tur için notları (OWN-07, OWN-08) [teslim kaydında](TESLIM-28-31.md).
 
 FRP-30 büyük dünya yolculuğunu kapsar. Gerçek ölçek, köyler arası yürüyüş, karayolu, limanlar arası gemi, durma ve yol olayları korunur. Otomatik süre en fazla 60 saniye. FRP-15'in mevcut kısa rota kabulü de geçerli. Aşağıdaki A–E tablosu ilk sürümün kapsamını gösterir. Ücretli yayın kararı açık.
 

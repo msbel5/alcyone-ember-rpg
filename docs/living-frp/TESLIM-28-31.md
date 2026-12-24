@@ -25,7 +25,7 @@ Ortak bilgiler: Windows 11, RTX 3070, test oyuncusu `ember-crpg-test` (geliştir
 
 **Kayıt taşıma.** Eski kayıt açılınca herkese kendi evinde bir yatak verilir, uyuyanlar ve ayırttıkları yatak birlikte taşınır. Kayıt biçimi değişmedi.
 
-**Denenmeyen.** Gerçek fare ve klavyeyle akşam turu. İki kişinin aynı anda dar kapıda karşılaşması yalnız kasabanın toplu eve dönüşünde görüldü, ayrıca kurulmadı.
+**Denenmeyen.** İki kişinin aynı anda dar kapıda karşılaşması yalnız kasabanın toplu eve dönüşünde görüldü, ayrıca kurulmadı.
 
 Tekrar komutu:
 
@@ -41,7 +41,7 @@ Tekrar komutu:
 | TALK-02 | Dört sorudan sonra liste baştan geliyordu | Sorulan soru yerinde kalıyor, gri ve "asked" işaretli, yine tıklanabilir. Cevabı değişen soru yeniden parlıyor. Yeni bilgi en fazla iki bağlantılı soru açıyor | `WhatWasAsked_Stays…`, `NewEvidence_LightsUp…`, `OneThingLeadsToTheNext…`, `AnOldSave_KnowsWhatWasAsked`. **PASS** | `D/27-scene.xml` | Eski kayıttaki sorulmuş konu, yeniden sorulana kadar yeni kanıtla parlamaz |
 | TALK-03 | Yazılı yemin sorusu "I do not know" ya da uydurma cevap alıyordu | Sormak, öğrenmek, söz vermek ve kapıda tutmak ayrı adımlar. Tıklama ve yazı aynı yoldan geçiyor. "I was told to swear" söz sayılmıyor, "don't" ret sayılıyor | `StorySpeechTests` 56 cümle, `AQuestionAboutTheOath…`, `WhoeverRefuses…`, `WhoeverDoesNotKnowIt…`. **PASS** | `D/28-net-*.trx` | Yalnız İngilizce cümleler tanınıyor, oyunun dili İngilizce |
 | TALK-04, FIELD-06 | Model "Cinder Vey swore to protect those in need" diye geçmiş uyduruyor, mahzenin adını ve yönünü düşürüyordu | Bilinen gerçek hemen ve kuraldan gösteriliyor. Model yalnız kişinin kendi hayatına dair kısa bir cümle ekleyebiliyor. İsim, sayı, yön, söz ya da ödül uyduran cümle atılıyor, hafızaya da girmiyor. Hikâye olguları modele hiç sorulmuyor | Yalancı sahte model, modelsiz oyun ve gerçek yerel model: altı yemin sorusunun altısı da doğru. Açık altı sorunun beşine model cevap verdi, biri reddedildi. **PASS** | `B/60-w/29-sage/routes.txt` | Açık sorularda model isimsiz küçük ayrıntılar uydurabilir ("old town library"). Kasabasına "the dark fantasy grim town" demesi `e280b969` ile düzeldi: modele artık kasabanın adı söyleniyor |
-| TALK-05, FIELD-03 | Yemin testi anahtarı da alıyordu | Anahtarsız iki tam rota: tıklayarak ve yazarak. Eski anahtarlı rota ek olarak duruyor. Söz bir kez veriliyor, kapanan ekran, kayıt yükleme ya da geç tıklama teklifi canlandırmıyor | `LiveStoryTests.ByTheOath` 3 rota, `TheWordIsGivenOnce…` 2, `AnOfferWhoseTimeHasPassed…`. **PASS** | `D/27-scene.xml` | Yazı, sanal girdide alana doğrudan konuyor. Gerçek tuşla yazma FRP-31 koşusunda |
+| TALK-05, FIELD-03 | Yemin testi anahtarı da alıyordu | Anahtarsız iki tam rota: tıklayarak ve yazarak. Eski anahtarlı rota ek olarak duruyor. Söz bir kez veriliyor, kapanan ekran, kayıt yükleme ya da geç tıklama teklifi canlandırmıyor | `LiveStoryTests.ByTheOath` 3 rota, `TheWordIsGivenOnce…` 2, `AnOfferWhoseTimeHasPassed…`. **PASS** | `D/27-scene.xml` | Yazı, sanal girdide alana doğrudan konuyor. Gerçek tuşlarla harf harf de yazıldı, FRP-31'deki elle tura bak |
 | FIELD-04 | Kapanış "Nobody had to die for it" diyordu | Kapanış Warden'ın sonunu söylüyor: sözü aldı ve nöbetini bıraktı, ya da öldü | Dört hikâye sonunun sayfası. **PASS** | aynı | Yok |
 | FIELD-05 | Kayıt ve yükleme yolun içinde yoktu | Warden düştükten sonra F5, F9, eve dönüş. DM aynı sonu anlatıyor | `LiveStoryTests.ByTheBlade` 2 sınıf, ödül tek kez. **PASS** | aynı | Yok |
 | REVIEW-02 küçük işler | E etiketi yüzün üstündeydi. İlk sahnedeki yavaş kare tek sayıydı | Etiket ekranın altında sabit bir yerde. Açılış artık dünya, yer, insanlar ve sayfalar, ilk resim diye ayrı yazılıyor | `ScreensFitTests`. **PASS** | `player.log`, `[Opening]` satırı | Aşağıdaki FIELD-07 |
@@ -94,7 +94,7 @@ En yavaş kare duvar saatiyle, düğmeye basıştan varışa ve soruların açı
 
 **Yeni bağımlılık, maliyet, dış çağrı.** Yok.
 
-**Denenmeyen.** 40 km'lik kesintisiz elle yürüyüş. Gerçek fare ve klavye. Zayıf ikinci bilgisayar.
+**Denenmeyen.** 40 km'lik kesintisiz elle yürüyüş. Zayıf ikinci bilgisayar.
 
 Tekrar komutları:
 
@@ -138,8 +138,59 @@ Tekrar komutu:
 
 Gerçek modelli koşulara (`RealModelTests.*;MenuTests.*`, iki `-off` seçeneği olmadan) `--ember-play-fps 30` eklenmeli. Sanal girdide oyun saati gerçek zamandan hızlı akar ve 20 saniyelik model sınırı erken dolar.
 
-**Yeniden kapatılan maddeler.** Aynı derlemede ilgili satırlar geçtiği için TOWN-02 ve LIFE-01 (FIELD-01, `TownWalkTests`), NPC-01 ve NPC-02 (FIELD-02, 03 ve 06) kapatıldı. Hepsi sanal girdiyle. Sahibin elle turu bu kaydın yerine geçmez, onu bekliyor.
+**Yeniden kapatılan maddeler.** Aynı derlemede ilgili satırlar geçtiği için TOWN-02 ve LIFE-01 (FIELD-01, `TownWalkTests`), NPC-01 ve NPC-02 (FIELD-02, 03 ve 06) kapatıldı. Akşam yürüyüşü, konuşma sayfası, yazılan yemin ve savaş yolu gerçek fare ve klavyeyle de geçti.
 
 **Takımlar.** EditMode 2218 testte 2210 geçti, hata yok. 7'si atlandı: 5'i ayrıca koşulan uzun karşılaştırma, 2'si paketli ONNX modeli istiyor. 1'i sonuçsuz: denetlediği eski belge depoda yok. Uzun karşılaştırmalarla birlikte yolculuk testleri 74/74. .NET 1960'ta 1955 geçti, hata yok. PlayMode 127'de 125 geçti, hata yok, 2'si yalnız oyuncuda koşan model testi. Oyuncuda 45 + 28 + 4 rota ve üç tur yol ölçümü, hepsi geçti. Dışarıya çağrı yok.
 
-**Yapılmayan, BLOCKED ya da NOT RUN.** Gerçek fare ve klavyeyle tur sahibin onayını bekliyor. İki köy arasındaki 40 km'nin kesintisiz yürüyüşü yapılmadı. Ücretli modelle deneme, beş dış oyuncu, zayıf ikinci bilgisayar ve yayın hakları bu teslimin dışında.
+**Yapılmayan, BLOCKED ya da NOT RUN.** Mahzene yürüyerek inme gerçek tuşlarla sonuna kadar tekrarlanmadı. İki köy arasındaki 40 km'nin kesintisiz yürüyüşü yapılmadı. Ücretli modelle deneme, beş dış oyuncu, zayıf ikinci bilgisayar ve yayın hakları bu teslimin dışında.
+
+### Gerçek fare ve klavyeyle tur
+
+24.12.2026, 17:19–17:31, sahibin onayıyla. Aynı derleme (`5a109bec`), 1280×720 pencere önde, tuşlar ve fare Windows üzerinden (`SendInput`), modeller kapalı. Kanıt: `B/60-w/60-hands-1` ve `60-hands-2`.
+
+| Satır | Rota | Süre | Sonuç |
+|---|---|---|---|
+| FIELD-01 | Akşam yürüyüşünden sabaha | 34 s | PASS, yatakta 0,0 mm |
+| FIELD-02 | Konuşma sayfası: kasaba, mahzen, yükleme, dönüş | 17 s | PASS |
+| FIELD-03 | Harf harf yazılan yemin | 80 s | PASS |
+| FIELD-05 | Savaşçıyla savaş yolu | 120 s | PASS |
+| ROAD-02 | Yol ortasında dur, düğme ve Esc | 7 s ve 5 s | PASS |
+| ROAD-03 | Kamp, kayıt, başka dünya, yükleme | 34 s | PASS |
+| ROAD-05 | Ateş: öde ve savaş | 7 s ve 21 s | PASS |
+| ROAD-06 | Denizde güverte | 36 s | PASS |
+| ROAD-08 | Köyden köye yürüyüş | 253 s | PASS, en yavaş kare 64 ms |
+| ROAD-10 | 105 günlük yol | 16,8 s | PASS, en yavaş kare 54 ms |
+| ROAD-08 | Mahzene yürüyerek inme | 56 s | FAIL, sınamanın sınırı |
+
+Son satırda oyuncu doğru yolda yürürken sınama pes etti. Yürüyüşü süreyle değil 6000 kareyle sınırlıyordu, saniyede 144 karede bu 41 saniye eder ve 566 metreye yetmez. Aynı düşme sanal tuşlarla saniyede 144 karede yeniden üretildi. Üç yürüyüş döngüsü artık süreyle ölçülüyor. Mahzen ve deniz rotaları 144 karede de geçiyor (`62-at144-a`, `62-at144-b`). Oyun kodu değişmedi, 13 yol rotası oyuncuda ve Unity içinde yeniden geçti. Bu rota gerçek tuşlarla tekrarlanmadı.
+
+## Sonraki tur için notlar
+
+Sahibin 24.12.2026'daki iki gözlemi ve turda çıkan bir yazım hatası. Hiçbiri düzeltilmedi. Satır numaraları `5a109bec` içindir.
+
+### OWN-07 · Gece varılan kasabada ekinler eflatun parlıyor
+
+- **Sahibin gözlemi:** Uzun yolculuğun sonunda gece kasabaya girerken ekinler açık mor görünüyor ve parlıyordu.
+- **Ölçüm:** Yeniden ürettim. İki dünyada gece tarlanın 13–14 m uzağında kaydedip yükledim. Yüklemeden sonraki ilk karede ekinlerin hepsi (10/10 ve 13/13) motorun hata gölgelendiricisiyle, tam eflatun (255, 0, 255) ve bir metrelik küp olarak çiziliyor. İkinci karede doğru renk ve boydalar. Görüntüler: `B/60-w/61-crops/sheet.png`.
+- **Neden:** `RuntimeFieldBuilder.cs:260` ekini motorun hazır küpüyle yapıyor. Rengini ve boyunu ancak bir sonraki karede `CropStalkView.Update` veriyor (`:92`). Hazır küpün malzemesi Windows derlemesinde yok. Editörde var, bu yüzden editör sınamaları göremiyor. Tek kare sürüyor ama varışta ilk kareler yarım saniyeye kadar uzadığı için göze çarpıyor.
+- **Nerede beklenir:** Varış, kayıt yükleme, yürüyerek yaklaşılan köyün kurulması ve hasattan sonra yeni ekin aynı koddan geçiyor. Yalnız kayıt yüklemeyi görüntüledim. Kod taramasında rengi sonradan verilen başka canlı bir küp bulmadım.
+- **Öneri:** Renk ve boy `BuildStalk` içinde, küp yapılırken verilsin.
+- **Kabul önerisi:** Windows oyuncusunda gece varış, yükleme ve yürüyerek yaklaşmada ilk üç karede `Hidden/InternalErrorShader` kullanan hiçbir çizici ve eflatun piksel yok. Sınama yalnız ekinlere değil sahnedeki her çiziciye bakmalı.
+
+### OWN-08 · Yol karşılaşmalarında durabilmek
+
+- **Sahibin isteği:** Yol olayları güzel. Dur deyip karşılaşılanlarla savaşabilmek, konuşabilmek ve ticaret yapabilmek istiyor.
+- **Bugün:** Dört olay var: yaralı ulak, yolu kapatan su, yol kenarındaki ateş, limandaki tanıdık. Ulak ve tanıdık dünyanın gerçek kişileri ama yalnız sayfada görünüyorlar. Olaydan sonra STOP HERE denince sahnede yoklar.
+- **Savaş:** Yalnız ateşteki haydutla. DRAW YOUR WEAPON ya da tutmayan ikna onu açık arazide partinin 14 m önüne koyuyor (`DomainSimulationAdapter.Road.cs`). Bu yol örnek alınabilir.
+- **Konuşma:** Açık arazide yalnız parti ve yakındaki düşmanlar sahnede olabiliyor (`IsNearInOpenLand`, `Road.cs:41`). Konuşma sayfasının kendisi yoldaşla açık arazide de konularını getiriyor, bunu ayrıca denedim.
+- **Ticaret:** Açık arazide yok, tüccar bir yoldaşla bile. Alışveriş bulunulan yerleşimin deposuna ve dünyadaki tek ortak tezgâha bağlı (`WorldState.MerchantInventory`, `MerchantGold`). Yol satıcısının kendi malı ve altını olmalı. Dünyada kervan kaydı var ama tek sabit rotada, kişisi ve gövdesi yok (`WorldFactory.cs:153`).
+- **Öneri:** Kişili her olaya "STOP AND MEET THEM" seçeneği. Parti durur, kişi gerçek sahnede bekler, yolculuk aynı dakikada kayıtta kalır. Konuşma, savaş ve ticaret kasabadaki kuralları kullanır. Yeni bir olay türü olarak kendi malını taşıyan gezgin satıcı.
+- **Korunacaklar:** Aynı dünya aynı olayı, kişiyi, stoku ve zarı getirir. Her tür yolculukta en çok bir kez. Ödeme, ganimet ve anı bir kez, yükleme sonucu değiştirmez. Olaylar geçilebilir kalır. 60 saniyelik sınır sahnede geçen süreyi saymaz. Küçük maceranın bir günlük yolu olaysız.
+- **Karar bekleyenler:** Yaralı ulağa ya da satıcıya saldırmak suç sayılacak mı, tanığı kim? Satıcı bir kasabanın gerçek tüccarı mı, yalnız yolda yaşayan biri mi? Karşılaşma bitince kişi kendi yoluna mı gider?
+- **Kabul önerisi:** (1) Ulak olayında durunca kişi 20 m içinde sahnede, E ile konuşuluyor, CONTINUE yolu aynı dakikadan sürdürüyor. (2) Satıcıdan bir alış ve bir satış iki tarafın malını ve altınını eşit değiştiriyor, kaydet ve yükle tekrarlamıyor. (3) Saldırının sonucu kalıcı: ölen geri gelmiyor, sağ kalan hatırlıyor. (4) Aynı kayıttan iki kez girince kişi, stok ve zar aynı. (5) Üçü de gerçek fare ve klavyeyle bir kez.
+
+### TUR-01 · "1 km here of"
+
+- **Ölçüm:** Mahzene yaklaşırken üst satırda "open land, 1 km here of Breathudihollow Ossuary" yazıyor. Görüntü: `60-hands-2` içindeki `...-failed.png`.
+- **Neden:** Yön kilometreye yuvarlanıyor (`DomainSimulationAdapter.Travel.cs:464`). 500 metreden yakında fark sıfıra iniyor ve yön yerine "here" geliyor (`QuestGuidance.cs:167`). Aynı söz görev kutusunda ve kampta yoldaşın hafızasında da kullanılıyor.
+- **Öneri:** Bu yakınlıkta "near Breathudihollow Ossuary".
