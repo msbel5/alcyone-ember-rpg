@@ -61,7 +61,7 @@ namespace EmberCrpg.Tests.EditMode.Overland
             Assert.That(adapter.CurrentSettlementKey, Is.EqualTo(0UL), "nobody arrives with the road still ahead");
             Assert.That(adapter.ReadDelveChest(), Is.EqualTo((false, false)), "no chest in open land");
             Assert.That(adapter.TryPickUpDelveKey(out _), Is.False);
-            Assert.That(adapter.HudText, Does.Contain("open land").And.Contain("of " + Place(world, home).Name), "the nearest town is a bearing, not a place");
+            Assert.That(adapter.HudText, Does.Contain("open land, near " + Place(world, home).Name), "the nearest town is a bearing, not a place");
             Assert.That(adapter.GetSpawnableActors(), Is.Empty);
             ToTheEnd(adapter);
             Assert.That((adapter.CurrentSettlementKey, world.Time.TotalMinutes - began, world.Journey), Is.EqualTo((delve, (long)Day, (Journey)null)));

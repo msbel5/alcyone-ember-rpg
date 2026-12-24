@@ -63,8 +63,15 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         protected static Transform Rig => GameObject.Find("PlayerRig")?.transform;
         protected static float Yaw => Rig.eulerAngles.y;
 
+        // The main menu starts the models, also the one a player opens with. Every route begins without them, the first as well.
+        private static void StopTheModels()
+        {
+            foreach (var models in Object.FindObjectsByType<ForgeBootstrap>(FindObjectsSortMode.None)) Object.DestroyImmediate(models.gameObject);
+        }
+
         public override void Setup()
         {
+            StopTheModels();
             if (Real)
             {
                 Keys = Keyboard.current;
@@ -108,7 +115,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             for (int i = 0; i < SceneManager.sceneCount; i++)
                 if (SceneManager.GetSceneAt(i).name == World3D)
                     foreach (var root in SceneManager.GetSceneAt(i).GetRootGameObjects()) Object.DestroyImmediate(root);
-            foreach (var models in Object.FindObjectsByType<ForgeBootstrap>(FindObjectsSortMode.None)) Object.DestroyImmediate(models.gameObject); // the menu starts them
+            StopTheModels();
             EmberWorldContinuity.Clear();
             EmberWorldGenIntent.Pending = null;
             EmberWorldGenIntent.PlayerPortraitPng = null;

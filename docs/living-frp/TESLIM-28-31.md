@@ -166,16 +166,7 @@ Son satırda oyuncu doğru yolda yürürken sınama pes etti. Yürüyüşü sür
 
 ## Sonraki tur için notlar
 
-Sahibin 24.12.2026'daki iki gözlemi ve turda çıkan bir yazım hatası. Hiçbiri düzeltilmedi. Satır numaraları `5a109bec` içindir.
-
-### OWN-07 · Gece varılan kasabada ekinler eflatun parlıyor
-
-- **Sahibin gözlemi:** Uzun yolculuğun sonunda gece kasabaya girerken ekinler açık mor görünüyor ve parlıyordu.
-- **Ölçüm:** Yeniden ürettim. İki dünyada gece tarlanın 13–14 m uzağında kaydedip yükledim. Yüklemeden sonraki ilk karede ekinlerin hepsi (10/10 ve 13/13) motorun hata gölgelendiricisiyle, tam eflatun (255, 0, 255) ve bir metrelik küp olarak çiziliyor. İkinci karede doğru renk ve boydalar. Görüntüler: `B/60-w/61-crops/sheet.png`.
-- **Neden:** `RuntimeFieldBuilder.cs:260` ekini motorun hazır küpüyle yapıyor. Rengini ve boyunu ancak bir sonraki karede `CropStalkView.Update` veriyor (`:92`). Hazır küpün malzemesi Windows derlemesinde yok. Editörde var, bu yüzden editör sınamaları göremiyor. Tek kare sürüyor ama varışta ilk kareler yarım saniyeye kadar uzadığı için göze çarpıyor.
-- **Nerede beklenir:** Varış, kayıt yükleme, yürüyerek yaklaşılan köyün kurulması ve hasattan sonra yeni ekin aynı koddan geçiyor. Yalnız kayıt yüklemeyi görüntüledim. Kod taramasında rengi sonradan verilen başka canlı bir küp bulmadım.
-- **Öneri:** Renk ve boy `BuildStalk` içinde, küp yapılırken verilsin.
-- **Kabul önerisi:** Windows oyuncusunda gece varış, yükleme ve yürüyerek yaklaşmada ilk üç karede `Hidden/InternalErrorShader` kullanan hiçbir çizici ve eflatun piksel yok. Sınama yalnız ekinlere değil sahnedeki her çiziciye bakmalı.
+Sahibin 24.12.2026'daki iki gözlemi ve turda çıkan bir yazım hatası. OWN-07 ve TUR-01 sahibin isteğiyle aynı gün düzeltildi (`afc216c2`). **Codex'e kalan iş OWN-08.** Onun satır numaraları `5a109bec` içindir. TUR-02 testler sırasında görülen bir risk.
 
 ### OWN-08 · Yol karşılaşmalarında durabilmek
 
@@ -189,8 +180,31 @@ Sahibin 24.12.2026'daki iki gözlemi ve turda çıkan bir yazım hatası. Hiçbi
 - **Karar bekleyenler:** Yaralı ulağa ya da satıcıya saldırmak suç sayılacak mı, tanığı kim? Satıcı bir kasabanın gerçek tüccarı mı, yalnız yolda yaşayan biri mi? Karşılaşma bitince kişi kendi yoluna mı gider?
 - **Kabul önerisi:** (1) Ulak olayında durunca kişi 20 m içinde sahnede, E ile konuşuluyor, CONTINUE yolu aynı dakikadan sürdürüyor. (2) Satıcıdan bir alış ve bir satış iki tarafın malını ve altınını eşit değiştiriyor, kaydet ve yükle tekrarlamıyor. (3) Saldırının sonucu kalıcı: ölen geri gelmiyor, sağ kalan hatırlıyor. (4) Aynı kayıttan iki kez girince kişi, stok ve zar aynı. (5) Üçü de gerçek fare ve klavyeyle bir kez.
 
-### TUR-01 · "1 km here of"
+### OWN-07 · Gece varılan kasabada ekinler eflatun parlıyordu · düzeltildi
 
-- **Ölçüm:** Mahzene yaklaşırken üst satırda "open land, 1 km here of Breathudihollow Ossuary" yazıyor. Görüntü: `60-hands-2` içindeki `...-failed.png`.
-- **Neden:** Yön kilometreye yuvarlanıyor (`DomainSimulationAdapter.Travel.cs:464`). 500 metreden yakında fark sıfıra iniyor ve yön yerine "here" geliyor (`QuestGuidance.cs:167`). Aynı söz görev kutusunda ve kampta yoldaşın hafızasında da kullanılıyor.
-- **Öneri:** Bu yakınlıkta "near Breathudihollow Ossuary".
+- **Sahibin gözlemi:** Uzun yolculuğun sonunda gece kasabaya girerken ekinler açık mor görünüyor ve parlıyordu.
+- **Ölçüm:** İki dünyada gece tarlanın 13–14 m uzağında kaydedip yükledim. İlk karede ekinlerin hepsi (10/10 ve 13/13) motorun hata gölgelendiricisiyle, tam eflatun (255, 0, 255) ve bir metrelik küp olarak çiziliyordu. İkinci karede düzeliyordu. Görüntü: `B/60-w/61-crops/sheet.png`.
+- **Neden:** `RuntimeFieldBuilder` ekini motorun hazır küpüyle yapıyor, rengini ve boyunu ancak bir sonraki karede veriyordu. Hazır küpün malzemesi Windows derlemesinde yok. Tek kare sürüyordu ama varışta ilk kareler yarım saniyeye kadar uzadığı için göze çarpıyordu.
+- **Düzeltme:** Ekin yapıldığı anda rengini ve boyunu alıyor. Yeni dikilen de artık bir metreden küçülerek değil, filiz boyunda başlıyor.
+- **Test:** `RoadTests.NothingIsShown_BeforeItHasItsColour`. Gece yükleme, yolla varış ve yürüyerek yaklaşmada ilk karelerde sahnedeki bütün çizicilere bakıyor. Düzeltmeden önce üçünde de düştü, hem oyuncuda hem editörde, renksiz tek şey ekinlerdi. Şimdi üçü de geçiyor. Aynı noktadan alınan 24 karede eflatun piksel yok (`B/60-w/64-crops/sheet.png`).
+
+### TUR-01 · "1 km here of" · düzeltildi
+
+- **Ölçüm:** Mahzene yaklaşırken üst satırda "open land, 1 km here of Breathudihollow Ossuary" yazıyordu. Yön kilometreye yuvarlanınca fark sıfıra iniyor ve yön yerine "here" geliyordu.
+- **Düzeltme:** Bu yakınlıkta "open land, near Breathudihollow Ossuary". Görev kutusu ve kampta yoldaşın hafızası da aynı sözü kullanıyor.
+- **Test:** `OpenLand_IsNearAPlace_OrSoFarFromIt`, beş uzaklık. Düzeltmeden önce ikisi düştü.
+
+### TUR-02 · Ekran belleği dolunca oyuncu kapanıyor · açık
+
+- **Ölçüm:** Resim modeli çizerken Windows oyuncusu kapandı: "Device removed (887a0005), local memory usage exceeds budget". Kullanım 5,7 GB, Windows'un o anda verdiği pay 3,2 GB. Kart 8 GB. Aynı anda aynı modeli yükleyen bir editör testi ve başka bir oyun da açıktı, pencere arkadaydı.
+- **Kimi etkiler:** Resim çizilirken başka bir oyuna ya da ağır bir programa geçen oyuncu. Öndeyken ve tek başına görülmedi.
+- **Öneri:** Çizmeden önce o anki pay okunsun, yetmiyorsa resim ertelensin ve hazır portreyle devam edilsin.
+
+### `afc216c2` üzerinde yeniden koşanlar
+
+- **Unity sahneleri:** 130 testte 128 geçti, hata yok, 2'si yalnız oyuncuda koşuyor (`D/122-scene.xml`).
+- **EditMode:** 2223 testin hepsi iki koşunun birinde temiz, tek koşuda değil. İlkinde eski yazıyı bekleyen bir test düştü, beklentisi düzeltildi (`D/121-edit.xml`). İkincisinde resim modelini gerçekten yükleyen test zaman aşımına uğradı, çünkü oyuncudaki model koşusuyla aynı anda başlatıldı (`D/123-edit.xml`). İlk koşuda geçmişti.
+- **Oyuncu:** 76 rotanın 75'i geçti (`B/60-w/65-town`, `65-hands`, `65-road`). Düşen, savaş yolunun son sorusu. Koşunun ilk rotası olunca menünün başlattığı model hâlâ açıktı ve sınama Dungeon Master'ın cevabını beklemeden okudu. Her rota artık aynı durumda başlıyor, ilk rota olarak yeniden geçti (`B/55-dry/1`).
+- **Yol süreleri:** Bir tur, arkada başka bir oyun açıkken. 1 gün 2,7 s, 105 gün 17,4 s, 287 gün 43,1 s. En yavaş kare 58 ms (`B/60-w/65-pace`).
+- **Gerçek model:** Bilge geçti. İkinci rotada TUR-02 oldu. Windows'un hata bildiricisi (`WerFault.exe`) o sırada Microsoft'a bağlandı, bu oyunun çağrısı değil. İnsanların konuşup çizilmesi ve menüden başlangıç bu commit'te yeniden koşmadı, `5a109bec` üzerinde geçmişti.
+- **Koşmayan:** .NET takımı. Değişen iki dosya o takımda yok.
