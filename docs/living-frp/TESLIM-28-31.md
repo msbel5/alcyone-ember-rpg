@@ -40,7 +40,7 @@ Tekrar komutu:
 | TALK-01, FIELD-02 | Mahzende ham `old_tunnels` görünüyordu. Liste kasabadan taşınıyordu | Sorular her açılışta kişi, yer, rol ve göreve göre yeniden kuruluyor. Metni olmayan seçenek gösterilmiyor. Geç kalan tıklama hiçbir şey yapmıyor | `TalkTests.TheSamePerson_…`, `TalkPageTests` (kasaba, mahzen, kayıt, dönüş, gerçek sayfa). **PASS** | `Reports/living-frp/D/20-talk-red.xml`, `B/60-w/29-page` | Yoldaşlık zarı testte hazır kuruldu |
 | TALK-02 | Dört sorudan sonra liste baştan geliyordu | Sorulan soru yerinde kalıyor, gri ve "asked" işaretli, yine tıklanabilir. Cevabı değişen soru yeniden parlıyor. Yeni bilgi en fazla iki bağlantılı soru açıyor | `WhatWasAsked_Stays…`, `NewEvidence_LightsUp…`, `OneThingLeadsToTheNext…`, `AnOldSave_KnowsWhatWasAsked`. **PASS** | `D/27-scene.xml` | Eski kayıttaki sorulmuş konu, yeniden sorulana kadar yeni kanıtla parlamaz |
 | TALK-03 | Yazılı yemin sorusu "I do not know" ya da uydurma cevap alıyordu | Sormak, öğrenmek, söz vermek ve kapıda tutmak ayrı adımlar. Tıklama ve yazı aynı yoldan geçiyor. "I was told to swear" söz sayılmıyor, "don't" ret sayılıyor | `StorySpeechTests` 56 cümle, `AQuestionAboutTheOath…`, `WhoeverRefuses…`, `WhoeverDoesNotKnowIt…`. **PASS** | `D/28-net-*.trx` | Yalnız İngilizce cümleler tanınıyor, oyunun dili İngilizce |
-| TALK-04, FIELD-06 | Model "Cinder Vey swore to protect those in need" diye geçmiş uyduruyor, mahzenin adını ve yönünü düşürüyordu | Bilinen gerçek hemen ve kuraldan gösteriliyor. Model yalnız kişinin kendi hayatına dair kısa bir cümle ekleyebiliyor. İsim, sayı, yön, söz ya da ödül uyduran cümle atılıyor, hafızaya da girmiyor. Hikâye olguları modele hiç sorulmuyor | Yalancı sahte model, modelsiz oyun ve gerçek yerel model: altı yemin sorusunun altısı da doğru. Açık altı sorunun beşine model cevap verdi, biri reddedildi. **PASS** | `B/60-w/29-sage/routes.txt` | Açık sorularda model isimsiz küçük ayrıntılar uydurabilir ("old town library") |
+| TALK-04, FIELD-06 | Model "Cinder Vey swore to protect those in need" diye geçmiş uyduruyor, mahzenin adını ve yönünü düşürüyordu | Bilinen gerçek hemen ve kuraldan gösteriliyor. Model yalnız kişinin kendi hayatına dair kısa bir cümle ekleyebiliyor. İsim, sayı, yön, söz ya da ödül uyduran cümle atılıyor, hafızaya da girmiyor. Hikâye olguları modele hiç sorulmuyor | Yalancı sahte model, modelsiz oyun ve gerçek yerel model: altı yemin sorusunun altısı da doğru. Açık altı sorunun beşine model cevap verdi, biri reddedildi. **PASS** | `B/60-w/29-sage/routes.txt` | Açık sorularda model isimsiz küçük ayrıntılar uydurabilir ("old town library"). Kasabasına "the dark fantasy grim town" demesi `e280b969` ile düzeldi: modele artık kasabanın adı söyleniyor |
 | TALK-05, FIELD-03 | Yemin testi anahtarı da alıyordu | Anahtarsız iki tam rota: tıklayarak ve yazarak. Eski anahtarlı rota ek olarak duruyor. Söz bir kez veriliyor, kapanan ekran, kayıt yükleme ya da geç tıklama teklifi canlandırmıyor | `LiveStoryTests.ByTheOath` 3 rota, `TheWordIsGivenOnce…` 2, `AnOfferWhoseTimeHasPassed…`. **PASS** | `D/27-scene.xml` | Yazı, sanal girdide alana doğrudan konuyor. Gerçek tuşla yazma FRP-31 koşusunda |
 | FIELD-04 | Kapanış "Nobody had to die for it" diyordu | Kapanış Warden'ın sonunu söylüyor: sözü aldı ve nöbetini bıraktı, ya da öldü | Dört hikâye sonunun sayfası. **PASS** | aynı | Yok |
 | FIELD-05 | Kayıt ve yükleme yolun içinde yoktu | Warden düştükten sonra F5, F9, eve dönüş. DM aynı sonu anlatıyor | `LiveStoryTests.ByTheBlade` 2 sınıf, ödül tek kez. **PASS** | aynı | Yok |
@@ -55,3 +55,91 @@ Tekrar komutu:
 **Yeni bağımlılık, maliyet, dış çağrı.** Yok. Modele giden istek azaldı: hikâye, haber ve yön soruları artık modele gitmiyor.
 
 **Geriye uyumluluk.** Modelin serbestçe önerdiği devam soruları (FOLLOWUPS) kaldırıldı, çünkü konuşanın bilip bilmediği denetlenemiyordu. Yerine kurallı bağlantılar geldi.
+
+## FRP-30 · Gerçek ölçekte yolculuk, durma, kamp, gemi ve yürüyüş
+
+| PRD / kabul | Önceki hata | Yapılan değişiklik | Test ve sonuç | Kanıt yolu | Açık risk |
+|---|---|---|---|---|---|
+| 30A, ROAD-04 | "Yola çık" demek oyuncuyu o anda hedefe taşıyordu. Bulunulan yer yerleşimden türetiliyordu | Yolculuk artık dünyanın kaydında duran bir niyet: kaynak, hedef, kare kare yol, geçen dakika, ödenen bilet, bekleyen olay. Ekran, test, kamp ve yüklenen kayıt aynı tek ilerleme fonksiyonunu kullanıyor. Hedefe ait hiçbir şey varmadan açılmıyor | `OverlandJourneyTests`: 14. günde varış yok, durup yüklenen yol ile durmayan yolun kaydı harfi harfine aynı (15 ve 105 gün). **PASS** | `Reports/living-frp/D/111-edit.xml`, `116-long.xml` | Yeni kayıt biçimi 4. Eski derlemeler yeni kaydı açmaz, yeni derleme eskileri açar |
+| 30B, ROAD-01, ROAD-07 | Gün sayısı kuş uçuşu kare farkıydı, deniz ve dağ hesapta yoktu | Yollar dünyanın tarihindeki bağlantılardan kare kare döşeniyor. Dağ yalnız yolun geçtiği yerden aşılıyor. Limanlar arasında tarifeli gemi var. Harita ve yolculuk aynı planı kullanıyor: süre, deniz günü, gemi beklemesi, bilet, erzak ve yolun çizgisi. Gidilemeyen yerin nedeni yazıyor. Yolda parası azalan parti gemiye binmiyor, rıhtımdaki kasabada kalıyor | `RoadNetworkTests` 16: arama, sekiz rastgele haritada düz referans aramayla aynı. **PASS** | `D/113-net-*.trx`, `B/60-w/50-roads-1/*-map-55.png` | Tohum 7'de 103 yerden 82'sine yol var. Kalan 21'i limansız adada, harita nedenini yazıyor. "Kara yolundan" seçeneğinin çizgisi önceden gösterilmiyor, süresi yazıyor |
+| 30C, ROAD-02 | Durdurma yoktu | STOP HERE veya Esc. Parti tam o dakikanın götürdüğü yerde duruyor: gerçek arazi, kuru ve düz yol, iki yönü yazan tabela, yalnız parti. İkinci "dur" hiçbir şey değiştirmiyor | `RoadTests.AHalt…` yolun %5, %50, %95'inde, düğme ve tuşla. Dünyanın 430 yol parçasında 20.095 nokta: hepsi kuru, en dik yeri %29. **PASS** | `B/60-w/50-field/*halt*.png`, `D/111-edit.xml` | Nehirler yalnız kasaba çevresinde çiziliyor |
+| 30C, ROAD-03 | Yol ortasında kamp yoktu | H ile kamp. Islak ve dik yerde kurulmuyor, arkanızda düşman varken olmuyor. Kaç saat ve kaç öğün gideceği yazıyor. Ateş, yataklar ve nöbeti hatırlayan yoldaş kayıtta kalıyor. Yürüyüp uzaklaşan yeni yerinden plan yapıyor | `RoadTests.ACamp…`: yoldan 40 m çık, kamp, uyu, kaydet, başka dünya aç, yükle, sürdür. **PASS** | `B/60-w/50-field/*camp*.png` | Yürürken geçen sabah öğünü düşülmüyor, yalnız yolda ve kampta |
+| 30B/C, ROAD-06 | Gemi yoktu | Bilet binişte bir kez kesiliyor. Altın yetmezse nedeni ve kara yolu yazıyor. Denizde durunca güvertedesin, düşülmüyor. Denizde vazgeçen, sıradaki limanda iniyor. Karadan denize yürüyeni su geri çeviriyor | `AShip_IsPaidOnce…`, `RoadTests.AtSea…`, `TheSea_TurnsOneBack`. **PASS** | `B/60-w/50-field/*deck.png` | Gemi yalnız limanlar arası, kendi gemin yok |
+| 30D, ROAD-08 | Kasabadan çıkınca arkadaki kasaba "bulunduğun yer" kalıyordu. Zeminde gezegen altıgenlerinin sınırında 80 m'ye varan dikişler vardı | Göz 500 m görüyor. Köy 560 m'de kuruluyor, 620 m'de kaldırılıyor. Zemin her sahnede aynı dünya yüzeyi, dikiş yok. Uzakta sahne gövdenin altına çekiliyor, kamera oynamıyor. Yürüyerek varış ile yolla varış aynı görev koşuluna giriyor, ödül ancak evlerin arasında. Mahzene de yürüyerek inilebiliyor | `RoadTests.FromOneVillage…`: kare sınırı, kayıt, ikinci köye giriş, çıkış, tekrar giriş. Karede en büyük adım < 0,6 m, tek meydan, tek kişi. Köy yürürken 49–54 ms'de kuruluyor, sınırdan ikinci köyün içine kadar en yavaş kare 62 ms. `WorldGroundTests`: sınırda en büyük basamak 0,8 cm. **PASS** | `B/60-w/50-field/*village-on-foot.png`, `routes.txt` | Baştan sona 40 km'lik yürüyüş yapılmadı. Sınırın iki yanı ve köye giden son 700 m sanal W, A, S, D tuşlarıyla yüründü, aradaki yol atlandı |
+| 30E, ROAD-05 | Yolda hiçbir şey olmuyordu | Dört olay: yaralı ulak, gece yolu kapatan su, yol kenarındaki ateş, limandaki tanıdık. Hangisinin çıkacağını arazi, saat, yol, geçmiş ve önceki kararlar belirliyor. Her biri yolculukta en çok bir kez, dört gün arayla. Yakından bak, bir şey yap ya da geç. Karşılaşılan kişi bu dünyanın gerçek bir kişisi ve sonradan hatırlıyor. Ateşteki haydut ödenebilir, ikna edilebilir, dolaşılabilir ya da savaşılabilir | `RoadEventTests`: 13 cevabın hepsi, kayıt yüklemeli ve yüklemesiz, aynı zar, tek ödeme. `RoadTests.AFireBesideTheRoad…` ödeyerek ve savaşarak. **PASS** | `D/111-edit.xml`, `B/60-w/50-field` | Olay metinleri İngilizce ve kurallı. DM sonucu ayrıca anlatıyor |
+| 30E, ROAD-10 | Sahibin 105 günlük yolu 357 s sürüyordu. 905 kişilik dünyada bir gün 7,3–8,0 s | Kimseye, gördüğü bir şey değişmeden aynı soru yeniden sorulmuyor. Rahatsız edilmeyen gece topluca yazılıyor. Sonuç değişmiyor, yalnız boşa sorular kalktı. Otomatik kayıt oyunun yanında yazılıyor: dünyanın kopyası 3 ms, dosyanın yazılıp geri okunması arkada | Aşağıdaki tablo. **PASS** | `B/60-w/50-roads-*`, `D/116-long.xml` | F5 ve elle kayıt büyük dünyada hâlâ yarım saniye bekletiyor, çünkü sonucu hemen söylüyor |
+| ROAD-09 | – | Küçük macera mahzenine hâlâ bir gün. Büyük ve küçük dünya, eski kayıt sırayla açılıyor | `JourneyTests.TheLargeWorldAndTheSmallOne…`, `AnOlderSave_StandsInItsTown…`, dört hikâye sonu. **PASS** | `D/112-scene.xml` | Yok |
+
+**ROAD-10 ölçümü.** Windows oyuncusu, 1280×720, tohum 7 (son satır 8), yola çıkış 08:00, 905 yaşayan kişi, sanal girdi, modeller kapalı. Süre haritadaki düğmeden varıştaki ilk serbest adıma kadar, yükleme ve gemi beklemesi içinde, yalnız oyuncunun cevap verme süresi hariç. Üçer tekrar, başka iş çalışmadan.
+
+| Gün | Yol | Üç tekrar, s | En yavaş kare, ms | Olaylar | Cevaplama, s |
+|---|---|---|---|---|---|
+| 1 | 1 kare yol | 2,6 · 2,6 · 2,6 | 48 | – | 0 |
+| 7 | 4 yol, 2 açık arazi | 7,3 · 7,3 · 7,3 | 40 | su, ulak | 2,1 |
+| 15 | 42 deniz, 1 yol, 2 gemi | 8,3 · 8,3 · 8,3 | 43 | ulak | 1,1 |
+| 55 | 87 deniz, 12 yol, 12 açık arazi, 2 gemi | 9,9 · 9,9 · 9,9 | 69 | su, ulak, ateş | 3,3 |
+| 105 | 68 yol, 9 açık arazi | 16,4 · 16,4 · 16,4 | 57 | ulak, su, ateş | 3,3 |
+| 122 | 85 yol, 8 açık arazi | 18,9 · 18,9 · 19,0 | 61 | ulak, su, ateş | 3,3 |
+| 287, bulunan en uzak | 202 yol, 10 açık arazi | 40,5 · 40,5 · 41,0 | 57 | ulak, su, ateş | 3,3 |
+
+En yavaş kare duvar saatiyle, düğmeye basıştan varışa ve soruların açıldığı anlar dahil ölçüldü. Motorun kendi kare süresi burada kullanılmadı: pencere başka pencerelerin arkasındayken 53 ms'lik kareye 398 ms diyebiliyor. Oyunda geçen süre her satırda yolun kendi dakikaları ile yolda kaybedilenlerin toplamına eşit. Sahibin eski 105 günlük yolu başka bir rotaydı, 357 s ile doğrudan karşılaştırılmamalı. Aynı makinede on günün hesabı 73–80 s'den 3,3–3,7 s'ye indi.
+
+**Doğru adımlama ile karşılaştırma.** Hızlı saat ile herkesin her dakika yeniden sorulduğu düz saat 1, 7, 15, 55, 105 ve 122 günde aynı kaydı veriyor, 9 MB'lık dosya harfi harfine eşit (`TheQuickClock_AndThePlainOne…`): 122 günde 18,9 s'ye karşı 110,6 s. Değişiklikten önceki kodla da iki büyük dünyanın on günü karşılaştırıldı, bütün parmak izleri aynıydı (günlük işler gece yarısına alınmadan önce). Ay sonu düzeltmesi üç dünyanın 62 gününde aynı sonucu veriyor.
+
+**Bu arada bulunan eski kusurlar.** Hiç yüklenmemiş oyunda günlük işler 08:00'de, yüklenmiş oyunda gece yarısı çalışıyordu. Artık ikisi de gece yarısı. İş sırası sayacı kayda yazılmıyordu. Zemin parçaları yerine oturmadan yoklanabiliyordu, figür yükleme sonrası havada başlıyordu. Otomatik kayıt büyük dünyada oyunu her beş dakikada yarım saniye donduruyordu, artık dondurmuyor. Görünmeyen eski "COLONY NEEDS" paneli 905 kişinin 103 bin harflik listesini yarım saniyede bir yeniden diziyor, her karenin yarısını yiyordu. Kapalıyken artık gerçekten kapalı. Ay sonunda boşalan kasabalara gelenlere yatak aramak tek adımda 60–70 ms sürüyordu ve bir turda 231 ms'lik kare gösterdi, şimdi 23–34 ms (`5a109bec`). Haritanın ilk açılışı 2,7 s donduruyordu, şimdi 0,5 s.
+
+**Kayıt taşıma.** Biçim 4: açık arazideki yer, kamp, yolculuk ve iş sırası sayacı eklendi. Sürüm 2 ve 3 kayıtları kendi kasabalarında açılıyor, geçmişe yol ya da ücret uydurulmuyor. Bozuk yol verisi atılıyor, parti bulunduğu yerde kalıyor.
+
+**Davranış değişiklikleri.** Yolda her sabah kişi başı bir öğün yeniyor, erzak bitince yara iyileşmiyor. Kısa yol en az iki saniye sürüyor ki "dur" denebilsin. Kasabaların 1,5 km dışındaki arazi eskisinden biraz farklı.
+
+**Yeni bağımlılık, maliyet, dış çağrı.** Yok.
+
+**Denenmeyen.** 40 km'lik kesintisiz elle yürüyüş. Gerçek fare ve klavye. Zayıf ikinci bilgisayar.
+
+Tekrar komutları:
+
+```powershell
+& "Builds\WTest\alcyone-ember-rpg.exe" -screen-fullscreen 0 -screen-width 1600 -screen-height 900 --ember-forge-off --ember-text-off --ember-play "RoadTests.*" --ember-play-out "$PWD\Reports\living-frp\B\tekrar-yol" --ember-play-virtual
+```
+
+```powershell
+& "Builds\WTest\alcyone-ember-rpg.exe" -screen-fullscreen 0 -screen-width 1280 -screen-height 720 --ember-forge-off --ember-text-off --ember-play "JourneyTests.TheRoad_HoweverLong_IsWalkedInAMinute(*" --ember-play-out "$PWD\Reports\living-frp\B\tekrar-sure" --ember-play-virtual
+```
+
+## FRP-31 · Kabul kaydı
+
+Bütün satırlar aynı derlemede yeniden koştu: `Builds/WTest`, kod commit'i `5a109bec`, 24.12.2026. Cihaz Windows 11, 12 iş parçacığı, RTX 3070. Girdi sanal. Metin ve görsel modeli kapalı, FIELD-06 ve W1 hariç. Karakter ve dünya, W1 dışında hazır başlatıldı. Pencere başka pencerelerin arkasındaydı.
+
+| ID | Tohum | Beklenen | Ölçülen | Sonuç | Kanıt |
+|---|---|---|---|---|---|
+| FIELD-01 | 7, 11, 42, 101, 777, 2024, 325615775 | BODY-01–04 | Gece herkes kendi evinde ve yatağında. Akşam yürüyüşünde figür kapıdan giriyor, dünya kaydıyla aynı evde. Yatakta beş saniyede 0,0 mm, 30 ve 60 karede dinlenenlerin yüksekliği 0,0 mm oynuyor | PASS | `B/60-w/50-field/routes.txt` |
+| FIELD-02 | 7 | TALK-01, 02 | Kasaba, mahzen, kayıt yükleme ve dönüşte aynı kişinin soruları yerinde, sorulanlar gri. Ham ad yok | PASS | aynı, `D/111-edit.xml` |
+| FIELD-03 | küçük macera | TALK-03–05 | Tıklayarak ve yazarak anahtarsız iki rota, anahtarlı bir rota. Tek söz, üç kişi, üç gece borç | PASS | aynı |
+| FIELD-04 | aynı | Kapanış yalnız olanı söyler | Yemin: "took your word and laid down its watch". Savaş: "is dead" | PASS | aynı |
+| FIELD-05 | aynı | Kayıt, yükleme ve dönüş | İki sınıfla savaş yolu. 35 altın bir kez, yemin borcu yok | PASS | aynı |
+| FIELD-06 | 7 | Aynı gerçek, model ne derse desin | Gerçek yerel model, modelsiz oyun, eksik model ve yalancı sahte model aynı hikâye gerçeğini söylüyor | PASS | `B/60-w/50-models/routes.txt`, `D/111-edit.xml` |
+| FIELD-07 | 7 | Donma ayrı raporlanır, geç cevap yanlış kişiye yazılmaz | Üç açılış: 2,1 s (FRP-29 derlemesinde 2,3–2,5 s). Dünya 0,26 s, yerin kurulması 0,62–0,63 s, insanlar ve sayfalar 0,59 s, ilk resim 0,56–0,60 s. Geç cevap testleri geçti, çıkışlar temiz. 12–13,6 s'lik ilk açılış yeniden üretilemedi | KISMİ | `B/60-w/50-open1..3` |
+| ROAD-01, 07 | rastgele 8 harita, 7, 42 | En hızlı geçerli yol, nedeni yazan ret | Düz referans aramayla aynı. Limansız ada nedeniyle reddediliyor. Parası yetmeyen parti rıhtımdaki kasabada kalıyor, altın gelince aynı yoldan sürüyor | PASS | `D/111-edit.xml` |
+| ROAD-02 | küçük macera | Doğru yerde tek durak | Yolun %5, %50 ve %95'i, düğme ve Esc | PASS | `B/60-w/50-field` |
+| ROAD-03 | aynı | Kamp kalıcı | Yoldan 40 m, uyku, kayıt, başka dünya, yükleme, devam | PASS | aynı |
+| ROAD-04 | 7 | Yolu bölmek sonucu değiştirmez | 15 ve 105 gün, 14. günde kayıt ve yükleme: son kayıt harfi harfine aynı | PASS | `D/116-long.xml` |
+| ROAD-05 | 7 | Tek olay, tek ödeme | 13 cevabın hepsi yüklemeli ve yüklemesiz aynı. Ateş ödeyerek ve savaşarak | PASS | `D/111-edit.xml`, `B/60-w/50-field` |
+| ROAD-06 | 7 | Ücret tek kez, denizde güverte | 2,5 günlük yol, 6 altın bir kez. Denizde dur, dört yöne yürü, kaydet, yükle, sürdür | PASS | aynı |
+| ROAD-08 | 7 | Kesintisiz zemin, tek yerleşim | Kare sınırı, 700 m yürüyerek ikinci köye giriş, çıkış, tekrar giriş, yürüyerek mahzen. En yavaş kare 62 ms, sınırda basamak en çok 0,8 cm | PASS, 40 km'nin tamamı NOT RUN | aynı |
+| ROAD-09 | küçük ve büyük dünya | Dünyalar karışmaz | Büyük, küçük ve eski kayıt sırayla. Dört hikâye sonu yeniden geçti | PASS | `D/112-scene.xml` |
+| ROAD-10 | 7, en uzak yol 8 | Her yol ≤ 60 s, girdi ≤ 200 ms | En uzun 287 gün 40,5–41,0 s. En yavaş kare 69 ms | PASS | `B/60-w/50-roads-1..3` |
+| W1, menüden | menüde seçilen | On cevap, zar, portre, oyun | Ana menüden on bir adımda oyuna. Cevaplar, zar ve SDXL Turbo portresi oyundaki karakterle aynı. Eksik model ve kayıtsız menü ayrı denendi | PASS | `B/60-w/50-models/routes.txt` |
+
+Tekrar komutu:
+
+```powershell
+& "Builds\WTest\alcyone-ember-rpg.exe" -screen-fullscreen 0 -screen-width 1280 -screen-height 720 --ember-forge-off --ember-text-off --ember-play "FiguresTests.*;TalkPageTests.*;LiveStoryTests.*;DelveTourTests.*;RoadTests.*;TownWalkTests.*" --ember-play-out "$PWD\Reports\living-frp\B\tekrar-kabul" --ember-play-virtual
+```
+
+Gerçek modelli koşulara (`RealModelTests.*;MenuTests.*`, iki `-off` seçeneği olmadan) `--ember-play-fps 30` eklenmeli. Sanal girdide oyun saati gerçek zamandan hızlı akar ve 20 saniyelik model sınırı erken dolar.
+
+**Yeniden kapatılan maddeler.** Aynı derlemede ilgili satırlar geçtiği için TOWN-02 ve LIFE-01 (FIELD-01, `TownWalkTests`), NPC-01 ve NPC-02 (FIELD-02, 03 ve 06) kapatıldı. Hepsi sanal girdiyle. Sahibin elle turu bu kaydın yerine geçmez, onu bekliyor.
+
+**Takımlar.** EditMode 2218 testte 2210 geçti, hata yok. 7'si atlandı: 5'i ayrıca koşulan uzun karşılaştırma, 2'si paketli ONNX modeli istiyor. 1'i sonuçsuz: denetlediği eski belge depoda yok. Uzun karşılaştırmalarla birlikte yolculuk testleri 74/74. .NET 1960'ta 1955 geçti, hata yok. PlayMode 127'de 125 geçti, hata yok, 2'si yalnız oyuncuda koşan model testi. Oyuncuda 45 + 28 + 4 rota ve üç tur yol ölçümü, hepsi geçti. Dışarıya çağrı yok.
+
+**Yapılmayan, BLOCKED ya da NOT RUN.** Gerçek fare ve klavyeyle tur sahibin onayını bekliyor. İki köy arasındaki 40 km'nin kesintisiz yürüyüşü yapılmadı. Ücretli modelle deneme, beş dış oyuncu, zayıf ikinci bilgisayar ve yayın hakları bu teslimin dışında.
