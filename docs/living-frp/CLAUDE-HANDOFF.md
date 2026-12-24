@@ -1,10 +1,10 @@
 # Claude için uygulama talimatı
 
-Bu dosya uygulamayı devralacak geliştiriciye yöneliktir. Ürün sahibinin seçtiği teslim dilimini uygula. Aşağıdaki ilk görev, sahibi uygulamaya başlamanı istediğinde kullanılacak başlangıç metnidir.
+## Doğrudan kullanılacak görev
 
-## Doğrudan kullanılacak ilk görev
+> D:/projects/alcyone-ember-rpg içinde docs/living-frp/REVIEW-02.md, CONTRACTS.md, 28-actor-grounding.md ve 31-playtest.md dosyalarını oku. Yerel main üzerinde 4ca29ae0 ve sonraki inceleme belgelerini doğrula. İlk olarak FRP-28'i uygula. Duvarın doğru tarafına ulaşmayı, yatakta uyumayı ve yükseklik kararlılığını aynı NPC için görüntü ve dünya verisiyle birlikte kanıtla. Ardından FRP-29'u uygula. Yazılı sorudan onaya giden yemini anahtar almadan tamamla. Sonra FRP-30'u 30A–30E sırasıyla uygula. Her adım için FRP-31'deki ilgili kabul maddelerini çalıştır, sonucu ve açık kalanları kaydet. Her modülü ayrı yerel commit ile teslim et. Bir kabul maddesi engelliyse nedeni ve eldeki kanıtı yaz, bağımsız işlere devam et. Onaysız harcama, dışarıya veri aktarımı, push veya yayın yapma.
 
-> D:/projects/alcyone-ember-rpg içindeki yerel çalışma ağacını aç. Docs/living-frp/README.md, CONTRACTS.md, 00-integration.md ve PLAYTEST.md dosyalarını oku. Mevcut izlenmeyen dosyalar da çalışmanın parçası. Yeni repo açma. Mevcut oyunu ve büyük dünya modunu koru. Önce FRP-00 derleme sorunlarını yeniden üret ve gider. Sonra A dilimindeki karakter oluşturma → doğru kasabada doğma → WASD ve fare → karakter kâğıdı → kayıt ve yeniden yükleme akışını tamamla. Aynı iş zaten çalışıyorsa yeniden yazma, testle göster. Yeni Windows oyuncusunu normal girişle doğrula. A dilimi bitince kanıtları ve kalan sorunları PRD numaralarıyla sun. Çalışmayan sistemi geçmiş testle kapatma. Push, harici hizmete veri gönderme, ücretli çağrı ve yayın yapma.
+[İnceleme](REVIEW-02.md) · [Figürler](28-actor-grounding.md) · [Konuşma](29-dialogue-and-oath.md) · [Yolculuk](30-overland-journey.md) · [Kabul matrisi](31-playtest.md)
 
 ## Her görevde izlenecek yöntem
 
@@ -16,14 +16,11 @@ Bu dosya uygulamayı devralacak geliştiriciye yöneliktir. Ürün sahibinin se�
 6. İlgili EditMode ve gerekiyorsa PlayMode kanıtını al. Gözlenebilir özellikte yeni Windows build ve normal giriş olmadan “oyuncuda çalışıyor” deme. Test avansı, geçmiş build ve poz verilmiş görüntüyü ayır.
 7. Kapsam bittiğinde doğrulama özetini ve en kısa tekrar yolunu bırak. Sonraki görev bu kanıtı kullanabilsin. Test başarısızlığını PRD beklentisini azaltarak kapatma.
 
-## Başlangıçta gözden geçirilecek açık noktalar
+## Kayıt ve kanıt güvenliği
 
-- Derleme engeli FRP-00'da. Kişisel hikâyedeki ActorId, eksik dönüş ve Unity'nin oluşturduğu .meta dosyaları.
-- Farklı zamanlarda yapılmış değişiklikler arasında uyumsuz imza, bağlantısız sahne kancası ve yanlış assembly bağımlılığı olabilir. Yeni testlerin saf C# test projesinde Unity bağımlılığı taşıyıp taşımadığını incele.
-- UI dışında yazılı bir kuralı oyuncuya erişilebilir kabul etme. Özellikle gerçek bilge, sandık, yoldaş, görev günlüğü, seviye, ticaret, üretim ve kampanya dönüşünü izle.
-- Sabit hikâye metni, hash ile renk değişimi, API sınıfı, iki ajan arasında kayıt kopyalama veya hazır portre tek başına istenen organik üretimi kanıtlamaz.
-- Kodun güvenli devamı için PERSONA, dünya modu, kayıt sürümü, kişisel olaylar ve sağlayıcı seçiminin hangi aşamada kalıcılaştığını kontrol et. Operasyonel kod notları bu PRD'leri geçersiz kılmaz.
-- Bu paket dokümantasyondur. Dosyaları başka bilgisayara taşırken çalışma ağacındaki izlenmeyen kaynakları ve meta dosyalarını da kontrollü aktar. Model ağırlıkları, anahtarlar, kişisel kayıtlar ve Unity Library klasörü PRD paketine dahil edilmez.
+- [İlk devir raporu](CODEX-HANDOFF.md) bölüm 7'deki ayrı ürün adı ve çıktı yöntemini kullan. ReleaseCandidate, sahibin kayıtları, geçmiş testler ve yerel model dosyaları korunacak. Masaüstünü devralmadan önce o oturum için sahibin onayını al.
+- Yalnız ilgili kaynak, test ve temiz özetleri tek tek ekle. Ham görselleri, videoları, kullanıcı günlüklerini, anahtarları ve model ağırlıklarını Git'e ekleme. Toplu ekleme kullanma. PR 218'i bu işin içinde birleştirme.
+- FRP-00'daki derleme arızası tarihsel. Önceki sürümde başarıyla koşan test, yeni sürüm için kanıt sayılmaz. Büyük dünyayı, küçük macerayı, eski kayıtları, yapay zekânın bilgi sınırlarını ve zarların yetkisini koru.
 
 ## Teslim formatı
 

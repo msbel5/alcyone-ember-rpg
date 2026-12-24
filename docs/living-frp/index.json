@@ -1,14 +1,15 @@
 {
-  "version": 1,
+  "version": 2,
   "product": "Ember",
-  "baseline": "fcf64656",
-  "branch": "codex/ember-living-town",
-  "local_changes_required": true,
+  "baseline": "4ca29ae0",
+  "branch": "main",
+  "local_changes_required": false,
   "status": "requirements_for_review",
-  "first": "FRP-00",
+  "first": "FRP-28",
   "guides": [
     "README.md",
     "CLAUDE-HANDOFF.md",
+    "REVIEW-02.md",
     "CONTRACTS.md",
     "PLAYTEST.md"
   ],
@@ -314,6 +315,52 @@
         "FRP-26"
       ],
       "entry": "Windows64BuildMenu, StreamingAssets/Models, ModelBootstrap, GeneratedAssetProvenance, itch.io taslağı"
+    },
+    {
+      "id": "FRP-28",
+      "file": "28-actor-grounding.md",
+      "title": "Eve varan ve yatağında uyuyan kasabalılar",
+      "depends": [
+        "FRP-05",
+        "FRP-07"
+      ],
+      "entry": "BillboardGroundingView, GeneratedNpcAccessibilityGuard, WorldSceneDirector"
+    },
+    {
+      "id": "FRP-29",
+      "file": "29-dialogue-and-oath.md",
+      "title": "Konuşma sürekliliği ve bilgenin yemini",
+      "depends": [
+        "FRP-09",
+        "FRP-11",
+        "FRP-14"
+      ],
+      "entry": "Dialog.Source, Dialog.Topics, PersonalStory, InGameUiController, Homecoming"
+    },
+    {
+      "id": "FRP-30",
+      "file": "30-overland-journey.md",
+      "title": "Gerçek ölçekli yolculuk, yol üstünde durma ve gemiler",
+      "depends": [
+        "FRP-01",
+        "FRP-04",
+        "FRP-15",
+        "FRP-20",
+        "FRP-26"
+      ],
+      "entry": "DomainSimulationAdapter.Travel, WorldMapView, WorldState, WorldSaveMapper, TerrainStreamer, WorldSpaceProjection"
+    },
+    {
+      "id": "FRP-31",
+      "file": "31-playtest.md",
+      "title": "Oyuncu gözünden regresyon ve yolculuk kabulü",
+      "depends": [
+        "FRP-26",
+        "FRP-28",
+        "FRP-29",
+        "FRP-30"
+      ],
+      "entry": "LiveStoryTests, JourneyTests, LiveInputTests, RealModelTests, WindowsHands"
     }
   ]
 }

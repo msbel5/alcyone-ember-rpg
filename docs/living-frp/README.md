@@ -1,6 +1,6 @@
 # Ember · Tek başına oynanan FRP
 
-**Ürün gereksinimleri · İnceleme sürümü 1**  
+**Ürün gereksinimleri · İnceleme sürümü 2**
 Unity 6000.3.13f1 · Windows x64 · İngilizce oyuncu arayüzü · Türkçe teknik tarif
 
 Ember'in amacı, birlikte masaüstü FRP oynayacak bir grup bulamayan kişiye kendi dünyasında hareket etme, birine güvenme, yaratıcı bir çözüm önerme ve sonuçlarıyla yaşama özgürlüğü vermektir. Oyuncu ayrıldığında başkasına anlatabileceği kişisel bir anı kalmalı.
@@ -15,11 +15,13 @@ Ember'in amacı, birlikte masaüstü FRP oynayacak bir grup bulamayan kişiye ke
 - **Üretim** · Karakter, portre, görsel kimlik, konuşma ve kabul edilmiş kişisel hikâye AI desteği alır. Yerel metin ve görsele alternatif olarak iki kanal da oyuncunun kendi hesabıyla uzaktan çalışır. Oyuncu karma kurulum seçebilir.
 - **Kapsam** · Aynı Unity reposu. Yeni motor, sıfırdan oyun, başka oyunun varlıklarını kopyalama, zorunlu abonelik, geniş dünya silme, pazarlama kampanyası ve otomatik yayın kapsamda yok.
 
-## Çalışma ağacının gerçek durumu
+## İkinci inceleme ve sıradaki iş
 
-Kaynak tabanı `fcf64656`, dal `codex/ember-living-town`. Yerel değişiklikler arasında henüz Git'e eklenmemiş dosyalar var. Bunlar önemli uygulama taslaklarıdır. PRD'lerdeki kabul maddeleri yapılacak işi tarif eder. Burada hiçbir PRD tamamlanmış ilan edilmez.
+[İnceleme ve oyun kanıtı](REVIEW-02.md) · [Claude için ilk görev](CLAUDE-HANDOFF.md) · [İlk devir raporu](CODEX-HANDOFF.md)
 
-**Öncelikli engel** · Son Unity denemesi `Logs/living1.log` içinde PersonalStory.cs kaynaklı CS0246 ve CS0161 ile test başlamadan kesildi. Önce FRP-00. Önceki Windows uygulamasında WASD ve fare denenmişti. O koşu bu yeni kodun doğrulaması sayılamaz.
+FRP-00–27 için temel uygulama `eb4b1c16`, ilk devir `4ca29ae0`. FRP-00'daki ilk derleme engeli giderildi. Önce FRP-28 ile kasabalıların eve varışını, sonra FRP-29 ile serbest konuşmayı ve yemini düzelt. LIFE-01, TOWN-02, NPC-01 ve NPC-02 yeniden açık. FRP-31 kanıtlarını her adımda topla.
+
+FRP-30 büyük dünya yolculuğunu kapsar. Gerçek ölçek, köyler arası yürüyüş, karayolu, limanlar arası gemi, durma ve yol olayları korunur. Otomatik süre en fazla 60 saniye. FRP-15'in mevcut kısa rota kabulü de geçerli. Aşağıdaki A–E tablosu ilk sürümün kapsamını gösterir. Ücretli yayın kararı açık.
 
 ## Teslim sırası
 
@@ -65,6 +67,10 @@ Kaynak tabanı `fcf64656`, dal `codex/ember-living-town`. Yerel değişiklikler 
 | [FRP-25](25-ui.md) | HUD, ekranlar, seçenekler ve oyuncu yönlendirmesi | 02, 06, 14, 19, 20 |
 | [FRP-26](26-quality.md) | Test otomasyonu, performans ve oyuncu kabulü | 00, 01 |
 | [FRP-27](27-release.md) | Paketler, lisanslar ve itch.io yayın hazırlığı | 20, 21, 22, 23, 24, 25, 26 |
+| [FRP-28](28-actor-grounding.md) | Eve varan ve yatağında uyuyan kasabalılar | 05, 07 |
+| [FRP-29](29-dialogue-and-oath.md) | Konuşma sürekliliği ve bilgenin yemini | 09, 11, 14 |
+| [FRP-30](30-overland-journey.md) | Gerçek ölçekli yolculuk, yol üstünde durma ve gemiler | 01, 04, 15, 20, 26 |
+| [FRP-31](31-playtest.md) | Oyuncu gözünden regresyon ve yolculuk kabulü | 26, 28, 29, 30 |
 
 Önkoşullar ilgili sözleşmenin mevcut olmasını belirtir. Bir ekranı test etmek için bütün sağlayıcıların bitmesini bekleme. Test çiftleriyle izole sonuç al, sonra birleşik kabulü ayrıca kanıtla.
 
