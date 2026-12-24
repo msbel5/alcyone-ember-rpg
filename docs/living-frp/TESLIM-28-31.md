@@ -203,7 +203,7 @@ Sahibin 24.12.2026'daki iki gözlemi ve turda çıkan bir yazım hatası. OWN-07
 ### `afc216c2` üzerinde yeniden koşanlar
 
 - **Unity sahneleri:** 130 testte 128 geçti, hata yok, 2'si yalnız oyuncuda koşuyor (`D/122-scene.xml`).
-- **EditMode:** 2223 testin hepsi iki koşunun birinde temiz, tek koşuda değil. İlkinde eski yazıyı bekleyen bir test düştü, beklentisi düzeltildi (`D/121-edit.xml`). İkincisinde resim modelini gerçekten yükleyen test zaman aşımına uğradı, çünkü oyuncudaki model koşusuyla aynı anda başlatıldı (`D/123-edit.xml`). İlk koşuda geçmişti.
+- **EditMode:** 2223 testten koşan 2215'in hepsi iki koşunun en az birinde geçti, tek koşuda değil. 7'si atlandı, 1'i sonuçsuz, nedenleri yukarıdaki gibi. İlkinde eski yazıyı bekleyen bir test düştü, beklentisi düzeltildi (`D/121-edit.xml`). İkincisinde resim modelini gerçekten yükleyen test zaman aşımına uğradı, çünkü oyuncudaki model koşusuyla aynı anda başlatıldı (`D/123-edit.xml`). İlk koşuda geçmişti.
 - **Oyuncu:** 76 rotanın 75'i geçti (`B/60-w/65-town`, `65-hands`, `65-road`). Düşen, savaş yolunun son sorusu. Koşunun ilk rotası olunca menünün başlattığı model hâlâ açıktı ve sınama Dungeon Master'ın cevabını beklemeden okudu. Her rota artık aynı durumda başlıyor, ilk rota olarak yeniden geçti (`B/55-dry/1`).
 - **Yol süreleri:** Bir tur, arkada başka bir oyun açıkken. 1 gün 2,7 s, 105 gün 17,4 s, 287 gün 43,1 s. En yavaş kare 58 ms (`B/60-w/65-pace`).
 - **Gerçek model:** Bilge geçti. İkinci rotada TUR-02 oldu. Windows'un hata bildiricisi (`WerFault.exe`) o sırada Microsoft'a bağlandı, bu oyunun çağrısı değil. İnsanların konuşup çizilmesi ve menüden başlangıç bu commit'te yeniden koşmadı, `5a109bec` üzerinde geçmişti.
