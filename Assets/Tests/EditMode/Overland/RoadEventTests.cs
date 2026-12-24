@@ -43,6 +43,53 @@ namespace EmberCrpg.Tests.EditMode.Overland
         }
 
         [Test]
+        public void AResumedRoad_HasRoomOnBothSidesOfAnEvent([Values(29, 30, 31, 59, 60, 61)] int remaining)
+        {
+            // At midnight, this seed brings a flood whenever there is room for it.
+            var tiles = Enumerable.Range(0, 3).Select(x => new RegionTile(x, 0, new RegionId(1),
+                Domain.Overland.BiomeKind.Plains, Array.Empty<SettlementId>(), 7u)).ToArray();
+            var journey = new Journey { Minutes = Day - remaining, Spent = Day - remaining };
+            var world = new WorldState { RoomSeed = 1, Time = new GameTime(Day + journey.Minutes), Journey = journey,
+                Overland = new OverlandMap(3, 1, tiles, Array.Empty<OverlandSettlement>()) };
+            journey.Legs.Add(new JourneyLeg { Minutes = Day, X = 1 });
+            journey.Legs.Add(new JourneyLeg { Minutes = Day, X = 2 });
+            RoadEvents.Prepare(world);
+            if (remaining < 60) Assert.That(journey.Coming, Is.Null);
+            else
+            {
+                Assert.That(journey.Coming, Is.EqualTo(RoadEvents.Water));
+                Assert.That(journey.ComingAt, Is.InRange(journey.Minutes + 30, Day - 30));
+            }
+            for (int i = 0; i < 50 && journey.Leg == 0; ++i)
+            {
+                int step = JourneyRules.NextStretch(journey);
+                Assert.That(step, Is.Positive, "a running leg must make progress");
+                world.Time = new GameTime(world.Time.TotalMinutes + step);
+                JourneyRules.Walk(world, null, step);
+                if (journey.Waiting != null) RoadEvents.Answer(world, "bridge", out _);
+            }
+            Assert.That(journey.Leg, Is.EqualTo(1));
+            Assert.That(journey.Spent, Is.EqualTo(Day + (remaining >= 60 ? 360 : 0)));
+        }
+
+        [Test]
+        public void AnOldJourney_AlreadyAtTheBoundary_ContinuesWithoutBillingAnotherMinute()
+        {
+            var adapter = World(out var world);
+            Assert.That(adapter.TryBeginTravel(Far(adapter, 20), out _, out var road, byLand: true), Is.True, road);
+            var journey = world.Journey;
+            journey.Spent = journey.Minutes = journey.Now.Minutes;
+            journey.Coming = null; // A previous build has already resolved the event at the boundary.
+            int spent = journey.Spent;
+            long now = world.Time.TotalMinutes;
+            Assert.That(adapter.AdvanceTravelStep(), Is.True);
+            Assert.That(journey.Leg, Is.EqualTo(1));
+            Assert.That(journey.Minutes, Is.Zero);
+            Assert.That(journey.Spent, Is.EqualTo(spent));
+            Assert.That(world.Time.TotalMinutes, Is.EqualTo(now));
+        }
+
+        [Test]
         public void TheSameWorld_BringsTheSame_AndNothingTwice()
         {
             List<string> Go(double days, out int kinds)

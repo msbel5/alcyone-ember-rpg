@@ -277,11 +277,16 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         /// </summary>
         public bool AdvanceTravelStep(int most = JourneyRules.StretchMinutes)
         {
-            int minutes = _world.Journey == null ? 0 : System.Math.Min(most, JourneyRules.NextStretch(_world.Journey));
-            if (minutes <= 0) return false;
-            long before = _world.Time.TotalMinutes;
-            AdvanceTick(_tick + (int)(minutes / WorldTickComposer.MinutesPerTick));
-            if (JourneyRules.IsDawnBetween(before, _world.Time.TotalMinutes)) JourneyRules.Dawn(_world);
+            var journey = _world.Journey;
+            if (most <= 0 || journey?.Status != JourneyStatus.Underway || journey.IsAtGoal) return false;
+            int minutes = System.Math.Min(most, JourneyRules.NextStretch(journey));
+            // Older saves can have an answered event at the leg end. Cross the boundary without charging time twice.
+            if (minutes > 0)
+            {
+                long before = _world.Time.TotalMinutes;
+                AdvanceTick(_tick + (int)(minutes / WorldTickComposer.MinutesPerTick));
+                if (JourneyRules.IsDawnBetween(before, _world.Time.TotalMinutes)) JourneyRules.Dawn(_world);
+            }
             string halted = JourneyRules.Walk(_world, Roads, minutes);
             _world.OpenLand = _world.Journey.Spot(_world.Overland).Cell;
             MoveParty(_world.OpenLand.Value);

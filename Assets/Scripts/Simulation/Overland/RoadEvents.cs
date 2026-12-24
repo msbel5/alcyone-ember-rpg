@@ -73,6 +73,8 @@ namespace EmberCrpg.Simulation.Overland
             if (kind == Water && (leg.Kind != WayKind.Road || biome == BiomeKind.Desert || biome == BiomeKind.Mountain || biome == BiomeKind.Ash)) return -1;
             bool night = kind != Rider;
             int from = Math.Max(journey.Minutes + 30, 30), until = leg.Minutes - 30;
+            // Resuming near the end must not schedule a meeting at or beyond the next tile.
+            if (from > until) return -1;
             for (int tries = 0, at = from + Dice(world, leg, begins, kind + "at").NextInt(Math.Max(1, until - from)); tries < 24; tries++, at += 60)
             {
                 if (at >= until) at = from + (at - until) % Math.Max(1, until - from);
