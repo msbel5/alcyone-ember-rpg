@@ -41,9 +41,6 @@ namespace EmberCrpg.Presentation.Ember.Views
         [SerializeField] private float _interpolationSpeed = 8f;
         [SerializeField] private Transform _billboard;
 
-        [Header("Animation")]
-        [SerializeField] private float _walkCycleFrequency = 0.4f;
-        
         public string DomainActorKey =>
             string.IsNullOrEmpty(_domainActorKey) ? gameObject.name : _domainActorKey;
 
@@ -79,7 +76,6 @@ namespace EmberCrpg.Presentation.Ember.Views
         private bool _hasTarget;
         private float _shakeRemaining;
         private Vector3 _billboardBaseLocalPos;
-        private float _walkTimer;
         private Vector3 _lastPosition;
 
         // Cosmetic idle wander (presentation-only; never written back to the sim — see the note at Update's
@@ -304,16 +300,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             }
             else if (speed > 0.05f)
             {
-                // Walk cycle: 2-frame ping-pong via flipX
-                _walkTimer += Time.deltaTime;
-                if (_walkTimer > _walkCycleFrequency)
-                {
-                    _walkTimer = 0f;
-                    // B24 (VARIANT B, step 1a): BillboardWalkAnimView is now the SINGLE flipX author.
-                    // Retired the ActorView flip — two independent step counters were strobing the mirror
-                    // frame (0.4 s here vs 0.28 s over there). _walkCycleFrequency is retained only as a
-                    // no-op timer gate above so the numerics of the retained bob/lean stay identical.
-                }
+                // The picture is never mirrored: a sphere, a sword or a staff would change hands at every step.
                 // Stride: a fast vertical bob + a small lean make the flat painting WALK
                 // instead of glide — the cheapest animation a billboard can buy ("billboard
                 // yürüme animasyonu" backlog item; sprite sheets are the future upgrade path).
@@ -325,7 +312,6 @@ namespace EmberCrpg.Presentation.Ember.Views
             {
                 _billboard.localPosition = _billboardBaseLocalPos; // both feet on the floor
                 _billboard.localRotation = Quaternion.identity; // no lean at rest
-                _walkTimer = 0f;
             }
 
             // 3. Combat Effects

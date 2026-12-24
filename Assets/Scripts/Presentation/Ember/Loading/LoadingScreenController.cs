@@ -101,7 +101,9 @@ namespace EmberCrpg.Presentation.Ember.Loading
 
         public void LogLine(UiLogSeverity severity, string line)
         {
-            _panel?.LogLine("log", severity, line ?? string.Empty);
+            // A line that begins with a bracket is for whoever looks for a fault. It goes to the log and not on the page.
+            if (line != null && line.StartsWith("[", StringComparison.Ordinal)) Debug.Log("[Loading] " + severity + " " + line);
+            else _panel?.LogLine("log", severity, line ?? string.Empty);
         }
 
         public void ShowThumbnail(Texture2D texture, string caption)

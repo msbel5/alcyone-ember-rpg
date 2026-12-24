@@ -150,30 +150,12 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             }
         }
 
-        // BUG-DIALOG-BRAND: WorldProfile.Style is an INTERNAL codename enum (e.g. "LowFantasy").
-        // Interpolating it verbatim into an NPC prompt makes the local model narrate the real brand
-        // ("Welcome to the world of Morrowind"). Produce a brand-safe, human descriptor instead: drop any
-        // brand/codename token, split the CamelCase enum into spaced lowercase words, and fall back to a
-        // generic phrase when nothing usable remains.
-        private string StyleDescriptor()
+        /// <summary>Where the story happens, in what one sees there. The style and the genre of a world are settings of the game: a model
+        /// that is told them repeats them ("in an ancient mythology world").</summary>
+        private string SceneWords()
         {
-            var raw = _world.WorldProfile?.Style.ToString();
-            if (string.IsNullOrWhiteSpace(raw)) raw = "low-fantasy";
-
-            // Strip known IP brand/codenames (case-insensitive). "elder ?scrolls" matches "elderscrolls"
-            // and "elder scrolls".
-            raw = System.Text.RegularExpressions.Regex.Replace(
-                raw,
-                "morrowind|daggerfall|tamriel|skyrim|oblivion|elder ?scrolls",
-                string.Empty,
-                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-
-            // Split CamelCase / PascalCase boundaries into spaces, then lowercase. "LowFantasy" -> "Low Fantasy".
-            raw = System.Text.RegularExpressions.Regex.Replace(raw, "(?<=[a-z0-9])(?=[A-Z])", " ");
-            // Collapse runs of whitespace that the brand strip may have left behind.
-            raw = System.Text.RegularExpressions.Regex.Replace(raw, "\\s+", " ").Trim().ToLowerInvariant();
-
-            return string.IsNullOrWhiteSpace(raw) ? "low-fantasy" : raw;
+            string land = Ground == null || _world.Journey is { OnBoard: true } ? "open water" : EmberCrpg.Simulation.Forge.PictureWords.Land(Ground.BiomeAt(PlayerSpot));
+            return $"Round about lies {land}. People live by hand tools, fire and horse.";
         }
 
         // BUG-DIALOG-TURNLEAK: the local model sometimes echoes the prompt's chat-turn scaffolding back

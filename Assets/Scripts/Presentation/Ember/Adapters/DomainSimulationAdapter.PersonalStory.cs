@@ -83,7 +83,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             if (router == null || !EmberCrpg.Domain.Configuration.EmberRuntimeOptionsProvider.Current.WorldHost.ShowAtmosphere) return;
             var ground = Missing.ReasonGround(HomeName, FinalDelveName());
             _ = FinishReasonAsync(router, new LlmRequest("dm_narration", "story", null, 60, (ulong)_tick + 1UL,
-                $"You are the Dungeon Master of a {StyleDescriptor()} world. In one short sentence, say what had gone wrong in the old halls " +
+                $"You are the Dungeon Master of this adventure. {SceneWords()} In one short sentence, say what had gone wrong in the old halls " +
                 "so that people had to be sent. Do not say what became of them. No names, numbers, dialogue, doors, keys or promises.",
                 new[] { ground.ToString() }), _world.MainQuest, ground);
         }

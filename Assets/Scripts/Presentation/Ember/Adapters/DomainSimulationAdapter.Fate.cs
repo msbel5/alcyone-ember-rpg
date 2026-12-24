@@ -40,8 +40,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var known = new DmKnowledge().Add("", fact);
             if (closing) known.Add("", _world.PlayerProfile?.PersonalHistory).Add("", _world.MainQuest.Reason);
             var request = new LlmRequest("dm_narration", "story", null, closing ? 130 : 60, (ulong)_tick,
-                (closing ? $"You close a {StyleDescriptor()} story for the adventurer who lived it. In two or three short sentences, say what this ending means to them. Use only what is written here. "
-                    : $"In one short sentence, describe the atmosphere after this event in a {StyleDescriptor()} world. ") +
+                (closing ? $"You close the story of the adventurer who lived it. {SceneWords()} In two or three short sentences, say what this ending means to them. Use only what is written here. "
+                    : $"In one short sentence, describe the atmosphere after this event. {SceneWords()} ") +
                 "No new events, characters, promises, instructions, dialogue or numbers. Address the adventurer as you.",
                 new[] { closing ? known.ToString() : fact });
             _ = FinishStoryAsync(router, request, fact, serial, known, closing);
@@ -94,7 +94,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                   "If unknown, say so. Do not invent names, secrets, events, rolls or decisions. " +
                   "You narrate. Only the game resolves actions. To recruit, approach someone, talk to them, ask them to travel with you.";
             var request = new LlmRequest("consult_fate", "dm", new[] { tool }, 96, (ulong)_tick,
-                $"You are the Dungeon Master of a {StyleDescriptor()} world. {instruction}\nKnown facts:\n{facts}",
+                $"You are the Dungeon Master of this adventure. {SceneWords()} {instruction}\nKnown facts:\n{facts}",
                 new[] { text.Length == 0 ? "What is happening?" : text.Replace("<|", "").Replace("|>", "") });
             _isFateThinking = true;
             _fateWaitTicks = 0;
@@ -221,10 +221,15 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             return _pendingFate;
         }
 
+        // Words about the game and not about the world in it.
+        private static readonly System.Text.RegularExpressions.Regex GameWords = new System.Text.RegularExpressions.Regex(
+            @"\b(?:(?:ancient|greek|norse) mythology|(?:high|low|dark|grim)[ -]fantasy|fantasy (?:world|setting|realm)|steampunk|role[- ]?playing|video ?game|prompt|genre)\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
         private static string CleanNarration(LlmResponse response)
         {
             var text = SplitFollowups(SanitizeNpcLine(response?.Text)).Body ?? string.Empty;
-            if (text.Length > 400 || text.Contains("<") || text.Contains("npc_said")
+            if (text.Length > 400 || text.Contains("<") || text.Contains("npc_said") || GameWords.IsMatch(text)
                 || text.IndexOf("d100", StringComparison.OrdinalIgnoreCase) >= 0 || text.Contains("/100)"))
                 return string.Empty;
             return text.Trim();

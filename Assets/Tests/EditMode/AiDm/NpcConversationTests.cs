@@ -37,6 +37,24 @@ namespace EmberCrpg.Tests.EditMode.AiDm
             public int Count { get { lock (Seen) return Seen.Count; } }
         }
 
+        /// <summary>FRP-32 FIG-02: the kind of world is a setting. A model that is told it says it again.</summary>
+        [Test]
+        public void TheKindOfWorld_IsNeverPartOfTheStory([Values] EmberCrpg.Domain.Worldgen.WorldStyle style)
+        {
+            UseRouter(open: true);
+            var adapter = EmberCrpg.Tests.EditMode.Presentation.AdventureStage.Begin(out var world);
+            var was = world.WorldProfile;
+            world.WorldProfile = new EmberCrpg.Domain.Worldgen.WorldProfile(style, was.Genre, was.Seed, was.TargetPopulation, was.RegionCount, was.FactionCount,
+                was.HistoryYears, was.MoodKeyword, was.PlayerCallingKeyword, was.StartLocationKeyword);
+            adapter.BeginPersonalStory();
+            adapter.ConsultFate("What do I know so far?");
+            adapter.ConsultFate("I juggle three apples");
+            Assert.That(SpinWait.SpinUntil(() => _router.Count > 1, 5000), Is.True);
+            lock (_router.Seen)
+                foreach (var asked in _router.Seen)
+                    Assert.That(asked.SystemPrompt.ToLowerInvariant(), Does.Not.Match("fantasy|mythology|steampunk|genre|" + style.ToString().ToLowerInvariant()));
+        }
+
         private SynchronizationContext _context;
         private SlowRouter _router;
 

@@ -10,14 +10,17 @@ namespace EmberCrpg.Data.GeneratedAssets
             var normalizedRole = NormalizeRole(roleOrId);
             if (string.IsNullOrEmpty(normalizedRole)) return false;
 
-            return database.TryResolve(new GeneratedAssetQuery
+            if (!database.TryResolve(new GeneratedAssetQuery
             {
                 kind = GeneratedAssetKind.CharacterBillboard,
                 role = normalizedRole,
                 seed = seed,
                 requireHumanApproved = false,
                 excludeForbidden = true,
-            }, out record);
+            }, out record)) return false;
+            // Whoever wears a sound figure keeps it. Only the others change, and always to the same one.
+            if (FigureReview.IsRejected(FigureReview.PictureOf(record))) record = FigureReview.StandInFor(database.Records, normalizedRole, seed);
+            return record != null;
         }
 
         public static string BuildFallbackCoreId(string roleOrId)

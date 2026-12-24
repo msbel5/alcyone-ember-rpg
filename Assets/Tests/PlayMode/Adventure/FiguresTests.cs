@@ -181,6 +181,39 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Assert.That(NotAtHome(), Is.Empty, string.Join("\n", NotAtHome()));
         }
 
+        /// <summary>FRP-32 FIG-01: ten steps and a turn, and what somebody carries is still in the same hand. Nobody wears a mark either.</summary>
+        [UnityTest]
+        public IEnumerator WhateverIsCarried_StaysInTheSameHand()
+        {
+            yield return NewAdventure();
+            WaitUntil(11, 40); // on the way to the table and back to work
+            var from = Residents_().ToDictionary(p => p.Actor.Name, p => (Last: p.View.transform.position, Way: 0f, Turns: 0, Heading: Vector3.zero));
+            var pictures = Residents_().ToDictionary(p => p.Actor.Name, p => p.View.transform.Find("Billboard").GetComponent<SpriteRenderer>());
+            for (int frame = 0; frame < 2400; frame++)
+            {
+                yield return null;
+                foreach (var (view, actor) in Residents_())
+                {
+                    var (last, way, turns, heading) = from[actor.Name];
+                    var step = view.transform.position - last;
+                    step.y = 0f;
+                    if (step.magnitude > 0.002f)
+                    {
+                        var now = step.normalized;
+                        if (heading != Vector3.zero && Vector3.Angle(now, heading) > 40f) turns++;
+                        heading = now;
+                    }
+                    from[actor.Name] = (view.transform.position, way + step.magnitude, turns, heading);
+                    var picture = pictures[actor.Name];
+                    Assert.That(picture.flipX || picture.transform.lossyScale.x < 0f, Is.False, $"{actor.Name} was turned over after {way:0.0} m");
+                    Assert.That(view.GetComponentsInChildren<SpriteRenderer>().Count(s => s.enabled && s.name != "Billboard" && s.name.Contains("Gear")), Is.Zero);
+                }
+            }
+            var walkers = from.Where(p => p.Value.Way > 7f && p.Value.Turns > 0).ToList(); // ten steps of 0.7 metres
+            Note($"{walkers.Count} people walked more than ten steps and turned: " + string.Join(", ", walkers.Select(p => $"{p.Key} {p.Value.Way:0} m, {p.Value.Turns} turns")));
+            Assert.That(walkers.Count, Is.GreaterThan(2));
+        }
+
         /// <summary>FIELD-01, for the eye as well: somebody goes home past the player who stands in the doorway, sleeps in
         /// the bed and gets up beside it. What is written down is the same person at the same moment.</summary>
         [UnityTest]
