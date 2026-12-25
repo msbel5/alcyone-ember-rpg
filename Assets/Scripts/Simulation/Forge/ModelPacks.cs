@@ -5,7 +5,7 @@ using System.Linq;
 namespace EmberCrpg.Simulation.Forge
 {
     /// <summary>How far a local model has really come. A file on disk is not yet a model that works.</summary>
-    public enum ModelStage { NotInstalled = 0, Installed = 1, Started = 2, Working = 3, Failed = 4 }
+    public enum ModelStage { NotInstalled = 0, Installed = 1, Started = 2, Working = 3, Failed = 4, Waiting = 5 }
 
     /// <summary>
     /// The local models, each found on its own. One that is missing, half copied or switched off never takes

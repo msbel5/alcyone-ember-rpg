@@ -85,10 +85,12 @@ namespace EmberCrpg.Simulation.Forge
             {
                 promptHidden = EncodeText(session, promptTokens);
                 negativeHidden = EncodeText(session, negativeTokens);
+                _sessionFactory.Learn();
             }
 
             float[] latents;
             using (var unet = _sessionFactory.CreateSession(_models.Unet))
+            {
                 latents = DpmSolver.Sample(LatentNoiseSampler.SampleGaussian(request.Seed, latentLength, 1f), Steps, (sample, timestep) =>
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -99,6 +101,8 @@ namespace EmberCrpg.Simulation.Forge
                         noise[i] = plain[i] + Guidance * (noise[i] - plain[i]);
                     return noise;
                 });
+                _sessionFactory.Learn();
+            }
             cancellationToken.ThrowIfCancellationRequested();
 
             for (int i = 0; i < latents.Length; i++)
@@ -144,6 +148,7 @@ namespace EmberCrpg.Simulation.Forge
                 var input = _sessionFactory.CreateFloatInput(session, inputName, latents, new[] { 1, 4, latentHeight, latentWidth });
                 using (var outputs = session.Run(new[] { input }))
                 {
+                    _sessionFactory.Learn();
                     return OnnxSessionFactory.ReadFloatTensor(outputs, "sample");
                 }
             }

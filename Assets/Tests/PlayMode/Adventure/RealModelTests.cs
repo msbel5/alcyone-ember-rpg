@@ -182,5 +182,54 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Assert.That((World.PlayerGold, World.MainQuest.Act), Is.EqualTo((gold, act)));
             yield return Leave();
         }
+
+        /// <summary>PROOF-07: a card that is full, or one nobody can read. No model is opened, the picture waits as one request,
+        /// and everything else goes on. It is the test that says so to the game, the real card is left in peace.</summary>
+        [UnityTest]
+        public IEnumerator WithoutRoomOnTheCard_TheGameGoesOn_AndThePictureWaits([Values("full", "unknown")] string card)
+        {
+            UnityResourceProbe.Instead = () => card == "full" ? new Domain.Forge.VideoMemory(8018, 3200, 900) : default;
+            ForgeRuntimeHelpers.EnsureForgeBootstrap();
+            yield return Until(() => ForgeLocator.AssetForge != null, "the owner of the models");
+            if (!ForgeLocator.AssetForge.IsAvailable()) Assert.Ignore("no picture model here");
+            var owner = UnityEngine.Object.FindFirstObjectByType<ForgeBootstrap>();
+            long taken = GraphicsMemory.Read().Used, memory = EmberCrpg.Simulation.Diagnostics.ProcessMemory.MegaBytes();
+            yield return NewAdventure((uint)(DateTime.Now.Ticks / TimeSpan.TicksPerSecond));
+            var people = ActorView.Shown.Where(v => v.HasDomainActorId && World.Actors.TryGet(v.DomainActorId, out var a) && a.IsAlive && a.Role != ActorRole.Enemy && a.Role != ActorRole.Player)
+                .OrderBy(v => Apart(v.transform.position, Rig.position)).Select(v => v.DomainActorId).Take(2).ToList();
+            for (int again = 0; again < 2; again++) // the same face twice is one request
+            {
+                yield return TalkTo(people[0]);
+                yield return Until(() => Shows("The painting waits for room on the graphics card."), "the reason", 300);
+                if (again == 0) PlayerRoutes.Picture("waits-" + card);
+                yield return Frames(3);
+                yield return Leave();
+            }
+            var queue = typeof(ForgeBootstrap).GetField("_pictureQueue", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(owner);
+            var manager = typeof(SerializedAssetForge).GetField("_manager", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(queue);
+            var jobs = (System.Collections.IDictionary)typeof(GenerationManager).GetField("_jobs", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(manager);
+            Assert.That(jobs.Count, Is.EqualTo(1), "one face, one request");
+            Assert.That(owner.DescribePictures(), Does.Contain("waiting: ").And.Contain(card == "full" ? "2.2 GB of the graphics card is free" : "cannot be read"));
+
+            // The rest of the game: a walk, a night's worth of clock, a save, a load and the menu.
+            yield return WalkTo(Spot(Plan.Free(new GridPosition(0, 6))));
+            yield return Tap(Keys.f5Key);
+            var before = Rig;
+            yield return Tap(Keys.f9Key);
+            yield return Until(() => Rig != before && Rig != null, "the load");
+            yield return TheWorldStands();
+            yield return Until(() => Free, "the first free step");
+            yield return TalkTo(people[1]);
+            Assert.That(Game.GetCurrentLine(), Is.Not.Empty);
+            yield return Leave();
+            Assert.That(NpcPortraitGallery.Current.Paintings, Is.Zero);
+            Assert.That((owner.PictureStatus.Stage, owner.Online), Is.EqualTo((ModelStage.Waiting, (EmberCrpg.Infrastructure.AiDm.OpenRouterSession)null)), "and nobody was asked over the network");
+            var now = GraphicsMemory.Read();
+            Note($"card {card}: the game used {taken} MB of it before and {now.Used} MB after, {EmberCrpg.Simulation.Diagnostics.ProcessMemory.MegaBytes() - memory} MB more memory. {owner.DescribePictures()}");
+            Assert.That(now.Used - taken, Is.LessThan(1500), "no model was opened");
+            UnityEngine.Object.Destroy(owner.gameObject);
+            yield return Frames(3);
+            UnityResourceProbe.Instead = null;
+        }
     }
 }

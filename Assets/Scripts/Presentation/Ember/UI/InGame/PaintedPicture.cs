@@ -71,7 +71,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             string shown = picture == null ? string.Empty : "Sketch. ";
             string note = state switch
             {
-                PictureState.Waiting => shown + "The painting is on its way.",
+                PictureState.Waiting => shown + (ForgeLocator.PicturesWait?.Invoke() == true ? "The painting waits for room on the graphics card." : "The painting is on its way."),
                 PictureState.NoModel => shown + "No picture model is ready.",
                 PictureState.Failed => shown + "The painting failed.",
                 PictureState.Damaged => shown + "The saved painting is damaged.",

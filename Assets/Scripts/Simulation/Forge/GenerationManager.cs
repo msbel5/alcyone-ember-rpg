@@ -18,7 +18,7 @@ namespace EmberCrpg.Simulation.Forge
 
         private readonly IAssetForge _forge;
         private readonly IResourceProbe _resourceProbe;
-        private readonly Func<bool> _holdBackground;
+        private readonly Func<bool> _holdBackground, _hasRoom;
         private readonly AssetForgeQueue _queue;
         private readonly Dictionary<string, Job> _jobs = new Dictionary<string, Job>(); // waiting and running
         private readonly object _gate = new object();
@@ -31,7 +31,7 @@ namespace EmberCrpg.Simulation.Forge
         // requests so the queue can order them by priority (PlayerFacing first). A value of 1 here would let
         // only one request sit in the queue, forcing the rest to block on enqueue and race for the freed
         // slot in undefined order — which breaks priority preemption.
-        public GenerationManager(IAssetForge forge, int maxPending = 4096, IResourceProbe resourceProbe = null, Func<bool> holdBackground = null)
+        public GenerationManager(IAssetForge forge, int maxPending = 4096, IResourceProbe resourceProbe = null, Func<bool> holdBackground = null, Func<bool> hasRoom = null)
         {
             if (forge == null) throw new ArgumentNullException(nameof(forge));
             if (maxPending <= 0) throw new ArgumentOutOfRangeException(nameof(maxPending));
@@ -39,6 +39,7 @@ namespace EmberCrpg.Simulation.Forge
             _forge = forge;
             _resourceProbe = resourceProbe ?? new NullResourceProbe();
             _holdBackground = holdBackground;
+            _hasRoom = hasRoom; // while it says no, every request stays where it is, once
             _queue = new AssetForgeQueue(maxPending);
             _worker = Task.Run(WorkAsync);
         }
@@ -119,7 +120,7 @@ namespace EmberCrpg.Simulation.Forge
                 Job job;
                 try
                 {
-                    var request = await _queue.DequeueAsync(_closed.Token, _holdBackground).ConfigureAwait(false);
+                    var request = await _queue.DequeueAsync(_closed.Token, _holdBackground, _hasRoom).ConfigureAwait(false);
                     lock (_gate)
                     {
                         if (!_jobs.TryGetValue(KeyOf(request), out job) || job.Running) continue;
@@ -140,6 +141,16 @@ namespace EmberCrpg.Simulation.Forge
                 catch (Exception ex)
                 {
                     failure = ex;
+                }
+
+                if (failure == null && result?.FailureReason == PictureRoom.TooLittle && _hasRoom != null)
+                {
+                    lock (_gate)
+                    {
+                        job.Running = false; // whoever waits for it goes on waiting
+                        if (_jobs.ContainsKey(job.Key)) _ = _queue.EnqueueAsync(job.Request, job.Priority, job.Stop.Token);
+                    }
+                    continue;
                 }
 
                 lock (_gate) Forget(job);

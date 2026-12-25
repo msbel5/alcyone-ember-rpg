@@ -74,6 +74,7 @@ namespace EmberCrpg.Presentation.Ember.Forge
                 case ModelStage.Installed: return "installed, not used yet";
                 case ModelStage.Started: return "started, no result yet";
                 case ModelStage.Working: return "working, last result in " + detail;
+                case ModelStage.Waiting: return "waiting: " + detail;
                 default: return "failed: " + detail;
             }
         }
@@ -104,7 +105,7 @@ namespace EmberCrpg.Presentation.Ember.Forge
             var oldForge = _localForge;
             var text = _text = new NativeLlmClient(RootOf(ModelPacks.Text, SwitchedOff.Text));
             _pictures = EmberForgeFactory.BuildForge(RootOf(ModelPacks.SdxlTurbo, SwitchedOff.Pictures), RootOf(ModelPacks.Sd15, SwitchedOff.Pictures));
-            _pictureQueue = new SerializedAssetForge(_pictures, new UnityResourceProbe(), () => _playing || ForgeLocator.TextTurns.PlayerWaits);
+            _pictureQueue = new SerializedAssetForge(_pictures, new UnityResourceProbe(), () => _playing || ForgeLocator.TextTurns.PlayerWaits, _pictures.HasRoom);
             _localForge = RuntimeSingleFigureForgeFactory.WrapNpcBillboards(_pictureQueue, BundledRoot);
             _localRouter = new LlmRoutingService(request => text.Complete(request), cloud: null, cloudKind: LlmProviderKind.Mock)
             {
@@ -132,6 +133,7 @@ namespace EmberCrpg.Presentation.Ember.Forge
             ForgeLocator.Register(images ? session : _localForge, text ? null : _text,
                 text ? session : _localRouter, disposePrevious: false);
             ForgeLocator.TextHealth = TextHealth;
+            ForgeLocator.PicturesWait = () => Online?.ImagesEnabled != true && PictureStatus.Stage == ModelStage.Waiting;
             if (text) _text.Suspend();
             else _text.Resume();
             if (images) _pictureQueue.CancelAll();

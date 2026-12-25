@@ -51,12 +51,19 @@ namespace EmberCrpg.Simulation.Forge
             _items.Release();
         }
 
-        /// <summary>The most urgent request. Decoration stays in the queue while <paramref name="holdBackground"/> says so.</summary>
-        public async Task<AssetGenerationRequest> DequeueAsync(CancellationToken cancellationToken, Func<bool> holdBackground = null)
+        /// <summary>The most urgent request. Decoration stays in the queue while <paramref name="holdBackground"/> says so,
+        /// and everything does while <paramref name="hasRoom"/> says no.</summary>
+        public async Task<AssetGenerationRequest> DequeueAsync(CancellationToken cancellationToken, Func<bool> holdBackground = null, Func<bool> hasRoom = null)
         {
             while (true)
             {
                 await _items.WaitAsync(cancellationToken).ConfigureAwait(false);
+                if (hasRoom != null && !hasRoom())
+                {
+                    _items.Release();
+                    await Task.Delay(500, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
                 lock (_gate)
                 {
                     int first = Array.FindIndex(_queues, queue => queue.Count > 0);

@@ -138,6 +138,7 @@ namespace EmberCrpg.Simulation.Forge
                     for (int i = 0; i < latents.Length; i++)
                         latents[i] = latents[i] + (dt * eps[i]);
                 }
+                _sessionFactory.Learn();
             }
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -152,18 +153,24 @@ namespace EmberCrpg.Simulation.Forge
         {
             var hidden768 = new List<float[]>();
             using (var session = _sessionFactory.CreateSession(_models.TextEncoder))
+            {
                 foreach (var tokens in prompts)
                     using (var outputs = session.Run(new[] { _sessionFactory.CreateTokenInput(session, tokens) }))
                         hidden768.Add(OnnxSessionFactory.ReadFloatTensor(outputs, Encoder1PenultimateHiddenState));
+                _sessionFactory.Learn();
+            }
 
             cancellationToken.ThrowIfCancellationRequested();
             var conditionings = new List<SdxlConditioning>();
             using (var session = _sessionFactory.CreateSession(_models.TextEncoder2))
+            {
                 foreach (var tokens in prompts)
                     using (var outputs = session.Run(new[] { _sessionFactory.CreateTokenInput(session, tokens) }))
                         conditionings.Add(SdxlConditioning.Concat(hidden768[conditionings.Count],
                             OnnxSessionFactory.ReadFloatTensor(outputs, Encoder2PenultimateHiddenState),
                             OnnxSessionFactory.ReadFloatTensor(outputs, "text_embeds")));
+                _sessionFactory.Learn();
+            }
             return conditionings;
         }
 
@@ -198,6 +205,7 @@ namespace EmberCrpg.Simulation.Forge
                 var input = _sessionFactory.CreateFloatInput(session, inputName, latents, new[] { 1, 4, latentHeight, latentWidth });
                 using (var outputs = session.Run(new[] { input }))
                 {
+                    _sessionFactory.Learn();
                     return OnnxSessionFactory.ReadFloatTensor(outputs, "sample");
                 }
             }

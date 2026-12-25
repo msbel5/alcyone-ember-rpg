@@ -10,10 +10,15 @@ namespace EmberCrpg.Simulation.Forge
     internal sealed class OnnxSessionFactory
     {
         private readonly OnnxExecutionProviderPreference _providerPreference;
+        private readonly PictureRoom _room;
+        private readonly Func<string, PicturePart> _partAt;
+        private long _usedBefore;
 
-        public OnnxSessionFactory(OnnxExecutionProviderPreference providerPreference)
+        public OnnxSessionFactory(OnnxExecutionProviderPreference providerPreference, PictureRoom room = null, Func<string, PicturePart> partAt = null)
         {
             _providerPreference = providerPreference;
+            _room = providerPreference == OnnxExecutionProviderPreference.PreferCuda && partAt != null ? room : null;
+            _partAt = partAt;
         }
 
         public OnnxExecutionProviderPreference ProviderPreference => _providerPreference;
@@ -21,11 +26,26 @@ namespace EmberCrpg.Simulation.Forge
 #if USE_ONNX_RUNTIME
         public InferenceSession CreateSession(string modelPath)
         {
+            if (_room != null)
+            {
+                var (fits, _, why) = _room.For(_partAt(modelPath));
+                if (!fits) throw new InsufficientMemoryException(why);
+                _usedBefore = _room.UsedMb;
+            }
+            _open = modelPath;
             using (var options = CreateOptions())
             {
                 return new InferenceSession(modelPath, options);
             }
         }
+
+        private string _open; // the part that was opened last
+
+        /// <summary>Called while the part is still open and has done its work.</summary>
+        public void Learn() => _room?.Learn(_partAt(_open), _usedBefore);
+
+        /// <summary>Called when the part that was opened last wanted more than there was.</summary>
+        public void LearnTooLittle() { if (_open != null) _room?.LearnTooLittle(_partAt(_open)); }
 
         public NamedOnnxValue CreateTokenInput(InferenceSession session, int[] tokenIds)
         {
@@ -118,7 +138,21 @@ namespace EmberCrpg.Simulation.Forge
             options.IntraOpNumThreads = Math.Max(1, Environment.ProcessorCount / 2 - 1);
 
             if (_providerPreference == OnnxExecutionProviderPreference.PreferCuda)
-                options.AppendExecutionProvider_CUDA(0);
+            {
+                if (_room == null) options.AppendExecutionProvider_CUDA(0);
+                else
+                    using (var card = new OrtCUDAProviderOptions())
+                    {
+                        // It asks for what it needs and not for the next power of two, and never for more than there is.
+                        // The search for the quickest convolution alone took a gigabyte.
+                        card.UpdateOptions(new Dictionary<string, string>
+                        {
+                            ["device_id"] = "0", ["arena_extend_strategy"] = "kSameAsRequested", ["cudnn_conv_algo_search"] = "HEURISTIC", ["cudnn_conv_use_max_workspace"] = "0",
+                            ["gpu_mem_limit"] = (_room.LimitMb * 1048576L).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        });
+                        options.AppendExecutionProvider_CUDA(card);
+                    }
+            }
 
             return options;
         }
@@ -135,6 +169,14 @@ namespace EmberCrpg.Simulation.Forge
             }
         }
 #endif
+
+        /// <summary>The card had no room, or the part wanted more than it was allowed. The model itself is well.</summary>
+        public static bool IsOutOfRoom(Exception ex)
+        {
+            var text = ex == null ? string.Empty : ex.ToString();
+            return ex is InsufficientMemoryException || text.IndexOf("Failed to allocate memory", StringComparison.OrdinalIgnoreCase) >= 0
+                || text.IndexOf("smaller than requested", StringComparison.OrdinalIgnoreCase) >= 0 || text.IndexOf("out of memory", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
 
         public static bool IsCudaProviderFailure(Exception ex)
         {

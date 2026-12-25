@@ -15,18 +15,19 @@ namespace EmberCrpg.Presentation.Ember.Forge
     {
         public static LocalPictureForge BuildForge(string sdxlRoot, string sd15Root)
         {
+            var room = new PictureRoom(new UnityResourceProbe());
             var models = new List<(string, IAssetForge)>();
             if (HasCudaRuntimeArtifacts())
             {
                 AddCudaProviderDirectoryToPath();
-                models.Add(("SDXL Turbo on the graphics card", BuildSdxlForge(sdxlRoot, OnnxExecutionProviderPreference.PreferCuda)));
-                models.Add(("Stable Diffusion 1.5 on the graphics card", BuildSd15Forge(sd15Root, OnnxExecutionProviderPreference.PreferCuda)));
+                models.Add(("SDXL Turbo on the graphics card", BuildSdxlForge(sdxlRoot, OnnxExecutionProviderPreference.PreferCuda, room)));
+                models.Add(("Stable Diffusion 1.5 on the graphics card", BuildSd15Forge(sd15Root, OnnxExecutionProviderPreference.PreferCuda, room)));
             }
             models.Add(("Stable Diffusion 1.5 on the processor", BuildSd15Forge(sd15Root)));
-            return new LocalPictureForge(models);
+            return new LocalPictureForge(models, room);
         }
 
-        public static OnnxAssetForge BuildSdxlForge(string modelRoot, OnnxExecutionProviderPreference providerPreference)
+        public static OnnxAssetForge BuildSdxlForge(string modelRoot, OnnxExecutionProviderPreference providerPreference, PictureRoom room = null)
         {
             var modelDir = Path.Combine(modelRoot, "sdxl-turbo");
             var paths = new[]
@@ -40,11 +41,11 @@ namespace EmberCrpg.Presentation.Ember.Forge
                 Path.Combine(modelDir, "tokenizer", "tokenizer_config.json"),
             };
 
-            return new OnnxAssetForge(paths, OnnxDiffusionFlavor.SdxlTurbo, providerPreference);
+            return new OnnxAssetForge(paths, OnnxDiffusionFlavor.SdxlTurbo, providerPreference, room);
         }
 
         public static OnnxAssetForge BuildSd15Forge(string modelRoot,
-            OnnxExecutionProviderPreference providerPreference = OnnxExecutionProviderPreference.CpuOnly)
+            OnnxExecutionProviderPreference providerPreference = OnnxExecutionProviderPreference.CpuOnly, PictureRoom room = null)
         {
             var modelDir = Path.Combine(modelRoot, "sd-1.5");
             var paths = new[]
@@ -57,7 +58,7 @@ namespace EmberCrpg.Presentation.Ember.Forge
                 Path.Combine(modelDir, "tokenizer", "tokenizer_config.json"),
             };
 
-            return new OnnxAssetForge(paths, OnnxDiffusionFlavor.Sd15Lcm, providerPreference);
+            return new OnnxAssetForge(paths, OnnxDiffusionFlavor.Sd15Lcm, providerPreference, room);
         }
 
         public static bool HasCudaRuntimeArtifacts()

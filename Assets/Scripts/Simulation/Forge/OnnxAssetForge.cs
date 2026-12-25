@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -19,7 +20,7 @@ namespace EmberCrpg.Simulation.Forge
         PreferCuda = 1,
     }
 
-    public sealed class OnnxAssetForge : IAssetForge, IDisposable
+    public sealed class OnnxAssetForge : IAssetForge, IGraphicsLoad, IDisposable
     {
         public const string TextEncoderKey = "text_encoder";
         public const string TextEncoder2Key = "text_encoder_2";
@@ -28,8 +29,12 @@ namespace EmberCrpg.Simulation.Forge
         public const string TokenizerVocabKey = "tokenizer_vocab";
         public const string TokenizerMergesKey = "tokenizer_merges";
 
+        // Two painters would open the same gigabytes twice: an old one may still draw while a new one is set up.
+        private static readonly SemaphoreSlim OneAtATime = new SemaphoreSlim(1);
+
         private readonly OnnxModelBundle _models;
         private readonly IDiffusionPipeline _pipeline;
+        private readonly OnnxSessionFactory _sessions;
         private readonly object _initLock = new object();
 
         private bool _initialised;
@@ -44,7 +49,8 @@ namespace EmberCrpg.Simulation.Forge
         public OnnxAssetForge(
             string[] modelPaths,
             OnnxDiffusionFlavor flavor,
-            OnnxExecutionProviderPreference providerPreference)
+            OnnxExecutionProviderPreference providerPreference,
+            PictureRoom room = null)
         {
             if (modelPaths == null) throw new ArgumentNullException(nameof(modelPaths));
             if (modelPaths.Length < 4)
@@ -54,7 +60,7 @@ namespace EmberCrpg.Simulation.Forge
             UsesCuda = providerPreference == OnnxExecutionProviderPreference.PreferCuda;
             _models = OnnxModelBundle.From(modelPaths, flavor);
 
-            var sessionFactory = new OnnxSessionFactory(providerPreference);
+            var sessionFactory = _sessions = new OnnxSessionFactory(providerPreference, room, model => _models.PartAt(model));
             _pipeline = flavor == OnnxDiffusionFlavor.SdxlTurbo
                 ? (IDiffusionPipeline)new SdxlTurboPipeline(_models, sessionFactory)
                 : new Sd15LcmPipeline(_models, sessionFactory);
@@ -63,6 +69,8 @@ namespace EmberCrpg.Simulation.Forge
         public OnnxDiffusionFlavor Flavor { get; }
 
         public bool UsesCuda { get; }
+
+        public IReadOnlyList<PicturePart> Parts => UsesCuda ? _models.Parts(Flavor) : Array.Empty<PicturePart>();
 
         public bool PlaceholderMode
         {
@@ -119,7 +127,10 @@ namespace EmberCrpg.Simulation.Forge
 
                 try
                 {
-                    var pngBytes = await _pipeline.RunAsync(request, cancellationToken).ConfigureAwait(false);
+                    byte[] pngBytes;
+                    await OneAtATime.WaitAsync(cancellationToken).ConfigureAwait(false);
+                    try { pngBytes = await _pipeline.RunAsync(request, cancellationToken).ConfigureAwait(false); }
+                    finally { OneAtATime.Release(); }
                     stopwatch.Stop();
                     return new AssetGenerationResult(request.RequestId, pngBytes, "image/png", stopwatch.ElapsedMilliseconds, true, string.Empty);
                 }
@@ -130,7 +141,9 @@ namespace EmberCrpg.Simulation.Forge
                 catch (Exception ex)
                 {
                     stopwatch.Stop();
-                    var reason = Flavor == OnnxDiffusionFlavor.SdxlTurbo && OnnxSessionFactory.IsCudaProviderFailure(ex)
+                    if (!(ex is InsufficientMemoryException) && OnnxSessionFactory.IsOutOfRoom(ex)) _sessions.LearnTooLittle();
+                    var reason = OnnxSessionFactory.IsOutOfRoom(ex) ? PictureRoom.TooLittle
+                        : Flavor == OnnxDiffusionFlavor.SdxlTurbo && OnnxSessionFactory.IsCudaProviderFailure(ex)
                         ? "sdxl_requires_cuda"
                         : "onnx_inference_failed:" + ex.GetType().Name;
                     return new AssetGenerationResult(request.RequestId, null, "image/png", stopwatch.ElapsedMilliseconds, false, reason);
@@ -246,6 +259,41 @@ namespace EmberCrpg.Simulation.Forge
                 modelPaths[3],
                 modelPaths.Length > 4 ? modelPaths[4] : DeriveTokenizerSibling(modelPaths[3], "merges.txt"),
                 modelPaths.Length > 5 ? modelPaths[5] : DeriveTokenizerSibling(modelPaths[3], "tokenizer_config.json"));
+        }
+
+        private IReadOnlyList<PicturePart> _parts;
+
+        /// <summary>
+        /// What each part takes on the card beyond its weights was measured on an RTX 3070 at 512 by 512: 2.3 GB for the
+        /// network of Stable Diffusion 1.5, which looks at the picture in its full size, 0.9 GB to turn a result into a
+        /// picture. That of SDXL Turbo is an estimate until it has drawn once.
+        /// </summary>
+        public IReadOnlyList<PicturePart> Parts(OnnxDiffusionFlavor flavor)
+        {
+            if (_parts != null) return _parts;
+            var parts = new List<PicturePart>
+            {
+                Part(TextEncoder, 250L),
+                Part(Unet, flavor == OnnxDiffusionFlavor.SdxlTurbo ? 700L : 2400L),
+                Part(VaeDecoder, 950L),
+            };
+            if (flavor == OnnxDiffusionFlavor.SdxlTurbo) parts.Add(Part(TextEncoder2, 250L));
+            return _parts = parts;
+        }
+
+        public PicturePart PartAt(string model)
+        {
+            foreach (var part in _parts ?? Array.Empty<PicturePart>()) if (part.Name == model) return part;
+            return Part(model, 0L);
+        }
+
+        // The folder of a part holds its graph and its weights.
+        private static PicturePart Part(string model, long workingMb)
+        {
+            long bytes = 0L;
+            if (!string.IsNullOrEmpty(model) && File.Exists(model))
+                foreach (var file in new DirectoryInfo(Path.GetDirectoryName(model)).GetFiles()) bytes += file.Length;
+            return new PicturePart(model, bytes / 1048576L, workingMb);
         }
 
         public bool RequiredFilesExist(OnnxDiffusionFlavor flavor)

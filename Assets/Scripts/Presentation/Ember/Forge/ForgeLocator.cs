@@ -23,6 +23,9 @@ namespace EmberCrpg.Presentation.Ember.Forge
         /// Set by whoever starts the models.</summary>
         public static Func<(bool CanAnswer, string Problem)> TextHealth { get; set; }
 
+        /// <summary>True while the pictures wait for room on the graphics card. Set by whoever starts the models.</summary>
+        public static Func<bool> PicturesWait { get; set; }
+
         public static void Register(IAssetForge forge, NativeLlmClient llm, ILlmRouter router, bool disposePrevious = true)
         {
             // A session switch temporarily borrows the locator. The bootstrap retains both owners.
@@ -50,6 +53,7 @@ namespace EmberCrpg.Presentation.Ember.Forge
             NativeLlm = null;
             LlmRouter = null;
             TextHealth = null;
+            PicturesWait = null;
         }
     }
 }
