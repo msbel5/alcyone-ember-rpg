@@ -168,6 +168,8 @@ namespace EmberCrpg.Simulation.Forge
                 return null;
             }
         }
+#else
+        public void LearnTooLittle() { } // without the runtime no part is ever opened
 #endif
 
         /// <summary>The card had no room, or the part wanted more than it was allowed. The model itself is well.</summary>
