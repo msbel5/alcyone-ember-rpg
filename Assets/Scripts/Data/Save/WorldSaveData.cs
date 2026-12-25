@@ -123,7 +123,7 @@ public DungeonRoomSaveData[] dungeonRooms;
         public int[] critterYs;
         public string[] critterKinds;
         public int[] critterHomeXs, critterHomeYs, critterTrust; // v5: absent in older saves, whose animals knew nobody
-        public long[] critterShyUntil;
+        public long[] critterShyUntil, critterRestsUntil;
         // P1 RumorMill.
         public long[] rumorBornMinutes;
         public ulong[] rumorSiteIds;

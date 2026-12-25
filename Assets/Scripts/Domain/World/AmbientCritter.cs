@@ -19,5 +19,7 @@ namespace EmberCrpg.Domain.World
         public int Trust;
         /// <summary>The minute until which it stays away from the player.</summary>
         public long ShyUntil;
+        /// <summary>The minute until which it keeps to itself: a cat sleeps off its rat, a rat sits in its hole with what it took.</summary>
+        public long RestsUntil;
     }
 }

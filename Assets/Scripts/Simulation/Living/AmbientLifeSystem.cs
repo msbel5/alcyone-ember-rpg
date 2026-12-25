@@ -10,9 +10,10 @@ namespace EmberCrpg.Simulation.Living
     /// - population: settlements with a stockpile keep up to MaxRats rats and MaxCats cats
     ///   (ids hashed from site+ordinal; spawn cells hashed off the site bounds);
     /// - rats step toward the site LARDER cell (the food-spot centre); within reach they
-    ///   STEAL one unit of real stock - the shortage/price chain reacts on its own;
+    ///   STEAL one unit of real stock - the shortage/price chain reacts on its own -
+    ///   and stay in their hole for the better part of a day;
     /// - cats step toward the nearest rat of their site; adjacent, the rat is caught
-    ///   (removed + event) - the inn cat earns its keep.
+    ///   (removed + event) - the inn cat earns its keep, and sleeps it off for half a day.
     /// No choreography: every effect is shared world state or the event log.
     /// </summary>
     public sealed class AmbientLifeSystem
@@ -20,6 +21,7 @@ namespace EmberCrpg.Simulation.Living
         public const int MaxRatsPerSite = 2;
         public const int MaxCatsPerSite = 1;
         public const int StealReach = 1;
+        private const int TableReach = 3, RatRestMinutes = 20 * 60, CatRestMinutes = 12 * 60;
         private const ulong CritterIdBase = 900_000_000UL;
 
         public int Tick(WorldState world, GameTime stamp)
@@ -49,10 +51,13 @@ namespace EmberCrpg.Simulation.Living
                 foreach (var critter in own)
                 {
                     critter.Cell = TownAnimals.OutOfTheWall(world, critter.Cell);
-                    if (critter.Kind == "rat")
+                    if (critter.Kind == "rat" && critter.RestsUntil <= stamp.TotalMinutes)
                     {
-                        critter.Cell = MovementService.StepToward(critter.Cell, larder, world.NavView);
-                        if (critter.Cell.ChebyshevDistanceTo(larder) <= StealReach)
+                        var from = critter.Cell;
+                        critter.Cell = MovementService.StepToward(from, larder, world.NavView);
+                        int gap = critter.Cell.ChebyshevDistanceTo(larder);
+                        // A table and its benches stand in the middle of a town. Where it gets no nearer it is near enough.
+                        if (gap <= StealReach || gap <= TableReach && critter.Cell.Equals(from))
                         {
                             var tag = FirstStockedFoodTag(pile, foodTags);
                             if (tag != null)
@@ -64,6 +69,7 @@ namespace EmberCrpg.Simulation.Living
                                     $"vermin_theft item:{tag} qty:{removed} sink:vermin critter:{critter.Id}"));
                                 happenings++;
                                 critter.Cell = new GridPosition(larder.X + 3, larder.Y + 3); // scurries off
+                                critter.RestsUntil = stamp.TotalMinutes + RatRestMinutes;
                             }
                         }
                     }
@@ -78,6 +84,11 @@ namespace EmberCrpg.Simulation.Living
                         cats.Add(critter);
                 foreach (var cat in cats)
                 {
+                    if (cat.RestsUntil > stamp.TotalMinutes)
+                    {
+                        cat.Cell = MovementService.StepToward(cat.Cell, new GridPosition(larder.X + 6, larder.Y + 6), world.NavView); // where it came from, off the table
+                        continue;
+                    }
                     var prey = NearestRat(own, cat.Cell);
                     if (prey == null) { cat.Cell = MovementService.StepToward(cat.Cell, larder, world.NavView); continue; }
                     cat.Cell = MovementService.StepToward(cat.Cell, prey.Cell, world.NavView);
@@ -85,6 +96,7 @@ namespace EmberCrpg.Simulation.Living
                     {
                         world.Critters.Remove(prey);
                         own.Remove(prey);
+                        cat.RestsUntil = stamp.TotalMinutes + CatRestMinutes;
                         world.Events.Append(new WorldEvent(stamp, WorldEventKind.CritterCaught,
                             default, site.Id, $"cat_catch critter:{prey.Id}"));
                         happenings++;

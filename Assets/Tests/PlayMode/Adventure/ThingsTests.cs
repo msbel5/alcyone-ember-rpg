@@ -155,6 +155,75 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Assert.That(critter.Trust != trust || critter.ShyUntil != shy, Is.True, "the hand counted, well or badly. " + Everything);
         }
 
+        /// <summary>LIFE3-02 and LIFE3-03: by day and by night, there and back, and after a load the bodies one sees are exactly the
+        /// animals of the world. Coming back again and again leaves nothing behind. A cat that was frightened keeps away for a while.</summary>
+        [UnityTest]
+        public IEnumerator TheAnimalsOfTwoPlaces_AreTheWorldsOwn_AndLeaveNothingBehind()
+        {
+            yield return NewAdventure(shortAdventure: false);
+            Game.WaitHours(1);
+            var farmers = World.NpcSeeds.Where(seed => seed.Role == NpcRole.Farmer).Select(seed => seed.Home).Distinct().Take(2).ToList();
+            yield return JourneyTests.SetDownInFor(farmers[0]);
+            Game.WaitHours(1);
+            yield return SameAnimals("by day");
+            var site = Residents.SiteOf(Game.Town.Town);
+            for (int hour = 0; hour < 24 && AnimalRules.TraceOf(World, site) == null; hour++) Game.WaitHours(1); // the rats see to it themselves
+            Assert.That(AnimalRules.TraceOf(World, site), Is.Not.Null, "within a day something is gone from the store");
+            yield return Until(() => Object.FindFirstObjectByType<RuntimeGnawedSack>() != null, "the torn sack that tells of it");
+            yield return SameAnimals("a day on");
+            var kept = Kept();
+            var meshes = new System.Collections.Generic.List<int>();
+            for (int round = 0; round < 3; round++)
+            {
+                yield return JourneyTests.SetDownInFor(farmers[1]);
+                yield return SameAnimals("elsewhere");
+                yield return JourneyTests.SetDownInFor(farmers[0]);
+                yield return SameAnimals("back again");
+                yield return Resources.UnloadUnusedAssets();
+                meshes.Add(Resources.FindObjectsOfTypeAll<Mesh>().Length);
+            }
+            Note($"{Shown().Count} animals in the scene; meshes in memory after each return: {string.Join(", ", meshes)}");
+            Assert.That(Kept(), Is.EqualTo(kept));
+            Assert.That(meshes[2], Is.LessThanOrEqualTo(meshes[0] + 20), "another visit costs nothing that stays");
+
+            Game.WaitHours(26 - World.Time.Hour);
+            yield return SameAnimals("by night");
+            kept = Kept();
+            yield return Tap(Keys.f5Key);
+            var rig = Rig;
+            yield return Tap(Keys.f9Key);
+            yield return Until(() => Rig != rig && Rig != null, "the load");
+            yield return TheWorldStands();
+            yield return Until(() => Free, "the first free step");
+            yield return SameAnimals("after a load");
+            Assert.That(Kept(), Is.EqualTo(kept));
+
+            var cat = Object.FindObjectsByType<RuntimeAnimal>(FindObjectsSortMode.None).First(animal => animal.Kind == "cat");
+            var critter = World.Critters.First(animal => animal.Id == cat.AnimalId);
+            critter.ShyUntil = World.Time.TotalMinutes + 120;
+            yield return WalkTo(Beside(cat.transform.position, 1.6f), 0.5f);
+            yield return Until(() => Apart(cat.transform.position, Rig.position) > 2.6f, "a shy cat to be gone from the hand");
+            Assert.That(cat.Obstacle, Does.Contain("keeps its distance"));
+            Game.WaitHours(3);
+            Assert.That(cat.Obstacle, Is.Null, "it has forgotten");
+        }
+
+        private static System.Collections.Generic.List<ulong> Shown()
+            => Object.FindObjectsByType<RuntimeAnimal>(FindObjectsSortMode.None).Select(animal => animal.AnimalId).OrderBy(id => id).ToList();
+
+        private static System.Collections.Generic.List<ulong> Living()
+            => World.Critters.Where(animal => animal.SiteId.Equals(Residents.SiteOf(Game.Town.Town)) && BeastTurn.Knows(animal.Kind)).Select(animal => animal.Id).OrderBy(id => id).ToList();
+
+        // Rats are caught and others come. A goat, a deer and the cat are somebody.
+        private static string Kept() => string.Join(", ", World.Critters.Where(animal => animal.SiteId.Equals(Residents.SiteOf(Game.Town.Town)) && animal.Kind != "rat")
+            .OrderBy(animal => animal.Id).Select(animal => $"{animal.Kind} {animal.Id} trust {animal.Trust}"));
+
+        private static IEnumerator SameAnimals(string when)
+        {
+            yield return Until(() => Living().Count > 0 && Shown().SequenceEqual(Living()), $"the world's animals {when}");
+            Assert.That(Shown(), Is.Unique);
+        }
+
         /// <summary>Priest, innkeeper and trader: an arm's length away with a wall between, by key and by word, nothing is had and
         /// nothing is paid. Inside it is.</summary>
         [UnityTest]
@@ -206,8 +275,12 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 yield break;
             }
             yield return WalkTo(new Vector3(middle.x, 0f, middle.z), 0.9f, () => EmberPlayerInteractRaycaster.Prompt.Contains("gold"));
-            // Whoever stands before one is spoken to. For what the room offers one turns away from them.
-            if (EmberPlayerInteractRaycaster.Prompt.StartsWith("Talk to")) yield return Face(Rig.position * 2f - ActorView.Of(host.Id.Value).position);
+            // Whoever stands before one is spoken to. For what the room offers one turns to where nobody stands.
+            for (int turn = 0; turn < 16 && !EmberPlayerInteractRaycaster.Prompt.Contains("gold"); turn++)
+            {
+                yield return Face(Rig.position + Quaternion.Euler(0f, turn * 45f, 0f) * Vector3.forward);
+                yield return Frames(12);
+            }
             yield return Until(() => EmberPlayerInteractRaycaster.Prompt.Contains("gold"), "the offer, not " + EmberPlayerInteractRaycaster.Prompt);
             yield return Tap(Keys.eKey);
             yield return Until(() => World.PlayerGold < before.Gold, "the coin to change hands");

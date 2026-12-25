@@ -161,6 +161,7 @@ inventory = ToInventoryData(world.PlayerInventory),
                 critterHomeYs = world.Critters?.ConvertAll(c => c.Home.Y).ToArray(),
                 critterTrust = world.Critters?.ConvertAll(c => c.Trust).ToArray(),
                 critterShyUntil = world.Critters?.ConvertAll(c => c.ShyUntil).ToArray(),
+                critterRestsUntil = world.Critters?.ConvertAll(c => c.RestsUntil).ToArray(),
                 rumorBornMinutes = world.Rumors?.ConvertAll(r => r.BornMinutes).ToArray() ?? System.Array.Empty<long>(),
                 rumorSiteIds = world.Rumors?.ConvertAll(r => r.SiteId.Value).ToArray() ?? System.Array.Empty<ulong>(),
                 rumorTexts = world.Rumors?.ConvertAll(r => r.Text).ToArray() ?? System.Array.Empty<string>(),
@@ -391,6 +392,7 @@ world.Items = ToItemStore(data.itemRecords);
                         Home = data.critterHomeXs != null && data.critterHomeYs != null && i < data.critterHomeXs.Length && i < data.critterHomeYs.Length ? new GridPosition(data.critterHomeXs[i], data.critterHomeYs[i]) : default,
                         Trust = data.critterTrust != null && i < data.critterTrust.Length ? data.critterTrust[i] : 0,
                         ShyUntil = data.critterShyUntil != null && i < data.critterShyUntil.Length ? data.critterShyUntil[i] : 0L,
+                        RestsUntil = data.critterRestsUntil != null && i < data.critterRestsUntil.Length ? data.critterRestsUntil[i] : 0L,
                     });
             world.Rumors = new System.Collections.Generic.List<RumorEntry>();
             if (data.rumorTexts != null)

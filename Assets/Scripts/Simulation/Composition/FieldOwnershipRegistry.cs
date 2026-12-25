@@ -137,7 +137,7 @@ namespace EmberCrpg.Simulation.Composition
         {
             Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.Economy.cs", 72, "stockpile.Add(entry.itemTag, entry.count);"),
             Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.Economy.cs", 74, "stockpiles.Add(stockpile);"),
-            Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.cs", 305, "world.Stockpiles = ToStockpiles(data.stockpiles);"),
+            Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.cs", 306, "world.Stockpiles = ToStockpiles(data.stockpiles);"),
             Callsite("Assets/Scripts/Domain/Process/StockpileRecipeInventory.cs", 25, "return _pile.Remove(itemTag, quantity) == quantity;"),
             Callsite("Assets/Scripts/Domain/Process/StockpileRecipeInventory.cs", 33, "_pile.Add(itemTag, quantity);"),
             Callsite("Assets/Scripts/Domain/World/WorldState.cs", 53, "public List<StockpileComponent> Stockpiles = new List<StockpileComponent>();"),
@@ -156,7 +156,7 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Simulation/Living/TownWorkplaces.cs", 46, "pile.Add(\"wheat\", Math.Max(0, people.Count * FirstMeals - pile.Get(\"wheat\")));"),
             Callsite("Assets/Scripts/Simulation/Living/TownWorkplaces.cs", 47, "pile.Add(\"iron_ore\", FirstOre);"),
             Callsite("Assets/Scripts/Simulation/Living/TownWorkplaces.cs", 48, "pile.Add(\"fuel\", FirstFuel);"),
-            Callsite("Assets/Scripts/Simulation/Living/AmbientLifeSystem.cs", 60, "var removed = pile.Remove(tag, 1);"),
+            Callsite("Assets/Scripts/Simulation/Living/AmbientLifeSystem.cs", 65, "var removed = pile.Remove(tag, 1);"),
             Callsite("Assets/Scripts/Simulation/Inventory/SettlementTradeService.cs", 138, "if (fromTown > 0) stockpile.Remove(templateId, fromTown);"),
             Callsite("Assets/Scripts/Simulation/Inventory/SettlementTradeService.cs", 175, "if (stockpile != null) stockpile.Add(templateId, quantity);"),
             Callsite("Assets/Scripts/Simulation/Quest/Homecoming.cs", 47, "pile.Add(\"wheat\", LoadOfWheat);"),

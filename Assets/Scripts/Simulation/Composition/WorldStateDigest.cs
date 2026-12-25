@@ -293,6 +293,11 @@ namespace EmberCrpg.Simulation.Composition
                     AppendIntField(sb, row?.Cell.Y ?? 0);
                     sb.Append('|');
                     AppendStringField(sb, row?.Kind);
+                    if (row?.RestsUntil > 0L)
+                    {
+                        sb.Append('|');
+                        AppendLongField(sb, row.RestsUntil);
+                    }
                     sb.Append('\n');
                 }
             }
