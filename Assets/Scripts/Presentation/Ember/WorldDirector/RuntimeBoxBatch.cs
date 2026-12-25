@@ -32,7 +32,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             {
                 // Looked at from outside: right and up along the face.
                 var up = Mathf.Abs(face.y) > 0.5f ? Vector3.forward : Vector3.up;
-                var right = Vector3.Cross(up, face);
+                var right = Vector3.Cross(face, up);
                 int first = part.Corners.Count;
                 for (int corner = 0; corner < 4; corner++)
                 {

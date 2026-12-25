@@ -7,7 +7,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     /// The goods of a town as small things one can look at, as large as they are. Each is put together from boxes and
     /// turned pieces by the lines below, so nothing here comes from anywhere else and a new kind is one more line.
     /// </summary>
-    internal static class RuntimeGoods
+    public static class RuntimeGoods
     {
         private const int Sides = 10;
 
@@ -133,7 +133,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                     foreach (var face in new[] { Vector3.right, Vector3.left, Vector3.up, Vector3.forward, Vector3.back })
                     {
                         var up = Mathf.Abs(face.y) > 0.5f ? Vector3.forward : Vector3.up;
-                        var right = Vector3.Cross(up, face);
+                        var right = Vector3.Cross(face, up);
                         Vector3 At(float r, float u) => part.At + Vector3.Scale(face * 0.5f + right * r + up * u, part.Size);
                         Quad(At(-0.5f, -0.5f), At(-0.5f, 0.5f), At(0.5f, 0.5f), At(0.5f, -0.5f), part.Colour);
                     }
@@ -146,9 +146,9 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                             return part.At + new Vector3(Mathf.Cos(angle) * part.Rim[ring * 2 + 1], part.Rim[ring * 2], Mathf.Sin(angle) * part.Rim[ring * 2 + 1]);
                         }
                         int top = part.Rim.Length / 2 - 1;
-                        for (int ring = 0; ring < top; ring++) Quad(Rim(ring, side + 1), Rim(ring + 1, side + 1), Rim(ring + 1, side), Rim(ring, side), part.Colour);
+                        for (int ring = 0; ring < top; ring++) Quad(Rim(ring, side), Rim(ring + 1, side), Rim(ring + 1, side + 1), Rim(ring, side + 1), part.Colour);
                         var middle = part.At + Vector3.up * part.Rim[top * 2];
-                        Quad(Rim(top, side + 1), middle, middle, Rim(top, side), part.Colour);
+                        Quad(Rim(top, side), middle, middle, Rim(top, side + 1), part.Colour);
                     }
             var mesh = new Mesh { name = "Goods " + name, hideFlags = HideFlags.DontSave };
             mesh.SetVertices(corners);

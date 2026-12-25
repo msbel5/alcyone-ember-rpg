@@ -118,6 +118,8 @@ namespace EmberCrpg.Tests.EditMode.WorldDirector
                             if (MovementService.RouteToward(step, berth.Beside, town).Outcome == MovementStepOutcome.NoRoute) Say("no way to the bed in the side room");
                         }
 
+                    foreach (var part in land.GetComponentsInChildren<MeshFilter>())
+                        if (!LooksOutward(part.sharedMesh)) Say(part.name + " is drawn inside out");
                     foreach (var pair in SurfacesInOnePlane(land, house)) planes[pair] = planes.TryGetValue(pair, out int n) ? n + 1 : 1;
                     Object.DestroyImmediate(land);
                 }
@@ -127,6 +129,33 @@ namespace EmberCrpg.Tests.EditMode.WorldDirector
             Assert.That(side, Is.GreaterThan(0));
             Assert.That(wrong, Is.Empty, string.Join("\n", wrong.Take(12)));
             Assert.That(planes, Is.Empty, "surfaces that flicker: " + string.Join("; ", planes.Select(p => $"{p.Key} ({p.Value})")));
+        }
+
+        /// <summary>One sees the near side of a thing. Drawn inside out it shows its far side, lit from the wrong direction.</summary>
+        [Test]
+        public void WhatStandsOnAShelf_IsSeenFromOutside()
+        {
+            var shelf = new GameObject("Shelf");
+            foreach (string item in new[] { "wheat", "rye_bread", "whetstone", "torch", "healing_draught", "salt", "iron_sword", "something nobody has drawn" })
+                Assert.That(LooksOutward(RuntimeGoods.Build(shelf.transform, item).GetComponent<MeshFilter>().sharedMesh), Is.True, item);
+            Object.DestroyImmediate(shelf);
+        }
+
+        // A closed body seen from outside holds room. Goods stand on theirs and have no underside, so it is counted from there.
+        private static bool LooksOutward(Mesh mesh)
+        {
+            var corners = mesh.vertices;
+            var normals = mesh.normals;
+            var sides = mesh.triangles;
+            var foot = new Vector3(mesh.bounds.center.x, mesh.bounds.min.y, mesh.bounds.center.z);
+            float room = 0f;
+            for (int i = 0; i < sides.Length; i += 3)
+            {
+                Vector3 a = corners[sides[i]] - foot, b = corners[sides[i + 1]] - foot, c = corners[sides[i + 2]] - foot;
+                if (Vector3.Dot(Vector3.Cross(b - a, c - a), normals[sides[i]]) < 0f) return false; // the light would fall on the other side
+                room += Vector3.Dot(a, Vector3.Cross(b, c));
+            }
+            return room > 0f;
         }
 
         // The street is level at zero. Upper sides count, they are what one looks down on.

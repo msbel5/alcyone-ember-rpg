@@ -54,7 +54,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             glow.type = LightType.Point;
             glow.color = sign.Colour;
             glow.range = 7f;
-            glow.intensity = 3.0f;
+            glow.intensity = 1.1f; // the wall behind it is a metre away and white in some towns
             glow.shadows = LightShadows.None;
 
             if (use == HouseUse.Inn) building.AddComponent<RuntimeTavernView>().House = house;
