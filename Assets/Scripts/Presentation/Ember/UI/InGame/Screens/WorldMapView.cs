@@ -160,7 +160,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                     ShowPlan(_plan ??= _traveller.PlanJourney(_selected.Id), byLand: false);
                     _way.MarkDirtyRepaint();
                 }
-                else _detail.Add(Go("CONTINUE · " + Days(_traveller.Journey.MinutesLeft).ToUpperInvariant(), Gold, () => _resume?.Invoke()));
+                else _detail.Add(Go("CONTINUE · " + Days(_traveller.Journey.MinutesLeft).ToUpperInvariant() + (_traveller.MoreForThePassage is var more && more > 0 ? $" · {more} GOLD MORE FOR THE SEATS" : string.Empty), Gold, () => _resume?.Invoke()));
                 var harbour = _traveller.NextHarbour;
                 if (harbour != null && harbour.Id.Value == _selected.Id) return; // the ship goes there anyway
                 _detail.Add(Go(harbour != null ? "LEAVE THE SHIP AT " + harbour.Name.ToUpperInvariant() : "GIVE UP THIS JOURNEY", Alpha(Gold, 0.25f), () =>

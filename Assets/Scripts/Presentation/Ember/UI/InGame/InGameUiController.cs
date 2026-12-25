@@ -963,7 +963,13 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         private string FastTravelAction(ulong settlementId, bool byLand) => SetOut(adapter =>
             adapter.TryBeginTravel(settlementId, out _, out var message, byLand) ? null : message);
 
-        private string ResumeJourneyAction() => SetOut(adapter => adapter.TryResumeJourney(out var message) ? null : message);
+        // The button that was pressed names what more people will cost, so pressing it is the yes to that.
+        private string ResumeJourneyAction() => SetOut(adapter =>
+        {
+            if (!adapter.TryResumeJourney(out var message, agreed: true)) return message;
+            if (message != null) HudNotice.Show(message);
+            return null;
+        });
 
         private string SetOut(Func<DomainSimulationAdapter, string> start)
         {

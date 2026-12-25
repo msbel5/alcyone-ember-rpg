@@ -48,7 +48,7 @@ namespace EmberCrpg.Simulation.Overland
         public static void Prepare(WorldState world)
         {
             var journey = world.Journey;
-            (journey.Coming, journey.ComingAt) = (null, 0);
+            (journey.Coming, journey.ComingAt, journey.ComingWho) = (null, 0, 0UL);
             var leg = journey.Now;
             // The road between two neighbours stays as quiet as it always was.
             if (leg == null || world.IsShortAdventure || journey.Legs.Count < 2) return;
@@ -58,10 +58,37 @@ namespace EmberCrpg.Simulation.Overland
             {
                 if (journey.Events.Any(row => Row(row).Kind == kind) || Dice(world, leg, begins, kind).RollPercent() > chance) continue;
                 int at = Minute(world, journey, leg, begins, kind);
-                if (at < 0 || (kind == Rider || kind == Fire || kind == Face) && Who(world, kind) == null) continue;
-                (journey.Coming, journey.ComingAt) = (kind, at);
+                var who = at < 0 || kind == Water ? null : Who(world, kind);
+                if (at < 0 || kind != Water && who == null) continue;
+                (journey.Coming, journey.ComingAt, journey.ComingWho) = (kind, at, who?.Id.Value ?? 0UL);
                 return;
             }
+        }
+
+        /// <summary>Time has passed since the halt. What was still to come comes all the same, to the same person, and at the
+        /// next hour that suits it. Only when that is gone the road is looked at anew.</summary>
+        public static void Reconsider(WorldState world)
+        {
+            var journey = world.Journey;
+            if (journey.Coming != null && journey.Now != null)
+            {
+                string kind = journey.Coming;
+                var who = kind == Water ? null : journey.ComingWho == 0UL ? Who(world, kind) : world.Actors.TryGet(new ActorId(journey.ComingWho), out var known) && IsFree(world, known) ? known : null;
+                long begins = world.Time.TotalMinutes - journey.Minutes;
+                int at = kind != Water && who == null ? -1 : journey.ComingAt > journey.Minutes && Suits(kind, begins + journey.ComingAt) ? journey.ComingAt : Minute(world, journey, journey.Now, begins, kind);
+                if (at >= 0)
+                {
+                    (journey.ComingAt, journey.ComingWho) = (at, who?.Id.Value ?? 0UL);
+                    return;
+                }
+            }
+            Prepare(world);
+        }
+
+        private static bool Suits(string kind, long minute)
+        {
+            int hour = (int)(minute / 60 % 24);
+            return kind == Face || (kind == Rider ? hour >= 7 && hour < 18 : hour >= 20 || hour < 4);
         }
 
         /// <summary>The minute of this stretch at which it happens, or -1 when the hours or the land do not fit.</summary>
@@ -71,15 +98,13 @@ namespace EmberCrpg.Simulation.Overland
             if (leg.Kind == WayKind.Ship) return -1;
             var biome = world.Overland.TryGetTile(leg.X, leg.Y, out var tile) ? tile.Biome : BiomeKind.Plains;
             if (kind == Water && (leg.Kind != WayKind.Road || biome == BiomeKind.Desert || biome == BiomeKind.Mountain || biome == BiomeKind.Ash)) return -1;
-            bool night = kind != Rider;
             int from = Math.Max(journey.Minutes + 30, 30), until = leg.Minutes - 30;
             // Resuming near the end must not schedule a meeting at or beyond the next tile.
             if (from > until) return -1;
             for (int tries = 0, at = from + Dice(world, leg, begins, kind + "at").NextInt(Math.Max(1, until - from)); tries < 24; tries++, at += 60)
             {
                 if (at >= until) at = from + (at - until) % Math.Max(1, until - from);
-                int hour = (int)((begins + at) / 60 % 24);
-                if (night ? hour >= 20 || hour < 4 : hour >= 7 && hour < 18) return at;
+                if (Suits(kind, begins + at)) return at;
             }
             return -1;
         }
@@ -110,7 +135,7 @@ namespace EmberCrpg.Simulation.Overland
         private static ActorRecord Who(WorldState world, string kind)
         {
             var journey = world.Journey;
-            bool Free(ActorRecord actor) => actor.IsAlive && actor.Role != ActorRole.Player && !CompanionService.IsCompanion(world, actor.Id);
+            bool Free(ActorRecord actor) => IsFree(world, actor);
             if (kind == Rider)
             {
                 var home = new SettlementId(journey.To);
@@ -139,6 +164,13 @@ namespace EmberCrpg.Simulation.Overland
             return known;
         }
 
+        private static bool IsFree(WorldState world, ActorRecord actor) => actor.IsAlive && actor.Role != ActorRole.Player && !CompanionService.IsCompanion(world, actor.Id);
+
+        /// <summary>Whom the event that waits is about. It is the one it was settled for, also when the player has met somebody
+        /// else since or another outlaw has come nearer.</summary>
+        private static ActorRecord Met(WorldState world, string kind)
+            => kind == Water ? null : world.Journey.WaitingWho != 0UL && world.Actors.TryGet(new ActorId(world.Journey.WaitingWho), out var who) ? who : Who(world, kind);
+
         private const double Roams = 5d * WorldSpot.TileMetres;
 
         // ----- the player's turn
@@ -151,7 +183,7 @@ namespace EmberCrpg.Simulation.Overland
             bool looked = journey.Waiting.EndsWith(Seen, StringComparison.Ordinal);
             string kind = journey.Waiting.TrimEnd('+');
             var scene = new RoadScene();
-            var who = kind == Water ? null : Who(world, kind);
+            var who = Met(world, kind);
             if (who != null) scene.Person = who.Id;
             string name = who?.Name ?? "someone", town = HomeOf(world, who);
             if (!looked) scene.Offer(Look, "LOOK CLOSER");
@@ -212,7 +244,7 @@ namespace EmberCrpg.Simulation.Overland
                 journey.Waiting = kind + Seen;
                 return Read(world).Text;
             }
-            var who = kind == Water ? null : Who(world, kind);
+            var who = Met(world, kind);
             string name = who?.Name ?? "someone";
             var dice = Dice(world, journey.Now, journey.Spent + 7L * RoadNetwork.DayMinutes * journey.Legs.Count, kind + choice);
             int gold = 0;
@@ -308,9 +340,10 @@ namespace EmberCrpg.Simulation.Overland
                     break;
             }
             world.PlayerGold += gold;
-            journey.Waiting = null;
-            journey.Coming = null;
-            journey.Status = fight ? JourneyStatus.Halted : JourneyStatus.Underway;
+            (journey.Waiting, journey.WaitingWho) = (null, 0UL);
+            (journey.Coming, journey.ComingWho) = (null, 0UL);
+            if (fight) JourneyRules.Halt(world);
+            else journey.Status = JourneyStatus.Underway;
             journey.Events.Add($"{journey.Spent}|{kind}|{outcome}");
             if (world.Actors.TryFirstByRole(ActorRole.Player, out var traveller))
                 world.NpcMemory.GetOrCreate(traveller.Id).RecordEvent(new InteractionEvent(world.Time, OnTheRoad, who?.Id ?? default, kind, outcome, gold, traveller.Position));
@@ -321,7 +354,7 @@ namespace EmberCrpg.Simulation.Overland
         private const string OnTheRoad = "on_the_road";
 
         /// <summary>The one behind the fire, for the one who puts him into the scene.</summary>
-        public static ActorRecord Foe(WorldState world) => Who(world, Fire);
+        public static ActorRecord Foe(WorldState world) => Met(world, Fire);
 
         private static bool Paid(WorldState world) => world.Actors.TryFirstByRole(ActorRole.Player, out var player) && world.NpcMemory.TryGet(player.Id, out var memory)
             && memory.Events.Any(fact => fact.EventType == OnTheRoad && fact.SubjectId == Fire && fact.ItemTemplateId == "pay");

@@ -48,6 +48,15 @@ namespace EmberCrpg.Domain.Overland
         /// <summary>What this leg still has in store, and the minute of the leg at which it comes. Null for a quiet one.</summary>
         public string Coming;
         public int ComingAt;
+        /// <summary>Whom the event is about, settled together with it and not chosen anew afterwards. 0 where it is about nobody, and
+        /// in saves from before.</summary>
+        public ulong ComingWho, WaitingWho;
+        /// <summary>The minute of the world at which the party halted, 0 while it is underway.</summary>
+        public long HaltedAt;
+        /// <summary>How many travellers the fares are for.</summary>
+        public int Travellers = 1;
+        /// <summary>The minute at which the ship of the paid passage leaves, 0 without one.</summary>
+        public long SailsAt;
         /// <summary>Minutes the party still loses on this spot, by waiting or by going round something.</summary>
         public int Delay;
         /// <summary>Seconds on the wall the player has looked on, over every halt and load.</summary>

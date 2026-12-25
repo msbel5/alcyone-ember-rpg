@@ -205,6 +205,10 @@ public DungeonRoomSaveData[] dungeonRooms;
         public string[] events;
         public string waiting, coming;
         public int comingAt, delay;
+        // v5: whom an event is about, since when the party stands, for how many the passage is paid and when that ship leaves.
+        public ulong comingWho, waitingWho;
+        public long haltedAt, sailsAt;
+        public int travellers;
     }
 
     [Serializable]

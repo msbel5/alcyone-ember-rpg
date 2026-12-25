@@ -23,7 +23,7 @@ namespace EmberCrpg.Simulation.Overland
 
         public static Journey Begin(WorldState world, RoutePlan plan, ulong from, SettlementId to, WorldSpot start)
         {
-            var journey = new Journey { Rules = RoadNetwork.Rules, From = from, To = to.Value, Start = start };
+            var journey = new Journey { Rules = RoadNetwork.Rules, From = from, To = to.Value, Start = start, Travellers = PartyOf(world) };
             foreach (var leg in plan.Legs) journey.Legs.Add(leg.Copy());
             world.Journey = journey;
             RoadEvents.Prepare(world);
@@ -67,8 +67,8 @@ namespace EmberCrpg.Simulation.Overland
             journey.Minutes += minutes;
             if (journey.Coming != null && journey.Minutes >= journey.ComingAt)
             {
-                journey.Waiting = journey.Coming;
-                journey.Coming = null;
+                (journey.Waiting, journey.WaitingWho) = (journey.Coming, journey.ComingWho);
+                (journey.Coming, journey.ComingWho) = (null, 0UL);
                 journey.Status = JourneyStatus.Event;
                 return null;
             }
@@ -131,28 +131,134 @@ namespace EmberCrpg.Simulation.Overland
             Note(world, "camp_broken place:" + place);
         }
 
-        /// <summary>Whether a night ended between two minutes of the clock.</summary>
-        public static bool IsDawnBetween(long before, long now)
-            => (before - PlayerRestService.DawnHour * 60) / RoadNetwork.DayMinutes != (now - PlayerRestService.DawnHour * 60) / RoadNetwork.DayMinutes;
+        /// <summary>How many mornings come between two minutes of the clock, the first not counted and the last counted. The map
+        /// foretells the meals of a road by it, and on the road they are eaten by it.</summary>
+        public static int DawnsBetween(long before, long now) => (int)(Mornings(now) - Mornings(before));
+
+        // Rounded down also before the first morning of the world.
+        private static long Mornings(long minute)
+        {
+            long since = minute - PlayerRestService.DawnHour * 60;
+            return since >= 0 ? since / RoadNetwork.DayMinutes : -1L - (-since - 1L) / RoadNetwork.DayMinutes;
+        }
 
         private const int NightHours = 8;
 
-        /// <summary>At the quay: the ship leaves on its day, and the fare is paid once, for the way that was agreed to.</summary>
-        public static string Board(WorldState world, RoadNetwork roads)
+        /// <summary>The player and every friend who is alive.</summary>
+        public static int PartyOf(WorldState world)
+        {
+            int party = 1;
+            foreach (var id in world.CompanionIds) if (world.Actors.TryGet(id, out var friend) && friend.IsAlive) party++;
+            return party;
+        }
+
+        /// <summary>The party stays where it is. The minute is kept, to know later whether anything can have changed.</summary>
+        public static void Halt(WorldState world)
+        {
+            world.Journey.Status = JourneyStatus.Halted;
+            world.Journey.HaltedAt = world.Time.TotalMinutes;
+        }
+
+        /// <summary>
+        /// The party goes on after a halt. While no minute has passed and nobody has joined or left, everything that was
+        /// settled stays: what is still to come, whom it is about, and the ship. Else only that is looked at again which no
+        /// longer holds.
+        /// </summary>
+        /// <param name="agreed">The player has read that the passage costs more now, and pays it.</param>
+        /// <param name="word">What has become of the passage meanwhile, or null.</param>
+        /// <returns>Why the party stays, or null. Then nothing has changed.</returns>
+        public static string Resume(WorldState world, RoadNetwork roads, bool agreed, out string word)
+        {
+            var journey = world.Journey;
+            word = null;
+            if (AtTheQuay(world, roads, agreed, ref word) is { } refusal) return refusal;
+            bool later = journey.HaltedAt == 0L || world.Time.TotalMinutes != journey.HaltedAt;
+            long halted = journey.HaltedAt;
+            journey.Status = journey.Waiting != null ? JourneyStatus.Event : JourneyStatus.Underway;
+            journey.HaltedAt = 0L;
+            if (journey.Waiting == null && later) RoadEvents.Reconsider(world);
+            if (Board(world, roads, agreed) is not { } unpaid) return null;
+            journey.HaltedAt = halted == 0L ? world.Time.TotalMinutes : halted;
+            return unpaid;
+        }
+
+        /// <summary>Gold beyond the agreed fare that the next word of going on will cost, because more people want a seat.</summary>
+        public static int MoreForThePassage(WorldState world)
+        {
+            var journey = world.Journey;
+            if (journey?.Now is not { } leg || leg.Fare == 0 || journey.OnBoard) return 0;
+            return Math.Max(0, SeatOf(world, leg) * (PartyOf(world) - PaidFor(world)));
+        }
+
+        // An older save does not say for how many the fares are. They are for those who are there.
+        private static int PaidFor(WorldState world) => world.Journey.Travellers > 0 ? world.Journey.Travellers : PartyOf(world);
+        private static int SeatOf(WorldState world, JourneyLeg leg) => leg.Fare / PaidFor(world);
+
+        // A paid passage before the ship has left. It is good for the next one, and for as many as paid.
+        private static string AtTheQuay(WorldState world, RoadNetwork roads, bool agreed, ref string word)
+        {
+            var journey = world.Journey;
+            var leg = journey.Now;
+            if (leg == null || leg.Fare == 0 || journey.PaidLeg != journey.Leg || journey.Minutes >= leg.Wait) return null;
+            int more = SeatOf(world, leg) * (PartyOf(world) - PaidFor(world));
+            if (more > 0 && !agreed) return $"You paid for {PaidFor(world)} and are {PartyOf(world)} now. The other seats cost {more} gold more.";
+            if (more > world.PlayerGold) return $"The other seats cost {more} gold more and you have {world.PlayerGold}. The party waits on the quay.";
+            if (more != 0)
+            {
+                world.PlayerGold -= more;
+                word = more > 0 ? $"You pay {more} gold for the other seats." : $"The harbourmaster gives {-more} gold back for the empty seats.";
+                Note(world, $"passage_changed gold:{more} travellers:{PartyOf(world)}");
+            }
+            Reprice(world);
+            long now = world.Time.TotalMinutes;
+            if (journey.SailsAt == 0L) journey.SailsAt = now + leg.Wait - journey.Minutes; // an older save did not write it down
+            if (now > journey.SailsAt)
+            {
+                var quay = journey.Spot(world.Overland);
+                var line = roads?.LineFrom(quay.X, quay.Y, journey.Legs, journey.Leg);
+                int wait = line == null ? 0 : RoadNetwork.WaitFor(line, now);
+                journey.SailsAt = now + wait;
+                word = (word == null ? string.Empty : word + " ") + $"The ship left without you. The next one leaves in {InWords(wait)}, and your passage is still good.";
+                Note(world, $"ship_missed wait:{wait}");
+            }
+            leg.Wait = journey.Minutes + (int)(journey.SailsAt - now);
+            return null;
+        }
+
+        private static string InWords(int minutes) => minutes < 120 ? minutes + " minutes" : minutes < 2 * RoadNetwork.DayMinutes ? (minutes + 30) / 60 + " hours" : (minutes + RoadNetwork.DayMinutes / 2) / RoadNetwork.DayMinutes + " days";
+
+        private static void Reprice(WorldState world)
+        {
+            var journey = world.Journey;
+            for (int i = journey.Leg; i < journey.Legs.Count; i++) if (journey.Legs[i].Fare > 0) journey.Legs[i].Fare = SeatOf(world, journey.Legs[i]) * PartyOf(world);
+            journey.Travellers = PartyOf(world);
+        }
+
+        /// <summary>At the quay: the ship leaves on its day, and the fare is paid once, for those who are there. More than was
+        /// agreed to is only paid when the player has said so.</summary>
+        public static string Board(WorldState world, RoadNetwork roads, bool agreed = false)
         {
             var journey = world.Journey;
             var leg = journey.Now;
             if (leg == null || leg.Fare == 0 || journey.PaidLeg >= journey.Leg) return null;
-            if (world.PlayerGold < leg.Fare)
+            int more = MoreForThePassage(world), fare = SeatOf(world, leg) * PartyOf(world);
+            if (more > 0 && !agreed)
             {
-                journey.Status = JourneyStatus.Halted;
-                return $"The passage costs {leg.Fare} gold and you have {world.PlayerGold}. The party waits on the quay.";
+                Halt(world);
+                return $"You agreed to a passage for {PaidFor(world)} and are {PartyOf(world)} now. It costs {fare} gold, {more} more. The party waits on the quay.";
             }
+            if (world.PlayerGold < fare)
+            {
+                Halt(world);
+                return $"The passage costs {fare} gold and you have {world.PlayerGold}. The party waits on the quay.";
+            }
+            Reprice(world);
             var quay = journey.Spot(world.Overland);
             var line = roads?.LineFrom(quay.X, quay.Y, journey.Legs, journey.Leg);
             if (line != null) leg.Wait = RoadNetwork.WaitFor(line, world.Time.TotalMinutes); // later than planned is another ship
             world.PlayerGold -= leg.Fare;
             journey.PaidLeg = journey.Leg;
+            journey.SailsAt = world.Time.TotalMinutes + leg.Wait;
             Note(world, $"passage_paid gold:{leg.Fare} wait:{leg.Wait}");
             return null;
         }

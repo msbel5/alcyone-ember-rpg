@@ -66,7 +66,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
         public Journey Journey => _world?.Journey;
         private RoadNetwork Roads => RoadNetwork.Of(_world?.Overland);
-        private int Travellers => 1 + (_world.CompanionIds?.Count ?? 0);
+        private int Travellers => JourneyRules.PartyOf(_world);
 
         /// <summary>The way the party would take now, with its time and its price. The map shows it and the journey walks it.</summary>
         public RoutePlan PlanJourney(ulong settlementId, bool byLand = false)
@@ -288,7 +288,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             {
                 long before = _world.Time.TotalMinutes;
                 AdvanceTick(_tick + (int)(minutes / WorldTickComposer.MinutesPerTick));
-                if (JourneyRules.IsDawnBetween(before, _world.Time.TotalMinutes)) JourneyRules.Dawn(_world);
+                for (int dawns = JourneyRules.DawnsBetween(before, _world.Time.TotalMinutes); dawns > 0; dawns--) JourneyRules.Dawn(_world);
             }
             string halted = JourneyRules.Walk(_world, Roads, minutes);
             _world.OpenLand = _world.Journey.Spot(_world.Overland).Cell;
@@ -309,7 +309,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         {
             var journey = _world.Journey;
             if (journey == null || journey.IsAtGoal || journey.Status == JourneyStatus.Halted) return false;
-            journey.Status = JourneyStatus.Halted;
+            JourneyRules.Halt(_world);
             StandAtTheHalt();
             return true;
         }
@@ -322,8 +322,13 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             else EnterSettlement(town);
         }
 
-        /// <summary>On along the way that was agreed to. Whoever has left the spot of the halt needs a new plan first.</summary>
-        public bool TryResumeJourney(out string message)
+        /// <summary>Gold the next step will cost beyond what was agreed to, because the party has grown.</summary>
+        public int MoreForThePassage => JourneyRules.MoreForThePassage(_world);
+
+        /// <summary>On along the way that was agreed to. Whoever has left the spot of the halt needs a new plan first. The message
+        /// is why not, or what has become of the passage meanwhile.</summary>
+        /// <param name="agreed">The player has seen <see cref="MoreForThePassage"/> and pays it.</param>
+        public bool TryResumeJourney(out string message, bool agreed = false)
         {
             var journey = _world.Journey;
             message = "There is no journey to go on with.";
@@ -333,10 +338,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 message = "You have left the spot where you halted. Look at the map for the way from here.";
                 return false;
             }
-            journey.Status = journey.Waiting != null ? JourneyStatus.Event : JourneyStatus.Underway;
-            if (journey.Waiting == null) RoadEvents.Prepare(_world); // another hour, and perhaps another day
-            message = JourneyRules.Board(_world, Roads);
+            message = JourneyRules.Resume(_world, Roads, agreed, out string word);
             if (message != null) return false;
+            message = word;
             StandInOpenLand(journey.Spot(_world.Overland));
             return true;
         }
@@ -442,8 +446,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         /// <summary>What the pack holds against what the road will take, or null when that is of no concern.</summary>
         public string ProvisionsFor(int minutes)
         {
-            int mornings = minutes / RoadNetwork.DayMinutes, needed = mornings * Travellers, meals = JourneyRules.Meals(_world);
-            return mornings == 0 ? null : $"Provisions: {meals} meals for {needed}" + (meals < needed ? ". The rest of the way you go hungry and no wound heals." : ".");
+            int needed = JourneyRules.DawnsBetween(_world.Time.TotalMinutes, _world.Time.TotalMinutes + minutes) * Travellers, meals = JourneyRules.Meals(_world);
+            return needed == 0 ? null : $"Provisions: {meals} meals for {needed}" + (meals < needed ? ". The rest of the way you go hungry and no wound heals." : ".");
         }
 
         /// <summary>One line for the page of the road.</summary>

@@ -16,6 +16,7 @@ namespace EmberCrpg.Data.Save
             legMinutes = journey.Legs.Select(leg => leg.Minutes).ToArray(), legFare = journey.Legs.Select(leg => leg.Fare).ToArray(),
             leg = journey.Leg, minutes = journey.Minutes, status = (int)journey.Status, paidLeg = journey.PaidLeg, spent = journey.Spent,
             events = journey.Events.ToArray(), waiting = journey.Waiting, coming = journey.Coming, comingAt = journey.ComingAt, delay = journey.Delay, watched = journey.Watched,
+            comingWho = journey.ComingWho, waitingWho = journey.WaitingWho, haltedAt = journey.HaltedAt, sailsAt = journey.SailsAt, travellers = journey.Travellers,
         };
 
         // A row that does not add up is no journey. The party then stands where it was last seen and may plan anew.
@@ -29,6 +30,7 @@ namespace EmberCrpg.Data.Save
                 Rules = data.rules, From = data.from, To = data.to, Start = new WorldSpot(data.startX, data.startY, data.startEast, data.startNorth),
                 Leg = data.leg, Minutes = data.minutes, Status = (JourneyStatus)data.status, PaidLeg = data.paidLeg, Spent = data.spent,
                 Events = new List<string>(data.events ?? Array.Empty<string>()), Waiting = Named(data.waiting), Coming = Named(data.coming), ComingAt = data.comingAt, Delay = Math.Max(0, data.delay), Watched = data.watched,
+                ComingWho = data.comingWho, WaitingWho = data.waitingWho, HaltedAt = data.haltedAt, SailsAt = data.sailsAt, Travellers = Math.Max(0, data.travellers),
             };
             for (int i = 0; i < legs; i++)
                 journey.Legs.Add(new JourneyLeg { X = data.legX[i], Y = data.legY[i], Kind = (WayKind)data.legKind[i], Wait = data.legWait[i], Minutes = data.legMinutes[i], Fare = data.legFare[i] });
