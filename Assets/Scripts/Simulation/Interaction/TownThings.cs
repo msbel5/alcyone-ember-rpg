@@ -51,6 +51,7 @@ namespace EmberCrpg.Simulation.Interaction
         public static IEnumerable<TownThing> OfHouse(TownScene town, int house)
         {
             var place = town.Plan.Buildings[house];
+            if (town.Plan.UseOf(house) == HouseUse.Ruin) yield break;
             FixtureId Id(FixtureKind kind, int number) => new FixtureId(town.Town.Value, place.Address, kind, number);
             foreach (var wall in HouseShape.Walls(place))
                 if (wall.Gap == WallGap.Entrance || wall.Gap == WallGap.Window)
@@ -59,14 +60,14 @@ namespace EmberCrpg.Simulation.Interaction
             foreach (var piece in town.Plan.Things(house))
                 yield return new TownThing(Id(KindOf(piece.Thing), piece.Number), house, place.OriginX + piece.X, place.OriginZ + piece.Z,
                     piece.Thing == HouseThing.Table ? TableTop : 0f);
-            if (Household.IsPublic(house))
+            if (town.Plan.HasCounter(house))
                 foreach (var shelf in ShopShelves.Of(place))
                 {
                     var (x, z) = HouseShape.Place(place, shelf.Depth, shelf.Side);
                     yield return new TownThing(Id(FixtureKind.Shelf, shelf.Number), house, place.OriginX + x, place.OriginZ + z);
                 }
             // An inn always has a bed for a guest, also when its plan shows only mats. One asks for it in the taproom.
-            if (house == TownPlan.Tavern) yield return new TownThing(Id(FixtureKind.Bed, GuestBed), house, place.OriginX, place.OriginZ);
+            if (town.Plan.UseOf(house) == HouseUse.Inn) yield return new TownThing(Id(FixtureKind.Bed, GuestBed), house, place.OriginX, place.OriginZ);
         }
 
         public static bool IsGuestBed(TownThing thing) => thing.Id.Kind == FixtureKind.Bed && thing.Id.Number == GuestBed;
@@ -83,7 +84,8 @@ namespace EmberCrpg.Simulation.Interaction
             for (int hand = -1; hand <= 1; hand += 2)
                 for (int seat = -1; seat <= 1; seat++) yield return At(FixtureKind.Seat, seat * SeatStep, hand * BenchZ);
             yield return At(FixtureKind.Table, 0f, 0f, LongTableTop);
-            yield return At(FixtureKind.Well, WellX, WellZ);
+            var (wellX, wellZ) = town.Plan.OnTheSquare(WellX, WellZ);
+            yield return At(FixtureKind.Well, wellX, wellZ);
         }
 
         public static FixtureId DoorOf(TownScene town, int house)
@@ -131,6 +133,7 @@ namespace EmberCrpg.Simulation.Interaction
             for (int i = 0; i < town.Plan.Buildings.Count; i++)
             {
                 var place = town.Plan.Buildings[i];
+                if (town.Plan.UseOf(i) == HouseUse.Ruin) continue;
                 HouseShape.Measure(place, 0f, 0f, out _, out _, out float halfDepth, out _);
                 var (x, z) = HouseShape.Place(place, halfDepth, 0f);
                 var middle = town.CellAt(place.OriginX + x, place.OriginZ + z);

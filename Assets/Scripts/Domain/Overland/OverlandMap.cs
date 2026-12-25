@@ -72,6 +72,30 @@ namespace EmberCrpg.Domain.Overland
 
         public int Width { get; }
         public int Height { get; }
+
+        /// <summary>By which rules its towns are laid out. 1 knows only the kind of a place, 2 builds from <see cref="FactsOf"/>.
+        /// A game keeps the rules it began with.</summary>
+        public int Rules { get; private set; } = OldRules;
+        public const int OldRules = 1, GrownTowns = 2;
+
+        private readonly Dictionary<SettlementId, TownFacts> _facts = new Dictionary<SettlementId, TownFacts>();
+
+        /// <summary>What is known of this settlement, or null in a world of the older rules.</summary>
+        public TownFacts FactsOf(SettlementId town) => _facts.TryGetValue(town, out var facts) ? facts : null;
+        public IReadOnlyCollection<TownFacts> Facts => _facts.Values;
+
+        // Of two places on one tile of an older world the second got the houses of the first, and people may have lived in
+        // them since. Only a place nobody has been to yet gets a plan of its own.
+        private readonly HashSet<SettlementId> _shared = new HashSet<SettlementId>();
+        public bool SharesThePlanOfItsTile(SettlementId town) => _shared.Contains(town);
+        public void ShareThePlanOfItsTile(SettlementId town) => _shared.Add(town);
+
+        public void Remember(IEnumerable<TownFacts> facts)
+        {
+            _facts.Clear();
+            foreach (var town in facts) _facts[town.Town] = town;
+            Rules = _facts.Count > 0 ? GrownTowns : OldRules;
+        }
         public IReadOnlyList<RegionTile> Tiles { get; }
         public IReadOnlyList<OverlandSettlement> Settlements { get; }
 

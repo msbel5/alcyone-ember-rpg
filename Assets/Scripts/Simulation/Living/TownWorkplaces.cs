@@ -25,9 +25,9 @@ namespace EmberCrpg.Simulation.Living
         public static void Ensure(WorldState world, SettlementId town)
         {
             var site = Residents.SiteOf(town);
-            if (world?.Overland == null || !world.Overland.TryGetSettlement(town, out var place)
+            if (world?.Overland == null || !world.Overland.TryGetSettlement(town, out _)
                 || !NeedConsumptionSystem.TryGetSiteCentre(world, site, out var centre)) return;
-            var plan = TownPlan.At(world.Overland, place.TilePosition);
+            var plan = TownPlan.Of(world.Overland, town);
             if (plan.Buildings.Count == 0) return; // a delve
             foreach (var row in world.Soils.Rows)
                 if (row.Value.SiteId.Equals(site) && FarmOperations.IsKept(row.Value)) return;
@@ -49,13 +49,32 @@ namespace EmberCrpg.Simulation.Living
             ShortageResponseSystem.PostDailyWork(world, world.Time);
         }
 
+        /// <summary>In a world of the older rules the second of two places on one tile was built with the houses of the first.
+        /// If somebody has lived in them since, they stay.</summary>
+        public static void KeepOldPlans(WorldState world)
+        {
+            if (world?.Overland == null || world.TownFacts.Count > 0) return;
+            var first = new HashSet<GridPosition>();
+            foreach (var place in world.Overland.Settlements)
+            {
+                if (first.Add(place.TilePosition)) continue;
+                var site = Residents.SiteOf(place.Id);
+                foreach (var row in world.Soils.Rows)
+                    if (row.Value.SiteId.Equals(site) && FarmOperations.IsKept(row.Value))
+                    {
+                        world.Overland.ShareThePlanOfItsTile(place.Id);
+                        break;
+                    }
+            }
+        }
+
         /// <summary>More ground for more people. New plots are bare: the farmers sow them from the larder.</summary>
         public static void OnePlotEach(WorldState world, SettlementId town)
         {
             var site = Residents.SiteOf(town);
-            if (world?.Overland == null || !world.Overland.TryGetSettlement(town, out var place)
+            if (world?.Overland == null || !world.Overland.TryGetSettlement(town, out _)
                 || !NeedConsumptionSystem.TryGetSiteCentre(world, site, out var centre)) return;
-            var plan = TownPlan.At(world.Overland, place.TilePosition);
+            var plan = TownPlan.Of(world.Overland, town);
             if (plan.Buildings.Count == 0) return;
             int people = 0;
             foreach (var seed in world.NpcSeeds)

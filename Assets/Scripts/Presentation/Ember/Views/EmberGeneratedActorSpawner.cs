@@ -105,11 +105,14 @@ namespace EmberCrpg.Presentation.Ember.Views
                 _spawnedForSettlement = readModel.CurrentSettlementKey;
             }
 
+            var anchor = ResolvePlayerAnchorXZ();
+            int cap = Mathf.Max(0, EmberCrpg.Presentation.Ember.WorldDirector.RuntimeNpcDensity.CapOrDefault(_maxSpawnCount));
+            // A town with more people than that shows those round the player, and takes the bodies of the others away again.
+            int removed = candidates.Count > cap ? LeaveBehind(candidates, anchor, cap) : 0;
+
             // Ids that already have an authored (or previously-spawned) ActorView must not be duplicated.
             // FindObjectsByType is O(scene) but runs only on this one-shot spawn, not per frame.
             var existingIds = CollectExistingViewIds();
-
-            var anchor = ResolvePlayerAnchorXZ();
 
             // Build the candidate working set, skipping the empty sentinel, anything already viewed, and
             // anything we spawned on a prior call. Then order by squared distance to the player anchor and
@@ -122,26 +125,53 @@ namespace EmberCrpg.Presentation.Ember.Views
                 if (existingIds.Contains(c.Id)) continue;
                 pending.Add(c);
             }
-            if (pending.Count == 0) return 0;
+            if (pending.Count == 0) return Rescanned(0, removed);
 
             pending.Sort((a, b) =>
                 SqrDistanceXZ(a, anchor).CompareTo(SqrDistanceXZ(b, anchor)));
 
             // Kind-aware density from the director (an Inn spawns a handful, a City a crowd); falls back to
             // the serialized default when no realize has set it (baked scenes).
-            int cap = Mathf.Max(0, EmberCrpg.Presentation.Ember.WorldDirector.RuntimeNpcDensity.CapOrDefault(_maxSpawnCount));
-            int toSpawn = Mathf.Min(cap, pending.Count);
+            int toSpawn = Mathf.Min(candidates.Count > cap ? Mathf.Max(0, cap - _spawnedRoots.Count) : cap, pending.Count);
 
             int spawned = 0;
             for (int i = 0; i < toSpawn; i++)
             {
+                if (candidates.Count > cap && SqrDistanceXZ(pending[i], anchor) > InSight * InSight) break;
                 if (SpawnOne(pending[i], spawned))
                     spawned++;
             }
-            if (spawned > 0)
+            return Rescanned(spawned, removed);
+        }
+
+        private int Rescanned(int spawned, int removed)
+        {
+            if (spawned > 0 || removed > 0)
                 FindFirstObjectByType<EmberCrpg.Presentation.Ember.Bootstrap.EmberWorldHost>()?
                     .RescanActorViews(); // no-op at boot (projector not built yet - host re-scans itself there)
             return spawned;
+        }
+
+        private const float InSight = 80f, Closer = 12f;
+
+        // Those out of sight go, and of the others the farthest when somebody stands a good deal nearer.
+        private int LeaveBehind(IReadOnlyList<SpawnableActor> candidates, Vector2 anchor, int cap)
+        {
+            var far = new Dictionary<ulong, float>();
+            foreach (var one in candidates) far[one.Id] = Mathf.Sqrt(SqrDistanceXZ(one, anchor));
+            var nearest = new List<float>(far.Values);
+            nearest.Sort();
+            float limit = Mathf.Min(InSight + 10f, nearest[Mathf.Min(cap, nearest.Count) - 1] + Closer);
+            var gone = new List<ulong>();
+            foreach (var pair in _spawnedRoots)
+                if (pair.Value == null || !far.TryGetValue(pair.Key, out float metres) || metres > limit) gone.Add(pair.Key);
+            foreach (ulong id in gone)
+            {
+                if (_spawnedRoots[id] != null) Destroy(_spawnedRoots[id]);
+                _spawnedRoots.Remove(id);
+                _spawnedIds.Remove(id);
+            }
+            return gone.Count;
         }
 
         private bool SpawnOne(SpawnableActor candidate, int spawnIndex)
@@ -296,15 +326,20 @@ namespace EmberCrpg.Presentation.Ember.Views
         // as you walk — Daggerfall-style — without ever double-spawning.
         private Vector2 _lastScanAnchor = new Vector2(float.MinValue, float.MinValue);
         private float _nextScanTime;
-        private const float ScanIntervalSeconds = 2.5f;
-        private const float ScanMoveThresholdMeters = 40f;
+        private const float ScanIntervalSeconds = 1f;
+        private const float ScanMoveThresholdMeters = 40f, ScanMoveInCrowd = 8f;
+        private int _folk;
 
         private void Update()
         {
             if (Time.time < _nextScanTime) return;
             _nextScanTime = Time.time + ScanIntervalSeconds;
             var anchor = ResolvePlayerAnchorXZ();
-            if ((anchor - _lastScanAnchor).sqrMagnitude < ScanMoveThresholdMeters * ScanMoveThresholdMeters) return;
+            // Families step into the world as the player comes into their street, see TownFolk.
+            int folk = (EmberDomainAdapterLocator.Current as DomainSimulationAdapter)?.FolkAwake ?? 0;
+            float moved = folk > 0 ? ScanMoveInCrowd : ScanMoveThresholdMeters;
+            if (folk == _folk && (anchor - _lastScanAnchor).sqrMagnitude < moved * moved) return;
+            _folk = folk;
             _lastScanAnchor = anchor;
             SpawnMissingNearbyActors();
         }

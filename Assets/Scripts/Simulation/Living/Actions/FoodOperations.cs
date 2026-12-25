@@ -32,6 +32,19 @@ namespace EmberCrpg.Simulation.Living.Actions
             return actor.Position.ChebyshevDistanceTo(centre) <= NeedConsumptionSystem.EatReachCells;
         }
 
+        private static readonly NeedMoodEvaluator Mood = new NeedMoodEvaluator(); // stateless helper
+
+        /// <summary>A meal and a drink, wherever it came from.</summary>
+        public static ActorNeeds Feed(ActorRecord actor)
+        {
+            var fed = actor.Needs
+                .WithHunger(new NeedValue(NeedConsumptionSystem.MealHungerFloor))
+                .WithThirst(new NeedValue(actor.Needs.Thirst.Value - NeedConsumptionSystem.MealThirstRecovery));
+            actor.ApplyNeeds(fed);
+            actor.ApplyMood(Mood.Evaluate(fed));
+            return fed;
+        }
+
         /// <summary>The reserved seat is a pure function of (site centre, actor id): a deterministic
         /// commitment with nothing extra to save. Siteless piles ring the default (0,0) centre.</summary>
         public static GridPosition SeatFor(WorldState world, ulong siteId, ActorRecord actor)

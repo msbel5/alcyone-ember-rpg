@@ -21,20 +21,32 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             public bool Lit;
         }
 
-        private readonly List<House> _houses = new List<House>();
+        private readonly Dictionary<int, House> _houses = new Dictionary<int, House>();
         private float _next;
 
-        internal static void Begin(GameObject place, IEnumerable<GameObject> houses)
+        /// <summary>From now on this is what shows whether the house has a light in it.</summary>
+        internal void Watch(int index, GameObject part)
         {
-            var lights = place.AddComponent<RuntimeHouseLights>();
-            foreach (var house in houses)
-                lights._houses.Add(new House
-                {
-                    Fire = house.transform.Find(RuntimeHouseFittings.HearthName).GetComponent<Light>(),
-                    Lamp = house.transform.Find(RuntimeHouseFittings.HearthName).GetChild(0).gameObject,
-                    Panes = house.GetComponentsInChildren<MeshRenderer>(includeInactive: true).Where(part => part.name == RuntimeHouseFittings.PaneName).ToArray(),
-                    Lit = true, // as the builder leaves them
-                });
+            var hearth = part.transform.Find(RuntimeHouseFittings.HearthName);
+            var house = _houses[index] = new House
+            {
+                Fire = hearth == null ? null : hearth.GetComponent<Light>(),
+                Lamp = hearth == null ? null : hearth.GetChild(0).gameObject,
+                Panes = part.GetComponentsInChildren<MeshRenderer>(includeInactive: true).Where(pane => pane.name == RuntimeHouseFittings.PaneName).ToArray(),
+                Lit = true, // as the builder leaves them
+            };
+            if (_known != null) Show(house, _known.Contains(index));
+        }
+
+        private HashSet<int> _known;
+
+        private static void Show(House house, bool lit)
+        {
+            if (house.Lit == lit) return;
+            house.Lit = lit;
+            if (house.Fire != null) house.Fire.enabled = lit;
+            if (house.Lamp != null) house.Lamp.SetActive(lit);
+            foreach (var pane in house.Panes) if (pane != null) pane.sharedMaterial = RuntimeMaterialPalette.Glass(lit);
         }
 
         private void Update()
@@ -42,16 +54,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             if (Time.time < _next || !(EmberDomainAdapterLocator.Current is DomainSimulationAdapter game)) return;
             _next = Time.time + Pause;
             ColourPanes();
-            var lit = game.LitHouses();
-            for (int i = 0; i < _houses.Count; i++)
-            {
-                var house = _houses[i];
-                if (house.Lit == lit.Contains(i)) continue;
-                house.Lit = !house.Lit;
-                house.Fire.enabled = house.Lit;
-                house.Lamp.SetActive(house.Lit);
-                foreach (var pane in house.Panes) pane.sharedMaterial = RuntimeMaterialPalette.Glass(house.Lit);
-            }
+            _known = game.LitHouses();
+            foreach (var house in _houses) Show(house.Value, _known.Contains(house.Key));
         }
 
         // The panes know no light of their own. By day all of them are clear.

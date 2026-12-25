@@ -143,7 +143,7 @@ namespace EmberCrpg.Simulation.Quest
             string token = _world.WorldProfile == null ? "a thumb print" : Token(_world.WorldProfile.Genre);
             if (_world.Overland == null || !_world.Overland.TryGetSettlement(new SettlementId(quest.FinalDelveId), out var delve))
                 return $"The mark of {token} is pressed into the copper.";
-            var layout = new MultiRoomDungeonGenerator().Generate((int)TownPlan.At(_world.Overland, delve.TilePosition).Seed);
+            var layout = new MultiRoomDungeonGenerator().Generate((int)TownPlan.Of(_world.Overland, delve.Id).Seed);
             int doors = DelvePlan.DoorsBeforeTheSeal(layout)[DelvePlan.KeyRoomId(layout)];
             return $"The mark of {token} is pressed into the copper, with {Numbers[doors < Numbers.Length ? doors : Numbers.Length - 1]} below it: "
                 + "one for every door between the first room and the key.";

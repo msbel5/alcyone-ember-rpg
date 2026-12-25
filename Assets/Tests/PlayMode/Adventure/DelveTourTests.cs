@@ -34,6 +34,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
 
             // The chest: what the key opens is what is taken.
             yield return Near(RuntimeDungeonLayoutInfo.ChestWorld, 2.1f);
+            yield return Face(RuntimeDungeonLayoutInfo.ChestWorld); // what lies behind one is not offered
             yield return Until(() => EmberPlayerInteractRaycaster.Prompt == "Open the chest", "the chest's prompt");
             yield return Tap(Keys.eKey);
             yield return Until(() => Shows("Worn Iron Sword") && Shows("copper"), "the chest's contents");
@@ -74,6 +75,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             // Up the ladder, home, and to the one who reads old letters.
             yield return Near(RuntimeDungeonLayoutInfo.StartRoomWorld, 0.8f);
             yield return Near(At(ground.Ladder), 1.5f);
+            yield return Face(At(ground.Ladder));
             yield return Until(() => EmberPlayerInteractRaycaster.Prompt == "Climb out", "the ladder's prompt");
             yield return Tap(Keys.eKey);
             yield return Until(() => Shows("World Map"), "the map");
@@ -89,6 +91,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             EmptyIt();
             Assert.That(Swords(), Is.EqualTo(1));
             yield return Near(RuntimeDungeonLayoutInfo.ChestWorld, 2.1f);
+            yield return Face(RuntimeDungeonLayoutInfo.ChestWorld); // what lies behind one is not offered
             yield return Tap(Keys.eKey);
             yield return Until(() => Shows("The chest is empty."), "an empty chest");
             yield return Tap(Keys.escapeKey);

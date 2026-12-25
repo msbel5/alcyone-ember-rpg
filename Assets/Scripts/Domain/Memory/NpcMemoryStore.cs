@@ -35,6 +35,8 @@ namespace EmberCrpg.Domain.Memory
             return _memories.TryGetValue(actorId.Value, out memory);
         }
 
+        public void Forget(ActorId actorId) => _memories.Remove(actorId.Value);
+
         public IReadOnlyList<ActorMemory> GetAllSorted()
         {
             return _memories.Values.OrderBy(memory => memory.ActorId.Value).ToArray();

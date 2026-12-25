@@ -55,7 +55,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         // The place the party stands in, with the land round it.
         private static void Settlement(Transform root, IWorldViewReadModel view, OverlandMap map, DomainSimulationAdapter adapter, string start)
         {
-            var plan = TownPlan.At(map, view.PlayerOverlandTile);
+            var plan = (adapter == null ? null : TownPlan.Of(map, new EmberCrpg.Domain.Worldgen.SettlementId(adapter.CurrentSettlementKey))) ?? TownPlan.At(map, view.PlayerOverlandTile);
             var kind = plan.Kind;
             string name = string.IsNullOrEmpty(view.StartingSettlementName) ? "the wilds" : view.StartingSettlementName;
             Debug.Log($"[WorldDirector] directing settlement '{name}' kind={kind} biome={plan.Tile.Biome} seed={plan.Seed}");
@@ -171,34 +171,16 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
             // Population identity: an Inn must not draw a city crowd. The spawner is created by the host
             // AFTER this method, so the kind-aware cap travels via the static channel.
-            RuntimeNpcDensity.Cap = NpcCapFor(kind);
+            RuntimeNpcDensity.Cap = plan.Layout.Grown != null && kind != SettlementKind.Dungeon ? Mathf.Min(32, 10 + plan.Buildings.Count) : NpcCapFor(kind);
             Debug.Log($"[WorldDirector] npc billboard cap for {kind}: {RuntimeNpcDensity.Cap}");
 
-            // F26: the first three shells become FUNCTIONAL — tavern (sleep), temple (heal),
-            // shop (trade counter). A glowing sign cube keys each from the street.
-            var functionalWorld = new Vector3[3];
             int buildingCount = plan.Buildings.Count;
-            var houses = new GameObject[buildingCount];
-            for (int i = 0; i < buildingCount; i++)
-            {
-                var building = RuntimeBuildingBuilder.Build(root.transform, plan, i,
-                    adapter == null ? (System.Func<float, float, float>)null : (x, z) => adapter.HeightAt(layout.Buildings[i].OriginX + x, layout.Buildings[i].OriginZ + z),
-                    adapter?.CurrentSettlementKey ?? 0UL);
-                houses[i] = building;
-                if (i >= 3) continue;
-                functionalWorld[i] = building.transform.position;
-                AttachFunctionalRole(building, i);
-            }
-            RuntimeHouseLights.Begin(root, houses);
-            if (buildingCount >= 3)
-            {
-                RuntimeInteriorInfo.Record(functionalWorld[0], functionalWorld[1], functionalWorld[2]);
-                adapter?.PublishTavern(functionalWorld[0]);
-                Debug.Log("[WorldDirector] functional interiors: tavern/temple/shop on buildings 0/1/2.");
-            }
-            else RuntimeInteriorInfo.Record(Vector3.zero, Vector3.zero, Vector3.zero);
+            RuntimeHouses.Begin(root, plan, adapter);
+            Vector3 At(int house) => house < 0 ? Vector3.zero : new Vector3(plan.Buildings[house].OriginX, 0f, plan.Buildings[house].OriginZ);
+            RuntimeInteriorInfo.Record(At(plan.Tavern), At(plan.Temple), At(plan.Shop));
+            if (plan.Tavern >= 0) adapter?.PublishTavern(At(plan.Tavern));
             if (buildingCount > 0)
-                RuntimeForgeView.Build(root.transform, new Vector3(plan.Bench.X, 0f, plan.Bench.Y), functionalWorld[TownPlan.Shop]);
+                RuntimeForgeView.Build(root.transform, new Vector3(plan.Bench.X, 0f, plan.Bench.Y), At(plan.Shop));
             Debug.Log($"[WorldDirector] {buildingCount} buildings built");
 
             // MINES (content phase): the planet's ore layer reaches the ground — a rich IronOre/Coal tile
@@ -231,44 +213,6 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 Debug.Log($"[WorldDirector] fields={plots} plots for pop={pop} ({kind}) — farm belt at the town edge.");
             }
 
-            // Readable signs at the actual entrance. Tall buildings hid the old roof marker.
-            static void AttachFunctionalRole(GameObject building, int roleIndex)
-            {
-                var hinge = building.transform.Find("DoorHinge");
-                var signColor = roleIndex == 0 ? new Color(1.0f, 0.72f, 0.25f)   // tavern amber
-                    : roleIndex == 1 ? new Color(0.92f, 0.94f, 1.0f)             // temple white
-                    : new Color(0.35f, 0.85f, 0.40f);                            // shop green
-                var sign = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                sign.name = roleIndex == 0 ? "TavernSign" : roleIndex == 1 ? "TempleSign" : "ShopSign";
-                Object.Destroy(sign.GetComponent<Collider>());
-                sign.transform.SetParent(building.transform, worldPositionStays: false);
-                sign.transform.rotation = hinge.rotation;
-                sign.transform.position = hinge.position + hinge.right * 0.8f + hinge.forward * 0.24f + Vector3.up * 1.68f;
-                sign.transform.localScale = new Vector3(2.4f, 0.48f, 0.12f);
-                sign.GetComponent<MeshRenderer>().sharedMaterial = RuntimeMaterialPalette.Solid(new Color(0.24f, 0.14f, 0.09f));
-                var label = new GameObject("DoorSign").AddComponent<TMPro.TextMeshPro>(); // a TextMesh is drawn over every wall in front of it
-                label.transform.SetParent(building.transform, false);
-                label.transform.SetPositionAndRotation(sign.transform.position + hinge.forward * 0.075f,
-                    Quaternion.LookRotation(-hinge.forward));
-                label.rectTransform.sizeDelta = new Vector2(2.3f, 0.48f);
-                label.fontSize = 3.2f; // tenths of a metre
-                label.alignment = TMPro.TextAlignmentOptions.Center;
-                label.color = signColor;
-                label.text = roleIndex == 0 ? "TAVERN" : roleIndex == 1 ? "TEMPLE" : "FORGE & SHOP";
-                var glow = new GameObject("SignGlow").AddComponent<Light>(); // away from the board, or it burns a white spot into the word
-                glow.transform.SetParent(building.transform, false);
-                glow.transform.position = sign.transform.position + hinge.forward * 1.1f + Vector3.up * 0.7f;
-                glow.type = LightType.Point;
-                glow.color = signColor;
-                glow.range = 7f;
-                glow.intensity = 3.0f;
-                glow.shadows = LightShadows.None;
-
-                if (roleIndex == 0) building.AddComponent<RuntimeTavernView>();
-                else if (roleIndex == 1) building.AddComponent<RuntimeTempleView>();
-                else building.AddComponent<RuntimeShopCounterView>();
-            }
-
             // A Dungeon "settlement" is a delve, not a hamlet: the player starts in its first room, under the shaft
             // they climbed down. No mine mouth outside, its mound stood in the doorway of whatever room lay there.
             if (kind == SettlementKind.Dungeon)
@@ -287,32 +231,42 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             root.AddComponent<RuntimeLooseItems>();
             root.AddComponent<RuntimeAnimals>();
             if (kind != SettlementKind.Dungeon)
-                BuildPlaza(root, plan.Tile.RegionId.Value, adapter?.Town);
+                BuildPlaza(root, plan, adapter?.Town);
+            if (plan.Layout.Grown != null && kind != SettlementKind.Dungeon) RuntimeStreets.Build(root.transform, plan);
             return root;
         }
 
-        private static void BuildPlaza(GameObject root, ulong region, EmberCrpg.Simulation.Interaction.TownScene town)
+        private static void BuildPlaza(GameObject root, TownPlan plan, EmberCrpg.Simulation.Interaction.TownScene town)
         {
+            Vector3 On(float x, float z)
+            {
+                var (turnedX, turnedZ) = plan.OnTheSquare(x, z);
+                return new Vector3(turnedX, 0f, turnedZ);
+            }
+            var grown = plan.Layout.Grown;
             // TRADE CART (F1/caravans): realized once, VISIBLE only while a caravan is at this site — the
             // CaravanCartView polls the mirror the adapter feeds each tick.
-            RuntimeCaravanBuilder.Build(root.transform);
+            RuntimeCaravanBuilder.Build(root.transform, On(-4.2f, 4.2f), grown?.SquareTurn ?? 0); // across from the banner
             Debug.Log("[WorldDirector] trade cart realized (visibility bound to the caravan mirror).");
 
             // REGION BANNER (political identity v1): a pole + flag at the plaza edge, coloured
             // deterministically from the tile's RegionId — neighbouring towns of the same region fly the
             // same colours, crossing a border changes them. Faction-level refinement is the queued v2.
-            BuildRegionBanner(root.transform, region);
+            BuildRegionBanner(root.transform, plan.Tile.RegionId.Value, On(3.2f, 3.2f));
 
             // Paved plaza: the spawn circle was bare ground pretending to be a square. A flat
-            // stone disc marks the town heart every layout already keeps clear.
-            var plaza = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            plaza.name = "PlazaFloor";
-            Object.Destroy(plaza.GetComponent<Collider>());
-            plaza.transform.SetParent(root.transform, worldPositionStays: false);
-            plaza.transform.localPosition = new Vector3(0f, 0.04f, 0f);
-            plaza.transform.localScale = new Vector3(14f, 0.02f, 14f);
-            plaza.GetComponent<MeshRenderer>().sharedMaterial =
-                RuntimeMaterialPalette.Textured("wall_showroomoverview", new Color(0.52f, 0.50f, 0.47f), tiling: 3f);
+            // stone disc marks the town heart every layout already keeps clear. A grown town has the stones of its streets there.
+            if (grown == null)
+            {
+                var plaza = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                plaza.name = "PlazaFloor";
+                Object.Destroy(plaza.GetComponent<Collider>());
+                plaza.transform.SetParent(root.transform, worldPositionStays: false);
+                plaza.transform.localPosition = new Vector3(0f, 0.04f, 0f);
+                plaza.transform.localScale = new Vector3(14f, 0.02f, 14f);
+                plaza.GetComponent<MeshRenderer>().sharedMaterial =
+                    RuntimeMaterialPalette.Textured("wall_showroomoverview", new Color(0.52f, 0.50f, 0.47f), tiling: 3f);
+            }
 
             // PLAYTEST ("ortada masa gormuyorum, hic esya renderimiz yok"): the communal food
             // spot is a REAL table now - long top on two trestles, benches both sides, and a
@@ -333,16 +287,17 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             PlazaProp(root.transform, "TableTop", new Vector3(0f, 0.78f, 0f), new Vector3(3.0f, 0.10f, 1.1f), plazaWood);
             PlazaProp(root.transform, "TableTrestleA", new Vector3(-1.2f, 0.38f, 0f), new Vector3(0.18f, 0.76f, 0.9f), plazaWoodDark);
             PlazaProp(root.transform, "TableTrestleB", new Vector3(1.2f, 0.38f, 0f), new Vector3(0.18f, 0.76f, 0.9f), plazaWoodDark);
-            const float bench = EmberCrpg.Simulation.Interaction.TownThings.BenchZ, wellX = EmberCrpg.Simulation.Interaction.TownThings.WellX, wellZ = EmberCrpg.Simulation.Interaction.TownThings.WellZ;
+            const float bench = EmberCrpg.Simulation.Interaction.TownThings.BenchZ;
+            var well = On(EmberCrpg.Simulation.Interaction.TownThings.WellX, EmberCrpg.Simulation.Interaction.TownThings.WellZ);
             PlazaProp(root.transform, "BenchNorth", new Vector3(0f, 0.24f, bench), new Vector3(2.6f, 0.45f, 0.34f), plazaWoodDark);
             PlazaProp(root.transform, "BenchSouth", new Vector3(0f, 0.24f, -bench), new Vector3(2.6f, 0.45f, 0.34f), plazaWoodDark);
             var wellRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             wellRing.name = "WellRing";
             wellRing.transform.SetParent(root.transform, worldPositionStays: false);
-            wellRing.transform.localPosition = new Vector3(wellX, 0.45f, wellZ);
+            wellRing.transform.localPosition = well + Vector3.up * 0.45f;
             wellRing.transform.localScale = new Vector3(1.4f, 0.45f, 1.4f);
             wellRing.GetComponent<MeshRenderer>().sharedMaterial = plazaStone;
-            PlazaProp(root.transform, "WellPost", new Vector3(wellX, 1.45f, wellZ), new Vector3(0.12f, 1.2f, 0.12f), plazaWoodDark);
+            PlazaProp(root.transform, "WellPost", well + Vector3.up * 1.45f, new Vector3(0.12f, 1.2f, 0.12f), plazaWoodDark);
             if (town == null) return;
             foreach (var thing in EmberCrpg.Simulation.Interaction.TownThings.OfSquare(town))
             {
@@ -353,11 +308,11 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             }
         }
 
-        private static void BuildRegionBanner(Transform parent, ulong regionValue)
+        private static void BuildRegionBanner(Transform parent, ulong regionValue, Vector3 at)
         {
             var root = new GameObject("RegionBanner");
             root.transform.SetParent(parent, worldPositionStays: false);
-            root.transform.localPosition = new Vector3(3.2f, 0f, 3.2f); // plaza edge, clear of the spawn
+            root.transform.localPosition = at; // plaza edge, clear of the spawn
 
             float hue = ((regionValue * 47UL) % 360UL) / 360f;
             var flagColor = Color.HSVToRGB(hue, 0.62f, 0.78f);

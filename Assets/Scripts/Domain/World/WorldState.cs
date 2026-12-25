@@ -130,6 +130,8 @@ namespace EmberCrpg.Domain.World
             HousePermits ??= new List<HousePermit>();
             LooseItems ??= new List<LooseItem>();
             Shops ??= new List<Shop>();
+            TownFacts ??= new List<EmberCrpg.Domain.Overland.TownFacts>();
+            Chronicle ??= new List<EmberCrpg.Domain.Worldgen.WorldHistoryEvent>();
             PlayerSpellCooldowns ??= new SpellCooldownState();
             PlayerShieldBuffs ??= new ShieldBuffState();
             HealOrphanPlants();
@@ -165,6 +167,12 @@ namespace EmberCrpg.Domain.World
 
         bool EmberCrpg.Domain.Core.IWorldNavigability.IsOpenBetween(EmberCrpg.Domain.Actors.GridPosition from, EmberCrpg.Domain.Actors.GridPosition to)
             => Blocked == null || Blocked.IsClearBetween(from, to);
+
+        bool EmberCrpg.Domain.Core.IWorldNavigability.TryStep(EmberCrpg.Domain.Actors.GridPosition from, EmberCrpg.Domain.Actors.GridPosition to, int goalRadius, out EmberCrpg.Domain.Core.MovementStepResult step)
+        {
+            step = default;
+            return Blocked?.Ways != null && Blocked.Ways.TryStep(from, to, goalRadius, out step);
+        }
 
         // Corner-cut rule: refuse the diagonal iff BOTH orthogonal neighbours between `from` and
         // `to` are blocked. Standard "no squeezing through a wall crack". Cheap: two Blocked probes.
@@ -281,6 +289,10 @@ namespace EmberCrpg.Domain.World
         /// <summary>Every counter somebody has traded at. MerchantInventory and MerchantGold below are the one shelf and purse
         /// of older games: they are moved to a trader once, see ShopRules.</summary>
         public List<Shop> Shops = new List<Shop>();
+        /// <summary>What the towns of this world are laid out from. Empty in a world of the older rules, see OverlandMap.Rules.</summary>
+        public List<EmberCrpg.Domain.Overland.TownFacts> TownFacts = new List<EmberCrpg.Domain.Overland.TownFacts>();
+        /// <summary>What happened before the game began, by years. The log of events holds only what happened since.</summary>
+        public List<EmberCrpg.Domain.Worldgen.WorldHistoryEvent> Chronicle = new List<EmberCrpg.Domain.Worldgen.WorldHistoryEvent>();
         /// <summary>What was put down somewhere and lies there.</summary>
         public List<LooseItem> LooseItems = new List<LooseItem>();
         public SpellCooldownState PlayerSpellCooldowns = new SpellCooldownState();
@@ -373,6 +385,8 @@ namespace EmberCrpg.Domain.World
             HousePermits = other.HousePermits;
             LooseItems = other.LooseItems;
             Shops = other.Shops;
+            TownFacts = other.TownFacts;
+            Chronicle = other.Chronicle;
             PlayerSpellCooldowns = other.PlayerSpellCooldowns;
             PlayerShieldBuffs = other.PlayerShieldBuffs;
             DoorOpen = other.DoorOpen;

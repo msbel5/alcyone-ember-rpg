@@ -66,6 +66,7 @@ namespace EmberCrpg.Simulation.Living
                     actor.HasNowhereToGo(hour);
                     continue;
                 }
+                if ((time.Hour == WorkStartHour || time.Hour == WorkEndHour) && TownFolk.IsFolk(actor.Id) && !TownFolk.SetsOut(actor.Id, time)) continue;
                 // Round the houses and through the doors; the plain step only when there is no way at all.
                 var route = MovementService.RouteToward(actor.Position, target, world?.NavView);
                 var next = route.Outcome == MovementStepOutcome.NoRoute

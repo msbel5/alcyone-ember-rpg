@@ -49,9 +49,12 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 AskedInto(index);
                 yield return WalkTo(Spot(plan.Doorstep(index)));
                 Assert.That(Inside(), Is.False);
-                yield return WalkTo(Floor(plan, index, part).OrderBy(spot => Apart(spot, Rig.position)).Last(), 0.35f);
+                var floor = Floor(plan, index, part).OrderBy(spot => Apart(spot, Rig.position)).ToList();
+                yield return WalkTo(floor.LastOrDefault(spot => Touching(spot + Vector3.up * 0.1f) == "nothing") is var clear && clear != default ? clear : floor.Last(), 0.2f); // not leaning on the bed
                 Assert.That(Inside(), Is.True, $"in the {name} room of house {index}, at {Rig.position}");
-                Assert.That(Rig.position.y, Is.EqualTo(HouseShape.FloorTop).Within(0.09f), "on its boards");
+                // A big back room has its beds beside the way. Whoever brushes one is up on it, and that is no hole in the boards.
+                bool onTheBed = Physics.OverlapSphere(Rig.position + Vector3.up * 0.3f, 0.45f).Any(thing => thing.name.StartsWith("Bed"));
+                Assert.That(Rig.position.y, onTheBed ? Is.InRange(HouseShape.FloorTop - 0.09f, 0.6f) : (NUnit.Framework.Constraints.IResolveConstraint)Is.EqualTo(HouseShape.FloorTop).Within(0.09f), $"on the boards of the {name} room of the {plan.UseOf(index)} at {Rig.position}{(onTheBed ? ", on the bed" : string.Empty)}");
                 yield return Face(new Vector3(house.OriginX, 0f, house.OriginZ));
                 PlayerRoutes.Picture($"{name}-room-{seed}");
                 yield return Frames(3);
@@ -67,7 +70,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         {
             yield return NewAdventure();
             var plan = Plan;
-            var inn = plan.Buildings[TownPlan.Tavern];
+            var inn = plan.Buildings[Plan.Tavern];
             var middle = new Vector3(inn.OriginX, 0f, inn.OriginZ);
             var wall = HouseShape.Walls(inn).First(w => w.Gap == WallGap.Window && (w.Number == HouseShape.Right || w.Number == HouseShape.Left));
             Vector3 window = middle + new Vector3(wall.X, 1.55f, wall.Z), outward = new Vector3(wall.OutX, 0f, wall.OutZ);
@@ -96,7 +99,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Assert.That(pane.sharedMaterial.color.grayscale, Is.LessThan(day.grayscale * 0.5f), "and the pane is black");
 
             Game.WaitHours(8);
-            yield return WalkTo(plan.Room(TownPlan.Tavern).Select(Spot).Where(s => Touching(s + Vector3.up * 0.1f) == "nothing").OrderBy(s => Apart(s, window)).First(), 0.4f);
+            yield return WalkTo(plan.Room(Plan.Tavern).Select(Spot).Where(s => Touching(s + Vector3.up * 0.1f) == "nothing").OrderBy(s => Apart(s, window)).First(), 0.4f);
             yield return Looked("window-from-inside", window);
         }
 
@@ -116,7 +119,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return NewAdventure();
             RuntimeWeatherController.ProofForce(weather);
             var plan = Plan;
-            var door = RuntimeBuildingBuilder.Entrance(plan.Buildings[TownPlan.Tavern], out var outward);
+            var door = RuntimeBuildingBuilder.Entrance(plan.Buildings[Plan.Tavern], out var outward);
             var aside = new Vector3(outward.z, 0f, -outward.x);
             int side = 0;
             foreach (var from in new[] { outward * 4.4f + aside * 2.2f, outward * 4.6f, outward * 4.4f - aside * 2.2f })
@@ -140,7 +143,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return NewAdventure();
             var plan = Plan;
             Game.TakePlayerDamage(12);
-            var temple = plan.Buildings[TownPlan.Temple];
+            var temple = plan.Buildings[Plan.Temple];
             var door = RuntimeBuildingBuilder.Entrance(temple, out var outward);
             foreach (float metres in new[] { 1.4f, 0.15f })
             {

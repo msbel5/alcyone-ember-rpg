@@ -49,7 +49,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             // A warm reload may switch campaigns, even at the same seed. Only
             // retain a map belonging to the precise saved world and mode.
             var liveOverland = _world.IsShortAdventure == restored.IsShortAdventure
-                && object.Equals(_world.WorldProfile, restored.WorldProfile) ? _world.Overland : null;
+                && object.Equals(_world.WorldProfile, restored.WorldProfile)
+                && (_world.TownFacts.Count > 0) == (restored.TownFacts.Count > 0) ? _world.Overland : null;
             _world.CopyFrom(restored);
             // Words of the world that was left behind must not land in this one.
             EndConversation();
@@ -90,7 +91,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 var geo = generated.Geography;
                 _world.Overland = EmberCrpg.Simulation.Overland.OverlandWorldgen.Generate(
                     generated,
-                    new EmberCrpg.Domain.Overland.OverlandParameters(geo.Width, geo.Height));
+                    new EmberCrpg.Domain.Overland.OverlandParameters(geo.Width, geo.Height),
+                    _world.TownFacts.Count > 0 ? EmberCrpg.Domain.Overland.OverlandMap.GrownTowns : EmberCrpg.Domain.Overland.OverlandMap.OldRules);
+                if (_world.TownFacts.Count > 0) _world.Overland.Remember(_world.TownFacts); // its towns stay as they were laid out, whatever this version would make of its past
                 UnityEngine.Debug.Log("[Load] B02 overland rebuilt from profile seed=" + profile.Seed
                     + " settlements=" + (_world.Overland?.Settlements.Count ?? 0));
             }
@@ -106,6 +109,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 if (!StartingSettlement.IsEmpty && !_world.MainQuest.WatchPassages.Contains(StartingSettlement.Value))
                     _world.MainQuest.WatchPassages.Add(StartingSettlement.Value);
             }
+            EmberCrpg.Simulation.Living.TownWorkplaces.KeepOldPlans(_world);
             if (!EmberCrpg.Simulation.Overland.JourneyRules.IsSound(_world.Journey, _world.Overland)) _world.Journey = null; // the party stays where it was last seen
             OpenTown();
 

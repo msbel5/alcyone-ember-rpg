@@ -77,6 +77,23 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             RuntimeThing.Attach(window, id);
         }
 
+        /// <summary>What door and windows look like from so far off that nobody can lay a hand on them.</summary>
+        public static void PaintFront(Transform root, BuildingPlacement house, HouseUse use)
+        {
+            if (use == HouseUse.Ruin) return;
+            var batch = new RuntimeBoxBatch();
+            var plank = RuntimeMaterialPalette.Solid(new Color(0.33f, 0.22f, 0.11f));
+            foreach (var wall in HouseShape.Walls(house))
+            {
+                float high = wall.GapTop - wall.GapBottom;
+                if (wall.Gap == WallGap.Entrance)
+                    batch.Add("DoorPanel", new Vector3(wall.GapX, high / 2f, wall.GapZ), new Vector3(wall.AlongX ? wall.GapWidth : 0.08f, high, wall.AlongX ? 0.08f : wall.GapWidth), plank);
+                else if (wall.Gap == WallGap.Window)
+                    batch.Add(PaneName, new Vector3(wall.GapX, wall.GapBottom + high / 2f, wall.GapZ), new Vector3(wall.AlongX ? wall.GapWidth : 0.04f, high, wall.AlongX ? 0.04f : wall.GapWidth), RuntimeMaterialPalette.Glass(lit: true), solid: false);
+            }
+            batch.Build(root);
+        }
+
         /// <summary>The light of the house with its lamp. RuntimeHouseLights puts it out.</summary>
         public static void AddHearth(Transform root, BuildingPlacement house)
         {

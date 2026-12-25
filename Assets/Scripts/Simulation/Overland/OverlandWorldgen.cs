@@ -25,7 +25,8 @@ namespace EmberCrpg.Simulation.Overland
             return Generate(world, parameters);
         }
 
-        public static OverlandMap Generate(GeneratedWorld world, OverlandParameters parameters)
+        /// <param name="rules">See OverlandMap.Rules. By the newer ones no two settlements share a tile, and each has its facts.</param>
+        public static OverlandMap Generate(GeneratedWorld world, OverlandParameters parameters, int rules = OverlandMap.OldRules)
         {
             if (world == null)
                 throw new ArgumentNullException(nameof(world));
@@ -39,12 +40,14 @@ namespace EmberCrpg.Simulation.Overland
             var regionIds = geography.CopyRegionIds();
             var biomes = geography.CopyOverlandBiomes();
             var settlements = ProjectSettlements(world.Settlements, geography, world.IsShortAdventure);
+            if (rules >= OverlandMap.GrownTowns) settlements = OnTilesOfTheirOwn(settlements, geography);
             var tileSeeds = RollTileSeeds(normalizedSeed, geography.TileCount);
             var tiles = BuildTiles(geography.Width, geography.Height, regionIds, biomes, tileSeeds, settlements);
             var map = new OverlandMap(geography.Width, geography.Height, tiles, settlements);
             OverlandMapGeographyStore.Register(map, geography);
             OverlandMapRoadStore.Register(map, world.History);
             OverlandMapPlanetStore.Register(map, world.PlanetData); // rich planet sidecar (no-op on the legacy path)
+            if (rules >= OverlandMap.GrownTowns) map.Remember(TownFactsBuilder.Of(world, map));
             return map;
         }
 

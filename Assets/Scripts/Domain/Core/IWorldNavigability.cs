@@ -22,5 +22,12 @@ namespace EmberCrpg.Domain.Core
 
         /// <summary>True when nothing can stand in the way between two cells, so no search is needed.</summary>
         bool IsOpenBetween(GridPosition from, GridPosition to) => false;
+
+        /// <summary>The next step of the shortest way where the ways are known already, as in a big town.</summary>
+        bool TryStep(GridPosition from, GridPosition to, int goalRadius, out MovementStepResult step)
+        {
+            step = default;
+            return false;
+        }
     }
 }

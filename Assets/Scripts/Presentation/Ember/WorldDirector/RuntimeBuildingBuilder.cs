@@ -20,28 +20,43 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         /// <param name="town">Whose town it is, so that doors and chests know their address. 0 in a scene without a world.</param>
         public static GameObject Build(Transform parent, TownPlan plan, int index, Func<float, float, float> groundAt = null, ulong town = 0UL)
         {
+            var root = Shell(parent, plan, index, groundAt);
+            Fit(root.transform, plan, index, town);
+            return root;
+        }
+
+        /// <summary>Walls, floors and roof: what one sees of it from the street.</summary>
+        public static GameObject Shell(Transform parent, TownPlan plan, int index, Func<float, float, float> groundAt)
+        {
             var house = plan.Buildings[index];
             var root = new GameObject("Building");
             root.transform.SetParent(parent, worldPositionStays: false);
             root.transform.localPosition = new Vector3(house.OriginX, 0f, house.OriginZ);
             root.AddComponent<BuildingAccessibilityVolume>().Configure(house, margin: 0.9f);
 
-            var wall = RuntimeMaterialPalette.House(RuntimeMaterialPalette.WallTextureId(house.MaterialIndex),
+            var wall = house.Style != null ? RuntimeWallPictures.Of(house.MaterialIndex) : RuntimeMaterialPalette.House(RuntimeMaterialPalette.WallTextureId(house.MaterialIndex),
                 RuntimeMaterialPalette.WallColor(house.MaterialIndex), 1f / PictureMetres);
             var batch = new RuntimeBoxBatch();
-            var walls = HouseShape.Walls(house);
-            foreach (var piece in walls) AddWall(batch, piece, wall);
+            foreach (var piece in HouseShape.Walls(house)) AddWall(batch, piece, wall);
             AddFloors(batch, house, groundAt, wall);
-            AddRoofs(batch, house, wall);
+            if (house.Style == null) AddRoofs(batch, house, wall);
+            else RuntimeRoofs.Add(batch, house, plan.UseOf(index), wall);
             batch.Build(root.transform);
-
-            RuntimeHouseFittings.Furnish(root.transform, plan.Things(index), town, house);
-            RuntimeHouseFittings.AddDoor(root.transform, walls[HouseShape.Front], new FixtureId(town, house.Address, FixtureKind.Door, HouseShape.Front));
-            foreach (var piece in walls)
-                if (piece.Gap == WallGap.Window) RuntimeHouseFittings.AddWindow(root.transform, piece, new FixtureId(town, house.Address, FixtureKind.Window, piece.Number));
-            RuntimeHouseFittings.AddHearth(root.transform, house);
-            if (EmberCrpg.Simulation.Interaction.Household.IsPublic(index)) RuntimeShelves.Hang(root.transform, house, index);
             return root;
+        }
+
+        /// <summary>Door, windows, light and everything in its rooms. Of a ruin nothing is left of that.</summary>
+        public static void Fit(Transform root, TownPlan plan, int index, ulong town)
+        {
+            var house = plan.Buildings[index];
+            if (plan.UseOf(index) == HouseUse.Ruin) return;
+            var walls = HouseShape.Walls(house);
+            RuntimeHouseFittings.Furnish(root, plan.Things(index), town, house);
+            RuntimeHouseFittings.AddDoor(root, walls[HouseShape.Front], new FixtureId(town, house.Address, FixtureKind.Door, HouseShape.Front));
+            foreach (var piece in walls)
+                if (piece.Gap == WallGap.Window) RuntimeHouseFittings.AddWindow(root, piece, new FixtureId(town, house.Address, FixtureKind.Window, piece.Number));
+            RuntimeHouseFittings.AddHearth(root, house);
+            if (plan.HasCounter(index)) RuntimeShelves.Hang(root, house, index);
         }
 
         // Full height beside the gap, and what is under a window and over any gap.

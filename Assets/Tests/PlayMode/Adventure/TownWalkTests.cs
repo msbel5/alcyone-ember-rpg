@@ -34,11 +34,11 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
 
             var plan = Plan;
             float since = Time.time;
-            yield return WalkTo(Room(plan, TownPlan.Tavern));
+            yield return WalkTo(Room(plan, Plan.Tavern));
             yield return WalkTo(Standing(plan.Free(new GridPosition(0, 4))));
-            yield return WalkTo(Room(plan, TownPlan.Shop));
+            yield return WalkTo(Room(plan, Plan.Shop));
             var bench = Spot(plan.Bench);
-            yield return WalkTo(plan.Room(TownPlan.Shop).Select(Spot).Where(s => Apart(s, bench) < 2f && Touching(s + Vector3.up * 0.1f) == "nothing")
+            yield return WalkTo(plan.Room(Plan.Shop).Select(Spot).Where(s => Apart(s, bench) < 2f && Touching(s + Vector3.up * 0.1f) == "nothing")
                 .OrderBy(s => Apart(s, bench)).First(), 0.4f);
             yield return Until(() => EmberPlayerInteractRaycaster.Prompt != "", "something to use at the bench");
             string bythebench = EmberPlayerInteractRaycaster.Prompt;
@@ -64,9 +64,9 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 yield return AllTheWayRound("town-" + when);
             }
             Game.WaitHours(12);
-            yield return WalkTo(Spot(Plan.Doorstep(TownPlan.Tavern)));
+            yield return WalkTo(Spot(Plan.Doorstep(Plan.Tavern)));
             PlayerRoutes.Picture("inn-from-the-door");
-            yield return WalkTo(Room(Plan, TownPlan.Tavern));
+            yield return WalkTo(Room(Plan, Plan.Tavern));
             yield return AllTheWayRound("inn-inside");
             yield return WalkTo(Spot(Plan.Free(new GridPosition(0, 6))), 0.3f);
             PlayerRoutes.Picture("inn-left-again");
@@ -117,8 +117,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             var plan = Plan;
             var here = new SettlementId(Game.CurrentSettlementKey);
             var host = World.Actors.Get(Residents.BodyOf(World.NpcSeeds.First(n => n.Role == NpcRole.Innkeeper && n.Home.Equals(here)).Id));
-            var inn = plan.Buildings[TownPlan.Tavern];
-            yield return WalkTo(Spot(plan.Doorstep(TownPlan.Tavern)));
+            var inn = plan.Buildings[Plan.Tavern];
+            yield return WalkTo(Spot(plan.Doorstep(Plan.Tavern)));
             yield return Face(new Vector3(inn.OriginX, 0f, inn.OriginZ));
             yield return Frames(30);
             Assert.That(EmberPlayerInteractRaycaster.Prompt, Does.Not.Contain(host.Name));

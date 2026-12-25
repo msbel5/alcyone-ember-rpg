@@ -60,6 +60,11 @@ namespace EmberCrpg.Simulation.WorldDirector
         private readonly double _shoreDirZ;
         private readonly double _shoreWaterY;
         private readonly bool _settled;
+        private readonly double _flat;
+        // A harbour looks out over its water: the strand begins where its houses end.
+        private readonly bool _atTheWater;
+        private double ShoreStart => _atTheWater ? _flat + 24d : Math.Max(ShoreStartMeters, _flat + FlattenRampMeters + 20d);
+        private double ShoreRamp => _atTheWater && _shoreWaterY > -20d ? 110d : ShoreRampMeters;
         private readonly double _shift; // of the land round a place, so that it meets the ground the place stands on
         private readonly double _east, _north;
 
@@ -68,6 +73,23 @@ namespace EmberCrpg.Simulation.WorldDirector
 
         /// <summary>True when the home settlement realizes a local shoreline (planet water within ~3 tiles).</summary>
         public bool HasLocalShore => _hasShore;
+
+        /// <summary>Which of eight ways out leads to that shore, from the east by way of the north.</summary>
+        public int ShoreSide
+        {
+            get
+            {
+                int best = 0;
+                double most = double.NegativeInfinity;
+                for (int side = 0; side < 8; side++)
+                {
+                    var (east, north) = GrownTown.Side(side);
+                    double along = east * _shoreDirX + north * _shoreDirZ;
+                    if (along > most) (most, best) = (along, side);
+                }
+                return best;
+            }
+        }
 
         /// <summary>Sea surface height relative to the home settlement ground (usually negative inland).</summary>
         public double SeaLevelMeters { get; }
@@ -92,6 +114,10 @@ namespace EmberCrpg.Simulation.WorldDirector
             _geo = geo;
             _surface = surface;
             _homeX = home.X;
+            // A town of the newer rules knows how far its houses reach. All of them stand on level ground.
+            var facts = settled && map.TryGetTile(home.X, home.Y, out var under) && under.SettlementIds.Count > 0 ? map.FactsOf(under.SettlementIds[0]) : null;
+            _flat = Math.Max(FlatRadiusMeters, facts?.Reach ?? 0d);
+            _atTheWater = facts != null && facts.Water != 0;
             _homeY = home.Y;
             _seed = seed == 0u ? 1u : seed;
 
@@ -212,7 +238,7 @@ namespace EmberCrpg.Simulation.WorldDirector
             if (_hasShore)
             {
                 double along = (worldXMeters * _shoreDirX) + (worldZMeters * _shoreDirZ);
-                double w = Clamp01((along - ShoreStartMeters) / ShoreRampMeters);
+                double w = Clamp01((along - ShoreStart) / ShoreRamp);
                 w = w * w * (3d - (2d * w)) * own;
                 if (w > 0d)
                 {
@@ -342,9 +368,9 @@ namespace EmberCrpg.Simulation.WorldDirector
             }
         }
 
-        private static double SmoothRamp(double dist)
+        private double SmoothRamp(double dist)
         {
-            double t = Clamp01((dist - FlatRadiusMeters) / FlattenRampMeters);
+            double t = Clamp01((dist - _flat) / FlattenRampMeters);
             return t * t * (3d - (2d * t));
         }
 

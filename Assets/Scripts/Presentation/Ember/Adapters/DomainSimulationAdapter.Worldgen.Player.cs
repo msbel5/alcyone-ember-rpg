@@ -24,18 +24,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
     {
         private void HydrateHistory(EmberCrpg.Simulation.Worldgen.GeneratedWorld generated)
         {
-            if (_world.Events == null) _world.Events = new WorldEventLog();
-            var fallbackSite = StartingSettlement.IsEmpty ? FirstSiteId() : SettlementSiteId(StartingSettlement);
-            var minYear = generated.History.Count == 0 ? 0 : generated.History.Min(history => history.Year);
-            foreach (var history in generated.History)
-            {
-                _world.Events.Append(new WorldEvent(
-                    new GameTime((long)(history.Year - minYear) * GameTime.MinutesPerYear),
-                    ToRuntimeEventKind(history.Kind),
-                    default,
-                    fallbackSite,
-                    history.Detail));
-            }
+            if (_world.Events == null) _world.Events = new WorldEventLog(); // for what happens from now on
+            _world.Chronicle = new List<WorldHistoryEvent>(generated.History);
         }
 
         private void MovePlayerToStartingSettlement()
@@ -50,16 +40,6 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             if (_world.Sites != null && _world.Sites.TryGet(siteId, out var site))
                 return CenterOf(site);
             return default;
-        }
-
-        private SiteId FirstSiteId()
-        {
-            if (_world.Sites != null)
-            {
-                foreach (var site in _world.Sites.Records)
-                    return site.Id;
-            }
-            return new SiteId(1UL);
         }
 
         private static SiteId RegionSiteId(RegionId id) => new SiteId(RegionSiteOffset + id.Value);

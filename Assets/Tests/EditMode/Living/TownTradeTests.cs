@@ -65,6 +65,8 @@ namespace EmberCrpg.Tests.EditMode.Living
             }
             var second = world.NpcSeeds.Last(s => s.Home.Equals(here) && s.Role == NpcRole.Merchant);
             var merchant = world.Actors.Records.First(a => a.Name == second.Name);
+            var middle = adapter.BillboardOriginCell();
+            adapter.StandAt(merchant.Position.X - middle.X, merchant.Position.Y - middle.Y);
             adapter.ChooseTrader(merchant.Id.Value);
             Assert.That(adapter.ReadTradeState().MerchantName, Is.EqualTo(second.Name));
             var bread = adapter.ExecuteTrade(new TradeActionRequest(TradeActionKind.Buy, "rye_bread"));

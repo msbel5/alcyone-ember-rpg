@@ -73,10 +73,10 @@ namespace EmberCrpg.Simulation.Quest
         /// list already, alive or dead, stays as they are.</summary>
         public static void MoveIn(WorldState world, SettlementId home)
         {
-            if (world?.Overland == null || !world.Overland.TryGetSettlement(home, out var place)
+            if (world?.Overland == null || !world.Overland.TryGetSettlement(home, out _)
                 || !NeedConsumptionSystem.TryGetSiteCentre(world, Residents.SiteOf(home), out var centre)) return;
             var story = new MissingStory(world);
-            var plan = TownPlan.At(world.Overland, place.TilePosition);
+            var plan = TownPlan.Of(world.Overland, home);
             for (int slot = 0; slot < 3; slot++)
             {
                 var id = BodyOf(home, slot);
@@ -86,7 +86,7 @@ namespace EmberCrpg.Simulation.Quest
                 if (plan.Buildings.Count > 0)
                 {
                     // The table at the inn that stood empty. The keeper has the first places.
-                    var inn = plan.Room(TownPlan.Tavern);
+                    var inn = plan.Room(System.Math.Max(0, plan.Tavern));
                     var seat = inn[Math.Min(2 + slot, inn.Count - 1)];
                     table = centre.Translate(seat.X, seat.Y);
                 }

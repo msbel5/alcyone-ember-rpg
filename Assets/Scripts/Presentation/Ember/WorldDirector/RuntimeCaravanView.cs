@@ -35,11 +35,13 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     /// <summary>Realizes one trade cart near the plaza; visible only while a caravan is at the site.</summary>
     public static class RuntimeCaravanBuilder
     {
-        public static GameObject Build(Transform parent)
+        /// <param name="turn">Quarter turns of the square it stops at.</param>
+        public static GameObject Build(Transform parent, Vector3 at, int turn)
         {
             var root = new GameObject("TradeCart");
             root.transform.SetParent(parent, worldPositionStays: false);
-            root.transform.localPosition = new Vector3(-4.2f, 0f, 4.2f); // plaza edge, across from the banner
+            root.transform.localPosition = at;
+            root.transform.localRotation = Quaternion.Euler(0f, -90f * turn, 0f);
             root.AddComponent<CaravanCartView>();
 
             var wood = RuntimeMaterialPalette.Solid(new Color(0.40f, 0.28f, 0.16f));

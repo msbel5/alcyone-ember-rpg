@@ -9,7 +9,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 {
     public sealed partial class DomainSimulationAdapter
     {
-        private const string NewsTopic = "news", OfferTopic = "offer", MissingTopic = "missing_three", TunnelsTopic = "old_tunnels", WitnessTopic = "caravan_witness";
+        private const string NewsTopic = "news", OfferTopic = "offer", MissingTopic = "missing_three", TunnelsTopic = "old_tunnels", WitnessTopic = "caravan_witness", PastTopic = "old_days";
         private const string AsBefore = "As I told you. ";
         private bool _topicsStale;
         private int _topicsTick;
@@ -37,7 +37,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 topics.Add(new AskAboutTopic(NewsTopic, "Any news?", LocalNews() ?? "Quiet lately. Suspiciously quiet.", TopicKind.News));
                 var npc = SeedOf(_conversation.NpcId);
                 topics.AddRange(npc == null ? TownTopics() : AddQuestInteractionTopics(_conversation.ActorId, npc,
-                    NpcTopicCatalog.For(npc.Role, npc.Faction.Value, TownTopics(), sharedCount: 3)));
+                    NpcTopicCatalog.For(npc.Role, npc.Faction.Value, TownTopics(), sharedCount: 4)));
                 AddCompanionTopic(topics);
             }
             _conversation = new ConversationState(_conversation.ActorId, _conversation.NpcId, _conversation.ActorName, _conversation.Portrait, topics);
@@ -111,6 +111,11 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 if (witness != null && !ActorIdOf(witness.Id).Equals(_activeDialogActorId) && Asked(missing))
                     topics.Add(new AskAboutTopic(WitnessTopic, "Who can tell me more about that caravan?", $"{witness.Name}, our {Missing.WitnessTitle}. Ask there.", TopicKind.Fact));
             }
+            // They know the past of the place they come from, wherever one asks them.
+            var teller = SeedOf(_conversation.NpcId);
+            if (teller != null && EmberCrpg.Simulation.Living.LocalPast.Tell(_world, teller.Home, teller) is { } past)
+                topics.Add(new AskAboutTopic(PastTopic, teller.Home.Equals(CurrentSettlementOrStart) || !_world.Overland.TryGetSettlement(teller.Home, out var origin) ? "What happened here in the old days?"
+                    : $"What happened in {origin.Name} in the old days?", past, TopicKind.Fact));
             var delve = NearestDungeonRow();
             if (delve.HasTarget && delve.DistanceTiles > 0)
                 topics.Add(new AskAboutTopic(TunnelsTopic, "the old tunnels",

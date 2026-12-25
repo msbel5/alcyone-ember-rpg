@@ -32,7 +32,7 @@ namespace EmberCrpg.Simulation.Interaction
             bool locked = Household.IsLocked(at.World, at.Town, door.House, state);
             if (at.House == door.House) return new[] { Deed.Open };
             if (Household.Welcomes(at.World, at.Town, door.House, at.Actor) && !locked) return new[] { Deed.Open, Deed.Knock };
-            var first = !Household.IsPublic(door.House) && Answers(at, door, state) != null ? Deed.AskIn : Deed.Knock;
+            var first = !at.Town.Plan.IsPublic(door.House) && Answers(at, door, state) != null ? Deed.AskIn : Deed.Knock;
             var ways = new List<Deed> { first, first == Deed.Knock ? Deed.AskIn : Deed.Knock };
             ways.AddRange(locked ? new[] { Deed.Unlock, Deed.Pick, Deed.Force } : new[] { Deed.Open });
             return ways;
@@ -84,7 +84,7 @@ namespace EmberCrpg.Simulation.Interaction
 
         private static DeedVerdict JudgeAskIn(DeedScene at, TownThing door, FixtureState state)
         {
-            if (Household.IsPublic(door.House))
+            if (at.Town.Plan.IsPublic(door.House))
                 return Household.IsLocked(at.World, at.Town, door.House, state) ? DeedVerdict.Refuse("closed", "They open again in the morning.") : DeedVerdict.Refuse("public", "Everybody may go in there.");
             if (Household.PermitOf(at.World, at.Town.KeyOf(door.House), at.Actor.Id) != null) return DeedVerdict.Refuse("allowed", "You may go in.");
             var host = Answers(at, door, state);
@@ -157,13 +157,13 @@ namespace EmberCrpg.Simulation.Interaction
         private static DeedResult Knock(DeedScene at, TownThing door, string whose)
         {
             var host = Household.Awake(at.World, at.Town, door.House, out bool asleep);
-            if (host == null && !(asleep && door.House == TownPlan.Tavern))
+            if (host == null && !(asleep && at.Town.Plan.UseOf(door.House) == HouseUse.Inn))
                 return new DeedResult(true, "no_answer", asleep ? "You knock. Nothing stirs inside." : "You knock. Nobody answers.");
             var state = at.World.Fixtures.Touch(door.Id); // a knock changes nothing about the door itself
             state.KnockedAt = at.World.Time.TotalMinutes;
             if (host == null) return new DeedResult(true, "answered", "You knock. “It is open, come in out of the dark,” somebody calls.");
             string name = Household.KnowsVisitor(at.World, host.Id) ? host.Name : "somebody";
-            if (!Household.IsPublic(door.House)) return new DeedResult(true, "answered", $"You knock. Steps, then the voice of {name}: “Who is it?”");
+            if (!at.Town.Plan.IsPublic(door.House)) return new DeedResult(true, "answered", $"You knock. Steps, then the voice of {name}: “Who is it?”");
             return new DeedResult(true, "answered", Household.IsLocked(at.World, at.Town, door.House, state) ? $"You knock. “We are closed,” {name} calls. “Come back at six.”" : $"You knock. “It is open,” {name} calls.");
         }
 

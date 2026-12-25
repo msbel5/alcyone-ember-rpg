@@ -136,6 +136,16 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             return RoofTextureIds[i];
         }
 
+        private static readonly Color[] RoofColors =
+        {
+            new Color(0.66f, 0.55f, 0.32f), // straw
+            new Color(0.34f, 0.36f, 0.42f), // slate
+            new Color(0.62f, 0.34f, 0.24f), // burnt clay
+            new Color(0.40f, 0.29f, 0.19f), // shingles
+        };
+
+        public static Color RoofColor(int materialIndex) => RoofColors[(materialIndex % RoofColors.Length + RoofColors.Length) % RoofColors.Length];
+
         public static string WallTextureId(int materialIndex)
         {
             int i = materialIndex % WallTextureIds.Length;

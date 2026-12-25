@@ -32,7 +32,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
             var faction = _world.NpcSeeds.Count > 0 ? _world.NpcSeeds[0].Faction : new FactionId(1UL);
             var origin = BillboardOrigin();
-            var plan = EmberCrpg.Simulation.WorldDirector.TownPlan.At(map, ResolvePlayerOverlandTile());
+            var plan = EmberCrpg.Simulation.WorldDirector.TownPlan.Of(map, here);
             int created = 0;
             for (int slot = 0; slot < 2; slot++)
             {
@@ -54,9 +54,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 _world.Actors.Add(new ActorRecord(
                     actorId,
                     $"Watch of {settlementName} {(slot == 0 ? "I" : "II")}",
-                    ToActorRole(NpcRole.Guard),
-                    StatsFor(NpcRole.Guard),
-                    VitalsFor(NpcRole.Guard),
+                    EmberCrpg.Simulation.Living.ResidentBodies.RoleOf(NpcRole.Guard),
+                    EmberCrpg.Simulation.Living.ResidentBodies.StatsOf(NpcRole.Guard),
+                    EmberCrpg.Simulation.Living.ResidentBodies.VitalsOf(NpcRole.Guard),
                     grid,
                     accuracy: 45, // worldgen guard baseline
                     dodge: 30,
@@ -92,7 +92,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         /// <summary>The key has turned: whoever waits behind the seal is there now.</summary>
         private void WakeTheWarden()
         {
-            var plan = EmberCrpg.Simulation.WorldDirector.TownPlan.At(_world.Overland, ResolvePlayerOverlandTile());
+            var plan = EmberCrpg.Simulation.WorldDirector.TownPlan.Of(_world.Overland, CurrentSettlementOrStart);
             if (plan == null) return;
             var ground = EmberCrpg.Simulation.World.DelveGround.For(plan.Seed);
             var (x, z) = ground.ToTown(ground.Warden);
@@ -159,7 +159,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 if (!seedExists)
                     _world.NpcSeeds.Add(new NpcSeedRecord(npcId, here, faction, name, 980, NpcRole.Outlaw));
 
-                var baseVitals = VitalsFor(NpcRole.Outlaw);
+                var baseVitals = EmberCrpg.Simulation.Living.ResidentBodies.VitalsOf(NpcRole.Outlaw);
                 // F29: health from the bestiary row; the boss keeps its 2× rule on top. The Warden of the short
                 // adventure is its one great fight and has its own measured health.
                 int healthMax = !boss ? entry.HealthMax
@@ -169,8 +169,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 var actor = new ActorRecord(
                     actorId,
                     name,
-                    ToActorRole(NpcRole.Outlaw),
-                    StatsFor(NpcRole.Outlaw),
+                    EmberCrpg.Simulation.Living.ResidentBodies.RoleOf(NpcRole.Outlaw),
+                    EmberCrpg.Simulation.Living.ResidentBodies.StatsOf(NpcRole.Outlaw),
                     vitals,
                     grid,
                     accuracy: boss ? entry.Accuracy + 8 : entry.Accuracy,

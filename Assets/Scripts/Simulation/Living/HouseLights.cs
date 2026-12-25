@@ -9,7 +9,7 @@ namespace EmberCrpg.Simulation.Living
     public static class HouseLights
     {
         /// <summary>The houses of this town with a light in them, by their number in the plan.</summary>
-        public static HashSet<int> Lit(WorldState world, TownPlan plan, GridPosition centre)
+        public static HashSet<int> Lit(WorldState world, TownPlan plan, GridPosition centre, Domain.Worldgen.SettlementId town = default)
         {
             var lit = new HashSet<int>();
             if (world?.Actors == null || plan == null) return lit;
@@ -23,6 +23,9 @@ namespace EmberCrpg.Simulation.Living
                 int house = plan.HouseAt(x, z);
                 if (house >= 0) lit.Add(house);
             }
+            if (!town.IsEmpty)
+                foreach (var family in TownFolk.Of(world, plan, town).Values)
+                    if (!world.Actors.Contains(Residents.BodyOf(family.Grown[0].Id)) && TownFolk.LampBurns(plan, family, world.Time)) lit.Add(family.House);
             return lit;
         }
     }

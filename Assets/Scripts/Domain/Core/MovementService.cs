@@ -94,6 +94,8 @@ namespace EmberCrpg.Domain.Core
             // per tick in blocker-free settlements; custom/blocked nav still uses A* below.
             if (nav.IsOpenBetween(from, to))
                 return OpenGraphStep(from, to);
+            if (nav.TryStep(from, to, goalRadius, out var known))
+                return known;
 
             var open = new SearchHeap();
             var bestCost = new Dictionary<GridPosition, int>();

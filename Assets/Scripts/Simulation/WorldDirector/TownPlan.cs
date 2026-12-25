@@ -8,6 +8,10 @@ namespace EmberCrpg.Simulation.WorldDirector
 {
     public enum HouseThing { Bed, Table, Crate }
 
+    /// <summary>What a house is for. Somebody of the town works in each kind but the last three, and it is there only where
+    /// such a person lives.</summary>
+    public enum HouseUse { Home, Inn, Temple, Shop, Market, Granary, Watch, Study, Farm, Harbour, Empty, Ruin }
+
     /// <summary>A piece of furniture, in metres from the middle of its house.</summary>
     public readonly struct HousePiece
     {
@@ -68,11 +72,41 @@ namespace EmberCrpg.Simulation.WorldDirector
         public const float WallThickness = 0.25f;
         public const int FieldSide = 5, PlotStep = 3;
 
-        /// <summary>What the first three houses are for; residents live in the others.</summary>
-        public const int Tavern = 0, Temple = 1, Shop = 2, Services = 3;
+        // In the towns of older games the first three houses are inn, temple and workshop, whoever lives there.
+        private static readonly HouseUse[] FirstOfOld = { HouseUse.Inn, HouseUse.Temple, HouseUse.Shop };
+
+        /// <summary>What this house is for.</summary>
+        public HouseUse UseOf(int house) => house < 0 || house >= Buildings.Count ? HouseUse.Home
+            : Layout.Grown != null ? Layout.Grown.Uses[house] : house < FirstOfOld.Length ? FirstOfOld[house] : HouseUse.Home;
+
+        /// <summary>The first house of that use, by its number, or -1 where the town has none.</summary>
+        public int First(HouseUse use)
+        {
+            for (int i = 0; i < Buildings.Count; i++) if (UseOf(i) == use) return i;
+            return -1;
+        }
+
+        /// <summary>Open to everybody by day: one goes in without being asked.</summary>
+        public bool IsPublic(int house)
+        {
+            var use = UseOf(house);
+            return use >= HouseUse.Inn && use <= HouseUse.Study;
+        }
+
+        /// <summary>Somebody sells something there over a counter.</summary>
+        public bool HasCounter(int house)
+        {
+            var use = UseOf(house);
+            return use == HouseUse.Inn || use == HouseUse.Temple || use == HouseUse.Shop || use == HouseUse.Market || use == HouseUse.Study;
+        }
+
+        public int Tavern => First(HouseUse.Inn);
+        public int Temple => First(HouseUse.Temple);
+        public int Shop => First(HouseUse.Shop);
 
         internal const float HalfCell = 0.5f; // someone standing closer than this to a wall would be in it
         private const float Elbow = 0.25f; // and closer than this to a table
+        private const float Shoulder = 0.5f; // out of doors people cut corners
         private const int FreeFloor = 5; // cells a front room keeps for its people, and one for an anvil
         private const float Plaza = 8f;
         private const int FlatGround = 48;
@@ -84,6 +118,16 @@ namespace EmberCrpg.Simulation.WorldDirector
             (0f, 0f, 1.8f, 1.5f), (4.6f, 3.8f, 1.1f, 1.1f), (3.2f, 3.2f, 0.4f, 0.4f), (-4.2f, 4.2f, 1.5f, 1.1f), (-2.3f, 4.2f, 1f, 0.4f),
         };
 
+        public const float LandmarkX = -4.6f, LandmarkZ = -4.2f;
+        private const float FarOff = 18f; // no house reaches so far from its middle
+
+        /// <summary>Where something on the square stands in this town. Each has turned its square another way.</summary>
+        public (float X, float Z) OnTheSquare(float x, float z)
+        {
+            for (int turn = Layout.Grown?.SquareTurn ?? 0; turn > 0; turn--) (x, z) = (-z, x);
+            return (x, z);
+        }
+
         private const int MostBerths = 6;
         private const float BedReach = 1.6f;
 
@@ -91,7 +135,6 @@ namespace EmberCrpg.Simulation.WorldDirector
         private GridPosition? _bench;
         private bool _benchSought;
         private readonly List<Berth>[] _berths;
-        private Dictionary<GridPosition, Berth> _berthBeside;
 
         private TownPlan(RegionTile tile, SettlementKind kind, uint seed, SettlementLayout layout)
         {
@@ -110,8 +153,9 @@ namespace EmberCrpg.Simulation.WorldDirector
         private List<HousePiece> Pieces(int index)
         {
             if (_furniture[index] != null) return _furniture[index];
+            if (UseOf(index) == HouseUse.Ruin) return _furniture[index] = new List<HousePiece>(); // burnt
             var pieces = _furniture[index] = Furniture(Buildings[index]);
-            pieces.AddRange(HouseSideRoom.Things(Buildings[index], store: index == Shop));
+            pieces.AddRange(HouseSideRoom.Things(Buildings[index], store: UseOf(index) == HouseUse.Shop));
             return pieces;
         }
 
@@ -135,16 +179,44 @@ namespace EmberCrpg.Simulation.WorldDirector
         public SettlementLayout Layout { get; }
         public IReadOnlyList<BuildingPlacement> Buildings { get; }
 
+        // A grown town is laid out once and asked by everybody who has to do with it.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<OverlandMap, Dictionary<Domain.Worldgen.SettlementId, TownPlan>> Known =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<OverlandMap, Dictionary<Domain.Worldgen.SettlementId, TownPlan>>();
+
+        /// <summary>The plan of one settlement. Two of an older world may lie on one tile, so the tile does not name it.</summary>
+        public static TownPlan Of(OverlandMap map, Domain.Worldgen.SettlementId id)
+        {
+            if (map == null || !map.TryGetSettlement(id, out var place)) return null;
+            if (!(map.FactsOf(id) is { } facts)) return map.SharesThePlanOfItsTile(id) ? At(map, place.TilePosition) : Lay(map.TileAt(place.TilePosition.X, place.TilePosition.Y), place.Kind, null);
+            lock (Known)
+            {
+                var plans = Known.GetOrCreateValue(map);
+                if (!plans.TryGetValue(id, out var plan)) plans[id] = plan = Lay(map.TileAt(place.TilePosition.X, place.TilePosition.Y), place.Kind, facts);
+                return plan;
+            }
+        }
+
+        private static TownPlan Lay(RegionTile home, SettlementKind kind, TownFacts facts)
+        {
+            uint seed = home.PropVariationSeed == 0u ? 1u : home.PropVariationSeed;
+            var context = new SettlementContext(string.Empty, kind, home.Biome, seed, facts);
+            return new TownPlan(home, kind, seed, SettlementLayoutStrategyFactory.For(context).Plan(context));
+        }
+
+        /// <summary>The plan of whatever stands on that tile. Open land counts as a small village.</summary>
         public static TownPlan At(OverlandMap map, GridPosition tile)
         {
             if (map == null) return null;
             if (!map.TryGetTile(tile.X, tile.Y, out var home)) home = map.TileAt(map.Width / 2, map.Height / 2);
             var kind = SettlementKind.Village; // standing on open land → treat as a small village hub
             for (int i = 0; i < map.Settlements.Count; i++)
-                if (map.Settlements[i].TilePosition.Equals(tile)) { kind = map.Settlements[i].Kind; break; }
-            uint seed = home.PropVariationSeed == 0u ? 1u : home.PropVariationSeed;
-            return new TownPlan(home, kind, seed,
-                SettlementLayoutStrategyFactory.For(kind).Plan(new SettlementContext(string.Empty, kind, home.Biome, seed)));
+                if (map.Settlements[i].TilePosition.Equals(tile))
+                {
+                    if (map.FactsOf(map.Settlements[i].Id) != null) return Of(map, map.Settlements[i].Id);
+                    kind = map.Settlements[i].Kind;
+                    break;
+                }
+            return Lay(home, kind, null);
         }
 
         /// <summary>Is there a wall or a thing in that spot? Doorways and the floor of rooms are open.</summary>
@@ -152,14 +224,15 @@ namespace EmberCrpg.Simulation.WorldDirector
         {
             for (int i = 0; i < Buildings.Count; i++)
                 if (IsSolid(i, x, z)) return true;
-            return IsTaken(x, z);
+            return IsTaken(x, z) || Layout.Grown != null && Layout.Grown.IsInWall(x, z);
         }
 
         private bool IsSolid(int index, int x, int z)
         {
             var house = Buildings[index];
             float inX = x - house.OriginX, inZ = z - house.OriginZ;
-            return IsWall(house, inX, inZ) || IsUnder(Pieces(index), inX, inZ) && !HouseSideRoom.IsWayIn(house, inX, inZ);
+            if (Math.Abs(inX) + Math.Abs(inZ) > FarOff) return false;
+            return IsWall(house, inX, inZ) || IsUnder(Pieces(index), inX, inZ) && !HouseSideRoom.IsWayIn(house, inX, inZ) || HouseFront.IsUnder(house, UseOf(index), inX, inZ, Shoulder);
         }
 
         /// <summary>Only the walls of the houses hide anything, all else that stands about is low.</summary>
@@ -173,6 +246,14 @@ namespace EmberCrpg.Simulation.WorldDirector
             for (int z = (int)-Plaza; z <= Plaza; z++)
                 for (int x = (int)-Plaza; x <= Plaza; x++)
                     if (IsTaken(x, z)) cells.Add(centre.Translate(x, z), low: true);
+            foreach (var piece in Layout.Grown?.Wall ?? new List<Lane>())
+                for (float along = 0f; along <= piece.Length; along += 0.5f)
+                {
+                    var (atX, atZ) = piece.At(along);
+                    for (int z = (int)Math.Floor(atZ) - 1; z <= atZ + 2f; z++)
+                        for (int x = (int)Math.Floor(atX) - 1; x <= atX + 2f; x++)
+                            if (Layout.Grown.IsInWall(x, z)) cells.Add(centre.Translate(x, z));
+                }
             if (Anvil is { } anvil) cells.Add(centre.Translate(anvil.X, anvil.Y), low: true);
         }
 
@@ -274,13 +355,9 @@ namespace EmberCrpg.Simulation.WorldDirector
         /// <summary>The bed or mat one reaches from this cell, or null.</summary>
         public Berth BerthBeside(GridPosition cell)
         {
-            if (_berthBeside == null)
-            {
-                _berthBeside = new Dictionary<GridPosition, Berth>();
-                for (int i = 0; i < Buildings.Count; i++)
-                    foreach (var berth in Berths(i)) _berthBeside[berth.Beside] = berth;
-            }
-            return _berthBeside.TryGetValue(cell, out var found) ? found : null;
+            int house = HouseAt(cell.X, cell.Y); // one gets into bed from the floor of the same house
+            if (house >= 0) foreach (var berth in Berths(house)) if (berth.Beside.Equals(cell)) return berth;
+            return null;
         }
 
         /// <summary>The house whose walls are round this spot, or -1.</summary>
@@ -291,11 +368,12 @@ namespace EmberCrpg.Simulation.WorldDirector
             return -1;
         }
 
-        /// <summary>Houses people live in, the ones nearest the square first. A hamlet with no spare house shares.</summary>
+        /// <summary>Houses people live in, the ones nearest the square first. A hamlet with no spare house shares its workplaces.</summary>
         public List<int> Homes()
         {
             var homes = new List<int>();
-            for (int i = Buildings.Count > Services ? Services : 0; i < Buildings.Count; i++) homes.Add(i);
+            for (int i = 0; i < Buildings.Count; i++) if (UseOf(i) == HouseUse.Home || UseOf(i) == HouseUse.Farm) homes.Add(i);
+            for (int i = 0; homes.Count == 0 && i < Buildings.Count; i++) homes.Add(i); // nothing but workplaces: they live over them
             homes.Sort((a, b) =>
             {
                 int byDistance = FromSquare(Buildings[a]).CompareTo(FromSquare(Buildings[b]));
@@ -310,11 +388,12 @@ namespace EmberCrpg.Simulation.WorldDirector
 
         private GridPosition FindBench()
         {
-            if (Buildings.Count <= Shop) return Free(new GridPosition(-6, 5));
+            int workshop = Shop;
+            if (workshop < 0) return Free(new GridPosition(-6, 5));
             // The counter has the middle, the furniture the back wall. Beside the door, in the corner away from the
             // side room if there is one, the anvil neither shuts a way nor cuts the room in two.
-            var shop = Buildings[Shop];
-            var room = Room(Shop);
+            var shop = Buildings[workshop];
+            var room = Room(workshop);
             var bench = room[0];
             (bool Clear, float Aside, float Depth) best = default;
             foreach (var cell in room)
@@ -402,6 +481,7 @@ namespace EmberCrpg.Simulation.WorldDirector
             get
             {
                 const int reach = (FieldSide - 1) * PlotStep / 2;
+                if (Layout.Grown is { } grown) return new GridPosition((int)grown.Field.X - reach, (int)grown.Field.Z - reach);
                 var wish = new GridPosition(((Seed >> 8) & 1u) == 0u ? -20 : 20, ((Seed >> 9) & 1u) == 0u ? -20 : 20);
                 return OpenGround(wish, reach + 2).Translate(-reach, -reach);
             }
@@ -419,8 +499,18 @@ namespace EmberCrpg.Simulation.WorldDirector
         private bool IsTaken(int x, int z)
         {
             if (Kind == SettlementKind.Dungeon) return false;
+            var grown = Layout.Grown;
             foreach (var thing in Square)
-                if (Math.Abs(x - thing.X) < thing.HalfX && Math.Abs(z - thing.Z) < thing.HalfZ) return true;
+            {
+                var (atX, atZ) = OnTheSquare(thing.X, thing.Z);
+                bool turned = grown != null && (grown.SquareTurn & 1) != 0 && thing.X != 0f;
+                if (Math.Abs(x - atX) < (turned ? thing.HalfZ : thing.HalfX) && Math.Abs(z - atZ) < (turned ? thing.HalfX : thing.HalfZ)) return true;
+            }
+            if (grown != null && grown.Landmark != Landmark.None)
+            {
+                var (atX, atZ) = OnTheSquare(LandmarkX, LandmarkZ);
+                if (Math.Abs(x - atX) < 1.2f && Math.Abs(z - atZ) < 1.2f) return true;
+            }
             return Anvil?.Equals(new GridPosition(x, z)) ?? false;
         }
 
@@ -430,7 +520,8 @@ namespace EmberCrpg.Simulation.WorldDirector
             {
                 HouseShape.Measure(Buildings[i], x - Buildings[i].OriginX, z - Buildings[i].OriginZ, out float depth, out float side, out float halfDepth, out float halfSide);
                 if (Math.Abs(depth) <= halfDepth + HalfCell && Math.Abs(side) <= halfSide + HalfCell
-                    || IsWing(Buildings[i], depth, side, halfDepth, halfSide)) return true;
+                    || IsWing(Buildings[i], depth, side, halfDepth, halfSide)
+                    || HouseFront.IsUnder(Buildings[i], UseOf(i), x - Buildings[i].OriginX, z - Buildings[i].OriginZ, Shoulder)) return true;
             }
             return false;
         }
@@ -438,7 +529,7 @@ namespace EmberCrpg.Simulation.WorldDirector
         private bool IsOpen(int x, int z, int half)
         {
             int far = Math.Max(Math.Abs(x), Math.Abs(z));
-            if (far - half < Plaza || far + half > FlatGround) return false;
+            if (far - half < Plaza || far + half > (Layout.Grown == null ? FlatGround : Layout.GroundRadius)) return false;
             for (int i = 0; i < Buildings.Count; i++)
             {
                 var house = Buildings[i];

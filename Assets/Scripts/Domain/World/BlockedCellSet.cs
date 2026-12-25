@@ -25,6 +25,9 @@ namespace EmberCrpg.Domain.World
 
         public long Revision => _revision;
 
+        /// <summary>The ways through these cells where a town is too big to search it at every step, else null.</summary>
+        public WayFields Ways { get; set; }
+
         public int Count => _cells.Count;
 
         public bool Contains(GridPosition cell) => _cells.Contains(Pack(cell.X, cell.Y));
@@ -63,6 +66,7 @@ namespace EmberCrpg.Domain.World
         public void Clear()
         {
             _doorways.Clear();
+            Ways = null;
             if (_cells.Count == 0) return;
             _cells.Clear();
             _low.Clear();

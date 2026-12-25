@@ -54,6 +54,8 @@ namespace EmberCrpg.Simulation.WorldDirector
         {
             public WorldGeoSampler Land;
             public bool Settled;
+            public double LastHouse;
+            public IReadOnlyList<Lane> Lanes; // the streets of a grown town, trodden into the ground
             public double East, North; // the middle of its settlement, a few metres off its own
             public readonly List<(double East, double North)> Roads = new List<(double, double)>();
         }
@@ -93,7 +95,7 @@ namespace EmberCrpg.Simulation.WorldDirector
             double track = 0d;
             if (aside < BankMetres)
             {
-                double open = tile.Settled ? Smooth((Off(tile, spot.East, spot.North) - LastHouse) / 15d) : 1d; // between the houses there is no road
+                double open = tile.Settled ? Smooth((Off(tile, spot.East, spot.North) - tile.LastHouse) / 15d) : 1d; // between the houses there is no road
                 height = Raised(height, water, open * (1d - Smooth((aside - DamMetres) / (BankMetres - DamMetres))));
                 if (aside < VergeMetres)
                 {
@@ -103,10 +105,19 @@ namespace EmberCrpg.Simulation.WorldDirector
                     track = open * (1d - Smooth((aside - TrackMetres) / 1.4d));
                 }
             }
+            if (tile.Lanes != null && Off(tile, spot.East, spot.North) is var off && off < tile.LastHouse + 20d) track = Math.Max(track, Trodden(tile, spot, off));
             if (Camp is { } camp && camp.MetresTo(spot, _map) is var away && away < BankMetres)
                 height = Raised(height, water, 1d - Smooth((away - DamMetres) / (BankMetres - DamMetres)));
             var on = WorldGeoSampler.On(height, water);
             return new GroundSample(height, water, on.SandBlend01, track);
+        }
+
+        private static double Trodden(Tile tile, WorldSpot spot, double off)
+        {
+            double track = 0.85d * (1d - Smooth((off - 7d) / 3d)); // the square
+            float x = (float)(spot.East - tile.East), z = (float)(spot.North - tile.North);
+            foreach (var lane in tile.Lanes) track = Math.Max(track, 0.9d * (1d - Smooth((lane.MetresTo(x, z) - lane.HalfWidth + 0.5d) / 1.6d)));
+            return track;
         }
 
         /// <summary>Metres to the nearest road, seen from inside the same tile.</summary>
@@ -153,7 +164,12 @@ namespace EmberCrpg.Simulation.WorldDirector
         private Tile Lay(int x, int y)
         {
             var region = _map.TileAt(x, y);
-            var tile = new Tile { Settled = region.SettlementIds.Count > 0 };
+            var tile = new Tile { Settled = region.SettlementIds.Count > 0, LastHouse = LastHouse };
+            if (tile.Settled && _map.FactsOf(region.SettlementIds[0]) is { } facts)
+            {
+                tile.LastHouse = Math.Max(40d, facts.Reach);
+                tile.Lanes = TownPlan.Of(_map, region.SettlementIds[0])?.Layout.Grown?.Lanes;
+            }
             if (tile.Settled && _middleOf?.Invoke(region.SettlementIds[0]) is { } middle)
             {
                 var spot = WorldSpot.At(middle);

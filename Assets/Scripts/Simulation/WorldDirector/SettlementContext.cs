@@ -8,8 +8,9 @@ namespace EmberCrpg.Simulation.WorldDirector
     /// </summary>
     public readonly struct SettlementContext
     {
-        public SettlementContext(string name, SettlementKind kind, BiomeKind biome, uint seed)
+        public SettlementContext(string name, SettlementKind kind, BiomeKind biome, uint seed, TownFacts facts = null)
         {
+            Facts = facts;
             Name = name;
             Kind = kind;
             Biome = biome;
@@ -24,5 +25,8 @@ namespace EmberCrpg.Simulation.WorldDirector
 
         /// <summary>Deterministic seed (the home region tile's PropVariationSeed). Drives all layout choices.</summary>
         public uint Seed { get; }
+
+        /// <summary>Its people, roads and past. Null for a town of the older rules.</summary>
+        public TownFacts Facts { get; }
     }
 }

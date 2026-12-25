@@ -39,29 +39,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 var home = HomeCellFor(siteId, npc.Id.Value);
                 var dayAnchor = DayAnchorFor(siteId, npc.Id.Value);
 
-                var actor = new ActorRecord(
-                    actorId,
-                    npc.Name,
-                    ToActorRole(npc.Role),
-                    StatsFor(npc.Role),
-                    VitalsFor(npc.Role),
-                    home,
-                    // v0.3 rebalance for the 50-base hit curve: vs the fresh player (acc 18 / dodge 12)
-                    // an outlaw is hit ~48% (50+18-20) and lands ~68% (50+30-12) — dangerous, not a wall.
-                    // The old 55/55 pinned the player to the hit floor ("nadiren vuruyorum").
-                    accuracy: npc.Role == NpcRole.Guard ? 45 : npc.Role == NpcRole.Outlaw ? 30 : 35,
-                    dodge: npc.Role == NpcRole.Outlaw ? 20 : 30,
-                    armor: npc.Role == NpcRole.Guard ? 12 : 4,
-                    baseDamage: npc.Role == NpcRole.Outlaw ? 10 : 4,
-                    topicIds: new[] { "rumors", "work", "trade" },
-                    home: home,
-                    dayAnchor: dayAnchor);
-
-                var jobKind = NpcRoleJobMapper.ToJobKind(npc.Role);
-                if (jobKind.HasValue)
-                    actor.ApplyJobPreferences(new[] { new ActorJobPreference(jobKind.Value, JobPriority.Active(1)) });
-
-                _world.Actors.Add(actor);
+                _world.Actors.Add(EmberCrpg.Simulation.Living.ResidentBodies.Of(npc, home, dayAnchor));
             }
         }
 

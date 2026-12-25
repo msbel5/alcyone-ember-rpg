@@ -55,8 +55,8 @@ namespace EmberCrpg.Simulation.Interaction
         {
             var things = TownThings.Near(at).FindAll(thing => thing.Id.Kind == wish.Thing);
             if (wish.Verb == Deed.Rise) things.RemoveAll(seat => at.StateOf(seat)?.Open != true);
-            int named = HouseIn(wish.Words);
-            if (named >= 0) things.RemoveAll(thing => thing.House != named);
+            var named = UseIn(wish.Words);
+            if (named.HasValue) things.RemoveAll(thing => at.Town.Plan.UseOf(thing.House) != named.Value || thing.House < 0);
             // "the locked door" is not the open one beside it.
             if (Regex.IsMatch(wish.Words, @"\blocked\b") && things.Exists(IsShut)) things.RemoveAll(thing => !IsShut(thing));
             found = things.Count > 0 ? things[0] : default;
@@ -65,8 +65,17 @@ namespace EmberCrpg.Simulation.Interaction
             bool IsShut(TownThing thing) => at.StateOf(thing)?.Open != true;
         }
 
-        private static int HouseIn(string words)
-            => Regex.IsMatch(words, @"\b(?:inn|tavern)\b") ? TownPlan.Tavern : Regex.IsMatch(words, @"\btemple\b") ? TownPlan.Temple : Regex.IsMatch(words, @"\b(?:shop|forge|smithy)\b") ? TownPlan.Shop : -1;
+        private static readonly (string Word, HouseUse Use)[] HouseWords =
+        {
+            (@"inn|tavern", HouseUse.Inn), (@"temple|shrine", HouseUse.Temple), (@"shop|forge|smithy", HouseUse.Shop), (@"market", HouseUse.Market), (@"granary|grain store", HouseUse.Granary),
+            (@"watch ?house|guard ?house", HouseUse.Watch), (@"study|library", HouseUse.Study), (@"harbour store|warehouse", HouseUse.Harbour),
+        };
+
+        private static HouseUse? UseIn(string words)
+        {
+            foreach (var row in HouseWords) if (Regex.IsMatch(words, $@"\b(?:{row.Word})\b")) return row.Use;
+            return null;
+        }
 
         // What lies about comes before what lies in a chest that stands open.
         private static bool TryFindTake(DeedScene at, DeedWish wish, out DeedCommand command, out string answer)

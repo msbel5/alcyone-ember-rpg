@@ -43,6 +43,39 @@ namespace EmberCrpg.Simulation.Overland
             return placements;
         }
 
+        /// <summary>Of two places on one tile the later one moves to the nearest free land, first in its own region. Roads, past and
+        /// people know it by its id, so all of them come along.</summary>
+        private static IReadOnlyList<OverlandSettlement> OnTilesOfTheirOwn(IReadOnlyList<OverlandSettlement> settlements, WorldGeography geography)
+        {
+            var regions = geography.CopyRegionIds();
+            var taken = new HashSet<GridPosition>();
+            var placed = new List<OverlandSettlement>(settlements.Count);
+            foreach (var place in settlements)
+            {
+                var tile = place.TilePosition;
+                if (taken.Contains(tile)) tile = NearestFree(tile, geography, regions, taken);
+                taken.Add(tile);
+                placed.Add(tile.Equals(place.TilePosition) ? place : new OverlandSettlement(place.Id, place.Kind, tile, place.Name, place.TemplatePackTag));
+            }
+            return placed;
+        }
+
+        private static GridPosition NearestFree(GridPosition from, WorldGeography geography, RegionId[] regions, HashSet<GridPosition> taken)
+        {
+            var home = regions[from.Y * geography.Width + from.X];
+            foreach (bool abroad in new[] { false, true })
+                for (int ring = 1; ring < geography.Width; ring++)
+                    for (int dy = -ring; dy <= ring; dy++)
+                        for (int dx = -ring; dx <= ring; dx += Math.Abs(dy) == ring ? 1 : ring * 2)
+                        {
+                            int x = ((from.X + dx) % geography.Width + geography.Width) % geography.Width, y = from.Y + dy;
+                            if (y < 0 || y >= geography.Height || !geography.IsLandAt(x, y) || taken.Contains(new GridPosition(x, y))) continue;
+                            if (abroad || regions[y * geography.Width + x].Equals(home)) return new GridPosition(x, y);
+                            if (ring > 6) break; // the own region is not that far any more
+                        }
+            throw new InvalidOperationException("There is no free land left for a settlement.");
+        }
+
         // DISCOVERABILITY INVARIANT (v0.3 F9 "zindanı bulamadım" root; v0.5 F19 raised the floor):
         // Dungeon kind only emerges from SMALL settlements in Mountain/Ash/Swamp biomes, so a temperate
         // planet can legitimately roll ZERO delves — and ONE delve starves the dungeon game (no variety

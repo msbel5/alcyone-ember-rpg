@@ -313,6 +313,7 @@ namespace EmberCrpg.Simulation.Worldgen.History
         public uint WorldSeed { get; }
         public int StartYear { get; }
         public int HistoryYears { get; }
+        public int EndYear => StartYear + HistoryYears - 1;
         public int GridWidth { get; }
         public int MapWidth { get; }
         public int MapHeight { get; }
@@ -1388,6 +1389,15 @@ namespace EmberCrpg.Simulation.Worldgen.History
             Founded = true;
             FoundedYear = year;
             CurrentTier = tier;
+        }
+
+        /// <summary>Put there after history was over. Whoever settled it has no older past.</summary>
+        public bool IsLate { get; private set; }
+
+        public void FoundLate(int year)
+        {
+            Found(year, SettlementSize.Hamlet);
+            IsLate = true;
         }
 
         public void Disband()

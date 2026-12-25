@@ -30,6 +30,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             HydrateFactions(generated);
             HydrateNpcs(generated);
             HydrateHistory(generated);
+            EmberCrpg.Simulation.World.TownTrade.Open(_world);
             SeedWorldQuests(); // F2/quest variety: kill + visit quests join the forge errand
             MovePlayerToStartingSettlement();
             OpenTown();
@@ -49,11 +50,15 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             _world.Blocked ??= new BlockedCellSet();
             _world.Blocked.Clear();
             _town = null;
+            _wokenAt = null;
+            int forgotten = EmberCrpg.Simulation.Living.TownFolk.Forget(_world, CurrentSettlementOrStart);
+            if (forgotten > 0) UnityEngine.Debug.Log($"[folk] {forgotten} went back to their towns unmet, {FolkAbout()} are remembered.");
             if (_world.OpenLand != null) return; // no walls, and nobody's home
             try
             {
-                var plan = TownPlan.At(_world.Overland, ResolvePlayerOverlandTile());
+                var plan = TownPlan.Of(_world.Overland, CurrentSettlementOrStart) ?? TownPlan.At(_world.Overland, ResolvePlayerOverlandTile());
                 plan?.BlockWalls(BillboardOrigin(), _world.Blocked);
+                if (plan?.Layout.Grown != null) _world.Blocked.Ways = new WayFields(_world.Blocked, BillboardOrigin(), (int)plan.Layout.GroundRadius + 14);
                 if (plan?.Kind == EmberCrpg.Domain.Overland.SettlementKind.Dungeon)
                     EmberCrpg.Simulation.World.DelveGround.For(plan.Seed).BlockWalls(BillboardOrigin(), _world.Blocked, DelveDoorOpen, _world.IsShortAdventure);
                 _town = plan;
@@ -70,6 +75,29 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     Ground == null ? (System.Func<int, int, bool>)null : (x, z) => !Ground.At(WorldSpot.At(middle).Moved(x, z, Ground.Map)).IsWater);
             }
             catch (System.Exception ex) { UnityEngine.Debug.LogError("[Town] laying out the place failed: " + ex); }
+        }
+
+        private GridPosition? _wokenAt; // where the body stood when its street was last looked at
+
+        /// <summary>Families of the town who are persons of the world now. Whoever shows people looks again when it changes.</summary>
+        public int FolkAwake { get; private set; }
+
+        private int FolkAbout()
+        {
+            int about = 0;
+            foreach (var seed in _world.NpcSeeds) if (seed != null && EmberCrpg.Simulation.Living.TownFolk.IsFolk(seed.Id)) about++;
+            return about;
+        }
+
+        // Every few steps the houses round the body are looked at, and who lives there is there.
+        private void WakeTheStreet(GridPosition body)
+        {
+            if (_town?.Layout.Grown == null || _world.OpenLand != null || _wokenAt is { } last && last.ChebyshevDistanceTo(body) < 4) return;
+            _wokenAt = body;
+            int woken = EmberCrpg.Simulation.Living.TownFolk.Wake(_world, _town, CurrentSettlementOrStart, BillboardOrigin(), body);
+            if (woken == 0) return;
+            FolkAwake = FolkAbout();
+            UnityEngine.Debug.Log($"[folk] town={CurrentSettlementKey} woken={woken} about={FolkAwake} of={_town.Layout.Grown.Facts.People}");
         }
 
         private int FarmersHere()
@@ -90,7 +118,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 return saved;
             }
             if (_world.Overland == null
-                || TownPlan.At(_world.Overland, ResolvePlayerOverlandTile())?.Kind != EmberCrpg.Domain.Overland.SettlementKind.Dungeon) return saved;
+                || TownPlan.Of(_world.Overland, CurrentSettlementOrStart)?.Kind != EmberCrpg.Domain.Overland.SettlementKind.Dungeon) return saved;
             var spawn = EmberCrpg.Presentation.Ember.WorldDirector.RuntimePlayerSpawn.Position;
             var origin = BillboardOrigin();
             var cell = origin.Translate(UnityEngine.Mathf.RoundToInt(saved.x), UnityEngine.Mathf.RoundToInt(saved.z));
@@ -135,8 +163,10 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 int x, y;
                 if (settlement.HasTilePosition)
                 {
-                    x = (settlement.TileX * 40000) + 20000;
-                    y = (settlement.TileY * 40000) + 20000;
+                    // The tile of the map, which gives every place one of its own.
+                    var tile = _world.Overland != null && _world.Overland.TryGetSettlement(settlement.Id, out var place) ? place.TilePosition : new GridPosition(settlement.TileX, settlement.TileY);
+                    x = (tile.X * 40000) + 20000;
+                    y = (tile.Y * 40000) + 20000;
                 }
                 else
                 {
@@ -152,10 +182,15 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 // loop was invisible in play — the only wheat pile sat at a far-off anchor site,
                 // so no generated town's civilians could ever reach a meal.
                 var larder = new StockpileComponent(id);
-                larder.Add("wheat", 150);
+                var facts = _world.Overland?.FactsOf(settlement.Id);
+                larder.Add("wheat", 150 * (facts?.Provision ?? 100) / 100);
+                if (facts != null && EmberCrpg.Simulation.World.TownTrade.GoodsOf(facts) is var own && own != "wheat") larder.Add(own, 40);
                 _world.Stockpiles.Add(larder);
             }
         }
+
+        /// <summary>A power that lost its last town. Its people live on, it rules nothing.</summary>
+        public const string FallenTag = "fallen";
 
         private void HydrateFactions(EmberCrpg.Simulation.Worldgen.GeneratedWorld generated)
         {
@@ -163,13 +198,27 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             // OYNANABILIRLIK: RuntimeHistorySystem steers relations along the law/craft/trade
             // axes; generated factions carry no such tags, which silently killed runtime history
             // in production. Guarantee the axes by tagging the first three generated factions.
+            // In a world with a past only a power that still holds land has a watch. Crafts and carriers are guilds: they never
+            // held any, so no war took it from them.
+            var outcome = generated.Outcome;
+            if (outcome != null)
+            {
+                var lord = outcome.LordOf.TryGetValue(StartingSettlement, out var own) ? own
+                    : outcome.LordOf.Values.GroupBy(id => id).OrderByDescending(group => group.Count()).ThenBy(group => group.Key.Value).Select(group => group.Key).FirstOrDefault();
+                foreach (var faction in generated.Factions)
+                    _world.Factions.Add(!outcome.Standing.Contains(faction.Id) ? new FactionRecord(faction.Id, faction.Name, faction.Tags.Concat(new[] { FallenTag }))
+                        : faction.Id.Equals(lord) ? new FactionRecord(faction.Id, faction.Name, faction.Tags.Concat(new[] { EmberCrpg.Simulation.World.RuntimeHistorySystem.LawTag })) : faction);
+                ulong last = generated.Factions.Count == 0 ? 0UL : generated.Factions.Max(faction => faction.Id.Value);
+                _world.Factions.Add(new FactionRecord(new FactionId(last + 1UL), "the Makers' Guild", new[] { EmberCrpg.Simulation.World.RuntimeHistorySystem.CraftTag }));
+                _world.Factions.Add(new FactionRecord(new FactionId(last + 2UL), "the Carriers' Guild", new[] { EmberCrpg.Simulation.World.RuntimeHistorySystem.TradeTag }));
+            }
             string[] axisTags =
             {
                 EmberCrpg.Simulation.World.RuntimeHistorySystem.CraftTag,
                 EmberCrpg.Simulation.World.RuntimeHistorySystem.TradeTag,
                 EmberCrpg.Simulation.World.RuntimeHistorySystem.LawTag,
             };
-            for (int i = 0; i < generated.Factions.Count; i++)
+            for (int i = 0; i < generated.Factions.Count && outcome == null; i++)
             {
                 var faction = generated.Factions[i];
                 if (i < axisTags.Length && !faction.HasTag(axisTags[i]))

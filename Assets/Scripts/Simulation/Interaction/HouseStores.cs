@@ -21,10 +21,32 @@ namespace EmberCrpg.Simulation.Interaction
         private static readonly (string Id, string Name, int Most)[] Temple = { ("candle", "Candle", 6), ("linen", "Linen", 3), ("healing_herb", "Healing Herb", 2), ("honey", "Honey", 1) };
         private static readonly (string Id, string Name, int Most)[] Shop = { ("rope", "Rope", 2), ("lantern_oil", "Lantern Oil", 2), ("whetstone", "Whetstone", 2), ("torch", "Torch", 4), ("leather_strips", "Leather Strips", 3), ("lockpick_set", "Lockpick Set", 1) };
 
+        private static readonly (string Id, string Name, int Most)[] Granary = { ("wheat", "Wheat", 8), ("wheat_flour", "Wheat Flour", 6), ("salt", "Salt", 2), ("rope", "Rope", 1) };
+        private static readonly (string Id, string Name, int Most)[] Watch = { ("torch", "Torch", 6), ("rope", "Rope", 2), ("whetstone", "Whetstone", 2), ("dried_meat", "Dried Meat", 3), ("lantern_oil", "Lantern Oil", 2) };
+        private static readonly (string Id, string Name, int Most)[] Study = { ("parchment", "Parchment", 5), ("candle", "Candle", 4), ("glass_vial", "Glass Vial", 2), ("healing_herb", "Healing Herb", 1) };
+        private static readonly (string Id, string Name, int Most)[] Harbour = { ("rope", "Rope", 4), ("salt", "Salt", 5), ("linen", "Linen", 4), ("lantern_oil", "Lantern Oil", 3), ("ale", "Ale", 6) };
+
+        private static (string Id, string Name, int Most)[] GoodsOf(HouseUse use)
+        {
+            switch (use)
+            {
+                case HouseUse.Inn: return Tavern;
+                case HouseUse.Temple: return Temple;
+                case HouseUse.Shop:
+                case HouseUse.Market: return Shop;
+                case HouseUse.Granary:
+                case HouseUse.Farm: return Granary;
+                case HouseUse.Watch: return Watch;
+                case HouseUse.Study: return Study;
+                case HouseUse.Harbour: return Harbour;
+                default: return Home;
+            }
+        }
+
         /// <summary>Whether a sentence speaks of any goods a town has at all.</summary>
         public static bool KnowsOf(string said)
         {
-            foreach (var goods in new[] { Home, Tavern, Temple, Shop })
+            foreach (var goods in new[] { Home, Tavern, Temple, Shop, Granary, Watch, Study, Harbour })
                 foreach (var row in goods) if (DeedWords.Mentions(said, row.Name)) return true;
             return false;
         }
@@ -33,7 +55,7 @@ namespace EmberCrpg.Simulation.Interaction
         {
             var store = new InventoryState(FixtureState.Room);
             var dice = new XorShiftRng(Fnv1a.Fold32(at.Town.Plan.Seed, chest.Id.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-            var goods = chest.House == TownPlan.Tavern ? Tavern : chest.House == TownPlan.Temple ? Temple : chest.House == TownPlan.Shop ? Shop : Home;
+            var goods = GoodsOf(at.Town.Plan.UseOf(chest.House));
             ulong next = Goods.FreshId(at.World).Value;
             var owner = keeper?.Id ?? default;
             int kinds = keeper == null ? dice.NextInt(2) : 2 + dice.NextInt(3); // not much is left where nobody lives
@@ -42,7 +64,7 @@ namespace EmberCrpg.Simulation.Interaction
                 var (id, name, most) = goods[dice.NextInt(goods.Length)];
                 if (!store.Contains(id)) store.TryAdd(new InventoryItem(new ItemId(next++), id, name, 1 + dice.NextInt(most), EquipmentSlot.None, 0, 0, owner));
             }
-            if (keeper != null && !Household.IsPublic(chest.House) && dice.NextInt(3) == 0)
+            if (keeper != null && !at.Town.Plan.IsPublic(chest.House) && dice.NextInt(3) == 0)
                 store.TryAdd(new InventoryItem(new ItemId(next), DoorRules.KeyTo(at.Town.KeyOf(chest.House)), "House Key", 1, EquipmentSlot.None, 0, 0, owner));
             return store;
         }

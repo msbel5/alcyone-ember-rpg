@@ -49,8 +49,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private void OpenTheCounters()
         {
             ShopRules.MoveTheOldTill(_world);
-            for (int house = 0; Town != null && house < Math.Min(TownPlan.Services, Town.Plan.Buildings.Count); house++)
-                foreach (var trader in EmberCrpg.Simulation.Interaction.ShopShelves.TradersOf(_world, Town, house)) CounterOf(trader);
+            for (int house = 0; Town != null && house < Town.Plan.Buildings.Count; house++)
+                if (Town.Plan.HasCounter(house))
+                    foreach (var trader in EmberCrpg.Simulation.Interaction.ShopShelves.TradersOf(_world, Town, house)) CounterOf(trader);
         }
 
         /// <summary>What the player reads on a shelf: "Candle · 15 left · 1 gp each".</summary>

@@ -40,7 +40,7 @@ namespace EmberCrpg.Simulation.Living
             foreach (var person in people)
             {
                 bool outcast = person.Role == NpcRole.Outlaw || person.Role == NpcRole.Bandit;
-                int work = WorkplaceOf(person.Role);
+                int work = WorkplaceOf(plan, person.Role, beds);
                 bool staff = work >= 0 && work < beds.Length && HasBed(work, PerHouse);
                 int house = staff ? work : NextHome();
                 var room = rooms[house] ?? (rooms[house] = plan.Room(house));
@@ -49,7 +49,8 @@ namespace EmberCrpg.Simulation.Living
                 if (outcast) home = plan.OpenGround(Around(others, 32), 1); // nobody shares a roof with them
                 else home = beds[house] < plan.Berths(house).Count ? plan.Berths(house)[beds[house]].Beside : room[beds[house] % room.Count];
 
-                if (staff) day = room[beds[house] % room.Count];
+                bool outside = person.Role == NpcRole.Guard || person.Role == NpcRole.Knight || person.Role == NpcRole.Farmer; // they live over their work and do it out of doors
+                if (staff && !outside) day = room[beds[house] % room.Count];
                 else if (person.Role == NpcRole.Guard || person.Role == NpcRole.Knight) day = Post(plan, watch++);
                 else if (person.Role == NpcRole.Farmer) day = plan.Free(plan.FieldCorner.Translate(1 + 3 * (field++ % TownPlan.FieldSide), -2));
                 else if (others++ % 3 == 2 && !outcast) day = plan.Doorstep(house);
@@ -78,13 +79,15 @@ namespace EmberCrpg.Simulation.Living
         public static List<GridPosition> SpareBeds(WorldState world, SettlementId town, int people)
         {
             var beds = new List<GridPosition>();
-            if (world?.Overland == null || !world.Overland.TryGetSettlement(town, out var place)
+            if (world?.Overland == null || !world.Overland.TryGetSettlement(town, out _)
                 || !NeedConsumptionSystem.TryGetSiteCentre(world, Residents.SiteOf(town), out var centre)) return beds;
-            var plan = TownPlan.At(world.Overland, place.TilePosition);
+            var plan = TownPlan.Of(world.Overland, town);
             var taken = new HashSet<GridPosition>();
             foreach (var actor in world.Actors.Records)
                 if (actor != null && actor.IsAlive) taken.Add(actor.Home);
-            for (GridPosition bed = default; beds.Count < people && SpareBed(plan, centre, taken, plan.Homes(), ref bed); taken.Add(bed)) beds.Add(bed);
+            var families = TownFolk.Of(world, plan, town); // their house is full, also while nobody sees them
+            var homes = plan.Homes().FindAll(house => !families.ContainsKey(house));
+            for (GridPosition bed = default; beds.Count < people && SpareBed(plan, centre, taken, homes, ref bed); taken.Add(bed)) beds.Add(bed);
             return beds;
         }
 
@@ -144,18 +147,27 @@ namespace EmberCrpg.Simulation.Living
 
         /// <summary>Nobody asks the watch, a lord or an outlaw to till a field, and an inn needs its keeper.</summary>
         public static bool HasTimeForATrade(NpcRole role)
-            => WorkplaceOf(role) < 0 && role != NpcRole.Guard && role != NpcRole.Knight && role != NpcRole.Noble
+            => role != NpcRole.Innkeeper && role != NpcRole.Priest && role != NpcRole.Healer && role != NpcRole.Merchant && role != NpcRole.Blacksmith && role != NpcRole.Guard && role != NpcRole.Knight && role != NpcRole.Noble
                 && role != NpcRole.Outlaw && role != NpcRole.Bandit;
 
-        private static int WorkplaceOf(NpcRole role)
+        // The house of their trade, by its number, or -1. Of two merchants the second has the market house to himself.
+        private static int WorkplaceOf(TownPlan plan, NpcRole role, int[] beds)
         {
             switch (role)
             {
-                case NpcRole.Innkeeper: return TownPlan.Tavern;
+                case NpcRole.Innkeeper: return plan.Tavern;
                 case NpcRole.Priest:
-                case NpcRole.Healer: return TownPlan.Temple;
+                case NpcRole.Healer: return plan.Temple;
                 case NpcRole.Merchant:
-                case NpcRole.Blacksmith: return TownPlan.Shop;
+                    int shop = plan.Shop, market = plan.First(HouseUse.Market);
+                    return market >= 0 && (shop < 0 || beds[shop] > 0) && beds[market] == 0 ? market : shop;
+                case NpcRole.Blacksmith: return plan.Shop;
+                case NpcRole.Guard:
+                case NpcRole.Knight: return plan.First(HouseUse.Watch);
+                case NpcRole.Sage:
+                case NpcRole.Scholar:
+                case NpcRole.Mage: return plan.First(HouseUse.Study);
+                case NpcRole.Farmer: return plan.First(HouseUse.Farm);
                 default: return -1;
             }
         }

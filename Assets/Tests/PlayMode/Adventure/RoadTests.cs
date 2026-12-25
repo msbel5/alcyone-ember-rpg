@@ -334,7 +334,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         }
 
         private static int Places => UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Count(t => t.name == "Place");
-        private static int Squares => UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Count(t => t.name == "PlazaFloor");
+        private static int Squares => UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Count(t => t.name == "TableTop" && t.parent.name == "Place"); // every square has its one long table
 
         [UnityTest]
         public IEnumerator FromOneVillageIntoTheNext_OnFoot()

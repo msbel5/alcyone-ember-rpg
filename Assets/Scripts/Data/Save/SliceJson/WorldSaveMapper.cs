@@ -65,7 +65,8 @@ namespace EmberCrpg.Data.Save
         // v4 adds a place outside every settlement and the journey underway. An older build would put the
         // party into the nearest town and take the road away from it.
         // v5 adds what was touched in the houses of a town, who was asked in, what lies about and whose it is. An older
-        // build would fill emptied chests again and make stolen goods the player's own.
+        // build would fill emptied chests again and make stolen goods the player's own. It also keeps what each town is laid
+        // out from; an older build would put other streets there.
         public const int CurrentSchemaVersion = 5;
 
         public static WorldSaveData ToData(WorldState world)
@@ -200,6 +201,8 @@ inventory = ToInventoryData(world.PlayerInventory),
                 housePermits = ToPermitData(world.HousePermits),
                 looseItems = ToLooseItemData(world.LooseItems),
                 shops = ToShopData(world.Shops),
+                townFacts = ToTownFactsData(world.TownFacts),
+                chronicle = ToPastData(world.Chronicle),
                 playerKnownSpellIds = (world.PlayerKnownSpellIds ?? new List<string>()).ToArray(),
                 playerKnownSpellIdsAuthored = world.PlayerKnownSpellIds != null, // B20
                 playerGold = world.PlayerGold,
@@ -438,6 +441,8 @@ world.Items = ToItemStore(data.itemRecords);
             world.HousePermits = ToPermits(data.housePermits);
             world.LooseItems = ToLooseItems(data.looseItems);
             world.Shops = ToShops(data.shops);
+            world.TownFacts = ToTownFacts(data.townFacts);
+            world.Chronicle = ToPast(data.chronicle);
             world.Camp = data.inCamp ? new GridPosition(data.campX, data.campY) : (GridPosition?)null;
             world.OpenLand = data.inOpenLand ? new GridPosition(data.openLandX, data.openLandY) : (GridPosition?)null;
             world.Journey = ToJourney(data.journey);

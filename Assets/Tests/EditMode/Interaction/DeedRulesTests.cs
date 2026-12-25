@@ -303,7 +303,7 @@ namespace EmberCrpg.Tests.EditMode.Interaction
             Hurt(other, 0);
             Assert.That(Do(adapter, Deed.Drink, well.Id).Reason, Is.EqualTo("fouled"));
 
-            int house = Enumerable.Range(TownPlan.Services, adapter.Town.Plan.Buildings.Count - TownPlan.Services).First(i => TownThings.OfHouse(adapter.Town, i).Any(thing => thing.Id.Kind == FixtureKind.Bed));
+            int house = adapter.Town.Plan.Homes().First(i => TownThings.OfHouse(adapter.Town, i).Any(thing => thing.Id.Kind == FixtureKind.Bed));
             Assert.That(Do(adapter, Deed.Sleep, Beside(adapter, Thing(adapter, house, FixtureKind.Bed)).Id).Reason, Is.EqualTo("not_yours"));
         }
 

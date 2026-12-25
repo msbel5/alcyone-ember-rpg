@@ -37,7 +37,7 @@ namespace EmberCrpg.Simulation.Living
             string away = null;
             foreach (var seed in world.NpcSeeds)
             {
-                int rank = seed == null || !seed.Home.Equals(town) ? int.MaxValue : RankOf(house, seed.Role);
+                int rank = seed == null || !seed.Home.Equals(town) ? int.MaxValue : RankOf(plan.UseOf(house), seed.Role);
                 if (rank >= best || !world.Actors.TryGet(Residents.BodyOf(seed.Id), out var person) || !person.IsAlive) continue;
                 var at = person.Position.Translate(-centre.X, -centre.Y);
                 if (!HouseShape.IsInside(place, at.X - place.OriginX, at.Y - place.OriginZ, 0f))
@@ -46,7 +46,7 @@ namespace EmberCrpg.Simulation.Living
                     continue;
                 }
                 // An innkeeper gets up for a late guest, the others open in the morning.
-                if (person.ActionState.CurrentAction == ActorActionType.Sleep && house != TownPlan.Tavern)
+                if (person.ActionState.CurrentAction == ActorActionType.Sleep && plan.UseOf(house) != HouseUse.Inn)
                 {
                     away = person.Name + " is asleep. Come back in the morning.";
                     continue;
@@ -59,13 +59,15 @@ namespace EmberCrpg.Simulation.Living
         }
 
         /// <summary>0 for the one whose house it is, more for a helper, and the largest number for everybody else.</summary>
-        public static int RankOf(int house, NpcRole role)
+        public static int RankOf(HouseUse house, NpcRole role)
         {
             switch (house)
             {
-                case TownPlan.Tavern: return role == NpcRole.Innkeeper ? 0 : int.MaxValue;
-                case TownPlan.Temple: return role == NpcRole.Priest ? 0 : role == NpcRole.Healer ? 1 : int.MaxValue;
-                case TownPlan.Shop: return role == NpcRole.Merchant ? 0 : role == NpcRole.Blacksmith ? 1 : int.MaxValue;
+                case HouseUse.Inn: return role == NpcRole.Innkeeper ? 0 : int.MaxValue;
+                case HouseUse.Temple: return role == NpcRole.Priest ? 0 : role == NpcRole.Healer ? 1 : int.MaxValue;
+                case HouseUse.Shop: return role == NpcRole.Merchant ? 0 : role == NpcRole.Blacksmith ? 1 : int.MaxValue;
+                case HouseUse.Market: return role == NpcRole.Merchant ? 0 : int.MaxValue;
+                case HouseUse.Study: return role == NpcRole.Sage || role == NpcRole.Scholar ? 0 : int.MaxValue;
                 default: return int.MaxValue;
             }
         }

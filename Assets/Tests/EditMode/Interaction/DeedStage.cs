@@ -47,7 +47,7 @@ namespace EmberCrpg.Tests.EditMode.Interaction
         public static int Home(DomainSimulationAdapter adapter, bool somebodyIn, System.Func<TownThing, bool> chest = null)
         {
             var town = adapter.Town;
-            int house = Enumerable.Range(TownPlan.Services, town.Plan.Buildings.Count - TownPlan.Services).First(i => Household.Of(adapter.World, town, i).Count > 0
+            int house = town.Plan.Homes().First(i => Household.Of(adapter.World, town, i).Count > 0
                 && TownThings.OfHouse(town, i).Any(thing => thing.Id.Kind == FixtureKind.Chest && (chest == null || chest(thing))));
             foreach (var person in Household.Of(adapter.World, town, house))
                 person.MoveTo(somebodyIn ? person.Home : town.Centre.Translate(30, 30));

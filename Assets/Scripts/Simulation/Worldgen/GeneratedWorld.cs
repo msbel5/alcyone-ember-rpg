@@ -150,6 +150,13 @@ namespace EmberCrpg.Simulation.Worldgen
         public IReadOnlyList<FactionRelationSeed> FactionRelations { get; }
         public IReadOnlyList<NpcSeedRecord> Npcs { get; }
         public IReadOnlyList<WorldHistoryEvent> History { get; }
+
+        /// <summary>The last year of that history. The game begins right after it, also when nothing happened in its last years.</summary>
+        public int LastYear { get => _lastYear ?? (History.Count == 0 ? 0 : System.Linq.Enumerable.Max(History, past => past.Year)); set => _lastYear = value; }
+        private int? _lastYear;
+
+        /// <summary>How that history ended. Null where none was told, as in the short adventure.</summary>
+        public HistoryOutcome Outcome { get; internal set; }
         public IReadOnlyList<NotableFigureRecord> NotableFigures { get; }
         public WorldGeography Geography { get; }
 

@@ -75,7 +75,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var overlandGeo = generated.Geography;
             _world.Overland = EmberCrpg.Simulation.Overland.OverlandWorldgen.Generate(
                 generated,
-                new EmberCrpg.Domain.Overland.OverlandParameters(overlandGeo.Width, overlandGeo.Height));
+                new EmberCrpg.Domain.Overland.OverlandParameters(overlandGeo.Width, overlandGeo.Height),
+                EmberCrpg.Domain.Overland.OverlandMap.GrownTowns);
+            _world.TownFacts = new System.Collections.Generic.List<EmberCrpg.Domain.Overland.TownFacts>(_world.Overland.Facts);
             HydrateGeneratedWorld(generated); // after the map: a town is laid out by the tile it stands on
             _tickComposer.RebuildAccumulatorsFrom(_world.Time); // a new day begins at midnight, as it does after a load
 

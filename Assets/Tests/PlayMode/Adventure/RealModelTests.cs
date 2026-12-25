@@ -120,7 +120,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Leave();
 
             // Through the door of the inn and out again until the first face is painted.
-            var inn = Spot(Plan.Room(TownPlan.Tavern).First(cell => Touching(Spot(cell) + Vector3.up * 0.1f) == "nothing"));
+            var inn = Spot(Plan.Room(Plan.Tavern).First(cell => Touching(Spot(cell) + Vector3.up * 0.1f) == "nothing"));
             var square = Spot(Plan.Free(new GridPosition(0, 4)));
             for (int way = 0; pictures && NpcPortraitGallery.Current.Paintings == 0; way++)
             {

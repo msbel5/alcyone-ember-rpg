@@ -14,8 +14,10 @@ namespace EmberCrpg.Simulation.WorldDirector
             float groundRadius,
             float playerSpawnX,
             float playerSpawnZ,
-            float playerFacingDeg)
+            float playerFacingDeg,
+            GrownTown grown = null)
         {
+            Grown = grown;
             Buildings = buildings;
             GroundRadius = groundRadius;
             PlayerSpawnX = playerSpawnX;
@@ -24,6 +26,9 @@ namespace EmberCrpg.Simulation.WorldDirector
         }
 
         public IReadOnlyList<BuildingPlacement> Buildings { get; }
+
+        /// <summary>Its streets, and what each house is for. Null in a layout of the older rules, see TownPlan.UseOf.</summary>
+        public GrownTown Grown { get; }
 
         /// <summary>Half-extent (metres) of the square ground plane needed to contain the layout.</summary>
         public float GroundRadius { get; }

@@ -137,7 +137,7 @@ namespace EmberCrpg.Tests.EditMode.Presentation
         public void Tavern_SleepRefillsVitals_ForFiveGold_AndEightHours()
         {
             var adapter = AdventureStage.Begin(out var world);
-            AdventureStage.StepInto(adapter, world, TownPlan.Tavern);
+            AdventureStage.StepInto(adapter, world, AdventureStage.PlanOf(adapter, world).Tavern);
             var player = world.Actors.FirstByRole(ActorRole.Player);
             adapter.TakePlayerDamage(15);
             int goldBefore = world.PlayerGold;
@@ -156,7 +156,7 @@ namespace EmberCrpg.Tests.EditMode.Presentation
         public void Temple_HealsHealth_ForEightGold()
         {
             var adapter = AdventureStage.Begin(out var world);
-            AdventureStage.StepInto(adapter, world, TownPlan.Temple);
+            AdventureStage.StepInto(adapter, world, AdventureStage.PlanOf(adapter, world).Temple);
             var player = world.Actors.FirstByRole(ActorRole.Player);
 
             StringAssert.Contains("already whole", adapter.TryTempleHeal());

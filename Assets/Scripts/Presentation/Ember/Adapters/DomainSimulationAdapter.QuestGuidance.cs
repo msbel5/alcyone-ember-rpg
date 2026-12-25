@@ -29,6 +29,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 origin.X + localPosition.X,
                 origin.Y + localPosition.Y);
             CompanionService.RecordPlayerCell(_world, _questGuidancePlayerPosition.Value);
+            WakeTheStreet(_questGuidancePlayerPosition.Value);
         }
 
         public QuestGuidanceRow ReadQuestGuidance()

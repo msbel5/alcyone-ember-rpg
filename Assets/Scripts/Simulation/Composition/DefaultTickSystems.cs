@@ -413,6 +413,7 @@ namespace EmberCrpg.Simulation.Composition
                     _needs.RecomputeMood(actor);
                     ticked++;
                 }
+                TownFolk.Supper(world, context.Stamp);
 
                 // ONE summary event per hourly crossing instead of one per actor: per-actor NeedChanged spam
                 // grew the unbounded event log by ~900 entries every game hour (~2M events / ~1GB heap by day
@@ -451,6 +452,7 @@ namespace EmberCrpg.Simulation.Composition
                 if (world.Caravans == null) return;
                 long told = world.Events?.TotalAppended ?? 0L;
                 _caravans.Tick(world.Caravans, world.FindTradeRoute, world.FindStockpile, context.Stamp, world.Events);
+                EmberCrpg.Simulation.World.TownTrade.Day(world, context.Stamp);
                 if (world.Shops.Count == 0 || world.Events == null) return;
                 // Whatever came in with the goods of the town is for the counters of its traders.
                 int since = Math.Max(0, world.Events.Events.Count - (int)(world.Events.TotalAppended - told)), until = world.Events.Events.Count;

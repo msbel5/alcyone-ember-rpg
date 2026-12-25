@@ -132,7 +132,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
 
             yield return NewAdventure();
             Assert.That(Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
-            yield return WalkTo(Spot(Plan.Doorstep(TownPlan.Shop)));
+            yield return WalkTo(Spot(Plan.Doorstep(Plan.Shop)));
             World.PlayerGold = 123;
             yield return Tap(Keys.f5Key);
             var stood = Rig.position;

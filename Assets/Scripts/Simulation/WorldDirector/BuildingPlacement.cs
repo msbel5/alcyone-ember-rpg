@@ -10,8 +10,9 @@ namespace EmberCrpg.Simulation.WorldDirector
     /// </summary>
     public readonly struct BuildingPlacement
     {
-        public BuildingPlacement(float originX, float originZ, float sizeX, float sizeZ, float height, int materialIndex)
+        public BuildingPlacement(float originX, float originZ, float sizeX, float sizeZ, float height, int materialIndex, HouseStyle? style = null)
         {
+            Style = style;
             OriginX = originX;
             OriginZ = originZ;
             SizeX = sizeX;
@@ -27,13 +28,17 @@ namespace EmberCrpg.Simulation.WorldDirector
         public float Height { get; }
         public int MaterialIndex { get; }
 
+        /// <summary>Null for a house of the older towns.</summary>
+        public HouseStyle? Style { get; }
+
         /// <summary>The ground it stands on in one number: decimetres from the middle of the settlement, up to two hundred
         /// metres each way. No two houses share it, and it is the same however the plan lists them.</summary>
         public int Address => ((int)Math.Round(OriginX * 10f) + 2048 & 0xFFF) << 12 | ((int)Math.Round(OriginZ * 10f) + 2048 & 0xFFF);
 
-        /// <summary>The door looks toward the middle of the settlement: one of these is 1 or -1, the other 0.</summary>
-        public int DoorX => Math.Abs(OriginX) > Math.Abs(OriginZ) ? (OriginX >= 0f ? -1 : 1) : 0;
-        public int DoorZ => DoorX != 0 ? 0 : OriginZ >= 0f ? -1 : 1;
+        /// <summary>The way out of the door: one of these is 1 or -1, the other 0. It looks at its street, in an older town
+        /// toward the middle of the settlement.</summary>
+        public int DoorX => Style?.DoorX ?? (Math.Abs(OriginX) > Math.Abs(OriginZ) ? (OriginX >= 0f ? -1 : 1) : 0);
+        public int DoorZ => Style?.DoorZ ?? (DoorX != 0 ? 0 : OriginZ >= 0f ? -1 : 1);
 
         /// <summary>Big enough for an inner wall with a doorway and a back room behind it.</summary>
         public bool HasBackRoom => SizeX > 4.8f && SizeZ > 4.8f;
@@ -47,6 +52,7 @@ namespace EmberCrpg.Simulation.WorldDirector
         {
             get
             {
+                if (Style is { } own) return own.Wing;
                 uint pick = Variation % 100u;
                 bool wing = pick >= 30u && pick < 55u || pick < 30u && !(SizeX > 4f && SizeZ > 4f);
                 return !wing ? 0 : ((Variation >> 4) & 1u) == 0u ? 1 : -1;

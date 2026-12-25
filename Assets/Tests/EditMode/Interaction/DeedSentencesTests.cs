@@ -66,7 +66,7 @@ namespace EmberCrpg.Tests.EditMode.Interaction
             switch (number)
             {
                 case 0:
-                    thing = AtTheDoor(adapter, TownPlan.Tavern);
+                    thing = AtTheDoor(adapter, adapter.Town.Plan.Tavern);
                     line = Say(adapter, words);
                     return world.Fixtures.Find(thing.Id)?.KnockedAt == world.Time.TotalMinutes;
                 case 1:
@@ -87,8 +87,9 @@ namespace EmberCrpg.Tests.EditMode.Interaction
                     return world.Fixtures.Find(thing.Id)?.Open == true;
                 case 5:
                 {
-                    int house = Home(adapter, somebodyIn: false, chest => chest.Id.Number % 3 == 0);
-                    thing = Beside(adapter, TownThings.OfHouse(adapter.Town, house).First(t => t.Id.Kind == FixtureKind.Chest && t.Id.Number % 3 == 0));
+                    int house = Home(adapter, somebodyIn: false);
+                    thing = Beside(adapter, TownThings.OfHouse(adapter.Town, house).First(t => t.Id.Kind == FixtureKind.Chest));
+                    world.Fixtures.Touch(thing.Id).Locked = true; // not every town has a home with a chest that is locked by habit
                     Give(world, "house_key/" + adapter.Town.KeyOf(house), "House Key");
                     line = Say(adapter, words);
                     return world.Fixtures.Find(thing.Id)?.Locked == false;
@@ -120,9 +121,9 @@ namespace EmberCrpg.Tests.EditMode.Interaction
                 }
                 case 8:
                 {
-                    StepInto(adapter, world, TownPlan.Shop);
+                    StepInto(adapter, world, adapter.Town.Plan.Shop);
                     var merchant = Resident(adapter, world, NpcRole.Merchant);
-                    var spot = PlanOf(adapter, world).Room(TownPlan.Shop)[0];
+                    var spot = PlanOf(adapter, world).Room(adapter.Town.Plan.Shop)[0];
                     world.LooseItems.Add(new LooseItem { Item = new InventoryItem(new ItemId(70002), "salt", "Salt", 2, EquipmentSlot.None, 0, 0, merchant.Id), Town = adapter.CurrentSettlementKey, X = spot.X, Y = 0.8f, Z = spot.Y });
                     line = Say(adapter, words);
                     return world.PlayerInventory.Items.Any(item => item.TemplateId == "salt" && item.Quantity == 1 && item.Owner.Equals(merchant.Id)) && world.LooseItems.Single().Item.Quantity == 1;
@@ -138,7 +139,7 @@ namespace EmberCrpg.Tests.EditMode.Interaction
                     return world.Fixtures.Rows.Any(row => row.Id.Kind == FixtureKind.Seat && row.Open && row.ChangedBy.Equals(player.Id));
                 case 12:
                 {
-                    StepInto(adapter, world, TownPlan.Tavern);
+                    StepInto(adapter, world, adapter.Town.Plan.Tavern);
                     long before = world.Time.TotalMinutes;
                     line = adapter.ConsultFate(words);
                     if (!line.Contains("5 gold") || world.Time.TotalMinutes != before) return false; // the price comes before the bed

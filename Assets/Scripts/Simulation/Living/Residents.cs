@@ -10,6 +10,8 @@ namespace EmberCrpg.Simulation.Living
     {
         private const ulong BodyOffset = 10_000UL;
         private const ulong SiteOffset = 200_000UL;
+        /// <summary>The site of a whole region.</summary>
+        public const ulong RegionOffset = 100_000UL;
 
         public static ActorId BodyOf(NpcId npc) => new ActorId(BodyOffset + npc.Value);
         public static NpcId PersonOf(ActorId body) => new NpcId(body.Value - BodyOffset);

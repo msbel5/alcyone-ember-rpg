@@ -67,7 +67,7 @@ namespace EmberCrpg.Simulation.Interaction
 
         /// <summary>Those who sell in this house, the one with the most to sell first.</summary>
         public static List<ActorRecord> TradersOf(WorldState world, TownScene town, int house) => Household.Of(world, town, house)
-            .Select(person => (person, Rank: HouseServices.RankOf(house, Residents.SeedOf(world, person.Id).Role))).Where(row => row.Rank != int.MaxValue)
+            .Select(person => (person, Rank: HouseServices.RankOf(town.Plan.UseOf(house), Residents.SeedOf(world, person.Id).Role))).Where(row => row.Rank != int.MaxValue)
             .OrderBy(row => row.Rank).ThenBy(row => row.person.Id.Value).Select(row => row.person).Take(2).ToList();
 
         /// <summary>The counter whose wares lie on this shelf, or null while its trader has not opened one.</summary>

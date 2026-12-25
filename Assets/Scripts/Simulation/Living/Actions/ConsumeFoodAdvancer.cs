@@ -15,8 +15,6 @@ namespace EmberCrpg.Simulation.Living.Actions
         /// <summary>"Yemek 3 tick sürer" — the single home of the constant.</summary>
         public const int ConsumeDurationTicks = 3;
 
-        private readonly NeedMoodEvaluator _mood = new NeedMoodEvaluator(); // stateless helper
-
         public ConsumeFoodAdvancer(ActionLogManager log) : base(log) { }
 
         public override ActorActionType Handles => ActorActionType.ConsumeFood;
@@ -48,11 +46,7 @@ namespace EmberCrpg.Simulation.Living.Actions
             }
             // Atomic commit — EXACT TryEatCached math (NeedConsumptionSystem.cs:180-188, retired):
             // benefit (hunger floor + drink) and cost (the claim) close in the SAME step.
-            var fed = actor.Needs
-                .WithHunger(new NeedValue(NeedConsumptionSystem.MealHungerFloor))
-                .WithThirst(new NeedValue(actor.Needs.Thirst.Value - NeedConsumptionSystem.MealThirstRecovery));
-            actor.ApplyNeeds(fed);
-            actor.ApplyMood(_mood.Evaluate(fed));
+            var fed = FoodOperations.Feed(actor);
             world.Events?.Append(new WorldEvent(
                 stamp, WorldEventKind.NeedChanged, actor.Id, new SiteId(row.SiteId),
                 $"meal_eaten item:{row.ItemTag} hunger:{fed.Hunger.Value}"));

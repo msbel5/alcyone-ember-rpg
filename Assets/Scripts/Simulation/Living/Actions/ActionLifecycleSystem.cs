@@ -144,7 +144,7 @@ namespace EmberCrpg.Simulation.Living.Actions
                 // (FieldOwnershipRegistry keeps witness=arms, schedule=resolves/prunes), so
                 // dead-quarry/lost-chase pruning stays in ScheduleSystem.TryResolvePursuit.
                 if (!isCompanion && actor.Role == ActorRole.Guard && HasLivePursuit(world, actor, stamp)) continue;
-                if (actor.Needs.Hunger.Value >= NeedConsumptionSystem.HungerEatThreshold)
+                if (actor.Needs.Hunger.Value >= NeedConsumptionSystem.HungerEatThreshold && !TownFolk.IsFolk(actor.Id)) // families eat at home
                 {
                     // No larder anywhere: eat is undecidable, but the FARM rules below may
                     // still act — a hungry town's harvest IS the way food comes back (W33).

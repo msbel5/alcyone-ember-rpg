@@ -135,6 +135,7 @@ namespace EmberCrpg.Tests.EditMode.WorldDirector
             var boxes = new List<(string Name, Bounds Box)> { ("the ground", new Bounds(new Vector3(house.OriginX, -0.5f, house.OriginZ), new Vector3(30f, 1f, 30f))) };
             foreach (var part in land.GetComponentsInChildren<MeshFilter>())
             {
+                if (part.name.EndsWith("Slope")) continue; // no side of it is level
                 var corners = part.sharedMesh.vertices; // twenty-four to a box
                 for (int first = 0; first < corners.Length; first += 24)
                 {

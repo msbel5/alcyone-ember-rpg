@@ -53,8 +53,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         {
             yield return NewAdventure();
             var plan = Plan;
-            var door = DoorOf(TownPlan.Tavern);
-            var entrance = RuntimeBuildingBuilder.Entrance(plan.Buildings[TownPlan.Tavern], out var outward);
+            var door = DoorOf(Plan.Tavern);
+            var entrance = RuntimeBuildingBuilder.Entrance(plan.Buildings[Plan.Tavern], out var outward);
             yield return WalkTo(entrance + outward * 1.3f, 0.3f);
             yield return Face(entrance);
             yield return Frames(6);
@@ -69,12 +69,12 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 yield return null;
             }
             Release(Keys.eKey);
-            Assert.That(Record(TownPlan.Tavern).Open, Is.True);
+            Assert.That(Record(Plan.Tavern).Open, Is.True);
             Assert.That(Ahead(-outward, 1.6f), Is.EqualTo("nothing"), "open, it is in nobody's way");
             PlayerRoutes.Picture("door-open");
             yield return Frames(3);
 
-            yield return WalkTo(Spot(plan.Room(TownPlan.Tavern)[0]), 0.5f);
+            yield return WalkTo(Spot(plan.Room(Plan.Tavern)[0]), 0.5f);
             yield return Frames(20);
             Assert.That(door.IsOpen, Is.True, "left open behind the player");
             yield return Tap(Keys.f5Key);
@@ -93,7 +93,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Until(() => Rig != null && Rig != before, "the load");
             yield return TheWorldStands();
             yield return Frames(20);
-            Assert.That(Record(TownPlan.Tavern).Open && DoorOf(TownPlan.Tavern).IsOpen, Is.True, "as it stood when the game was saved");
+            Assert.That(Record(Plan.Tavern).Open && DoorOf(Plan.Tavern).IsOpen, Is.True, "as it stood when the game was saved");
         }
 
         /// <summary>Somebody whose way leads through a door opens it and shuts it. Somebody who walks past does not.</summary>
@@ -102,8 +102,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         {
             yield return NewAdventure();
             var plan = Plan;
-            var door = DoorOf(TownPlan.Tavern);
-            var entrance = RuntimeBuildingBuilder.Entrance(plan.Buildings[TownPlan.Tavern], out var outward);
+            var door = DoorOf(Plan.Tavern);
+            var entrance = RuntimeBuildingBuilder.Entrance(plan.Buildings[Plan.Tavern], out var outward);
             var aside = new Vector3(outward.z, 0f, -outward.x);
             yield return WalkTo(Spot(plan.Free(new GridPosition(Mathf.RoundToInt((entrance + outward * 7f).x), Mathf.RoundToInt((entrance + outward * 7f).z)))), 0.5f);
             yield return Face(entrance);
@@ -134,7 +134,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Go(entrance + outward * 3f, entrance - outward * 2f, open => used = open);
             Assert.That(used, Is.True, "they went in");
             yield return Until(() => door.IsShut, "the door to fall shut behind them", 200);
-            Assert.That(Record(TownPlan.Tavern)?.Open ?? false, Is.False);
+            Assert.That(Record(Plan.Tavern)?.Open ?? false, Is.False);
         }
 
         [UnityTest]

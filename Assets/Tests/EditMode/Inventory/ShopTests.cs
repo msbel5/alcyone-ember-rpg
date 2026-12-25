@@ -145,9 +145,9 @@ namespace EmberCrpg.Tests.EditMode.Inventory
         public void TheShelf_ShowsTheRealHeap_AndTheftIsFoundOut()
         {
             var adapter = Begin(out var world);
-            var trader = ShopShelves.TradersOf(world, adapter.Town, TownPlan.Shop)[0];
-            var shop = adapter.CounterIn(TownPlan.Shop, 0);
-            var shelves = ShopShelves.Of(adapter.Town.Plan.Buildings[TownPlan.Shop]);
+            var trader = ShopShelves.TradersOf(world, adapter.Town, adapter.Town.Plan.Shop)[0];
+            var shop = adapter.CounterIn(adapter.Town.Plan.Shop, 0);
+            var shelves = ShopShelves.Of(adapter.Town.Plan.Buildings[adapter.Town.Plan.Shop]);
             var laid = ShopShelves.Laid(shop, shelves, 0).ToList();
             Assert.That(laid.Select(row => row.Item.Id), Is.SubsetOf(shop.Stock.Items.Select(item => item.Id)));
             Assert.That(laid.Select(row => (row.Shelf.Number, row.Slot)).Distinct().Count(), Is.EqualTo(laid.Count));
@@ -155,7 +155,7 @@ namespace EmberCrpg.Tests.EditMode.Inventory
 
             foreach (var person in world.Actors.Records.ToList()) if (person.Role != ActorRole.Player) person.MoveTo(person.Position.Translate(300, 0));
             var (shelf, _, heap) = laid[0];
-            var place = TownThings.OfHouse(adapter.Town, TownPlan.Shop).Single(thing => thing.Id.Kind == FixtureKind.Shelf && thing.Id.Number == shelf.Number);
+            var place = TownThings.OfHouse(adapter.Town, adapter.Town.Plan.Shop).Single(thing => thing.Id.Kind == FixtureKind.Shelf && thing.Id.Number == shelf.Number);
             Interaction.DeedStage.Beside(adapter, place);
             int before = heap.Quantity;
             var asked = adapter.Do(new DeedCommand(Deed.Take, place.Id, heap.Id));

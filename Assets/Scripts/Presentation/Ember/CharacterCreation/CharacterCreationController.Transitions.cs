@@ -323,7 +323,8 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
                     geography.Height);
                 var map = EmberCrpg.Simulation.Overland.OverlandWorldgen.Generate(
                     world,
-                    parameters);
+                    parameters,
+                    EmberCrpg.Domain.Overland.OverlandMap.GrownTowns); // the map the game will use
                 // ONE map truth: the reveal must show the SAME render the in-game map uses. The playtest
                 // caught the two disagreeing by a vertical mirror — the legacy raster path draws the world
                 // flipped relative to the planet atlas. Planet first; raster only for legacy worlds.

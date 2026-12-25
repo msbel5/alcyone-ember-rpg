@@ -15,7 +15,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     [DisallowMultipleComponent]
     public sealed class OpenLandView : MonoBehaviour
     {
-        private const float Arrives = 560f, Leaves = 620f, LastHouse = 70f, FarOut = 2000f;
+        private const float Arrives = 490f, Leaves = 550f, FarOut = 2000f; // from its last house
         private const float LookSeconds = 0.5f, FeelSeconds = 0.1f;
         private const double Deep = 2d; // farther out one does not wade, and no sea is crossed on foot
 
@@ -50,8 +50,9 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             float off = new Vector2(_player.position.x, _player.position.z).magnitude;
             if (adapter.World.OpenLand == null)
             {
-                if (off > Leaves) Leave(adapter);
-                else if (off < LastHouse && !_betweenTheHouses)
+                float reach = adapter.ReachOf(new EmberCrpg.Domain.Worldgen.SettlementId(adapter.CurrentSettlementKey));
+                if (off > Leaves + reach) Leave(adapter);
+                else if (off < reach && !_betweenTheHouses)
                 {
                     _betweenTheHouses = true;
                     adapter.ComeBetweenTheHouses();
@@ -96,7 +97,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
             var middle = adapter.MiddleOf(id);
-            var plan = TownPlan.At(adapter.Overland, middle.Tile);
+            var plan = TownPlan.Of(adapter.Overland, id);
             if (plan.Kind == SettlementKind.Dungeon)
             {
                 // Its rooms lie underground and are built when one climbs down.

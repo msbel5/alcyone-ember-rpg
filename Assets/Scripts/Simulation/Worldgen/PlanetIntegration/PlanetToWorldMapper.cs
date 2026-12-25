@@ -27,7 +27,6 @@ namespace EmberCrpg.Simulation.Worldgen.PlanetIntegration
             var regions = PlanetWorldRecordMapper.MapRegions(field, parameters, regionMap, projection);
             var settlements = PlanetWorldRecordMapper.MapSettlements(field, regionMap, projection);
             var factions = PlanetWorldRecordMapper.MapFactions(field, parameters, regions, settlements);
-            var relations = PlanetWorldRecordMapper.MapFactionRelations(field.Seed, factions);
 
             var historyResult = new WorldHistorySimulator().Simulate(
                 field.Seed,
@@ -41,6 +40,7 @@ namespace EmberCrpg.Simulation.Worldgen.PlanetIntegration
                 projectedSettlements = settlements;
 
             var notableFigures = PlanetHistoryProjection.ProjectNotableFigures(historyResult.State, projectedSettlements);
+            var relations = HistoryOutcome.Relations(historyResult.State);
             var npcs = PlanetNpcSeeder.Seed(field.Seed, parameters, projectedSettlements, factions);
 
             var world = new GeneratedWorld(
@@ -50,9 +50,11 @@ namespace EmberCrpg.Simulation.Worldgen.PlanetIntegration
                 factions,
                 relations,
                 npcs,
-                historyResult.Events,
+                HistoryOutcome.WithLateFoundings(historyResult.Events, historyResult.State),
                 notableFigures,
                 projection.Geography);
+            world.Outcome = HistoryOutcome.Of(historyResult.State);
+            world.LastYear = historyResult.State.EndYear;
             // Keep the rich planet source on the world (the projection above flattens it to 128x64; the
             // atlas/terrain layers want the real thing — coastlines, rivers, lakes live only here).
             world.PlanetData = field;
@@ -607,24 +609,6 @@ namespace EmberCrpg.Simulation.Worldgen.PlanetIntegration
             return factions;
         }
 
-        public static IReadOnlyList<FactionRelationSeed> MapFactionRelations(uint seed, IReadOnlyList<FactionRecord> factions)
-        {
-            var relations = new List<FactionRelationSeed>((factions.Count * (factions.Count - 1)) / 2);
-            var rng = new XorShiftRng(PlanetMappingMath.Hash(seed, 0x52454C41u, (uint)factions.Count));
-            for (int i = 0; i < factions.Count; i++)
-            {
-                for (int j = i + 1; j < factions.Count; j++)
-                {
-                    int a = rng.NextInt(181) - 90;
-                    int b = rng.NextInt(181) - 90;
-                    int reputation = (a + b) / 2;
-                    relations.Add(new FactionRelationSeed(factions[i].Id, factions[j].Id, new FactionReputation(reputation)));
-                }
-            }
-
-            return relations;
-        }
-
         private static int[] SettlementPopulationByRegion(PlanetField field, PlanetRegionMap regionMap)
         {
             int[] population = new int[regionMap.RegionCount];
@@ -734,7 +718,7 @@ namespace EmberCrpg.Simulation.Worldgen.PlanetIntegration
     {
         // F1/density — user-approved DEFAULT B ("dengeli", ~130; A/C just change the number). History founds
         // only ~66 of the 200 candidates on the shipped seed; a 5120km continent with 66 towns reads sparse.
-        // Found the remainder as a LATE FRONTIER WAVE (year-1100 hamlets, deterministic by index) until the
+        // Found the remainder as a LATE FRONTIER WAVE (hamlets a few years old, deterministic by index) until the
         // floor holds. This is the PLANET path the live game uses (the legacy WorldgenService projection has
         // the same floor — keep both in step).
         private const int TargetSurvivingSettlements = 130;
@@ -751,7 +735,7 @@ namespace EmberCrpg.Simulation.Worldgen.PlanetIntegration
             {
                 var s = state.Settlements[i];
                 if (s.Founded) continue;
-                s.Found(1100, SettlementSize.Hamlet);
+                s.FoundLate(state.EndYear - 3 - i % 17);
                 alive++;
                 founded++;
             }

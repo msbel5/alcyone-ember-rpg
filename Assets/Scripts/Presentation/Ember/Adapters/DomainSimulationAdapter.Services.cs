@@ -20,14 +20,14 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         }
 
         /// <summary>The houses round the player with a light in them, by their number in the plan.</summary>
-        public System.Collections.Generic.HashSet<int> LitHouses() => HouseLights.Lit(_world, _town, BillboardOrigin());
+        public System.Collections.Generic.HashSet<int> LitHouses() => HouseLights.Lit(_world, _town, BillboardOrigin(), CurrentSettlementOrStart);
 
         /// <summary>F26 TAVERN: eight hours of sleep for five gold. Everything mends, the clock goes on.</summary>
         public string TrySleepAtTavern()
         {
             if (!TryGetPlayer(out var player) || !player.IsAlive) return "No one to put to bed.";
             if (IsPursued(out var pursuit)) return pursuit;
-            var host = HostOf(TownPlan.Tavern, out var refusal);
+            var host = HostOf(_town?.Tavern ?? -1, out var refusal);
             if (host == null) return _lastCombatLine = refusal;
             if (_world.PlayerGold < BedPrice) return _lastCombatLine = "A bed costs 5 gold — your purse is too light.";
             bool late = host.ActionState.CurrentAction == ActorActionType.Sleep;
@@ -44,7 +44,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         public string TryTempleHeal()
         {
             if (!TryGetPlayer(out var player) || !player.IsAlive) return "No one to heal.";
-            var host = HostOf(TownPlan.Temple, out var refusal);
+            var host = HostOf(_town?.Temple ?? -1, out var refusal);
             if (host == null) return _lastCombatLine = refusal;
             if (player.Vitals.Health.Current >= player.Vitals.Health.Max) return _lastCombatLine = "You are already whole.";
             if (_world.PlayerGold < HealPrice) return _lastCombatLine = "The temple asks 8 gold for its blessing.";
@@ -56,9 +56,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         }
 
         /// <summary>The counter is served by whoever stands behind it, not by the first merchant of the town.</summary>
-        public bool TryStepUpToTheCounter(out string refusal)
+        public bool TryStepUpToTheCounter(out string refusal, int house = -1)
         {
-            var host = HostOf(TownPlan.Shop, out refusal);
+            var host = HostOf(house >= 0 ? house : _town?.Shop ?? -1, out refusal);
             if (host != null) ChooseTrader(host.Id.Value);
             return host != null;
         }

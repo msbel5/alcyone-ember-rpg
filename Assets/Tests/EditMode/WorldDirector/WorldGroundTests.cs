@@ -104,7 +104,11 @@ namespace EmberCrpg.Tests.EditMode.WorldDirector
                 {
                     var here = Land.At(middle.Moved(x, z, Map));
                     Assert.That(here.Height - zero, Is.EqualTo(before.Sample(x, z).ElevationMeters).Within(0.35d), $"{place.Name} at {x},{z}");
-                    Assert.That(here.Track, Is.EqualTo(0d), "no road between the houses");
+                    // Between the houses only the lanes of the town are trodden, the road of the land begins behind them.
+                    var lanes = TownPlan.Of(Map, place.Id).Layout.Grown.Lanes;
+                    double aside = lanes.Count == 0 ? double.MaxValue : lanes.Min(lane => lane.MetresTo((float)x, (float)z) - lane.HalfWidth);
+                    if (aside > 1.2d && x * x + z * z > 121d) Assert.That(here.Track, Is.EqualTo(0d), $"no road between the houses of {place.Name} at {x},{z}");
+                    if (aside < -0.6d) Assert.That(here.Track, Is.GreaterThan(0.8d), $"a trodden lane in {place.Name} at {x},{z}");
                 }
             }
         }

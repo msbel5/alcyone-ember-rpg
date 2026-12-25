@@ -63,7 +63,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         // dropping the player into the shared global _world.Topics menu. Reset on
         // every successful bind (both the id and the name overloads).
         private bool _suppressGlobalTopicFallback;
-        private const ulong RegionSiteOffset = 100_000UL;
+        private const ulong RegionSiteOffset = EmberCrpg.Simulation.Living.Residents.RegionOffset;
 
         private static ActorId ActorIdOf(NpcId npc) => EmberCrpg.Simulation.Living.Residents.BodyOf(npc);
         private static bool IsGenerated(ActorId id) => EmberCrpg.Simulation.Living.Residents.IsGenerated(id);

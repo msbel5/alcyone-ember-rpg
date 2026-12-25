@@ -81,7 +81,7 @@ namespace EmberCrpg.Simulation.Interaction
             }
             var house = at.Town.Plan.Buildings[window.House];
             int hour = at.World.Time.Hour;
-            if ((hour < 6 || hour >= 20) && !HouseLights.Lit(at.World, at.Town.Plan, at.Town.Centre).Contains(window.House)) return "It is dark in there.";
+            if ((hour < 6 || hour >= 20) && !HouseLights.Lit(at.World, at.Town.Plan, at.Town.Centre, at.Town.Town).Contains(window.House)) return "It is dark in there.";
             var wall = HouseShape.Walls(house).Find(known => known.Number == window.Id.Number);
             float behindX = wall.GapX - wall.OutX * 0.6f, behindZ = wall.GapZ - wall.OutZ * 0.6f;
             bool InView(float x, float z) => HouseShape.IsInside(house, x, z, 0f) && HouseShape.IsOpenBetween(house, behindX, behindZ, x, z);

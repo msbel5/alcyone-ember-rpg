@@ -12,6 +12,11 @@ namespace EmberCrpg.Simulation.WorldDirector
         private static readonly ISettlementLayoutStrategy Village = new VillageLayoutStrategy();
         private static readonly ISettlementLayoutStrategy Compact = new CompactLayoutStrategy();
         private static readonly ISettlementLayoutStrategy Streets = new StreetLayoutStrategy();
+        private static readonly ISettlementLayoutStrategy Grown = new GrownLayoutStrategy();
+
+        /// <summary>A place whose people and past are known is laid out from those. The others keep the plan of their kind.</summary>
+        public static ISettlementLayoutStrategy For(in SettlementContext context)
+            => context.Facts != null && context.Kind != SettlementKind.Dungeon ? Grown : For(context.Kind);
 
         public static ISettlementLayoutStrategy For(SettlementKind kind)
         {

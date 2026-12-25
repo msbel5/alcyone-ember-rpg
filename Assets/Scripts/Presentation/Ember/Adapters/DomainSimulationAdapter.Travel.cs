@@ -185,13 +185,16 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             OpenTown();
         }
 
-        /// <summary>The place whose middle is at most that far from the body, or none.</summary>
+        /// <summary>The place whose houses begin at most that far from the body, or none.</summary>
         public SettlementId PlaceNear(double metres)
         {
             var here = PlayerSpot;
             return _world.Overland != null && _world.Overland.TryGetTile(here.X, here.Y, out var tile) && tile.SettlementIds.Count > 0
-                && MiddleOf(tile.SettlementIds[0]).MetresTo(here, _world.Overland) <= metres ? tile.SettlementIds[0] : default;
+                && MiddleOf(tile.SettlementIds[0]).MetresTo(here, _world.Overland) <= metres + ReachOf(tile.SettlementIds[0]) ? tile.SettlementIds[0] : default;
         }
+
+        /// <summary>Metres from the middle of a place to its last houses.</summary>
+        public float ReachOf(SettlementId place) => _world.Overland?.FactsOf(place) == null ? 70f : EmberCrpg.Simulation.WorldDirector.TownPlan.Of(_world.Overland, place).Layout.GroundRadius;
 
         public WorldSpot MiddleOf(SettlementId id) => WorldSpot.At(CenterOfSite(SettlementSiteId(id)));
 
