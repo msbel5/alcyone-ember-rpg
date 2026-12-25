@@ -24,10 +24,10 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             if (Time.time < _nextLook || !(EmberDomainAdapterLocator.Current is DomainSimulationAdapter adapter)) return;
             _nextLook = Time.time + 0.5f;
             var fire = adapter.RoadsideFire;
-            if (_fire == null && fire is { } at) // behind the one who stands there
+            if (_fire == null && fire is { } at) // behind the one who stands there, and aside, or nobody would see it
             {
                 var (east, north) = adapter.PlayerSpot.To(WorldSpot.At(at), adapter.Overland);
-                var behind = new Vector3((float)east, 0f, (float)north).normalized * 2.4f;
+                var behind = Quaternion.Euler(0f, 50f, 0f) * new Vector3((float)east, 0f, (float)north).normalized * 2.4f;
                 _fire = RuntimeCampView.Kindle(RuntimeCampView.Stand(transform, adapter, "RoadsideFire", WorldSpot.At(at).Moved(behind.x, behind.z, adapter.Overland)));
             }
             else if (_fire != null && fire == null && adapter.World.OpenLand == null) Destroy(_fire);

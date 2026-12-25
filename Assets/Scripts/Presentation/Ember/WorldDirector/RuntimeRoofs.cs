@@ -42,7 +42,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 float high = (style.Roof == HouseRoof.Flat ? 0.8f : ridge * 0.8f + 0.5f) + (use == HouseUse.Shop ? 0.35f : 0f), wide = use == HouseUse.Shop ? 0.7f : 0.45f;
                 batch.Add("Chimney", new Vector3(house.SizeX * 0.3f * ((roll >> 3 & 1u) == 0u ? 1f : -1f), top + Slab + high / 2f, house.SizeZ * -0.22f), new Vector3(wide, high, wide), RuntimeMaterialPalette.Solid(new Color(0.34f, 0.30f, 0.28f)));
             }
-            Crown(batch, house, use, top + Slab + ridge, tiles, wall);
+            float peak = style.Roof == HouseRoof.Gable ? ridge : style.Roof == HouseRoof.Hip ? ridge * 0.9f : 0.6f; // on a flat roof it stands on its own feet
+            Crown(batch, house, use, top + Slab + peak, tiles, wall);
         }
 
         private static void Parapet(RuntimeBoxBatch batch, BuildingPlacement house, Material wall, float high, float teeth)
@@ -100,7 +101,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                     batch.AddRoof("BellSlope", front + Vector3.up * (top + 1.3f), 1.6f, 1.6f, 1.1f, 0.8f, true, tiles);
                     break;
                 case HouseUse.Study: // a lantern room full of light
-                    batch.Add("Lantern", Vector3.up * (top + 0.15f), new Vector3(1.1f, 1.1f, 1.1f), RuntimeMaterialPalette.Glass(lit: true), solid: false);
+                    batch.Add("Lantern", Vector3.up * (top + 0.05f), new Vector3(1.1f, 1.3f, 1.1f), RuntimeMaterialPalette.Glass(lit: true), solid: false);
                     batch.AddRoof("LanternSlope", Vector3.up * (top + 0.7f), 1.6f, 1.6f, 0.9f, 0.8f, true, tiles);
                     break;
                 case HouseUse.Watch:

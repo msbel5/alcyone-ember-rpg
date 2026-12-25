@@ -120,6 +120,9 @@ namespace EmberCrpg.Tests.EditMode.WorldDirector
 
                     foreach (var part in land.GetComponentsInChildren<MeshFilter>())
                         if (!LooksOutward(part.sharedMesh)) Say(part.name + " is drawn inside out");
+                    var above = land.GetComponentsInChildren<Renderer>();
+                    foreach (var crown in above.Where(r => r.name is "BellPost" or "Lantern"))
+                        if (crown.bounds.min.y > above.Where(r => r.name is "Roof" or "RoofSlope").Max(r => r.bounds.max.y) + 0.01f) Say(crown.name + " hangs in the air");
                     foreach (var pair in SurfacesInOnePlane(land, house)) planes[pair] = planes.TryGetValue(pair, out int n) ? n + 1 : 1;
                     Object.DestroyImmediate(land);
                 }
