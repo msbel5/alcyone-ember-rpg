@@ -108,8 +108,9 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             uint seed = (uint)(DateTime.Now.Ticks / TimeSpan.TicksPerSecond); // nobody has met these people before
             yield return NewAdventure(seed);
             Note($"seed {seed}, text {(text ? "on" : "off")}, pictures {(pictures ? "on" : "off")}");
-            var people = ActorView.Shown.Where(v => v.HasDomainActorId && World.Actors.TryGet(v.DomainActorId, out var a) && a.IsAlive && a.Role != ActorRole.Enemy && a.Role != ActorRole.Player)
-                .OrderBy(v => Apart(v.transform.position, Rig.position)).Select(v => v.DomainActorId).Take(3).ToList();
+            // Their houses are open to everybody. Behind a stranger's door one may not get in.
+            var people = new[] { Domain.Worldgen.NpcRole.Innkeeper, Domain.Worldgen.NpcRole.Merchant, Domain.Worldgen.NpcRole.Blacksmith }
+                .Select(role => EmberCrpg.Simulation.Living.Residents.BodyOf(World.NpcSeeds.First(n => n.Role == role && n.Home.Value == Game.CurrentSettlementKey).Id)).ToList();
 
             yield return TalkTo(people[0]);
             float asked = Now;

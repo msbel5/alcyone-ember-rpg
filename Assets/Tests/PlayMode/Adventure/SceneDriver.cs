@@ -550,8 +550,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             var hit = target.panel.Pick(at);
             bool through = target.pickingMode == PickingMode.Ignore && hit != null && hit.Contains(target); // a plain label lets the click through to its card
             Assert.That(hit != null && (hit == target || target.Contains(hit) || through), Is.True, $"'{Name(target)}' at {at} is covered by '{Name(hit)}'");
-            PointAt(at);
-            yield return null;
+            yield return HandTo(at);
             yield return Tap(Pointer.leftButton);
             yield return Frames(1);
         }
@@ -590,14 +589,27 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 var window = page.contentViewport.worldBound;
                 float off = target.worldBound.center.y - window.center.y;
                 if (Mathf.Abs(off) < window.height / 2f - 2f) yield break;
-                PointAt(window.center);
-                yield return null;
-                if (Real) WindowsHands.Scroll(off > 0f ? -1 : 1);
-                else Send(Pointer.scroll, new Vector2(0f, off > 0f ? -1f : 1f)); // one notch
+                yield return HandTo(window.center);
+                Wheel(off > 0f ? -1 : 1);
                 yield return null;
                 yield return null;
             }
             Assert.Fail($"'{Name(target)}' cannot be scrolled into view: it is at {target.worldBound} and the window at {page.contentViewport.worldBound}, {page.scrollOffset.y} of {page.verticalScroller.highValue} down");
+        }
+
+        /// <summary>One notch of the wheel for one.</summary>
+        protected void Wheel(int notches)
+        {
+            if (Real) WindowsHands.Scroll(notches);
+            else Send(Pointer.scroll, new Vector2(0f, notches));
+        }
+
+        // A hand needs a moment between arriving and pressing. On a fast screen the next picture is seven milliseconds later.
+        private IEnumerator HandTo(Vector2 at)
+        {
+            PointAt(at);
+            if (Real) yield return new WaitForSecondsRealtime(0.06f);
+            else yield return null;
         }
 
         private static string Name(VisualElement e) => e == null ? "nothing" : (e as TextElement)?.text ?? e.name + " " + e.GetType().Name;

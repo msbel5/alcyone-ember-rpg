@@ -17,6 +17,31 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
     /// <summary>FRP-06 and MAGIC-02: what the hand does is what the body does, once.</summary>
     public sealed class LiveInputTests : SceneDriver
     {
+        /// <summary>The wheel turns what lies under the cursor, also when nothing on the page has been clicked yet.</summary>
+        [UnityTest]
+        public IEnumerator TheWheel_TurnsTheListUnderTheCursor_WithoutAClickBefore()
+        {
+            yield return NewAdventure(shortAdventure: false);
+            yield return Tap(Keys.mKey);
+            yield return Until(() => Shows("World Map"), "the map");
+            yield return Frames(15);
+            var list = Page().Query<ScrollView>().ToList().OrderByDescending(view => view.verticalScroller.highValue).First();
+            var middle = list.contentViewport.worldBound.center;
+            PointAt(middle);
+            yield return Frames(9);
+            Nudge(9f);
+            yield return Frames(9);
+            var seen = Pointer.position.ReadValue();
+            string first = $"the list is at {middle}, the game has the cursor at {seen.x},{Screen.height - seen.y}{(Real ? ", Windows at " + WindowsHands.Where() : string.Empty)}";
+            for (int notch = 0; notch < 5; notch++)
+            {
+                Wheel(-1);
+                yield return Frames(3);
+            }
+            Note($"{first}; five notches turned it by {list.scrollOffset.y}");
+            Assert.That(list.scrollOffset.y, Is.GreaterThan(50f), first);
+        }
+
         [UnityTest]
         public IEnumerator EveryPixelTurnsTheSame_AndADiagonalIsNoShortcut()
         {

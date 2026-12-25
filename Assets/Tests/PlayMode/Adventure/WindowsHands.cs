@@ -76,6 +76,15 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             SetCursorPos(at.X, at.Y);
         }
 
+        /// <summary>Where Windows has the cursor, counted like the pages of the game.</summary>
+        public static Vector2 Where()
+        {
+            GetCursorPos(out var at);
+            var corner = new Point();
+            ClientToScreen(GetForegroundWindow(), ref corner);
+            return new Vector2(at.X - corner.X, at.Y - corner.Y);
+        }
+
         /// <summary>The taskbar comes to the front, as after Alt and Tab. Keys that are down stay down.</summary>
         public static void LeaveTheGame()
         {
