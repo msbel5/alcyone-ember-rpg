@@ -30,8 +30,9 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         private const string Elsewhere = "clicked in another test";
         private const string Chosen = "the only one there is, and already chosen";
         private const string Told = "npcMemories worldEventNextSequence worldEvents";
-        private const string Traded = "inventory lastNarrative merchantGold merchantInventory npcMemories playerGold"  // from the shelf
-            + "|inventory lastNarrative merchantGold npcMemories playerGold stockpiles"; // or from the store of the town
+        private const string Traded = "inventory lastNarrative npcMemories playerGold shops"  // from the shelf of the trader
+            + "|inventory lastNarrative npcMemories playerGold shops stockpiles"; // or from the store of the town
+        private const string PutDown = "inventory looseItems";
         private const float Still = 0.0001f; // the clock of the world all but stands, so whatever changes was the button
 
         private readonly List<string> _wrong = new List<string>();
@@ -50,8 +51,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             if (Application.isBatchMode) yield return Sweep("the street", () => Frames(1)); // in a window the mouse turns the head there and points at nothing
             yield return Sweep("the list of screens", OpenTheList);
             yield return Sweep("inventory", () => Open("inventory"), ("UNEQUIP", "playerEquipment"));
-            yield return Sweep("inventory, the potion", () => Open("inventory", "Healing Potion"), ("USE", "actors inventory player"));
-            yield return Sweep("inventory, the sword", () => Open("inventory", "Worn Iron Sword"), ("EQUIP", "playerEquipment"));
+            yield return Sweep("inventory, the potion", () => Open("inventory", "Healing Potion"), ("USE", "actors inventory player"), ("PUT", PutDown));
+            yield return Sweep("inventory, the sword", () => Open("inventory", "Worn Iron Sword"), ("EQUIP", "playerEquipment"), ("PUT", PutDown));
             yield return Sweep("character", () => Open("character"));
             yield return Sweep("spellbook", () => Open("spellbook"), ("CAST NOW", Elsewhere), ("Flame Bolt", Chosen), ("2 · ", "playerKnownSpellIds"));
             yield return Sweep("journal", () => Open("journal"), ("Grashethyshstead", Chosen));
@@ -61,6 +62,10 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Sweep("crafting", () => Open("crafting"), ("CRAFT", "inventory worldEventNextSequence worldEvents"));
             yield return Sweep("pause", () => Open("pause"), ("Main Menu", Elsewhere));
             yield return Sweep("savegame", () => Open("savegame"), ("SAVE", Elsewhere), ("OVERWRITE", Elsewhere));
+            yield return Sweep("trade, from afar", () => Open("trade")); // it says so and nothing changes hands
+            var here = new SettlementId(Game.CurrentSettlementKey);
+            World.Actors.Get(Residents.BodyOf(World.NpcSeeds.First(n => n.Role == NpcRole.Merchant && n.Home.Equals(here)).Id))
+                .MoveTo(Game.BillboardOriginCell().Translate(Mathf.RoundToInt(Rig.position.x) + 1, Mathf.RoundToInt(Rig.position.z)));
             yield return Sweep("trade", () => Open("trade"), ("Buy", Traded), ("Sell", Traded));
             yield return Sweep("trade, one more", () => Open("trade", "+"), ("Buy", Traded), ("Sell", Traded));
             World.PlayerXp = 100;
@@ -83,11 +88,11 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Sweep("the " + role, () => Talk(who),
                 ("Who went missing", "lastNarrative mainQuestHeardWitness mainQuestReason mainQuestStory npcMemories"),
                 ("What can you tell me about", Told),
+                ("What happened here", Told),
                 ("Any news?", "npcMemories"), // every question asked is remembered as asked
                 ("Do you have work for me?", "npcMemories worldContracts"),
                 ("Do you need a hand at the forge?", "inventory npcMemories quests worldEventNextSequence worldEvents"),
-                ("Will you travel with me?", role == NpcRole.Guard || role == NpcRole.Merchant ? "companionIds " + Told : "npcMemories"),
-                ("TRADE", "merchantInventory merchantStoreSeeded")); // the first look stocks the shelf
+                ("Will you travel with me?", role == NpcRole.Guard || role == NpcRole.Merchant ? "companionIds " + Told : "npcMemories")); // the counters of a town are stocked before anybody looks
             Verdict();
         }
 

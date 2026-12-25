@@ -49,24 +49,26 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var cloth = RuntimeMaterialPalette.Solid(new Color(0.62f, 0.55f, 0.42f));
 
             Slab(root.transform, "Bed", new Vector3(0f, 0.7f, 0f), new Vector3(2.4f, 0.25f, 1.3f), wood);
-            Slab(root.transform, "WheelL", new Vector3(-0.8f, 0.45f, 0.72f), new Vector3(0.9f, 0.9f, 0.12f), dark);
-            Slab(root.transform, "WheelR", new Vector3(-0.8f, 0.45f, -0.72f), new Vector3(0.9f, 0.9f, 0.12f), dark);
-            Slab(root.transform, "WheelL2", new Vector3(0.8f, 0.45f, 0.72f), new Vector3(0.9f, 0.9f, 0.12f), dark);
-            Slab(root.transform, "WheelR2", new Vector3(0.8f, 0.45f, -0.72f), new Vector3(0.9f, 0.9f, 0.12f), dark);
+            foreach (var (x, z) in new[] { (-0.8f, 0.72f), (-0.8f, -0.72f), (0.8f, 0.72f), (0.8f, -0.72f) })
+            {
+                Slab(root.transform, "Wheel", new Vector3(x, 0.45f, z), new Vector3(0.9f, 0.05f, 0.9f), dark, PrimitiveType.Cylinder).localRotation = Quaternion.Euler(90f, 0f, 0f);
+                Slab(root.transform, "Hub", new Vector3(x, 0.45f, z), new Vector3(0.2f, 0.09f, 0.2f), wood, PrimitiveType.Cylinder).localRotation = Quaternion.Euler(90f, 0f, 0f);
+            }
             Slab(root.transform, "Cargo", new Vector3(0f, 1.15f, 0f), new Vector3(1.8f, 0.7f, 1.0f), cloth);
             Slab(root.transform, "Shaft", new Vector3(1.9f, 0.55f, 0f), new Vector3(1.4f, 0.12f, 0.12f), wood);
             return root;
         }
 
-        private static void Slab(Transform parent, string name, Vector3 localPosition, Vector3 size, Material material)
+        private static Transform Slab(Transform parent, string name, Vector3 localPosition, Vector3 size, Material material, PrimitiveType shape = PrimitiveType.Cube)
         {
-            var slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var slab = GameObject.CreatePrimitive(shape);
             slab.name = name;
             slab.transform.SetParent(parent, worldPositionStays: false);
             slab.transform.localPosition = localPosition;
             slab.transform.localScale = size;
             var renderer = slab.GetComponent<MeshRenderer>();
             if (renderer != null) renderer.sharedMaterial = material;
+            return slab.transform;
         }
     }
 }

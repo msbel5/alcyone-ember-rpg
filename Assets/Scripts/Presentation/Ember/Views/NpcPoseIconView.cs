@@ -4,8 +4,8 @@ namespace EmberCrpg.Presentation.Ember.Views
 {
     /// <summary>
     /// F27: a tiny generated pictogram above a civilian billboard telling what they are DOING —
-    /// a HAMMER over workers during work hours, a MUG while the actor's CurrentAction is
-    /// ConsumeFood (W32 DOC5: the mug reads the ACTION, not the clock). Same root-parented
+    /// a HAMMER while the actor's CurrentAction is work at a bench or in a field, a MUG while it is
+    /// ConsumeFood. Both read the ACTION, never the clock: whoever walks, talks or lies hurt at a road does not work. Same root-parented
     /// camera-facing family as the hostile marker; sprites are 12×12 pixel masks, generated once.
     /// </summary>
     public sealed class NpcPoseIconView : MonoBehaviour
@@ -14,13 +14,11 @@ namespace EmberCrpg.Presentation.Ember.Views
         private static Sprite s_mug;
 
         private SpriteRenderer _icon;
-        private bool _worker;
         private float _nextPoll;
         private string _actionKind;
 
-        public void Bind(bool workerRole)
+        public void Bind()
         {
-            _worker = workerRole;
             var go = new GameObject("PoseIcon");
             go.transform.SetParent(transform, worldPositionStays: false);
             go.transform.localPosition = new Vector3(0f, 2.45f, 0f);
@@ -37,12 +35,10 @@ namespace EmberCrpg.Presentation.Ember.Views
         private void Update()
         {
             if (_icon == null || Time.unscaledTime < _nextPoll) return;
-            _nextPoll = Time.unscaledTime + 1.1f; // the hour changes slowly — poll lazily
+            _nextPoll = Time.unscaledTime + 0.4f;
 
             bool eating = _actionKind == "ConsumeFood"; // verbatim action read — no lunch-window guess
-            // GUESS(WORK slice): retire when PerformWorkAction lands — hour poll survives for this branch only.
-            int hour = EmberCrpg.Presentation.Ember.WorldDirector.RuntimeFieldMirror.HourOfDay;
-            bool work = _worker && hour >= 8 && hour < 18 && !eating;
+            bool work = _actionKind is "PerformWork" or "PlantSeed" or "HarvestCrop";
 
             if (eating) { _icon.sprite = Mug(); _icon.enabled = true; }
             else if (work) { _icon.sprite = Hammer(); _icon.enabled = true; }

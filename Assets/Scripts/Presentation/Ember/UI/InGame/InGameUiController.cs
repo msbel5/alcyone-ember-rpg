@@ -568,7 +568,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             _activeScreen = c.childCount > before ? c.ElementAt(c.childCount - 1) : null;
             if (EmberDomainAdapterLocator.Current is DomainSimulationAdapter { SpeakerLikeness: { } speaker } && speaker.Key == portrait)
                 _activeDialog.ShowPortrait(new PaintedPicture(speaker.Portrait, () => NpcPortraitGallery.SketchOf(speaker), 120, 150,
-                    new Color(speaker.Tint.R, speaker.Tint.G, speaker.Tint.B)));
+                    new Color(speaker.Tint.R, speaker.Tint.G, speaker.Tint.B), onPaper: true));
             else if (!string.IsNullOrEmpty(portrait) && _host is ISpriteByName spriteLookup)
             {
                 var sp = spriteLookup.GetSprite(portrait);

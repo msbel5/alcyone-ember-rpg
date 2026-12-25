@@ -254,12 +254,8 @@ namespace EmberCrpg.Presentation.Ember.Views
             if (!hostileRole)
             {
                 actorView.EnableWander(0.8f); // P0: +/-2.2m repainted purposeful walks as drifting
-                // F27: pose pictograms — a hammer over workers in work hours, a mug over everyone
-                // at the midday meal (the schedule's lunch window).
-                bool workerRole = spriteRole.IndexOf("farmer", System.StringComparison.OrdinalIgnoreCase) >= 0
-                    || spriteRole.IndexOf("blacksmith", System.StringComparison.OrdinalIgnoreCase) >= 0
-                    || spriteRole.IndexOf("artisan", System.StringComparison.OrdinalIgnoreCase) >= 0;
-                root.AddComponent<NpcPoseIconView>().Bind(workerRole);
+                // F27: pose pictograms — a hammer over whoever works just now, a mug over whoever eats.
+                root.AddComponent<NpcPoseIconView>().Bind();
                 root.AddComponent<NpcActivityLabelView>().Bind(); // PLAYTEST FIX: says what they are doing
             }
 

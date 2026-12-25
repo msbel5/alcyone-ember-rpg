@@ -49,7 +49,7 @@ namespace EmberCrpg.Simulation.Overland
                 case Rider:
                     scene.Title = "A rider without a horse";
                     scene.Text = looked ? $"{name} of {town}, with an arrow's cut in the side and a long way still to walk. {Odds(world, PlayerAttempt.FirstAid)}"
-                        : "Somebody sits at the edge of the road and holds one side. The hoofmarks lead on without a rider.";
+                        : "Somebody stands bent at the edge of the road and holds one side. The hoofmarks lead on without a rider.";
                     scene.Says = $"An arrow, out of the trees. The horse ran on with everything I had. It is a long way to {town} on foot. {Odds(world, PlayerAttempt.FirstAid)}";
                     scene.Offer("dress", "DRESS THE WOUND · AN HOUR", "Hold still. I will dress that wound, it takes an hour.");
                     if (JourneyRules.Meals(world) > 0) scene.Offer("share", "SHARE A MEAL", "Here, eat something.");

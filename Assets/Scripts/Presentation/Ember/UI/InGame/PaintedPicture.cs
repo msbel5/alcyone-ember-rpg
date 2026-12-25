@@ -19,7 +19,8 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         private readonly Label _note;
         private readonly Button _again;
 
-        public PaintedPicture(AssetGenerationRequest request, Func<Sprite> sketch, float width, float height, Color? tint = null)
+        /// <param name="onPaper">On a light page the words under the picture are dark.</param>
+        public PaintedPicture(AssetGenerationRequest request, Func<Sprite> sketch, float width, float height, Color? tint = null, bool onPaper = false)
         {
             _request = request;
             _sketch = sketch;
@@ -38,7 +39,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             Radius(_image, 12);
             Add(_image);
 
-            _note = Text(string.Empty, Sans, 12, ParchDim);
+            _note = Text(string.Empty, Sans, 12, onPaper ? Ink : ParchDim);
             _note.style.maxWidth = width;
             _note.style.marginTop = 4;
             _note.style.whiteSpace = WhiteSpace.Normal;
@@ -49,12 +50,12 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             ResetButton(_again);
             ApplyFont(_again, Sans);
             _again.style.fontSize = Px(12);
-            _again.style.color = Parch;
+            _again.style.color = onPaper ? Ink : Parch;
             _again.style.whiteSpace = WhiteSpace.Normal;
             _again.style.marginTop = 4;
             _again.style.paddingTop = _again.style.paddingBottom = 4;
             _again.style.paddingLeft = _again.style.paddingRight = 6;
-            Border(_again, PA(0.28f), 1);
+            Border(_again, onPaper ? Alpha(Ink, 0.4f) : PA(0.28f), 1);
             Radius(_again, 6);
             Add(_again);
 
