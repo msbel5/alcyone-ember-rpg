@@ -183,6 +183,57 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Leave();
         }
 
+        /// <summary>ACT3-06: three trades, four questions, two meetings with a load between. What somebody says about themselves
+        /// stays the same, no sentence comes twice in one answer, nothing is promised and nothing unseen is told. The answers
+        /// are written down for a person to read.</summary>
+        [UnityTest]
+        public IEnumerator ThreeTrades_SayTheSameAboutThemselves_AtTheNextMeeting()
+        {
+            ForgeRuntimeHelpers.EnsureForgeBootstrap();
+            yield return Until(() => ForgeLocator.AssetForge != null, "the owner of the models");
+            yield return NewAdventure();
+            Game.WaitHours(3);
+            yield return Frames(60);
+            Note("text by " + (DomainSimulationAdapter.ModelCanAnswer ? "the model of this computer" : "the game's own notes"));
+            string[] questions = { "Do you like stew?", "What do you read?", "Do you know the mill?", "Do we know each other?" };
+            var here = Game.CurrentSettlementKey;
+            var people = new[] { Domain.Worldgen.NpcRole.Innkeeper, Domain.Worldgen.NpcRole.Blacksmith, Domain.Worldgen.NpcRole.Farmer }
+                .Select(role => EmberCrpg.Simulation.Living.Residents.BodyOf(World.NpcSeeds.First(n => n.Role == role && n.Home.Value == here).Id)).ToList();
+            var known = new System.Collections.Generic.Dictionary<(ulong, string), string>();
+            for (int meeting = 0; meeting < 2; meeting++)
+            {
+                string before = string.Join("|", World.PlayerGold, World.MainQuest.Act, World.MainQuest.OfferedPact, World.PlayerReputation);
+                foreach (var who in people)
+                {
+                    yield return TalkTo(who);
+                    yield return Until(() => !Game.IsThinking, "the greeting", 1800);
+                    foreach (string question in questions)
+                    {
+                        yield return Say(question, "ASK");
+                        yield return Until(() => !Game.IsThinking, "the answer", 1800);
+                        string line = Game.GetCurrentLine();
+                        Note($"meeting {meeting + 1}, {NameOf(who)}, '{question}' -> {line} [{Game.AnswerNote}]");
+                        Assert.That(EmberCrpg.Simulation.AiDm.SpokenLineGuard.WithoutEcho(line), Is.EqualTo(line), "no sentence twice in one answer");
+                        Assert.That(EmberCrpg.Simulation.AiDm.SpokenLineGuard.Binds(line), Is.False, "nothing is promised: " + line);
+                        // The first sentence is what the rules know of this person. The model may only add to it.
+                        string own = System.Text.RegularExpressions.Regex.Match(line, @"^.*?[.!?](?=\s|$)").Value;
+                        if (question == questions[3]) continue; // that answer changes with what they have been through
+                        if (meeting == 0) known[(who.Value, question)] = own;
+                        else Assert.That(own, Is.EqualTo(known[(who.Value, question)]), "the same person, the same liking");
+                    }
+                    yield return Leave();
+                }
+                Assert.That(string.Join("|", World.PlayerGold, World.MainQuest.Act, World.MainQuest.OfferedPact, World.PlayerReputation), Is.EqualTo(before));
+                if (meeting == 1) break;
+                yield return Tap(Keys.f5Key);
+                var rig = Rig;
+                yield return Tap(Keys.f9Key);
+                yield return Until(() => Rig != rig && Rig != null, "the load");
+                yield return TheWorldStands();
+                yield return Until(() => Free, "the first free step");
+            }
+        }
+
         /// <summary>PROOF-07: a card that is full, or one nobody can read. No model is opened, the picture waits as one request,
         /// and everything else goes on. It is the test that says so to the game, the real card is left in peace.</summary>
         [UnityTest]

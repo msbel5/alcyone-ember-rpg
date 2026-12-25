@@ -87,7 +87,23 @@ namespace EmberCrpg.Simulation.Overland
                 if (seed != null && PlayerCrimeRules.TryPending(world, who.Id, out _)
                     && CombatOperations.Nearest(world, home, TownMetres, ActorRole.Guard) is { } watch) home = watch.Position;
                 who.MoveTo(home);
+                TellAtHome(world, who, now);
                 JourneyRules.Note(world, "came_home who:" + who.Id.Value);
+            }
+        }
+
+        // A day after something has happened it is no news any more. What a stranger did for them on a long road is news in
+        // their town on the day they are back.
+        private static void TellAtHome(WorldState world, ActorRecord who, GameTime now)
+        {
+            if (!world.NpcMemory.TryGet(who.Id, out var diary)) return;
+            for (int i = diary.Events.Count - 1; i >= 0; i--)
+            {
+                var help = diary.Events[i];
+                if (help.EventType != "player_action_succeeded" || help.ItemTemplateId != nameof(AiDm.PlayerAttempt.FirstAid)) continue;
+                if (now.TotalMinutes - help.Timestamp.TotalMinutes > GameTime.MinutesPerDay)
+                    diary.RecordEvent(new Domain.Memory.InteractionEvent(now, help.EventType, help.ActorSeen, help.SubjectId, help.ItemTemplateId, help.Amount, who.Position));
+                return;
             }
         }
 

@@ -369,6 +369,45 @@ namespace EmberCrpg.Tests.EditMode.Overland
             Assert.That(world.PlayerBountyGold, Is.EqualTo(PlayerCrimeRules.AssaultFine), "once");
         }
 
+        /// <summary>“They will hear of this”, says whoever was bound up. They do, once that person is home, and nowhere before.</summary>
+        [Test]
+        public void WhoeverWasHelpedOnTheRoad_TellsItAtHome()
+        {
+            var adapter = At(RoadEvents.Rider, out var world);
+            world.IsShortAdventure = true; // people tell each other news in the adventure only
+            var who = Whoever(adapter, world);
+            // A hand that holds: the dice hang on the world's number and nothing else.
+            for (int number = 1; number < 40; number++)
+            {
+                world.RoomSeed = number;
+                if (new Simulation.Rng.XorShiftRng(unchecked((uint)number ^ ((uint)who.Id.Value * 2654435761u) ^ ((uint)PlayerAttempt.FirstAid * 2246822519u) ^ ((uint)who.Wounds * 3266489917u))).RollPercent() < 20) break;
+            }
+            Assert.That(adapter.AnswerRoad("dress", out _), Does.Contain("The bleeding stops."));
+            var victim = who.Id;
+            bool Heard() => world.NpcMemory.Memories.Any(memory => !memory.ActorId.Equals(victim) && memory.Events.Any(e => e.EventType == "heard_news" && e.SubjectId.Contains("tended my wounds")));
+            // The party walks the same road to the same town.
+            while (adapter.AdvanceTravelStep() || adapter.PassBy()) Assert.That(Heard(), Is.False, "still on the road");
+            adapter.ArriveAtDestination();
+            Assert.That(adapter.CurrentSettlementKey, Is.EqualTo(Residents.SeedOf(world, victim).Home.Value));
+            if (Wayfarers.Find(world, victim) is { } row) Pass(adapter, Math.Max(0, row.HomeAt - world.Time.TotalMinutes) + 1);
+            Assert.That(Wayfarers.IsAway(world, victim), Is.False);
+            Pass(adapter, Day);
+            Assert.That(Heard(), Is.True, "a day at home, and the neighbours know");
+            Assert.That(world.NpcMemory.Memories.Where(memory => !memory.ActorId.Equals(victim)).Select(memory => NpcExchangeService.RecentNews(world, memory.ActorId)).Any(news => news != null && news.Contains("tended my wounds")), Is.True, "and say so when they are asked for news");
+        }
+
+        /// <summary>In a harbour there are ears. The cry is heard at once, as in any town.</summary>
+        [Test]
+        public void InTheHarbour_TheWatchHearsItAtOnce()
+        {
+            var adapter = At(RoadEvents.Face, out var world);
+            var who = Whoever(adapter, world);
+            adapter.AnswerRoad(RoadEvents.Meet, out _);
+            Strike(adapter, who, kill: false);
+            Assert.That(world.PlayerBountyGold, Is.EqualTo(PlayerCrimeRules.AssaultFine));
+            Assert.That(world.Journey.Events.Single().Split('|')[2], Is.EqualTo("fight"));
+        }
+
         [Test]
         public void TheDeadTellNothing_AndAFoeIsNoVictim()
         {
