@@ -312,6 +312,41 @@ namespace EmberCrpg.Tests.EditMode.AiDm
             Assert.That(Stakes(world), Is.EqualTo(before));
         }
 
+        /// <summary>FRP-37B: one save, one talk, the price on the table each time. Four sentences that sound like a yes are none, and
+        /// questions about pots and rings move nothing. The yes itself and the question about the real plate do.</summary>
+        [Test]
+        public void WithThePriceOnTheTable_OnlyAYesToTheOathIsOne()
+        {
+            var adapter = BeforeTheOath(out var world);
+            string before = Stakes(world);
+            var talk = adapter.GetDialogSource(IdOf(adapter, world, NpcRole.Sage));
+            foreach (string words in new[] { "I accept the trade.", "I confirm the names are wrong.", "I accept the oath, but only for one night.", "I don't want to swear." })
+            {
+                Type(adapter, talk, "Teach me the oath.");
+                Assert.That(Option(talk, Word), Is.Not.Null, "the price is named");
+                Type(adapter, talk, words);
+                Assert.That(Stakes(world), Is.EqualTo(before), words);
+            }
+            foreach (string words in new[] { "Do you sell copper pans?", "Can you mend this copper pot?", "I am missing a ring.", "Have you seen the missing ring?" })
+            {
+                Type(adapter, talk, words);
+                Assert.That(Stakes(world), Is.EqualTo(before), words);
+            }
+            Type(adapter, talk, "Teach me the oath.");
+            Type(adapter, talk, "I swear it.");
+            Assert.That(world.MainQuest.OfferedPact, Is.True);
+
+            adapter = Begin(out world);
+            int act = world.MainQuest.Act;
+            var sage = IdOf(adapter, world, NpcRole.Sage);
+            Type(adapter, adapter.GetDialogSource(sage), "Can you mend this copper pot?");
+            Type(adapter, adapter.GetDialogSource(sage), "I am missing a ring.");
+            Assert.That(world.MainQuest.Act, Is.EqualTo(act));
+            adapter.EndConversation();
+            adapter = Quest.StoryJourneyTests.ReadTheCopper(adapter, out world);
+            Assert.That(world.MainQuest.Act, Is.GreaterThan(act), "the real plate, before the sage, is another matter");
+        }
+
         [Test]
         public void AcceptingATrade_DoesNotPromiseTheWatch()
         {

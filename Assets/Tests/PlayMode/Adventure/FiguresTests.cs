@@ -7,6 +7,7 @@ using EmberCrpg.Domain.Worldgen;
 using EmberCrpg.Presentation.Ember.Views;
 using EmberCrpg.Presentation.Ember.WorldDirector;
 using EmberCrpg.Simulation.Living;
+using EmberCrpg.Simulation.Overland;
 using EmberCrpg.Simulation.WorldDirector;
 using NUnit.Framework;
 using UnityEngine;
@@ -29,14 +30,43 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
     /// <summary>FRP-28 BODY-01 to 03: what the player sees of somebody is where the simulation has them.</summary>
     public sealed class FiguresTests : SceneDriver
     {
+        /// <summary>
+        /// Who has to be seen here, asked of the world and not of the picture: whoever lives here and is not out on the road,
+        /// whoever is passing through, and the friends of the player. A town with more people than the scene draws shows the
+        /// nearest ones. The others are counted as far away.
+        /// </summary>
+        private static List<(ActorView View, ActorRecord Actor)> Census(out List<string> wrong, out int farAway)
+        {
+            ulong here = Game.CurrentSettlementKey;
+            var all = World.Actors.Records.Where(a => a.IsAlive && a.Role != ActorRole.Player && (CompanionService.IsCompanion(World, a.Id)
+                || (Wayfarers.IsAway(World, a.Id) ? Wayfarers.IsMetIn(World, a.Id, here) : Residents.SeedOf(World, a.Id)?.Home.Value == here))).ToList();
+            var far = all.ToDictionary(a => a.Id, a => Apart(Local(a.Position), Rig.position));
+            float limit = all.Count <= RuntimeNpcDensity.Cap ? float.MaxValue : Mathf.Min(80f, far.Values.OrderBy(metres => metres).ElementAt(RuntimeNpcDensity.Cap - 1) - 12f);
+            var drawn = ActorView.Shown.Where(v => v.HasDomainActorId).ToLookup(v => v.DomainActorId);
+            wrong = new List<string>();
+            farAway = 0;
+            var pairs = new List<(ActorView, ActorRecord)>();
+            foreach (var actor in all)
+            {
+                var views = drawn[actor.Id].ToList();
+                if (far[actor.Id] > limit && views.Count == 0) { farAway++; continue; }
+                if (views.Count == 0) { wrong.Add($"{actor.Name} is here at {Local(actor.Position)} and nobody is to be seen"); continue; }
+                if (views.Count > 1) wrong.Add($"{actor.Name} is to be seen {views.Count} times");
+                var picture = views[0].GetComponentsInChildren<SpriteRenderer>(true).FirstOrDefault(s => s.name == "Billboard");
+                if (picture == null || !picture.enabled || !picture.gameObject.activeInHierarchy || picture.sprite == null || picture.color.a < 0.2f) wrong.Add($"{actor.Name} stands there and is not drawn");
+                pairs.Add((views[0], actor));
+            }
+            foreach (var stranger in drawn.Where(row => !far.ContainsKey(row.Key) && World.Actors.TryGet(row.Key, out var someone) && someone.IsAlive)) wrong.Add($"{World.Actors.Get(stranger.Key).Name} is drawn here and is somewhere else");
+            return pairs;
+        }
+
         /// <summary>People of this place who live behind a door. An outlaw sleeps under the open sky.</summary>
         private static List<(ActorView View, ActorRecord Actor)> Residents_()
         {
-            var here = new SettlementId(Game.CurrentSettlementKey);
-            var housed = new HashSet<ulong>(World.NpcSeeds.Where(n => n.Home.Equals(here) && n.Role != NpcRole.Outlaw && n.Role != NpcRole.Bandit)
-                .Select(n => Residents.BodyOf(n.Id).Value));
-            return ActorView.Shown.Where(v => v.HasDomainActorId && housed.Contains(v.DomainActorId.Value))
-                .Select(v => (v, World.Actors.Get(v.DomainActorId))).Where(p => p.Item2.IsAlive && !CompanionService.IsCompanion(World, p.Item2.Id)).ToList();
+            var seen = Census(out var wrong, out _);
+            Assert.That(wrong, Is.Empty, string.Join("\n", wrong));
+            return seen.Where(p => Residents.SeedOf(World, p.Actor.Id) is { } seed && seed.Home.Value == Game.CurrentSettlementKey && seed.Role != NpcRole.Outlaw && seed.Role != NpcRole.Bandit
+                && !CompanionService.IsCompanion(World, p.Actor.Id)).ToList();
         }
 
         private static Vector3 Local(GridPosition cell)
@@ -81,6 +111,63 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             foreach (var (view, _) in Residents_())
                 if (view.GetComponent<FigureEye>() == null) view.gameObject.AddComponent<FigureEye>();
             yield return Frames(3);
+        }
+
+        /// <summary>FRP-37B: the eye of these tests is tried first. Somebody hidden, somebody drawn twice and somebody who lies on
+        /// the wrong side of a wall are each found out and named.</summary>
+        [UnityTest]
+        public IEnumerator TheseTests_SeeWhoIsMissing_WhoIsThereTwice_AndWhoLiesInTheStreet()
+        {
+            yield return NewAdventure();
+            WaitUntil(3, 0);
+            yield return Frames(150);
+            yield return Watched();
+            var (view, actor) = Residents_()[0];
+            Assert.That(NotAtHome(), Is.Empty);
+            var picture = view.GetComponentsInChildren<SpriteRenderer>(true).First(s => s.name == "Billboard");
+
+            picture.enabled = false;
+            Census(out var wrong, out _);
+            picture.enabled = true;
+            Assert.That(wrong, Has.Count.EqualTo(1).And.Some.Contains(actor.Name + " stands there and is not drawn"));
+
+            view.gameObject.SetActive(false);
+            Census(out wrong, out _);
+            view.gameObject.SetActive(true);
+            Assert.That(wrong, Has.Count.EqualTo(1).And.Some.Contains(actor.Name).And.Some.Contains("nobody is to be seen"));
+
+            var twin = Object.Instantiate(view.gameObject, view.transform.parent);
+            Census(out wrong, out _);
+            Object.DestroyImmediate(twin);
+            Assert.That(wrong, Has.Count.EqualTo(1).And.Some.Contains(actor.Name + " is to be seen 2 times"));
+
+            var bed = picture.transform.position;
+            var door = RuntimeBuildingBuilder.Entrance(Plan.Buildings[House(Local(actor.Home))], out var outward);
+            picture.transform.position = new Vector3(door.x, bed.y, door.z) + outward * 1.5f;
+            var asleep = NotAtHome();
+            picture.transform.position = bed;
+            Assert.That(asleep, Has.Count.EqualTo(1).And.Some.Contains(actor.Name + " sleeps at"));
+            Census(out wrong, out _);
+            Assert.That(wrong, Is.Empty, "and all is well again");
+        }
+
+        /// <summary>The same count in a large town, by day in two places of it: nobody near is missing and nobody is there twice.</summary>
+        [UnityTest]
+        public IEnumerator InALargeTown_EverybodyNearIsSeen_AndTheRestIsCounted()
+        {
+            yield return NewAdventure(7u, "crossroads", "wanderer", shortAdventure: false);
+            var city = World.Overland.Settlements.Where(s => World.Overland.FactsOf(s.Id)?.People > 0).OrderByDescending(s => World.Overland.FactsOf(s.Id).People).First();
+            yield return JourneyHands.SetDownInFor(city.Id);
+            for (int walk = 0; walk < 2; walk++)
+            {
+                yield return Frames(90);
+                var seen = Census(out var wrong, out int farAway);
+                Assert.That(wrong, Is.Empty, string.Join("\n", wrong));
+                Note($"{city.Name}, {World.Overland.FactsOf(city.Id).People} people: {seen.Count} of those who are about are seen, {farAway} are too far away to be drawn");
+                Assert.That(seen.Count, Is.GreaterThan(10));
+                Assert.That(seen.Max(p => Apart(p.View.transform.position, Local(p.Actor.Position))), Is.LessThan(6f), "and each is where the world has them");
+                if (walk == 0) yield return WalkTo(Spot(Plan.Doorstep(Plan.Homes().OrderBy(house => Mathf.Abs(Apart(Rig.position, Spot(Plan.Doorstep(house))) - 45f)).First())), 1.2f);
+            }
         }
 
         [UnityTest]

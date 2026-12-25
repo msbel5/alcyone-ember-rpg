@@ -136,7 +136,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             if (_world.OpenLand != null) return IsNearInOpenLand(actor);
             if (EmberCrpg.Simulation.Overland.Wayfarers.IsAway(_world, actor.Id)) return EmberCrpg.Simulation.Overland.Wayfarers.IsMetIn(_world, actor.Id, CurrentSettlementKey);
             var seed = ResolveNpcForActor(actor);
-            return seed == null || seed.Home.Equals(CurrentSettlementOrStart);
+            return seed == null ? _world.NpcSeeds.Count == 0 : seed.Home.Equals(CurrentSettlementOrStart); // the cast of the first room belongs to no town
         }
 
         // The verb is a projection of ActionState.CurrentAction, never an inference from

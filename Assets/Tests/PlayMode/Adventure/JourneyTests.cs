@@ -93,6 +93,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Assert.That(Game.CurrentSettlementKey, Is.EqualTo(place.Value));
         }
 
+        internal static IEnumerator SetDownInFor(SettlementId place) => SetDownIn(place);
+
         /// <summary>The same between two places.</summary>
         protected static IEnumerator SetDownAt(WorldSpot spot)
         {
