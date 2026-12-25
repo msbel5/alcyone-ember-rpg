@@ -15,6 +15,10 @@ Ember'in amacı, birlikte masaüstü FRP oynayacak bir grup bulamayan kişiye ke
 - **Üretim** · Karakter, portre, görsel kimlik, konuşma ve kabul edilmiş kişisel hikâye AI desteği alır. Yerel metin ve görsele alternatif olarak iki kanal da oyuncunun kendi hesabıyla uzaktan çalışır. Oyuncu karma kurulum seçebilir.
 - **Kapsam** · Aynı Unity reposu. Yeni motor, sıfırdan oyun, başka oyunun varlıklarını kopyalama, zorunlu abonelik, geniş dünya silme, pazarlama kampanyası ve otomatik yayın kapsamda yok.
 
+## FRP-32–37 teslim edildi
+
+[Teslim kaydı](TESLIM-32-37.md) her kabul satırını kanıtı ve riskiyle taşıyor. [Codex'e üçüncü devir](CODEX-HANDOFF-03.md) sıradaki incelemenin nereden başlayacağını ve sahibin kararlarını söylüyor.
+
 ## Üçüncü inceleme ve sıradaki iş
 
 [Üçüncü inceleme](REVIEW-03.md) · [Claude için görev](CLAUDE-HANDOFF.md) · [Uygulama kuralları](ENGINEERING-03.md) · [Kabul ve çalışma zamanı](37-proof-and-runtime.md)
