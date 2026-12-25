@@ -93,6 +93,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         public IEnumerator AChest_ABench_AndTheCat()
         {
             yield return NewAdventure();
+            Game.WaitHours(1); // cats come with the first full hour of a world
             yield return Until(() => Object.FindObjectsByType<RuntimeAnimal>(FindObjectsSortMode.None).Any(animal => animal.Kind == "cat"), "the cat");
 
             // A bench by the table: down with the key and up with the first step.
@@ -205,6 +206,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 yield break;
             }
             yield return WalkTo(new Vector3(middle.x, 0f, middle.z), 0.9f, () => EmberPlayerInteractRaycaster.Prompt.Contains("gold"));
+            // Whoever stands before one is spoken to. For what the room offers one turns away from them.
+            if (EmberPlayerInteractRaycaster.Prompt.StartsWith("Talk to")) yield return Face(Rig.position * 2f - ActorView.Of(host.Id.Value).position);
             yield return Until(() => EmberPlayerInteractRaycaster.Prompt.Contains("gold"), "the offer, not " + EmberPlayerInteractRaycaster.Prompt);
             yield return Tap(Keys.eKey);
             yield return Until(() => World.PlayerGold < before.Gold, "the coin to change hands");

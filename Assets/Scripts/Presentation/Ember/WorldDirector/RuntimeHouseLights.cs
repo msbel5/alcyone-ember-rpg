@@ -62,6 +62,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private static void ColourPanes()
         {
             float day = Mathf.Clamp01(RenderSettings.ambientLight.grayscale / 0.5f);
+            RuntimeMaterialPalette.Beasts.color = Color.Lerp(new Color(0.24f, 0.27f, 0.36f), Color.white, day);
             RuntimeMaterialPalette.Glass(lit: false).color = Color.Lerp(new Color(0.03f, 0.05f, 0.10f, 0.55f), new Color(0.72f, 0.82f, 0.92f, 0.16f), day);
             RuntimeMaterialPalette.Glass(lit: true).color = Color.Lerp(new Color(1f, 0.70f, 0.32f, 0.45f), new Color(0.80f, 0.84f, 0.88f, 0.16f), day);
         }

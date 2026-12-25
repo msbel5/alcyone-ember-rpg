@@ -189,7 +189,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             button.style.marginLeft = offer.Quantity > 1 ? 10 : 0;
             button.style.fontSize = Px(13);
             button.style.backgroundColor = button.enabledSelf ? Gold : Alpha(Panel, 0.62f);
-            button.style.color = button.enabledSelf ? Ink : PA(0.55f);
+            button.style.color = button.enabledSelf ? Ink : Parch; // it says why not
             button.style.unityFontStyleAndWeight = FontStyle.Bold;
             ApplyFont(button, Sans);
             Border(button, button.enabledSelf ? Amber : PA(0.18f), 1);

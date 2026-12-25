@@ -108,7 +108,9 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             root.transform.SetParent(place, worldPositionStays: false);
             var picture = new GameObject("Picture");
             picture.transform.SetParent(root.transform, worldPositionStays: false);
-            picture.AddComponent<SpriteRenderer>().sortingOrder = 10;
+            var skin = picture.AddComponent<SpriteRenderer>();
+            skin.sortingOrder = 10;
+            skin.sharedMaterial = RuntimeMaterialPalette.Beasts;
             picture.AddComponent<CameraFacingBillboard>();
             var body = root.AddComponent<BoxCollider>();
             float high = animal.Kind == "rat" ? 0.14f : animal.Kind == "cat" ? 0.4f : animal.Kind == "goat" ? 1.1f : 1.6f;

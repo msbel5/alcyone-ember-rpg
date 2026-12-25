@@ -40,9 +40,9 @@ namespace EmberCrpg.Presentation.Ember.Views
             bool eating = _actionKind == "ConsumeFood"; // verbatim action read — no lunch-window guess
             bool work = _actionKind is "PerformWork" or "PlantSeed" or "HarvestCrop";
 
-            if (eating) { _icon.sprite = Mug(); _icon.enabled = true; }
-            else if (work) { _icon.sprite = Hammer(); _icon.enabled = true; }
-            else _icon.enabled = false;
+            if (eating) _icon.sprite = Mug();
+            else if (work) _icon.sprite = Hammer();
+            _icon.enabled = (eating || work) && NpcActivityLabelView.InSight(transform);
         }
 
         // ----- generated pictograms ------------------------------------------------------------

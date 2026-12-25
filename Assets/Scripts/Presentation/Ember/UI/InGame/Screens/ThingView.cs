@@ -148,7 +148,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             button.style.minHeight = Fit(32);
             button.style.paddingLeft = button.style.paddingRight = 14;
             button.style.marginRight = 8;
-            button.style.color = possible ? Parch : PA(0.4f);
+            button.style.color = Parch; // the theme halves what cannot be pressed, and one has to be able to read it
             button.style.backgroundColor = possible ? PA(0.12f) : PA(0.04f);
             button.style.unityTextAlign = TextAnchor.MiddleLeft;
             Radius(button, 6);

@@ -4,6 +4,7 @@ using System.Linq;
 using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Actors.Actions;
 using EmberCrpg.Domain.Worldgen;
+using EmberCrpg.Presentation.Ember.Interaction;
 using EmberCrpg.Presentation.Ember.Views;
 using EmberCrpg.Presentation.Ember.WorldDirector;
 using EmberCrpg.Simulation.Living;
@@ -179,6 +180,10 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Assert.That(Residents_().Count, Is.GreaterThan(7));
             yield return Watched();
             Assert.That(NotAtHome(), Is.Empty, string.Join("\n", NotAtHome()));
+
+            // A side room is lower than the words over a head. From the street nobody reads them over the roof.
+            yield return Until(() => !Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None).Any(sign => sign.name is "ActivityLabel" or "PoseIcon" or "EventEcho"
+                && sign.enabled && !InteractProp.UnderOneRoof(Rig.position, sign.transform.position)), "the last sign over a roof to go out");
         }
 
         /// <summary>A save from before beds had a place: homes in a wall, in the street and all in one cell.</summary>

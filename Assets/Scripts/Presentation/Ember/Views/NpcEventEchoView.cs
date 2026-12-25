@@ -42,7 +42,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             _seenStamp = EmberCrpg.Presentation.Ember.WorldDirector.NpcEventEchoFeed.Stamp;
             if (kind < 0) return;
             _icon.sprite = SpriteFor(kind);
-            _icon.enabled = true;
+            _icon.enabled = NpcActivityLabelView.InSight(transform);
             _hideAt = Time.unscaledTime + 3.5f;
         }
 

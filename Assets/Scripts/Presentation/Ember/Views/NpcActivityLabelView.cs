@@ -8,7 +8,7 @@ namespace EmberCrpg.Presentation.Ember.Views
     /// civilian billboard - "working", "eating", "resting" - fed per tick from the simulation via
     /// ActorViewState.Activity (ScheduleSystem truth, unlike the hour-guessing pose icons).
     /// Culled past 22 m so the street does not become a wall of words. Hidden by walls like the person below it,
-    /// which a legacy TextMesh is not.
+    /// which a legacy TextMesh is not, and by the roof: a side room is lower than the word.
     /// </summary>
     public sealed class NpcActivityLabelView : MonoBehaviour
     {
@@ -43,6 +43,10 @@ namespace EmberCrpg.Presentation.Ember.Views
                 _label.text = activity ?? string.Empty;
         }
 
+        /// <summary>Whoever looks stands under the same roof, or both are in the open. What floats over a head asks this first.</summary>
+        internal static bool InSight(Transform who)
+            => UnityEngine.Camera.main is { } eye && Interaction.InteractProp.UnderOneRoof(eye.transform.position, who.position);
+
         private void Update()
         {
             var cam = UnityEngine.Camera.main; // fully qualified: an Ember.Camera namespace shadows the type
@@ -52,7 +56,7 @@ namespace EmberCrpg.Presentation.Ember.Views
                 Quaternion.LookRotation(_label.transform.position - cam.transform.position);
             if (_renderer == null || Time.unscaledTime < _nextCullCheck) return;
             _nextCullCheck = Time.unscaledTime + 0.6f;
-            bool near = (cam.transform.position - transform.position).sqrMagnitude < VisibleMeters * VisibleMeters;
+            bool near = (cam.transform.position - transform.position).sqrMagnitude < VisibleMeters * VisibleMeters && InSight(transform);
             if (_renderer.enabled != near) _renderer.enabled = near;
         }
     }
