@@ -23,15 +23,17 @@
 |---|---|---|
 | Kasabalar birbirinden ayrılıyor mu? (CITY-06) | Ölçülemez, göz ister | On kasabanın iki açısını adsız göster, eşleştirsin |
 | Kapı sesi | Hakları belgeli kayıt yok, kapı sessiz | Bir kayıt satın al ya da kendi kaydını ver, sonra dinleme onayı |
-| 7 figür | 13 figür havuzdan çıktı, yerlerine sade olanlar geçti | Büyük resim modeli boş kartta çalışırken çizilsin, her birine sahip baksın |
+| 7 figür | 13 figür havuzdan çıktı, yerlerine sade olanlar geçti | Büyük resim modeli boş kartta çalışıyor, onunla çizilsin, her birine sahip baksın |
 | İnsanlar gece de tam parlak | Hayvanlar artık gökle kararıyor, insanlar eskisi gibi | Fener ve ocak ışığıyla birlikte ele alınsın |
 | Yeni kasabalarda üst kat | Bugün hiç yok | Han ve tapınakla başla |
 
-## 4. Koşamadıklarım
+## 4. Açık kalan ölçümler
 
-- **Gerçek fare ve klavye:** o oturum için onay gerekiyor.
-- **Büyük resim modeliyle oyuncu içinde gerçek resim:** kartı ikinci bir oyun paylaşıyordu. Bellek sınırı küçük modelle ve sahte bütçelerle sınandı.
+- **Tıklamadan önce tekerlek:** gerçek elle, haritadaki liste ilk tıklamaya kadar kaymıyor. Oyunda mı, gönderdiğim yapay harekette mi, belli değil. Önce sahibin cevabına bak, sonra `LiveInputTests.TheWheel_…` ile düzelt.
+- **Bir basış bir vuruş** testinin yürüyen hedef şartı gerçek zamanda tutmuyor. Ölçütü kare sayısından saate çevir.
 - **İnsan değerlendirmesi:** konuşmanın doğallığı, figürler, kasabalar.
+
+Gerçek fare ve klavyeyle 27 rota geçti. Büyük resim modeli oyunun içinde üç resim çizdi (`E/03/sdxl-oyunda.jpg`).
 
 ## 5. Sonraki PRD için öneri
 

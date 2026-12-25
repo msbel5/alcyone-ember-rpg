@@ -17,8 +17,8 @@ Durumlar: **PASS** geçti, **FAIL** düştü, **BLOCKED** dış koşul bekliyor,
 | FRP-34 mallar ve hayvanlar | GOODS-01–03 ve LIFE3-01–03 PASS | Yok |
 | FRP-35 yerleşimler | CITY-01–05 ve CITY-07 PASS | CITY-06 sahibin gözünü bekliyor |
 | FRP-36 yolda karşılaşma | MEET-01–05 PASS | Deniz hatlarında araba yok |
-| FRP-37 kanıt ve bellek | 37A, 37B ve PROOF-01–06 PASS | PROOF-07'nin büyük modelle gerçek resmi BLOCKED |
-| Gerçek fare ve klavye | NOT RUN | O oturum için sahibin onayı gerekir |
+| FRP-37 kanıt ve bellek | 37A, 37B ve PROOF-01–07 PASS | Yok |
+| Gerçek fare ve klavye | 27 rota PASS, 2 rota FAIL | Tıklamadan önce tekerlek (aşağıda) |
 
 ## Son koşular, hepsi aynı oyun kaynağından
 
@@ -53,7 +53,7 @@ Derleme 311 `c765d49c`'den yapıldı. Sonraki `4d9fc2fc` yalnız model çalışt
 | Kabul | Önceki hata | Değişiklik | Test ve sonuç | Kanıt | Açık risk |
 |---|---|---|---|---|---|
 | HOUSE-01 | Yan oda geçidinde pencere duruyordu. Üç büyük dünyada 469 yan, 193 arka oda geçidi kapalıydı | Duvar, geçit, pencere ve yürüyüş yolu tek tariften okunuyor (`HouseShape`). Yan odalar yatak odası, işlik ya da kiler | `HouseShapeTests.WhatIsBuilt…` 3 büyük, 2 küçük dünya: **11 069 ev**, 2 822 yan oda, 3 091 arka oda, 33 207 pencere, 154 940 hücre, 13 891 yol. Çelişki 0, ortak düzlem 0. **PASS** | `D/201-red.xml`, `D/300-a.xml` | Yerleşimin altındaki arazi hâlâ düz |
-| HOUSE-02 | Eşik ve zemin aynı düzlemde titriyordu. Benim FRP-32A çizimim de bütün ev kutularını içi dışına çiziyordu (aşağıda) | Eşik tahtadan alçak, sokaktan yüksek. Basamak yalnız eğim varsa var. Kutular doğru yüzünden çiziliyor | `HouseTests.EveryKindOfRoom…` 2 tohum, WASD ile gir ve çık. `TheDoorstep_…` kuru ve yağmurlu, üç açı. **PASS**, sanal girdi | `20-final-1920` | Gerçek klavyeyle NOT RUN |
+| HOUSE-02 | Eşik ve zemin aynı düzlemde titriyordu. Benim FRP-32A çizimim de bütün ev kutularını içi dışına çiziyordu (aşağıda) | Eşik tahtadan alçak, sokaktan yüksek. Basamak yalnız eğim varsa var. Kutular doğru yüzünden çiziliyor | `HouseTests.EveryKindOfRoom…` 2 tohum, WASD ile gir ve çık. `TheDoorstep_…` kuru ve yağmurlu, üç açı. **PASS**, gerçek klavyeyle de | `20-final-1920`, `31-hand-town` | Yok |
 | HOUSE-03 | Kapı eşiğinde tedavi seçeneği görünüyor, komut hiçbir şey denetlemiyordu (TUR-05) | Hizmet için doğru oda, orada duran görevli ve mesai gerekiyor. Para el değiştirirken yeniden soruluyor | `HouseServicesTests` 5. `ThingsTests.WhatIsServedInside…` tapınak, han, dükkân: duvarın dışında E ve yazıyla para ve can değişmiyor, içeride değişiyor. **PASS** | aynı | Hanın içi kalabalıkken yatak önerisi, önünde kimse durmayan yöne dönünce geliyor. Yatağa bakıp E de aynı işi görüyor |
 | HOUSE-04 | Kapı yaklaşınca açılıyordu, kanat gidip geliyordu | Kapıyı tuş, izin ya da oradan geçen kişi açıyor. Durumu kayıtta | `DoorTests` 4 rota: yaklaşma sıfır açılma, aç/kapa, yükleme, geçen kişi, yabancı kapısı. **PASS** | aynı | Ses için **BLOCKED**: hakları belgeli kayıt yok, kapı sessiz |
 | HOUSE-05 | Pencere yalnız süstü | Duvarda gerçek açıklık. Işık, evde biri uyanıkken yanıyor | `HouseTests.AWindow_…` gündüz, akşam, gece ve içeriden. `ALightBurns_WhereSomebodyIsUp`. **PASS** | aynı, `window-*.png` | Yok |
@@ -138,8 +138,21 @@ Derleme 311 `c765d49c`'den yapıldı. Sonraki `4d9fc2fc` yalnız model çalışt
 | PROOF-04 iki tarih, farklı yerleşimler, yürüyüş, gemi | PASS | `TwoPasts…`, `FromOneVillageIntoTheNext_OnFoot` (köye son 600 m yürünüyor, sınır ayrı kuruluyor), `AtSea…` |
 | PROOF-05 yolda tanış, ticaret, ölüm, kamp, yükle | PASS | `MeetingTests` 4, `RoadTests`, `RoadMeetingTests` |
 | PROOF-06 anahtarsız yazılı yemin ve ayrı savaş | PASS | `LiveStoryTests` 5, `21-final-1600` |
-| PROOF-07 uygun bellek | Küçük model PASS (editörde, gerçek kart). Büyük model oyuncuda **BLOCKED**: ikinci oyun kartın 3 GB'ını tutuyor | `D/249…252` |
+| PROOF-07 uygun bellek | PASS. SDXL Turbo oyuncunun içinde, oyun sürerken üç resim çizdi: portre 25 s, anahtar 24 s, son sahne 24 s. Kartın tepe kullanımı 6 993 / 8 192 MB, model çalışırken karelerin %95'i 14 ms altında, dış çağrı 0. Yüklemeden sonra yüz diskten 1,8 s'de geldi | `44-painter`, `E/03/sdxl-oyunda.jpg` |
 | PROOF-07 yetersiz ve belirsiz bellek | PASS, uzak çağrı 0, tek bekleyen istek | `26-final-room` |
+
+## Gerçek fare ve klavye turu
+
+25 Aralık 2026, sahibin onayıyla, ikinci oyun kapalıyken. Oyun kaynağı derleme 311 ile aynı, 312–315 arasında yalnız test eli değişti. Kanıt `B/70-w/30…43-hand-*`.
+
+**27 rota geçti:** menüden karakter, ev odaları, tapınak eşiği, han kapısı, yabancı kapısı, son mal, sandık ve kedi, iki yerin hayvanları, üç hizmet, hancı, anahtarsız yazılı yemin, savaşla son, ölüm ve seviye, iki büyü tuşu, dört yöne bakış, tuşlar, uzun konuşma, bilgenin sayfası, atlı, araba, yol ateşi, ateşte dövüş, kamp, gemi, bir günlük yol. Kart boşken uzun yürüyüşlerde karelerin %95'i 7,4–9,4 ms altında.
+
+| Geçmeyen | Ne oldu | Karar |
+|---|---|---|
+| Limandaki tanıdık | 4 koşunun 3'ünde haritadaki uzun liste tekerlekle kaymadı, birinde rota baştan sona geçti | **FAIL**, aşağıda |
+| Bir basış bir vuruş | 30 tıklama 30 vuruş, duvar ve hasar doğru. Test ayrıca hedefin yürürken vurulmasını istiyor, gerçek zamanda bu ana denk gelmedi | **FAIL**, oyun davranışı doğru, ölçüt gerçek elle tutmuyor |
+
+**Tıklamadan önce tekerlek.** Harita açılınca imleç listenin üstüne götürülüp hiçbir yere tıklanmadan tekerlek çevrilirse liste kaymıyor. Windows imleci listede gösteriyor (1342, 537), oyun hâlâ ekranın ortasında sanıyor (800, 450). İlk tıklamadan sonra konum düzeliyor. Hareketi `SendInput` ile gönderdim. Aynı şeyin elle oynatılan farede olup olmadığını ölçemedim, sahibe soruldu. Sınayan test `LiveInputTests.TheWheel_TurnsTheListUnderTheCursor_WithoutAClickBefore`: sanal farede geçiyor, gerçek elde düşüyor.
 
 ## Son turda bulduğum kendi hatalarım
 
