@@ -30,7 +30,7 @@ namespace EmberCrpg.Simulation.AiDm
         private static readonly Regex Small = new Regex(
             @"^(?:hello|hi|hey|greetings|good\s+(?:day|morning|evening|night)|well met|thanks?|thank you|sorry|bye|goodbye|farewell|yes|no|ok(?:ay)?)\b", Loose);
         private static readonly Regex News = new Regex(@"\b(?:news|rumou?rs?|gossip|heard|happen(?:ed|ing|s)?)\b", Loose);
-        private static readonly Regex Remembers = new Regex(@"\b(?:remember|recall|know|recogni[sz]e)\s+(?:me|us)\b|\bwe met\b", Loose);
+        private static readonly Regex Remembers = new Regex(@"\b(?:remember|recall|know|recogni[sz]e)\s+(?:me|us|each other|one another)\b|\bwe(?: have|'ve)?(?: ever)? met\b|\bmet before\b", Loose);
 
         /// <summary>A statement is only the traveller's claim. It never becomes something this person saw.</summary>
         public static PlayerSpeech Classify(string text)

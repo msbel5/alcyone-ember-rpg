@@ -457,6 +457,40 @@ namespace EmberCrpg.Tests.EditMode.AiDm
             Assert.That(world.NpcMemory.GetOrCreate(sage).Events.Any(e => e.EventType == "npc_said"), Is.False, "what was refused was never said");
             Assert.That(Stakes(world), Is.EqualTo(before));
         }
+
+        /// <summary>FRP-33 ACT3-06: a liking and a shared past are the rules' to tell. The small model that added a sentence to them said them twice
+        /// or said the opposite. What it may still add to comes out once.</summary>
+        [Test]
+        public void WhatTheRulesKnow_IsSaidOnce_AndNotTurnedRound()
+        {
+            var adapter = Begin(out var world);
+            var parrot = new Liar();
+            ForgeLocator.Register(null, null, parrot);
+            foreach (var role in new[] { NpcRole.Innkeeper, NpcRole.Blacksmith, NpcRole.Farmer })
+            {
+                parrot.Says = "I am listening.";
+                var who = IdOf(adapter, world, role);
+                var talk = adapter.GetDialogSource(who);
+                Settle(adapter);
+                Assert.That(Type(adapter, talk, "Do we know each other?"), Is.EqualTo("We have met, but little has passed between us."));
+                int asked = parrot.Asked;
+                foreach (string words in new[] { "Do you like stew?", "What do you read?", "Do you know the mill?" })
+                {
+                    parrot.Says = "No, it is the other way round.";
+                    Assert.That(Type(adapter, talk, words), Is.EqualTo(Likings.About(EmberCrpg.Simulation.Living.Residents.SeedOf(world, who), words)));
+                    Assert.That(talk.AnswerNote, Is.Null, "nobody else was asked");
+                }
+                Assert.That(Type(adapter, talk, "Have we met before?"), Does.Contain("you asked me"));
+                Assert.That(parrot.Asked, Is.EqualTo(asked));
+
+                string topic = Page(talk).Select(option => option.Says).First(says => says.StartsWith("What can you tell me about"));
+                parrot.Says = "I am listening.";
+                string known = Pick(adapter, talk, topic).Replace(" I am listening.", string.Empty);
+                parrot.Says = known;
+                Assert.That(Pick(adapter, talk, topic), Does.EndWith(known).And.Not.Contain(known + " " + known), "said again, and not twice in one breath");
+                adapter.EndConversation();
+            }
+        }
     }
 }
 #endif

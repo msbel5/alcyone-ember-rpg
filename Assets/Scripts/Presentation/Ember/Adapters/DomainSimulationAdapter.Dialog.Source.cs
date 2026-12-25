@@ -298,7 +298,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             bool claim = NpcLocalVoice.Classify(text) == PlayerSpeech.Claim;
             Remember(claim ? "player_told" : "player_asked", claim ? text : "free_text:" + text);
             _currentDialogLine = line;
-            GenerateAnswer("free_text:" + text, text, known ? line : null, claim);
+            // What the rules know is whole. A small model that adds to it says it twice, or the opposite.
+            if (!known) GenerateAnswer("free_text:" + text, text, null, claim);
         }
     }
 }

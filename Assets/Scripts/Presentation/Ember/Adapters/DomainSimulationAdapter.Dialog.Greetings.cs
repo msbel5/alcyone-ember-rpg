@@ -81,7 +81,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 bool holds = SpokenLineGuard.Holds(line, told, spoken);
                 if (holds)
                 {
-                    _currentDialogLine = known == null ? line : known + " " + line;
+                    _currentDialogLine = known == null ? line : SpokenLineGuard.WithoutEcho(known + " " + line);
                     RecordNpcSaid(line); // what was refused was never said
                 }
                 AnswerNote = NoteOn(router, response, holds, line.Length > 0 ? "its answer went beyond what this person knows" : "its answer could not be used");

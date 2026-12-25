@@ -74,7 +74,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 yield return Until(() => !Game.IsThinking, "the answer", 1800);
                 string line = Game.GetCurrentLine();
                 Note($"'{words}' -> {line}");
-                if (!words.Contains("not")) Assert.That(line, Does.Contain(delve).And.Contain("one day").And.Contain("one night of watch for every life"), words);
+                if (words == "What will I owe?") Assert.That(line, Does.StartWith("Three nights of watch, one for every life"), "a short question, a short answer");
+                else if (!words.Contains("not")) Assert.That(line, Does.Contain(delve).And.Contain("one day").And.Contain("one night of watch for every life"), words);
             }
             Assert.That((World.MainQuest.OfferedPact, World.MainQuest.Act), Is.EqualTo((false, 3)));
             int refused = 0, spoken = 0;

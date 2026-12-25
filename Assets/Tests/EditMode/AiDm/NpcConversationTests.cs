@@ -326,7 +326,7 @@ namespace EmberCrpg.Tests.EditMode.AiDm
                     talk.SelectTopic(topic);
                     Pump(adapter, () => !adapter.IsThinking, topic);
                 }
-                foreach (var words in new[] { "What do you know about the mill?", "I found the missing caravan near the river.", new string('w', 480) })
+                foreach (var words in new[] { "What do you know about the mill?", "What do you make of strangers like me?", "I found the missing caravan near the river.", new string('w', 480) })
                 {
                     talk.AskFreeText(words);
                     Pump(adapter, () => !adapter.IsThinking, words);

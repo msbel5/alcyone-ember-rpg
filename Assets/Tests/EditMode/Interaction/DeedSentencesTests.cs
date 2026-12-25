@@ -8,6 +8,7 @@ using EmberCrpg.Domain.World;
 using EmberCrpg.Domain.Worldgen;
 using EmberCrpg.Presentation.Ember.Adapters;
 using EmberCrpg.Simulation.Interaction;
+using EmberCrpg.Simulation.Living;
 using EmberCrpg.Simulation.WorldDirector;
 using NUnit.Framework;
 using static EmberCrpg.Tests.EditMode.Interaction.DeedStage;
@@ -150,6 +151,15 @@ namespace EmberCrpg.Tests.EditMode.Interaction
                     thing = Beside(adapter, Thing(adapter, -1, FixtureKind.Well));
                     line = Say(adapter, words);
                     return line.StartsWith("The water is cold");
+                case 14:
+                {
+                    adapter.AdvanceTick(adapter.TickIndex + 60); // cats come with the first full hour of a world
+                    var cat = world.Critters.First(animal => animal.Kind == "cat" && animal.SiteId.Equals(Residents.SiteOf(adapter.Town.Town)));
+                    cat.Cell = adapter.Town.CellAt(2f, 8f);
+                    int trust = cat.Trust;
+                    line = Say(adapter, words);
+                    return cat.Trust != trust; // well or badly, the hand counted
+                }
                 case 15:
                 case 17:
                 case 18:
@@ -160,14 +170,14 @@ namespace EmberCrpg.Tests.EditMode.Interaction
                     line = Say(adapter, words);
                     return line.Contains("[medicine · INS · d100");
                 default:
-                    line = Say(adapter, words);
-                    return false; // FRP-34 brings the cat
+                    line = "there is no such sentence";
+                    return false;
             }
         }
 
         private static bool HappensToPeople(DomainSimulationAdapter adapter, WorldState world, int number, string words, out string line)
         {
-            var guard = world.Actors.Records.First(actor => actor.Role == ActorRole.Guard && actor.IsAlive);
+            var guard = Resident(adapter, world, NpcRole.Guard);
             var civilian = Resident(adapter, world, NpcRole.Farmer);
             adapter.StandAt(2f, 7f);
             var here = adapter.Town.CellAt(2f, 7f);
