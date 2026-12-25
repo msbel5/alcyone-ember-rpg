@@ -112,7 +112,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         }
 
         private const string ClarifyAction =
-            "What do you want to achieve? You can recruit a companion, tend wounds, pay for a distraction, bluff or sneak past the watch.";
+            "What do you want to achieve? You can recruit a companion, tend wounds, pay for a distraction, bluff or sneak past the watch. " +
+            "You can also open, knock at, pick or force a door, look into a chest, take or put down a thing, sit, sleep, drink at the well and pet an animal.";
 
         // Never add a secret, an unseen trap or another person's private thought here: the DM repeats this list.
         private DmKnowledge KnownSituation()

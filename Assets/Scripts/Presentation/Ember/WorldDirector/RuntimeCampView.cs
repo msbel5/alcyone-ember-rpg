@@ -13,13 +13,11 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     {
         private GridPosition? _camp;
         private GameObject _fire;
-        private Light _glow;
         private float _nextLook;
         private bool _looked;
 
         private void Update()
         {
-            if (_glow != null) _glow.intensity = 2.6f + Mathf.PerlinNoise(Time.time * 6f, 0f) * 1.2f;
             if (Time.time < _nextLook || !(EmberDomainAdapterLocator.Current is DomainSimulationAdapter adapter)) return;
             _nextLook = Time.time + 0.25f;
             if (!_looked && adapter.World.OpenLand != null && adapter.Ground != null)
@@ -35,27 +33,22 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         private static bool Same(GridPosition? a, GridPosition? b) => a.HasValue == b.HasValue && (!a.HasValue || a.Value.Equals(b.Value));
 
-        private Transform Stand(DomainSimulationAdapter adapter, string thing, WorldSpot spot)
+        internal static Transform Stand(Transform land, DomainSimulationAdapter adapter, string thing, WorldSpot spot)
         {
             var (east, north) = WorldSpot.At(adapter.BillboardOriginCell()).To(spot, adapter.Overland);
             var root = new GameObject(thing).transform;
             root.position = new Vector3((float)east, adapter.HeightAt((float)east, (float)north), (float)north);
-            root.SetParent(transform, worldPositionStays: true); // the land may have been moved since
+            root.SetParent(land, worldPositionStays: true); // the land may have been moved since
             return root;
         }
 
         private GameObject Fire(DomainSimulationAdapter adapter, GridPosition cell, int beds)
         {
             // A step beside the body, so nobody wakes up in the flames.
-            var root = Stand(adapter, "Camp", WorldSpot.At(cell).Moved(0d, 2d, adapter.Overland));
-            var stone = RuntimeMaterialPalette.Solid(new Color(0.38f, 0.37f, 0.35f));
-            var log = RuntimeMaterialPalette.Solid(new Color(0.24f, 0.15f, 0.08f));
-            var flame = RuntimeMaterialPalette.Solid(new Color(1f, 0.55f, 0.14f));
+            var root = Stand(transform, adapter, "Camp", WorldSpot.At(cell).Moved(0d, 2d, adapter.Overland));
+            Kindle(root);
             var blanket = RuntimeMaterialPalette.Solid(new Color(0.42f, 0.30f, 0.24f));
             var pillow = RuntimeMaterialPalette.Solid(new Color(0.62f, 0.56f, 0.44f));
-            for (int i = 0; i < 7; i++) Part(root, "FireStone", Quaternion.Euler(0f, i * 51f, 0f) * new Vector3(0f, 0.08f, 0.55f), new Vector3(0.26f, 0.2f, 0.2f), i * 51f, stone);
-            for (int i = 0; i < 3; i++) Part(root, "Log", new Vector3(0f, 0.12f, 0f), new Vector3(0.12f, 0.12f, 0.8f), i * 60f, log);
-            for (int i = 0; i < 3; i++) Part(root, "Flame", new Vector3(0f, 0.3f + i * 0.17f, 0f), new Vector3(0.34f - i * 0.1f, 0.22f, 0.34f - i * 0.1f), i * 30f, flame);
             for (int i = 0; i < beds; i++)
             {
                 float turn = 180f + (i - (beds - 1) / 2f) * 55f;
@@ -63,15 +56,35 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 Part(root, "BedRoll", at, new Vector3(0.75f, 0.09f, 1.8f), turn, blanket);
                 Part(root, "Pillow", at + Quaternion.Euler(0f, turn, 0f) * new Vector3(0f, 0.09f, 0.7f), new Vector3(0.5f, 0.1f, 0.3f), turn, pillow);
             }
-            _glow = new GameObject("FireGlow").AddComponent<Light>();
-            _glow.transform.SetParent(root, worldPositionStays: false);
-            _glow.transform.localPosition = new Vector3(0f, 1.1f, 0f);
-            _glow.type = LightType.Point;
-            _glow.color = new Color(1f, 0.62f, 0.28f);
-            _glow.range = 13f;
-            _glow.shadows = LightShadows.None;
             Debug.Log($"[OpenLand] the camp stands at {WorldSpot.At(cell)}.");
             return root.gameObject;
+        }
+
+        /// <summary>Stones, logs, flames and their light.</summary>
+        internal static GameObject Kindle(Transform root)
+        {
+            var stone = RuntimeMaterialPalette.Solid(new Color(0.38f, 0.37f, 0.35f));
+            var log = RuntimeMaterialPalette.Solid(new Color(0.24f, 0.15f, 0.08f));
+            var flame = RuntimeMaterialPalette.Solid(new Color(1f, 0.55f, 0.14f));
+            for (int i = 0; i < 7; i++) Part(root, "FireStone", Quaternion.Euler(0f, i * 51f, 0f) * new Vector3(0f, 0.08f, 0.55f), new Vector3(0.26f, 0.2f, 0.2f), i * 51f, stone);
+            for (int i = 0; i < 3; i++) Part(root, "Log", new Vector3(0f, 0.12f, 0f), new Vector3(0.12f, 0.12f, 0.8f), i * 60f, log);
+            for (int i = 0; i < 3; i++) Part(root, "Flame", new Vector3(0f, 0.3f + i * 0.17f, 0f), new Vector3(0.34f - i * 0.1f, 0.22f, 0.34f - i * 0.1f), i * 30f, flame);
+            var glow = new GameObject("FireGlow").AddComponent<Light>();
+            glow.transform.SetParent(root, worldPositionStays: false);
+            glow.transform.localPosition = new Vector3(0f, 1.1f, 0f);
+            glow.type = LightType.Point;
+            glow.color = new Color(1f, 0.62f, 0.28f);
+            glow.range = 13f;
+            glow.shadows = LightShadows.None;
+            glow.gameObject.AddComponent<FireGlow>();
+            return root.gameObject;
+        }
+
+        private sealed class FireGlow : MonoBehaviour
+        {
+            private Light _light;
+            private void Awake() => _light = GetComponent<Light>();
+            private void Update() => _light.intensity = 2.6f + Mathf.PerlinNoise(Time.time * 6f, 0f) * 1.2f;
         }
 
         // Beside the road, six steps ahead: where it goes and where it comes from.
@@ -81,7 +94,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             if (journey.OnBoard || !adapter.WayAhead(out float bearing) || adapter.Ground.MetresToRoad(adapter.PlayerSpot) > 30d) return;
             var map = adapter.Overland;
             float rad = bearing * Mathf.Deg2Rad;
-            var root = Stand(adapter, "SignPost", WorldSpot.At(adapter.BillboardOriginCell()).Moved(Mathf.Sin(rad) * 6f + Mathf.Cos(rad) * 3.6f, Mathf.Cos(rad) * 6f - Mathf.Sin(rad) * 3.6f, map));
+            var root = Stand(transform, adapter, "SignPost", WorldSpot.At(adapter.BillboardOriginCell()).Moved(Mathf.Sin(rad) * 6f + Mathf.Cos(rad) * 3.6f, Mathf.Cos(rad) * 6f - Mathf.Sin(rad) * 3.6f, map));
             root.rotation = Quaternion.Euler(0f, bearing, 0f);
             var wood = RuntimeMaterialPalette.Solid(new Color(0.36f, 0.26f, 0.15f));
             Part(root, "Pole", new Vector3(0f, 1.2f, 0f), new Vector3(0.14f, 2.4f, 0.14f), 0f, wood);

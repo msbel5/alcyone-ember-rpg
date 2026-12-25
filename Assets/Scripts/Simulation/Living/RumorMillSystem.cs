@@ -6,12 +6,13 @@ namespace EmberCrpg.Simulation.Living
 {
     /// <summary>
     /// P1 RumorMill (DFU pattern, reader-only): distills NEW world events into one-line town
-    /// talk. Deterministic, no LLM: the mill is a formatter over the event log. 3-day life,
-    /// cap 32, cursor persists in the save so loads never re-mill old news.
+    /// talk. Deterministic, no LLM: the mill is a formatter over the event log. 3-day life, cursor
+    /// persists in the save so loads never re-mill old news. Every town keeps its own few: a cat that
+    /// catches a rat in a hundred towns does not drown what happened in this one.
     /// </summary>
     public sealed class RumorMillSystem
     {
-        public const int MaxRumors = 32;
+        public const int PerTown = 6;
         public const long LifeMinutes = 3L * 24L * 60L;
         private const int ScanCap = 256;
 
@@ -40,11 +41,13 @@ namespace EmberCrpg.Simulation.Living
             {
                 var text = Distill(events[i]);
                 if (text == null) continue;
-                world.Rumors.Add(new RumorEntry { BornMinutes = stamp.TotalMinutes, SiteId = events[i].SiteId, Text = text });
+                var site = events[i].SiteId;
+                world.Rumors.RemoveAll(old => old.SiteId.Equals(site) && old.Text == text); // the same again is still one rumour
+                world.Rumors.Add(new RumorEntry { BornMinutes = stamp.TotalMinutes, SiteId = site, Text = text });
+                if (world.Rumors.FindAll(old => old.SiteId.Equals(site)).Count > PerTown) world.Rumors.RemoveAt(world.Rumors.FindIndex(old => old.SiteId.Equals(site)));
                 born++;
             }
             world.RumorEventCursorSeq = log.TotalAppended;
-            while (world.Rumors.Count > MaxRumors) world.Rumors.RemoveAt(0);
             return born;
         }
 
@@ -65,7 +68,8 @@ namespace EmberCrpg.Simulation.Living
                 case WorldEventKind.TradeCompleted:
                     return "A trade caravan moved goods between the towns.";
                 case WorldEventKind.ChronicleEvent:
-                    return reason == Quest.Homecoming.News ? Quest.Homecoming.NewsLine
+                    return evt.SiteId.IsEmpty || reason.StartsWith("journey_", System.StringComparison.Ordinal) ? null // the player's own way
+                        : reason == Quest.Homecoming.News ? Quest.Homecoming.NewsLine
                         : "The chroniclers wrote a new page this month, so the elders say.";
                 case WorldEventKind.VerminTheft:
                     return "Rats got into the larder again - the stores are lighter for it.";

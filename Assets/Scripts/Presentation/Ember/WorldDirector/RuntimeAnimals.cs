@@ -18,6 +18,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private const float Pause = 0.3f;
         private readonly Dictionary<ulong, RuntimeAnimal> _shown = new Dictionary<ulong, RuntimeAnimal>();
         private GameObject _trace;
+        private WorldEvent _theft;
         private float _next;
 
         private void Update()
@@ -36,10 +37,22 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             ShowTheTrace(game, site);
         }
 
+        // Whoever looks that way at that moment. Everybody else finds the torn sack.
+        private bool IsSeen(DomainSimulationAdapter game, WorldEvent theft)
+        {
+            var eye = UnityEngine.Camera.main;
+            var rat = _shown.Values.FirstOrDefault(animal => theft.Reason.EndsWith("critter:" + animal.AnimalId, System.StringComparison.Ordinal));
+            if (eye == null || rat == null || game.World.Time.TotalMinutes - theft.Tick.TotalMinutes > 2L) return false;
+            var gap = rat.transform.position + Vector3.up * 0.1f - eye.transform.position;
+            return gap.magnitude < 14f && Vector3.Angle(eye.transform.forward, gap) < 45f && !Physics.Raycast(eye.transform.position, gap, gap.magnitude - 0.3f, ~(1 << 2), QueryTriggerInteraction.Ignore);
+        }
+
         // What a rat left of a sack lies by the table as long as anybody would talk about it.
         private void ShowTheTrace(DomainSimulationAdapter game, SiteId site)
         {
             var theft = AnimalRules.TraceOf(game.World, site);
+            if (theft != null && !ReferenceEquals(theft, _theft) && IsSeen(game, theft)) game.LogCombat("A rat drags grain out of the sack and is gone with it.");
+            _theft = theft;
             if ((theft != null) == (_trace != null)) return;
             if (theft == null)
             {

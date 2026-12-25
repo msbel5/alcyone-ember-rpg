@@ -91,11 +91,21 @@ namespace EmberCrpg.Simulation.World
                     world.Caravans[i] = new CaravanInstance(wagon.Id, new TradeRouteId(wagon.RouteId.Value ^ 1UL), wagon.CurrentSiteId, 0, 0, CaravanState.Arrived);
                 else if (wagon.State.Equals(CaravanState.Arrived))
                 {
-                    if ((day + (long)wagon.Id.Value / 2L) % Rest == 0L) world.Caravans[i] = new CaravanInstance(wagon.Id, wagon.RouteId, default, 0, 0, CaravanState.Idle);
+                    if ((day + (long)wagon.Id.Value / 2L) % Rest != 0L) continue;
+                    world.Caravans[i] = new CaravanInstance(wagon.Id, wagon.RouteId, default, TakeLoad(world, world.FindTradeRoute(wagon.RouteId)), 0, CaravanState.Idle);
+                    if (Inventory.ShopRules.Find(world, WagonDrivers.Road, WagonDrivers.BodyOf(wagon.Id)) is { } wares) Inventory.ShopRules.Refill(world, wares, now);
                 }
                 else if (world.FindTradeRoute(wagon.RouteId) is { } line && world.FindStockpile(line.OriginSiteId) is { } pile && pile.Get(line.ItemTag) < Full)
                     pile.Add(line.ItemTag, line.ItemTag == "wheat" ? Bread : Yield); // the town eats of its bread too
             }
+            WagonDrivers.Follow(world);
+        }
+
+        /// <summary>What a wagon carries leaves the store of the town when the wagon does, as far as it is there.</summary>
+        public static int TakeLoad(WorldState world, TradeRouteDef line)
+        {
+            var pile = line == null ? null : world.FindStockpile(line.OriginSiteId);
+            return pile == null ? 0 : pile.Remove(line.ItemTag, line.QuantityPerCaravan);
         }
     }
 }

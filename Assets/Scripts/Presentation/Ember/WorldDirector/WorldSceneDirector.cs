@@ -90,7 +90,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 facing = Quaternion.LookRotation(Vector3.ProjectOnPlane(
                     (shortAdventure ? RuntimeDungeonLayoutInfo.ChestWorld : RuntimeDungeonLayoutInfo.TrapWorld) - spawn, Vector3.up));
             }
-            PutThePlayer(root, spawn, facing, underground: kind == SettlementKind.Dungeon);
+            PutThePlayer(root, spawn, Towards(adapter, spawn) ?? facing, underground: kind == SettlementKind.Dungeon);
             if (kind != SettlementKind.Dungeon) root.gameObject.AddComponent<OpenLandView>().Begin(place);
 
             // Realize READINESS REPORT (asset-gate v1): one summary line a playtest log is checked against.
@@ -98,6 +98,10 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             Debug.Log($"[WorldDirector] realize complete for '{name}': kind={kind}, buildings={buildingCount}, " +
                       $"geo={(adapter?.Ground != null ? "REAL" : "LEGACY")}, npcCap={RuntimeNpcDensity.Cap}, rig at {spawn}.");
         }
+
+        // Whoever has stopped for somebody looks at them.
+        private static Quaternion? Towards(DomainSimulationAdapter adapter, Vector3 from)
+            => adapter?.WaitsAt is { } there ? Quaternion.LookRotation(Vector3.ProjectOnPlane(there - from, Vector3.up)) : (Quaternion?)null;
 
         // Land without a settlement, or the deck of a ship: the party, the road and the weather.
         private static void OpenLand(Transform root, DomainSimulationAdapter adapter)
@@ -116,7 +120,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             }
             RuntimeLightingRig.Apply(root, biome);
             var spawn = onBoard ? facing * new Vector3(1.8f, 0.2f, -3f) : new Vector3(0f, 0.2f, 0f); // not behind the mast
-            PutThePlayer(root, spawn, facing, underground: false);
+            PutThePlayer(root, spawn, Towards(adapter, spawn) ?? facing, underground: false);
             if (!onBoard) root.gameObject.AddComponent<OpenLandView>().Begin(null);
             Debug.Log($"[WorldDirector] realize complete for {(onBoard ? "a ship" : "open land")} at {spot}: biome={biome}, geo={(adapter.Ground != null ? "REAL" : "LEGACY")}, {adapter.PlaceInWords}.");
         }

@@ -189,6 +189,7 @@ inventory = ToInventoryData(world.PlayerInventory),
                 openLandX = world.OpenLand?.X ?? 0,
                 openLandY = world.OpenLand?.Y ?? 0,
                 journey = ToJourneyData(world.Journey),
+                wayfarers = ToWayfarerData(world.Wayfarers),
                 delveSites = (world.DelveSites ?? new List<DelveSiteState>()).Select(site => new DelveSiteSaveData
                 {
                     settlementId = site.SettlementId,
@@ -446,6 +447,7 @@ world.Items = ToItemStore(data.itemRecords);
             world.Camp = data.inCamp ? new GridPosition(data.campX, data.campY) : (GridPosition?)null;
             world.OpenLand = data.inOpenLand ? new GridPosition(data.openLandX, data.openLandY) : (GridPosition?)null;
             world.Journey = ToJourney(data.journey);
+            world.Wayfarers = ToWayfarers(data.wayfarers);
             // B20 W36-tail: honor the author bit - "empty explicitly" survives, "missing" falls back.
             world.PlayerKnownSpellIds = data.playerKnownSpellIdsAuthored
                 ? new List<string>(data.playerKnownSpellIds ?? System.Array.Empty<string>())

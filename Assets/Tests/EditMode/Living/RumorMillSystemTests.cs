@@ -51,6 +51,24 @@ namespace EmberCrpg.Tests.EditMode.Living
                 "NeedChanged is reserved for actual need transitions");
         }
 
+        /// <summary>A hundred towns with a cat each used to fill the one list, and no crime was ever spoken of.</summary>
+        [Test]
+        public void EveryTown_KeepsItsOwnNews_WhateverHappensElsewhere()
+        {
+            var world = World();
+            var mill = new RumorMillSystem();
+            var here = new SiteId(200_005UL);
+            world.Events.Append(new WorldEvent(new GameTime(1), WorldEventKind.WitnessRecorded, default, here, "reported player_crime"));
+            mill.Tick(world, new GameTime(60));
+            for (int day = 0; day < 2; day++)
+            {
+                for (ulong town = 1; town <= 100; town++) world.Events.Append(new WorldEvent(new GameTime(day * 1440 + 90), WorldEventKind.CritterCaught, default, new SiteId(200_000UL + town), "cat"));
+                mill.Tick(world, new GameTime(day * 1440 + 120));
+            }
+            Assert.That(world.Rumors.FindAll(rumor => rumor.SiteId.Equals(here)).ConvertAll(rumor => rumor.Text), Is.EquivalentTo(new[] { "Someone ran to the watch about an attack - they say the guards took up the chase.", "The tavern cat caught another rat. Good beast." }));
+            Assert.That(world.Rumors.Count, Is.EqualTo(101), "the same again is one rumour");
+        }
+
         [Test]
         public void PickFor_IsDeterministic_AndPrefersLocalTalk()
         {

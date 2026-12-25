@@ -23,6 +23,7 @@ namespace EmberCrpg.Simulation.Overland
 
         public static Journey Begin(WorldState world, RoutePlan plan, ulong from, SettlementId to, WorldSpot start)
         {
+            RoadEvents.Leave(world); // what waited on another way
             var journey = new Journey { Rules = RoadNetwork.Rules, From = from, To = to.Value, Start = start, Travellers = PartyOf(world) };
             foreach (var leg in plan.Legs) journey.Legs.Add(leg.Copy());
             world.Journey = journey;
@@ -55,7 +56,8 @@ namespace EmberCrpg.Simulation.Overland
         }
 
         /// <summary>The party has come that far while the clock ran. Returns why it had to halt, or null.</summary>
-        public static string Walk(WorldState world, RoadNetwork roads, int minutes)
+        /// <param name="ground">The land beside the road, where there is one.</param>
+        public static string Walk(WorldState world, RoadNetwork roads, int minutes, WorldDirector.WorldGround ground = null)
         {
             var journey = world.Journey;
             journey.Spent += minutes;
@@ -67,9 +69,7 @@ namespace EmberCrpg.Simulation.Overland
             journey.Minutes += minutes;
             if (journey.Coming != null && journey.Minutes >= journey.ComingAt)
             {
-                (journey.Waiting, journey.WaitingWho) = (journey.Coming, journey.ComingWho);
-                (journey.Coming, journey.ComingWho) = (null, 0UL);
-                journey.Status = JourneyStatus.Event;
+                RoadEvents.Begin(world, ground);
                 return null;
             }
             var leg = journey.Now;
@@ -174,6 +174,7 @@ namespace EmberCrpg.Simulation.Overland
             if (AtTheQuay(world, roads, agreed, ref word) is { } refusal) return refusal;
             bool later = journey.HaltedAt == 0L || world.Time.TotalMinutes != journey.HaltedAt;
             long halted = journey.HaltedAt;
+            RoadEvents.Lapse(world);
             journey.Status = journey.Waiting != null ? JourneyStatus.Event : JourneyStatus.Underway;
             journey.HaltedAt = 0L;
             if (journey.Waiting == null && later) RoadEvents.Reconsider(world);

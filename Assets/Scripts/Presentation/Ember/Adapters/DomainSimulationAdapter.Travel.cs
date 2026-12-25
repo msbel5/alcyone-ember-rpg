@@ -286,11 +286,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             // Older saves can have an answered event at the leg end. Cross the boundary without charging time twice.
             if (minutes > 0)
             {
-                long before = _world.Time.TotalMinutes;
-                AdvanceTick(_tick + (int)(minutes / WorldTickComposer.MinutesPerTick));
-                for (int dawns = JourneyRules.DawnsBetween(before, _world.Time.TotalMinutes); dawns > 0; dawns--) JourneyRules.Dawn(_world);
+                RunTheClock(minutes);
             }
-            string halted = JourneyRules.Walk(_world, Roads, minutes);
+            string halted = JourneyRules.Walk(_world, Roads, minutes, Ground);
             _world.OpenLand = _world.Journey.Spot(_world.Overland).Cell;
             MoveParty(_world.OpenLand.Value);
             if (halted != null)
@@ -368,6 +366,11 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             string supper = $"It is {hours} hours to the dawn. Meals in the pack: {meals}, eaten by then: {System.Math.Min(meals, Travellers)} of {Travellers}.";
             message = supper;
             if (_world.Journey is { OnBoard: true }) return true;
+            if (_world.OpenLand != null && RoadEvents.IsDemand(_world) && ReadRoad() is { } demand && _world.Actors.TryGet(demand.Person, out var waits))
+            {
+                message = waits.Name + " is still waiting for an answer. Nobody sleeps here before that.";
+                return false;
+            }
             var here = PlayerSpot;
             if (Ground != null)
             {
@@ -431,6 +434,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         public void AbandonJourney()
         {
             if (_world.Journey == null) return;
+            RoadEvents.Leave(_world);
             if (NextHarbour is { } harbour)
             {
                 int last = LastAtSea(_world.Journey);

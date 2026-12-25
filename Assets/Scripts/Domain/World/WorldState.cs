@@ -130,6 +130,7 @@ namespace EmberCrpg.Domain.World
             HousePermits ??= new List<HousePermit>();
             LooseItems ??= new List<LooseItem>();
             Shops ??= new List<Shop>();
+            Wayfarers ??= new List<EmberCrpg.Domain.Overland.Wayfarer>();
             TownFacts ??= new List<EmberCrpg.Domain.Overland.TownFacts>();
             Chronicle ??= new List<EmberCrpg.Domain.Worldgen.WorldHistoryEvent>();
             PlayerSpellCooldowns ??= new SpellCooldownState();
@@ -289,6 +290,8 @@ namespace EmberCrpg.Domain.World
         /// <summary>Every counter somebody has traded at. MerchantInventory and MerchantGold below are the one shelf and purse
         /// of older games: they are moved to a trader once, see ShopRules.</summary>
         public List<Shop> Shops = new List<Shop>();
+        /// <summary>Who is out on the road and not at home.</summary>
+        public List<EmberCrpg.Domain.Overland.Wayfarer> Wayfarers = new List<EmberCrpg.Domain.Overland.Wayfarer>();
         /// <summary>What the towns of this world are laid out from. Empty in a world of the older rules, see OverlandMap.Rules.</summary>
         public List<EmberCrpg.Domain.Overland.TownFacts> TownFacts = new List<EmberCrpg.Domain.Overland.TownFacts>();
         /// <summary>What happened before the game began, by years. The log of events holds only what happened since.</summary>
@@ -385,6 +388,7 @@ namespace EmberCrpg.Domain.World
             HousePermits = other.HousePermits;
             LooseItems = other.LooseItems;
             Shops = other.Shops;
+            Wayfarers = other.Wayfarers;
             TownFacts = other.TownFacts;
             Chronicle = other.Chronicle;
             PlayerSpellCooldowns = other.PlayerSpellCooldowns;

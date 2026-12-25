@@ -282,7 +282,8 @@ namespace EmberCrpg.Simulation.Composition
             {
                 // W32 EAT: no food-spot feed — eating is the decision layer's business; the
                 // schedule now routes only actionless actors (rest/work/idle + pursuits).
-                if (context.World.Actors != null)
+                if (context.World.Actors == null) return;
+                EmberCrpg.Simulation.Overland.Wayfarers.ComeHome(context.World, context.Stamp);
                     // B10 §A5: pass the world too so StepToward can consult world.NavView (blocker probe).
                     _schedule.Advance(context.World.Actors, context.Stamp, context.World);
             }
@@ -408,6 +409,7 @@ namespace EmberCrpg.Simulation.Composition
                 {
                     if (actor == null || !actor.IsAlive) continue; // corpses do not hunger (review fix)
                     if (!NeedsSystem.AppliesPressure(actor.Role)) continue;
+                    if (EmberCrpg.Simulation.Overland.Wayfarers.IsAway(world, actor.Id)) continue; // they eat and sleep as the road allows
                     if (ticked == 0) anchor = actor.Id; // deterministic representative for the summary event
                     actor.ApplyNeeds(_needs.TickNeeds(actor.Role, actor.Needs));
                     _needs.RecomputeMood(actor);

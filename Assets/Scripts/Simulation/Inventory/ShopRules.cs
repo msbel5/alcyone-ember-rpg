@@ -26,7 +26,7 @@ namespace EmberCrpg.Simulation.Inventory
             var shop = Find(world, town, keeper.Id);
             if (shop == null)
             {
-                shop = world.Shops.Find(left => left.Town == town && !(world.Actors.TryGet(left.Keeper, out var last) && last.IsAlive));
+                shop = town == World.WagonDrivers.Road ? null : world.Shops.Find(left => left.Town == town && !(world.Actors.TryGet(left.Keeper, out var last) && last.IsAlive));
                 if (shop != null) shop.Keeper = keeper.Id;
                 else world.Shops.Add(shop = new Shop(town, keeper.Id, null, 0));
             }
@@ -111,18 +111,24 @@ namespace EmberCrpg.Simulation.Inventory
             if (!Residents.TryTownOf(site, out var town)) return;
             foreach (var shop in world.Shops)
             {
-                if (shop.Town != town.Value || shop.Usual.Count == 0) continue;
-                int brought = 0;
-                foreach (var row in shop.Usual)
-                {
-                    int lacks = row.Quantity - shop.Stock.Items.Where(item => item.TemplateId == row.TemplateId && item.Owner.IsEmpty).Sum(item => item.Quantity);
-                    int part = (lacks + 1) / 2;
-                    if (part > 0 && shop.Stock.TryAdd(new InventoryItem(FreeId(world), row.TemplateId, row.Name, part))) brought += part;
-                }
-                if (shop.Gold < shop.UsualGold) shop.Gold += (shop.UsualGold - shop.Gold + 1) / 2;
-                shop.SuppliedAt = now.TotalMinutes;
-                if (brought > 0) Tell(world, now, shop, "caravan", brought);
+                if (shop.Town == town.Value) Refill(world, shop, now);
             }
+        }
+
+        /// <summary>Half of what is missing on this counter, and half of the coin.</summary>
+        public static void Refill(WorldState world, Shop shop, GameTime now)
+        {
+            if (shop.Usual.Count == 0) return;
+            int brought = 0;
+            foreach (var row in shop.Usual)
+            {
+                int lacks = row.Quantity - shop.Stock.Items.Where(item => item.TemplateId == row.TemplateId && item.Owner.IsEmpty).Sum(item => item.Quantity);
+                int part = (lacks + 1) / 2;
+                if (part > 0 && shop.Stock.TryAdd(new InventoryItem(FreeId(world), row.TemplateId, row.Name, part))) brought += part;
+            }
+            if (shop.Gold < shop.UsualGold) shop.Gold += (shop.UsualGold - shop.Gold + 1) / 2;
+            shop.SuppliedAt = now.TotalMinutes;
+            if (brought > 0) Tell(world, now, shop, "caravan", brought);
         }
 
         private static void Tell(WorldState world, GameTime now, Shop shop, string source, int units)

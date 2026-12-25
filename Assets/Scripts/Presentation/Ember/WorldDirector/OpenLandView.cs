@@ -32,6 +32,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             _place = place;
             _betweenTheHouses = place != null;
             gameObject.AddComponent<RuntimeCampView>();
+            gameObject.AddComponent<RuntimeRoadside>();
         }
 
         private void Update()

@@ -42,6 +42,7 @@ namespace EmberCrpg.Simulation.Composition
             AppendActors(sb, world.Actors);
             AppendNpcMemory(sb, world.NpcMemory);
             AppendCompanions(sb, world.CompanionIds);
+            AppendWayfarers(sb, world.Wayfarers);
             AppendPursuitLedgers(sb, world.GuardPursuits, world.HuntTargets);
             AppendLivingCascadeState(sb, world);
             AppendPlants(sb, world.Plants);
@@ -212,6 +213,25 @@ namespace EmberCrpg.Simulation.Composition
             {
                 sb.Append("c|");
                 AppendUlongField(sb, companionIds[index].Value);
+                sb.Append('\n');
+            }
+        }
+
+        // Only where somebody is out, so that worlds without them keep the digest they had.
+        private static void AppendWayfarers(StringBuilder sb, List<EmberCrpg.Domain.Overland.Wayfarer> rows)
+        {
+            if (rows == null || rows.Count == 0) return;
+            AppendSectionHeader(sb, "WAYFARERS");
+            foreach (var row in rows)
+            {
+                sb.Append("w|");
+                AppendUlongField(sb, row.Who.Value);
+                sb.Append('|');
+                AppendUlongField(sb, row.Town);
+                sb.Append('|');
+                AppendUlongField(sb, row.Wagon);
+                sb.Append('|');
+                AppendLongField(sb, row.HomeAt);
                 sb.Append('\n');
             }
         }

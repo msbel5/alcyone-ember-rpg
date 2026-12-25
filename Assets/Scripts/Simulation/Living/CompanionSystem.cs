@@ -40,11 +40,15 @@ namespace EmberCrpg.Simulation.Living
             if (actor.Role == ActorRole.Enemy) return false;
             reason = $"Your party already has {MaxCompanions} companions. Part ways with one first.";
             if (world.CompanionIds.Count >= MaxCompanions) return false;
+            reason = $"{actor.Name} has a wagon to bring home.";
+            if (World.WagonDrivers.WagonOf(world, actorId) != null) return false;
             reason = $"Move closer to {actor.Name} and ask again.";
             if (actor.Position.ChebyshevDistanceTo(livePlayer ?? player.Position) > reachCells) return false;
 
             reason = string.Empty;
             world.CompanionIds.Add(actorId);
+            world.Wayfarers?.RemoveAll(row => row.Who.Equals(actorId)); // the party's road is theirs now
+            Overland.RoadEvents.Lapse(world);
             // They put down their job for someone else to take. Whatever they were doing right now ends
             // through its own failure gate (see DropsErrand), which gives back what it held.
             if (!actor.ScheduleState.IsIdle)
@@ -114,6 +118,7 @@ namespace EmberCrpg.Simulation.Living
         /// <summary>On the road a companion follows, fights and eats where the party is. Any other errand is dropped.</summary>
         public static bool DropsErrand(WorldState world, ActorRecord actor)
         {
+            if (Overland.Wayfarers.IsAway(world, actor.Id)) return true; // out on the road there is no bench and no bed
             if (!IsCompanion(world, actor.Id)) return false;
             switch (actor.ActionState.CurrentIntent)
             {

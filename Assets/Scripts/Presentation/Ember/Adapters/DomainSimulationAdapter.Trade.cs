@@ -8,6 +8,7 @@ using EmberCrpg.Domain.Memory;
 using EmberCrpg.Domain.Worldgen;
 using EmberCrpg.Presentation.Ember.UI;
 using EmberCrpg.Simulation.Inventory;
+using EmberCrpg.Simulation.World;
 using EmberCrpg.Simulation.WorldDirector;
 
 namespace EmberCrpg.Presentation.Ember.Adapters
@@ -21,11 +22,15 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         public void ChooseTrader(ulong actorId) => _chosenTrader = new ActorId(actorId);
 
         /// <summary>Only somebody with wares of their own trades. The rest of the town are customers too.</summary>
-        public ulong TraderId => Speaker is ActorRecord speaker && speaker.IsAlive && TradeRank(speaker) == 0 ? speaker.Id.Value : 0UL;
+        public ulong TraderId => Speaker is ActorRecord speaker && speaker.IsAlive && TradeRank(speaker) is 0 or OnTheirWagon ? speaker.Id.Value : 0UL;
 
         /// <summary>The counter of whoever the player trades with, or null when nobody here does.</summary>
         private EmberCrpg.Domain.World.Shop CounterOf(ActorRecord trader)
-            => trader == null ? null : ShopRules.Of(_world, CurrentSettlementKey, trader, UsualGoods());
+            => trader == null ? null : ShopRules.Of(_world, CounterKey(trader), trader, UsualGoods());
+
+        // Who drives a wagon has their counter on it, wherever it stands, and no town puts anything on it.
+        private ulong CounterKey(ActorRecord trader) => WagonDrivers.IsDriver(trader.Id) ? WagonDrivers.Road : CurrentSettlementKey;
+        private EmberCrpg.Domain.Core.SiteId StoreBehind(ActorRecord trader) => trader == null || WagonDrivers.IsDriver(trader.Id) ? default : SettlementSiteId(CurrentSettlementOrStart);
 
         /// <summary>Close enough to hand something over, and awake. Asked when the page opens and again for each trade.</summary>
         private bool IsAtTheCounter(ActorRecord trader, out string refusal)
@@ -75,8 +80,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 ResolveStartingSettlementName() ?? string.Empty,
                 _world.PlayerGold,
                 shop?.Gold ?? 0,
-                BuildTradeRows(shelf, isSellSide: false),
-                BuildTradeRows(pack, isSellSide: true),
+                BuildTradeRows(shelf, isSellSide: false, StoreBehind(trader)),
+                BuildTradeRows(pack, isSellSide: true, StoreBehind(trader)),
                 pack?.Items.Count ?? 0, pack?.Capacity ?? 0, shelf?.Items.Count ?? 0, shelf?.Capacity ?? 0);
         }
 
@@ -91,23 +96,23 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
             var trader = Trader();
             if (!IsAtTheCounter(trader, out var refusal)) return new TradeActionResult(false, refusal);
-            var here = SettlementSiteId(CurrentSettlementOrStart);
+            var here = StoreBehind(trader);
             var item = new ItemId(request.ItemId);
             var shop = CounterOf(trader);
             var result = buys
                 ? _tradeService.TryBuy(_world, request.TemplateId, price, request.Quantity, item, here, shop)
                 : _tradeService.TrySell(_world, request.TemplateId, price, request.Quantity, item, here, shop);
             ShopLog.Info($"action={request.Kind} actor={trader.Id.Value} item={request.TemplateId} quantity={request.Quantity} price={price} result={(result.Success ? "done" : "denied")} till={shop.Gold} purse={_world.PlayerGold} tick={_world.Time.TotalMinutes}");
+            if (result.Success) EmberCrpg.Simulation.Overland.RoadEvents.Traded(_world, trader.Id);
             if (result.Success && _world.Actors.FirstByRole(ActorRole.Player) is ActorRecord player)
                 _world.NpcMemory?.GetOrCreate(trader.Id).RecordEvent(new InteractionEvent(_world.Time, ActorMemoryEventTypes.TradedWith,
                     player.Id, buys ? "bought" : "sold", request.TemplateId, request.Quantity, trader.Position));
             return new TradeActionResult(result.Success, result.Message);
         }
 
-        private TradeItemRow[] BuildTradeRows(InventoryState inventory, bool isSellSide)
+        private TradeItemRow[] BuildTradeRows(InventoryState inventory, bool isSellSide, EmberCrpg.Domain.Core.SiteId town)
         {
             var rows = new List<TradeItemRow>();
-            var town = SettlementSiteId(CurrentSettlementOrStart);
             var shown = new HashSet<string>(StringComparer.Ordinal);
             if (inventory != null)
                 foreach (var item in inventory.Items)
@@ -246,12 +251,15 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             return keeper;
         }
 
+        private const int OnTheirWagon = 1000; // they trade with whoever steps up, but the shop of the town is not theirs
+
         // 0 is a merchant. A place without one has a neighbour behind the counter, never a stranger from elsewhere.
         private int TradeRank(ActorRecord actor)
         {
             var seed = ResolveNpcForActor(actor);
             if (seed == null) return actor.Role == ActorRole.Merchant && _world.NpcSeeds.Count == 0 ? 0 : int.MaxValue; // only in a scene without a town
-            if (!seed.Home.Equals(CurrentSettlementOrStart)) return int.MaxValue;
+            if (WagonDrivers.IsDriver(actor.Id)) return WagonDrivers.WagonOf(_world, actor.Id) != null && IsInThisPlace(actor) ? OnTheirWagon : int.MaxValue;
+            if (!seed.Home.Equals(CurrentSettlementOrStart) || EmberCrpg.Simulation.Overland.Wayfarers.IsAway(_world, actor.Id)) return int.MaxValue;
             switch (seed.Role)
             {
                 case NpcRole.Merchant: return 0;

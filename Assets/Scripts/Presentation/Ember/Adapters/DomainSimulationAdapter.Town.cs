@@ -37,7 +37,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 // A hostile in hiding is not public knowledge, so the list leaves them out.
                 if (seed == null || !seed.Home.Equals(here) || seed.Role == EmberCrpg.Domain.Worldgen.NpcRole.Outlaw) continue;
                 if (actor.ActionState.CurrentIntent is ActorIntent.Work or ActorIntent.Plant or ActorIntent.Harvest or ActorIntent.Watch) town.AtWork++;
-                town.People.Add(new TownPerson(actor.Name, seed.Role.ToString(), DescribeActivity(actor) ?? DescribeTrouble(actor),
+                town.People.Add(new TownPerson(actor.Name, seed.Role.ToString(), EmberCrpg.Simulation.Overland.Wayfarers.IsAway(_world, actor.Id) ? "away on the road" : DescribeActivity(actor) ?? DescribeTrouble(actor),
                     actor.Needs.Hunger.Value, actor.Needs.Fatigue.Value, actor.Needs.Thirst.Value));
             }
             town.People.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));

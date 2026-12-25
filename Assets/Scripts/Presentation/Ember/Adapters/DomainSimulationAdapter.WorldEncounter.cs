@@ -83,13 +83,13 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         // accepted), leaving the watch standing beside a criminal forever. With a standing
         // bounty the guard binds as a real combat opponent — the bounty finally has teeth.
         private bool IsHostile(ActorRecord actor, EmberCrpg.Domain.Worldgen.NpcSeedRecord npc)
-            => npc != null && (npc.Role == EmberCrpg.Domain.Worldgen.NpcRole.Outlaw || WantsFine(actor));
+            => npc != null && (npc.Role == EmberCrpg.Domain.Worldgen.NpcRole.Outlaw && !EmberCrpg.Simulation.Overland.Wayfarers.IsAway(_world, actor.Id) || WantsFine(actor)); // who asks for a toll talks first
 
         /// <summary>True when the interact key would start a fight with this person instead of a talk. A guard who
         /// wants a fine still talks first.</summary>
         public bool WouldFight(ActorId id)
             => _world?.Actors != null && _world.Actors.TryGet(id, out var actor)
-                && ResolveNpcForActor(actor)?.Role == EmberCrpg.Domain.Worldgen.NpcRole.Outlaw;
+                && ResolveNpcForActor(actor)?.Role == EmberCrpg.Domain.Worldgen.NpcRole.Outlaw && !EmberCrpg.Simulation.Overland.Wayfarers.IsAway(_world, id);
 
         // ----- F2-DoD LOOP PROOF (--ember-looptest) ----------------------------------------------------
         // Proof-only entry points that run the loop's legs through the EXACT production paths (encounter

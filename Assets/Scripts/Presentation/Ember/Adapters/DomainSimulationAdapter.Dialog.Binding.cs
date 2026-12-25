@@ -130,6 +130,12 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 return;
             }
 
+            if (OpenMatter is { } matter)
+            {
+                _currentDialogLine = matter.Says; // why they stand here, in words that are true
+                return;
+            }
+
             var shared = StoryGreeting();
             if (shared != null)
             {

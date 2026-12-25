@@ -37,7 +37,7 @@ namespace EmberCrpg.Simulation.Living
             string away = null;
             foreach (var seed in world.NpcSeeds)
             {
-                int rank = seed == null || !seed.Home.Equals(town) ? int.MaxValue : RankOf(plan.UseOf(house), seed.Role);
+                int rank = seed == null || !seed.Home.Equals(town) || World.WagonDrivers.IsDriver(seed.Id) ? int.MaxValue : RankOf(plan.UseOf(house), seed.Role);
                 if (rank >= best || !world.Actors.TryGet(Residents.BodyOf(seed.Id), out var person) || !person.IsAlive) continue;
                 var at = person.Position.Translate(-centre.X, -centre.Y);
                 if (!HouseShape.IsInside(place, at.X - place.OriginX, at.Y - place.OriginZ, 0f))

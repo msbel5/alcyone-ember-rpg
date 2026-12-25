@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using EmberCrpg.Domain.Actors;
+using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.Overland;
 
 namespace EmberCrpg.Data.Save
@@ -18,6 +20,16 @@ namespace EmberCrpg.Data.Save
             events = journey.Events.ToArray(), waiting = journey.Waiting, coming = journey.Coming, comingAt = journey.ComingAt, delay = journey.Delay, watched = journey.Watched,
             comingWho = journey.ComingWho, waitingWho = journey.WaitingWho, haltedAt = journey.HaltedAt, sailsAt = journey.SailsAt, travellers = journey.Travellers,
         };
+
+        private static WayfarerSaveData[] ToWayfarerData(List<Wayfarer> rows) => (rows ?? new List<Wayfarer>()).Select(row => new WayfarerSaveData
+        {
+            who = row.Who.Value, town = row.Town, wagon = row.Wagon, cartX = row.Cart.X, cartY = row.Cart.Y, leavesAt = row.LeavesAt, homeAt = row.HomeAt, flees = row.Flees,
+        }).ToArray();
+
+        private static List<Wayfarer> ToWayfarers(WayfarerSaveData[] rows) => (rows ?? Array.Empty<WayfarerSaveData>()).Where(row => row != null && row.who != 0UL).Select(row => new Wayfarer
+        {
+            Who = new ActorId(row.who), Town = row.town, Wagon = row.wagon, Cart = new GridPosition(row.cartX, row.cartY), LeavesAt = row.leavesAt, HomeAt = row.homeAt, Flees = row.flees,
+        }).ToList();
 
         // A row that does not add up is no journey. The party then stands where it was last seen and may plan anew.
         private static Journey ToJourney(JourneySaveData data)

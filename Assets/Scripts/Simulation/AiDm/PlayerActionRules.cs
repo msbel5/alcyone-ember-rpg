@@ -93,7 +93,13 @@ namespace EmberCrpg.Simulation.AiDm
 
         public static string Resolve(WorldState world, PlayerAttempt action, ActorRecord target, GridPosition playerPosition,
             bool guardPresent, bool confirmsCost, int reachCells = CompanionService.RecruitReachCells, ulong town = 0)
+            => Resolve(world, action, target, playerPosition, guardPresent, confirmsCost, out _, reachCells, town);
+
+        /// <param name="success">False also when it was not even tried.</param>
+        public static string Resolve(WorldState world, PlayerAttempt action, ActorRecord target, GridPosition playerPosition,
+            bool guardPresent, bool confirmsCost, out bool success, int reachCells = CompanionService.RecruitReachCells, ulong town = 0)
         {
+            success = false;
             if (action == PlayerAttempt.None || !world.Actors.TryFirstByRole(ActorRole.Player, out var player)
                 || player == null || !player.IsAlive)
                 return "There is no action to take.";
@@ -160,7 +166,7 @@ namespace EmberCrpg.Simulation.AiDm
             uint seed = unchecked((uint)world.RoomSeed ^ ((uint)target.Id.Value * 2654435761u)
                 ^ ((uint)action * 2246822519u) ^ ((uint)stage * 3266489917u));
             int roll = new XorShiftRng(seed).RollPercent();
-            bool success = roll <= threshold;
+            success = roll <= threshold;
             int spent = 0;
             string fact;
             if (!success)

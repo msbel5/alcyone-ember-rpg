@@ -1082,6 +1082,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 yield return Ask(page, scene.Text, answers, kept ? (Action)null : () => EmberCrpg.Presentation.Ember.Save.EmberSaveService.TryAutosaveActiveScene());
                 kept = true;
                 said = adapter.AnswerRoad(choice, out fight) ?? said;
+                if (choice == EmberCrpg.Simulation.Overland.RoadEvents.Meet) yield break; // the rest is said to their face
             }
             Debug.Log("[Road] " + said);
             yield return Ask(page, said, fight ? new List<(string, Action)> { ("TO ARMS", () => { }) }

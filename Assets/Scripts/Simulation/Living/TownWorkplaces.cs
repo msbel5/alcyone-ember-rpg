@@ -34,7 +34,7 @@ namespace EmberCrpg.Simulation.Living
 
             var people = new List<NpcSeedRecord>();
             foreach (var seed in world.NpcSeeds)
-                if (seed.Home.Equals(town) && world.Actors.TryGet(Residents.BodyOf(seed.Id), out var body) && body.IsAlive) people.Add(seed);
+                if (seed.Home.Equals(town) && !World.WagonDrivers.IsDriver(seed.Id) && world.Actors.TryGet(Residents.BodyOf(seed.Id), out var body) && body.IsAlive) people.Add(seed);
             MoveIn(world, plan, centre, people);
             Hire(world, people, JobKind.Farmer);
             Hire(world, people, JobKind.Smith);
@@ -91,7 +91,7 @@ namespace EmberCrpg.Simulation.Living
                 world.Actors.TryGet(Residents.BodyOf(person.Id), out var actor);
                 var place = places[person.Id.Value];
                 actor.Rehome(place.Home, place.Day);
-                if (!CompanionService.IsCompanion(world, actor.Id))
+                if (!CompanionService.IsCompanion(world, actor.Id) && !Overland.Wayfarers.IsAway(world, actor.Id))
                     actor.MoveTo(ScheduleSystem.IsWorkHour(world.Time) ? place.Day : place.Home);
             }
         }

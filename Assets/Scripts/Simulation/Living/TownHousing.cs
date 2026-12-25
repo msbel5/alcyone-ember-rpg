@@ -120,7 +120,7 @@ namespace EmberCrpg.Simulation.Living
             var without = new List<ActorRecord>();
             foreach (var person in world.NpcSeeds)
             {
-                if (person == null || !person.Home.Equals(town) || person.Role == NpcRole.Outlaw || person.Role == NpcRole.Bandit
+                if (person == null || !person.Home.Equals(town) || person.Role == NpcRole.Outlaw || person.Role == NpcRole.Bandit || World.WagonDrivers.IsDriver(person.Id)
                     || !world.Actors.TryGet(Residents.BodyOf(person.Id), out var actor) || !actor.IsAlive) continue;
                 var day = actor.DayAnchor.Translate(-centre.X, -centre.Y);
                 if (plan.IsWall(day.X, day.Y)) // a wall takes a little more room than it did

@@ -4,13 +4,15 @@ using EmberCrpg.Domain.World;
 
 namespace EmberCrpg.Simulation.Living
 {
-    /// <summary>Whoever the player talks to stays where they are and picks up their work afterwards. Danger ends
-    /// the talk.</summary>
+    /// <summary>Whoever the player talks to stays where they are and picks up their work afterwards, and so does whoever is
+    /// out on the road. Danger ends the talk.</summary>
     public static class TalkRules
     {
         private const int DangerCells = 6;
 
-        public static bool Waits(WorldState world, ActorRecord actor)
+        public static bool Waits(WorldState world, ActorRecord actor) => Talks(world, actor) || Overland.Wayfarers.IsAway(world, actor.Id);
+
+        public static bool Talks(WorldState world, ActorRecord actor)
             => world != null && !world.TalkingTo.IsEmpty && actor.Id.Equals(world.TalkingTo);
 
         /// <summary>Why the talk cannot go on, in words for the player, or null. <paramref name="lastHealth"/> is

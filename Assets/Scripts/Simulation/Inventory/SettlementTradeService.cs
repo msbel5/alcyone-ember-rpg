@@ -183,7 +183,7 @@ namespace EmberCrpg.Simulation.Inventory
         private static string Amount(string name, int quantity) => quantity == 1 ? name : quantity + " " + name;
 
         // The town store keeps tags, not items. A copy anybody holds knows its proper name.
-        private static string NameFor(WorldState world, string templateId)
+        internal static string NameFor(WorldState world, string templateId)
         {
             var known = Find(world.PlayerInventory, templateId, default, null);
             if (known != null) return known.DisplayName;

@@ -19,9 +19,10 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         /// watch officers at the plaza edge (same presentation-side pattern as the dungeon dwellers:
         /// deterministic ids, idempotent, corpses persist, ride the normal spawn/sync/combat paths).
         /// They hunt through TickHostileAi while a bounty stands.</summary>
-        public int EnsureWatchOfficers()
+        public int EnsureWatchOfficers() => EnsureWatchOfficers(CurrentSettlementOrStart);
+
+        private int EnsureWatchOfficers(SettlementId here)
         {
-            var here = CurrentSettlementOrStart;
             var map = _world?.Overland;
             if (map == null || _world.Actors == null || _world.NpcSeeds == null) return 0;
 
@@ -31,7 +32,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             if (string.IsNullOrEmpty(settlementName)) return 0;
 
             var faction = _world.NpcSeeds.Count > 0 ? _world.NpcSeeds[0].Faction : new FactionId(1UL);
-            var origin = BillboardOrigin();
+            var origin = CenterOfSite(SettlementSiteId(here));
             var plan = EmberCrpg.Simulation.WorldDirector.TownPlan.Of(map, here);
             int created = 0;
             for (int slot = 0; slot < 2; slot++)

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.Narrative;
 using EmberCrpg.Domain.Worldgen;
@@ -30,8 +31,10 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 topics.Add(new AskAboutTopic(RefuseFineTopic, "I will not pay.", "A fight.", TopicKind.Deed));
             }
             else if (_oathOffered && OathIsOpen) AddTheWord(topics);
+            else if (Speaker?.Role == ActorRole.Enemy) AddRoadTopics(topics);
             else
             {
+                AddRoadTopics(topics);
                 AddStoryTopics(topics);
                 if (_offer != null) topics.Add(new AskAboutTopic(OfferTopic, _offer.TrimEnd('.') + ".", _offer, TopicKind.Deed));
                 topics.Add(new AskAboutTopic(NewsTopic, "Any news?", LocalNews() ?? "Quiet lately. Suspiciously quiet.", TopicKind.News));

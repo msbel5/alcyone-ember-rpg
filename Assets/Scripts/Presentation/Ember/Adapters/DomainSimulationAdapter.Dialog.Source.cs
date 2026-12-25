@@ -168,7 +168,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private void AddCompanionTopic(List<AskAboutTopic> topics)
         {
             var actor = Speaker;
-            if (actor == null || actor.Role == ActorRole.Enemy || actor.Role == ActorRole.Player) return;
+            if (actor == null || actor.Role == ActorRole.Enemy || actor.Role == ActorRole.Player || EmberCrpg.Simulation.World.WagonDrivers.WagonOf(_world, actor.Id) != null) return;
             topics.Add(CompanionService.IsCompanion(_world, actor.Id)
                 ? new AskAboutTopic(CompanionLeaveTopic, "It is time we parted ways.", "They go home.", TopicKind.Deed)
                 : new AskAboutTopic(CompanionJoinTopic, "Will you travel with me?", // a full company answers with its reason
@@ -239,7 +239,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             _offer = null;
             bool again = Asked(topic);
             if (topic.Kind == TopicKind.News) _currentDialogLine = topic.Answer; // always today's
-            else if (!TryHandleLawTopic(topic.Id) && !TryHandleStoryTopic(topic.Id, again) && !TryHandleCompanionTopic(topic.Id)
+            else if (!TryHandleRoadTopic(topic.Id) && !TryHandleLawTopic(topic.Id) && !TryHandleStoryTopic(topic.Id, again) && !TryHandleCompanionTopic(topic.Id)
                 && !TryHandleQuestInteractionTopic(topic.Id))
             {
                 _currentDialogLine = (again && topic.Kind == TopicKind.Fact ? AsBefore : string.Empty) + topic.Answer;
@@ -276,6 +276,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 _currentDialogLine = $"Words will not settle this. {_world.PlayerBountyGold} gold, or draw.";
                 return;
             }
+            if (TryHearOnTheRoad(text)) return;
             if (!_activeDialogActorId.IsEmpty && TryPlayerAction(text, _activeDialogActorId, out var resolution))
             {
                 _oathOffered = false;

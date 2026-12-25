@@ -26,7 +26,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 UnityEngine.Debug.Log($"[Crime] civilian assaulted: bounty={_world.PlayerBountyGold}g rep={_world.PlayerReputation}.");
             }
             else if (outcome == CrimeOutcome.Seen)
-                LogCombat($"Someone saw what you did to {victim.Name}. The watch may hear of it.");
+                LogCombat(_world.OpenLand != null && victim.IsAlive ? $"{victim.Name} got away and knows your face. The watch at home will hear of it."
+                    : $"Someone saw what you did to {victim.Name}. The watch may hear of it.");
             else if (outcome == CrimeOutcome.Unseen)
                 LogCombat($"Nobody saw what you did to {victim.Name}.");
         }

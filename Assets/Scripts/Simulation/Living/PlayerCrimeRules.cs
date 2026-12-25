@@ -32,7 +32,8 @@ namespace EmberCrpg.Simulation.Living
 
         /// <summary>Call after every blow. One victim, one day, one crime, however many blows fall. Killing them
         /// is a second one. The watch knows at once when the victim cries out or a guard stands there; anyone
-        /// else has to walk to a guard first.</summary>
+        /// else has to walk to a guard first. Between two places nobody hears a cry: whoever lives through it
+        /// tells the watch when they are home.</summary>
         public static CrimeOutcome Commit(WorldState world, ActorRecord victim, GridPosition culprit, GameTime now,
             Func<ActorRecord, bool> present = null)
         {
@@ -46,7 +47,7 @@ namespace EmberCrpg.Simulation.Living
                 (now.TotalMinutes / GameTime.MinutesPerDay).ToString(CultureInfo.InvariantCulture),
                 FinesPaid(law).ToString(CultureInfo.InvariantCulture));
 
-            bool seen = false, news = false, fined = false;
+            bool seen = false, news = false, fined = false, heard = world.OpenLand == null;
             var alarm = new List<ActorRecord>();
             foreach (var witness in world.Actors.Records)
             {
@@ -55,7 +56,7 @@ namespace EmberCrpg.Simulation.Living
                 if (!victimSelf && ((present != null && !present(witness)) || !Sees(world, witness, culprit))) continue;
                 seen = true;
                 news |= Remember(world, witness, player.Id, culprit, victim.Name, incident, killed ? MurderFine : AssaultFine, now, victim);
-                if (victimSelf || (witness.Role == ActorRole.Guard && !CompanionService.IsCompanion(world, witness.Id)))
+                if (heard && victimSelf || (witness.Role == ActorRole.Guard && !CompanionService.IsCompanion(world, witness.Id)))
                     alarm.Add(witness);
             }
             foreach (var witness in alarm) fined |= FileReport(world, witness, now);
@@ -79,8 +80,9 @@ namespace EmberCrpg.Simulation.Living
             bool knowsFace = witness == victim || witness.Position.ChebyshevDistanceTo(stands) <= NightFaceCells || (now.Hour >= 6 && now.Hour < 20);
             var place = victim?.Position ?? stands;
             memory.RecordEvent(new InteractionEvent(now, Seen, knowsFace ? culprit : default, subject, incident, fine, place));
-            world.Events?.Append(new WorldEvent(now, WorldEventKind.WitnessRecorded, witness.Id,
-                PredationSystem.FallbackSite(world, place), "witnessed player_crime"));
+            if (world.OpenLand == null) // out there it is no talk of any town yet
+                world.Events?.Append(new WorldEvent(now, WorldEventKind.WitnessRecorded, witness.Id,
+                    TownOf(world, witness), "witnessed player_crime"));
             return true;
         }
 
@@ -109,11 +111,15 @@ namespace EmberCrpg.Simulation.Living
                 world.PlayerBountyGold += crime.Amount;
                 world.PlayerReputation -= crime.Amount >= MurderFine ? 5 : 2;
                 world.Events?.Append(new WorldEvent(now, WorldEventKind.WitnessRecorded, witness.Id,
-                    PredationSystem.FallbackSite(world, crime.Location), "reported player_crime"));
+                    TownOf(world, witness), "reported player_crime"));
                 filed = true;
             }
             return filed;
         }
+
+        // The talk begins where it is told, among the people of the witness. A town is wider than its site.
+        private static SiteId TownOf(WorldState world, ActorRecord witness)
+            => Residents.SeedOf(world, witness.Id) is { } seed ? Residents.SiteOf(seed.Home) : PredationSystem.FallbackSite(world, witness.Position);
 
         /// <summary>No guard could be reached. This witness keeps the memory but stops running after the watch.</summary>
         public static void GiveUpReporting(WorldState world, ActorRecord witness)

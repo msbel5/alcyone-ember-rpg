@@ -138,7 +138,7 @@ namespace EmberCrpg.Tests.EditMode.Overland
             Assert.That(adapter.TryBeginTravel(Far(adapter, 25), out _, out var road, byLand: true), Is.True, road);
             var outlaw = world.Actors.RecordsByRole(ActorRole.Enemy).First(a => a.IsAlive && !a.Home.Equals(a.DayAnchor) && Residents.SeedOf(made, a.Id)?.Role == NpcRole.Outlaw);
             outlaw.MoveTo(world.Journey.Spot(world.Overland).Moved(9000d, 4000d, world.Overland).Cell);
-            (world.Journey.Coming, world.Journey.ComingAt) = (kind, world.Journey.Minutes + 125);
+            (world.Journey.Coming, world.Journey.ComingAt, world.Journey.ComingWho) = (kind, world.Journey.Minutes + 125, 0UL);
             return adapter;
         }
 

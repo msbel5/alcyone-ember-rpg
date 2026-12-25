@@ -63,7 +63,7 @@ namespace EmberCrpg.Tests.EditMode.Living
             Assert.That(world.Events.TotalAppended, Is.EqualTo(305L));
 
             // Second mill: the seq cursor sits at 300; only 5 fresh rows are unconsumed.
-            // (Rumor list is capped at MaxRumors=32 so total .Count is a poor witness — the
+            // (The same news again is one rumour, so total .Count is a poor witness — the
             // return value is the born-this-tick counter and IS the trim-tolerance oracle.)
             int secondBorn = mill.Tick(world, new GameTime(1010));
             Assert.That(secondBorn, Is.EqualTo(5),

@@ -228,7 +228,7 @@ namespace EmberCrpg.Simulation.Living.Actions
             for (int place = -1; world.Actors.NextBusy(ref place) is { } actor;)
             {
                 if (!actor.IsAlive) continue;
-                if (TalkRules.Waits(world, actor)) continue; // a claim that runs out meanwhile fails its own gate later
+                if (TalkRules.Talks(world, actor)) continue; // a claim that runs out meanwhile fails its own gate later
                 // Those who sleep and those who stand on guard are most of all. Unless somebody is after them, or they after somebody.
                 if ((actor.CurrentAction == ActorActionType.OnWatch && actor.StandsIn(hour) || night && actor.CurrentAction == ActorActionType.Sleep)
                     && !PursuitLedgerQuery.IsActiveQuarry(world.GuardPursuits, actor.Id, stamp.TotalMinutes)

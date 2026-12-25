@@ -87,7 +87,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private ActorViewState ProjectActor(ActorRecord actor)
         {
             var origin = BillboardOrigin();
-            bool sleeping = actor.ActionState.CurrentAction == ActorActionType.Sleep;
+            bool away = EmberCrpg.Simulation.Overland.Wayfarers.IsAway(_world, actor.Id); // what they did at home is over
+            bool sleeping = !away && actor.ActionState.CurrentAction == ActorActionType.Sleep;
             // One lies down from the cell beside one's own bed. Without a bed it is a mat right here: an outlaw's camp.
             var bed = sleeping ? _town?.BerthBeside(actor.Home.Translate(-origin.X, -origin.Y)) : null;
             var at = bed != null ? actor.Home : actor.Position;
@@ -97,11 +98,11 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 new UnityEngine.Vector3(at.X - origin.X, 0f, at.Y - origin.Y),
                 UnityEngine.Quaternion.identity,
                 visible: IsInThisPlace(actor), // someone who left your company here has gone home
-                activity: DescribeActivity(actor),
+                activity: away ? null : DescribeActivity(actor),
                 // W34 SLEEP: the IsAsleepAtHome hour+Chebyshev GUESS is executed — the sim now
                 // TELLS the view who sleeps: only a Running/terminal Sleep action lies down.
                 bed: bed,
-                actionKind: ActionVerbTable.KindName(actor.ActionState.CurrentAction),
+                actionKind: away ? null : ActionVerbTable.KindName(actor.ActionState.CurrentAction),
                 withPlayer: EmberCrpg.Simulation.Living.CompanionService.IsCompanion(_world, actor.Id),
                 fallen: !actor.IsAlive);
         }
@@ -133,6 +134,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         {
             if (EmberCrpg.Simulation.Living.CompanionService.IsCompanion(_world, actor.Id)) return true;
             if (_world.OpenLand != null) return IsNearInOpenLand(actor);
+            if (EmberCrpg.Simulation.Overland.Wayfarers.IsAway(_world, actor.Id)) return EmberCrpg.Simulation.Overland.Wayfarers.IsMetIn(_world, actor.Id, CurrentSettlementKey);
             var seed = ResolveNpcForActor(actor);
             return seed == null || seed.Home.Equals(CurrentSettlementOrStart);
         }

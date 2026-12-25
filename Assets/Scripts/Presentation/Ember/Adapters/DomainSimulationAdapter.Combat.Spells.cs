@@ -82,6 +82,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             if (spell.Effects.All(effect => effect.Kind == SpellEffectCode.RestoreHealth) && target.Vitals.Health.Current >= target.Vitals.Health.Max)
                 return Refuse(onSelf ? "You are not hurt." : $"{target.Name} is not hurt.");
             if (harms && Spares(target, "Cast it again to hurt them anyway.")) return false;
+            if (harms) RaiseAHand(target);
 
             var cast = Spells.TryExecuteWithRoll(player, spell.TemplateId, _world.PlayerKnownSpellIds, target,
                 BlowRng(0x5EE1CA57u), _world.PlayerSpellCooldowns, at, _world.NavView);

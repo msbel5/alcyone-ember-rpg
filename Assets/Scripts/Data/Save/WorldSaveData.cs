@@ -160,6 +160,7 @@ public DungeonRoomSaveData[] dungeonRooms;
         public bool inCamp;
         public int campX, campY;
         public JourneySaveData journey;
+        public WayfarerSaveData[] wayfarers;
         // v5: see WorldSaveData.Fixtures. Null in older saves, in whose towns nothing had been touched.
         public FixtureSaveData[] fixtures;
         public HousePermitSaveData[] housePermits;
@@ -193,6 +194,16 @@ public DungeonRoomSaveData[] dungeonRooms;
     {
         public long minutes;
         public string text;
+    }
+
+    /// <summary>See Wayfarer. The body itself is saved with the actors.</summary>
+    [Serializable]
+    public sealed class WayfarerSaveData
+    {
+        public ulong who, town, wagon;
+        public int cartX, cartY;
+        public long leavesAt, homeAt;
+        public bool flees;
     }
 
     [Serializable]

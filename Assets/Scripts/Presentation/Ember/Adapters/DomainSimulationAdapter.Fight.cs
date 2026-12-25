@@ -99,6 +99,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 if (hunts && !bound && !FightIsOnAt(at) && HostilePursuit.Sees(nav, hostile.Position, at, HostilePursuit.AggroCells))
                     TryBeginWorldEncounter(hostile, seed);
             }
+            if (abroad) RunFrom(at);
             TickParty(now, at);
             SettleTheWarden();
         }
@@ -206,6 +207,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 LogCombat($"{target.Name} is already down.");
                 return false;
             }
+            RaiseAHand(target);
             DrawInto(target);
             var weapon = EquippedWeapon();
             var blow = Blows.Resolve(Swing("melee_swing"), attacker, target, rawDamage / 2, BlowRng(0xE3B61EE7u), _world.Time,

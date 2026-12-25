@@ -144,7 +144,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return SetOutFor(goal, true);
             var outlaw = World.Actors.RecordsByRole(ActorRole.Enemy).First(a => a.IsAlive && !a.Home.Equals(a.DayAnchor));
             outlaw.MoveTo(Game.Journey.Spot(World.Overland).Moved(5000d, 5000d, World.Overland).Cell);
-            (Game.Journey.Coming, Game.Journey.ComingAt) = (RoadEvents.Fire, Game.Journey.Minutes + 300);
+            (Game.Journey.Coming, Game.Journey.ComingAt, Game.Journey.ComingWho) = (RoadEvents.Fire, Game.Journey.Minutes + 300, 0UL);
             yield return Until(() => Shows("A fire beside the road"), "the fire", 3000);
             Assert.That(Game.ReadRoad().Person, Is.EqualTo(outlaw.Id));
             long asked = World.Time.TotalMinutes;
