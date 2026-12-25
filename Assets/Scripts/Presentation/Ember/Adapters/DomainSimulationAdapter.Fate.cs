@@ -229,7 +229,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
         private static string CleanNarration(LlmResponse response)
         {
-            var text = SplitFollowups(SanitizeNpcLine(response?.Text)).Body ?? string.Empty;
+            var text = EmberCrpg.Simulation.AiDm.SpokenLineGuard.Finished(SplitFollowups(SanitizeNpcLine(response?.Text)).Body);
             if (text.Length > 400 || text.Contains("<") || text.Contains("npc_said") || GameWords.IsMatch(text)
                 || text.IndexOf("d100", StringComparison.OrdinalIgnoreCase) >= 0 || text.Contains("/100)"))
                 return string.Empty;

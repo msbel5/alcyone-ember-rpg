@@ -91,7 +91,7 @@ namespace EmberCrpg.Simulation.AiDm
                     case "fine_paid": return $"{when} you paid your fine. Keep it that way.";
                     case "met_player": return asked; // anything older is their own life, not a shared one
                     case "player_told": return $"{when} you told me “{subject}”. I have been turning it over since.";
-                    case "player_asked": asked = asked ?? $"{when} you asked me {Asked(subject)}."; break;
+                    case "player_asked": asked = asked ?? $"{when} you asked me {Asked(fact.SubjectId)}."; break;
                     case "companion_joined":
                         if (CompanionService.IsCompanion(world, speaker)) return "We share the road now. What do you need?";
                         break;
@@ -175,11 +175,12 @@ namespace EmberCrpg.Simulation.AiDm
         }
 
         private static string Asked(string subject) => subject.StartsWith("free_text:", StringComparison.Ordinal)
-            ? "“" + subject.Substring(10).Trim() + "”" : "about the " + subject.Replace('_', ' ');
+            ? "“" + Short(subject, 120) + "”" : "about the " + subject.Replace('_', ' ');
 
         internal static string Short(string text, int max)
         {
-            text = NpcMemoryLlmEnvelope.SpokenText(text).TrimEnd('.', ' ');
+            // The address of a typed question would be taken for a marker of our own, and the question behind it would be cut off.
+            text = NpcMemoryLlmEnvelope.SpokenText(text?.Replace("free_text:", string.Empty)).TrimEnd('.', ' ');
             if (text.Length <= max) return text;
             int space = text.LastIndexOf(' ', max);
             return text.Substring(0, space > 0 ? space : max) + "…";

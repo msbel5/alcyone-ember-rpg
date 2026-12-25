@@ -38,5 +38,13 @@ namespace EmberCrpg.Tests.EditMode.AiDm
         [TestCase("", "")]
         [TestCase(null, "")]
         public void ARepeatedSentence_IsSaidOnce(string line, string expected) => Assert.That(SpokenLineGuard.WithoutEcho(line), Is.EqualTo(expected));
+
+        [TestCase("It is quiet here. The tranquility is a stark contrast to", "It is quiet here.")]
+        [TestCase("“Go home.” That is what he", "“Go home.”")]
+        [TestCase("I keep the fire", "I keep the fire")]
+        [TestCase("It weighs 3.5 stone and", "It weighs 3.5 stone and")]
+        [TestCase("One. Two!", "One. Two!")]
+        [TestCase(null, "")]
+        public void ASentenceThatWasCutShort_IsLeftOut(string line, string expected) => Assert.That(SpokenLineGuard.Finished(line), Is.EqualTo(expected));
     }
 }

@@ -91,7 +91,7 @@ namespace EmberCrpg.Simulation.AiDm
                         if (!justNow) told.Add($"The traveller claimed “{subject}”. You did not see it yourself.");
                         break;
                     case "player_asked":
-                        if (!justNow) words.Add($"The traveller asked “{subject.Replace("free_text:", "").Replace('_', ' ')}”.");
+                        if (!justNow) words.Add($"The traveller asked “{subject.Replace('_', ' ')}”.");
                         break;
                     case "npc_said":
                         if (!SpokenLineGuard.Binds(subject)) words.Add($"You answered “{subject}”."); // an old invention does not grow

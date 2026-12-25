@@ -474,13 +474,14 @@ namespace EmberCrpg.Tests.EditMode.AiDm
                 Settle(adapter);
                 Assert.That(Type(adapter, talk, "Do we know each other?"), Is.EqualTo("We have met, but little has passed between us."));
                 int asked = parrot.Asked;
+                Assert.That(NpcMemoryLlmEnvelope.SpokenMemory(world, who), Has.Some.Contains("The traveller asked “Do we know each other?”"), "a model is told what was asked");
                 foreach (string words in new[] { "Do you like stew?", "What do you read?", "Do you know the mill?" })
                 {
                     parrot.Says = "No, it is the other way round.";
                     Assert.That(Type(adapter, talk, words), Is.EqualTo(Likings.About(EmberCrpg.Simulation.Living.Residents.SeedOf(world, who), words)));
                     Assert.That(talk.AnswerNote, Is.Null, "nobody else was asked");
                 }
-                Assert.That(Type(adapter, talk, "Have we met before?"), Does.Contain("you asked me"));
+                Assert.That(Type(adapter, talk, "Have we met before?"), Is.EqualTo("Earlier today you asked me “Do you know the mill?”."));
                 Assert.That(parrot.Asked, Is.EqualTo(asked));
 
                 string topic = Page(talk).Select(option => option.Says).First(says => says.StartsWith("What can you tell me about"));

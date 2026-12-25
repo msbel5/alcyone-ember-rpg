@@ -77,7 +77,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             _mainThreadApply.Enqueue(() =>
             {
                 if (!Wanted()) return;
-                var line = SpokenBy(name, SplitFollowups(response?.Text).Body);
+                var line = SpokenLineGuard.Finished(SpokenBy(name, SplitFollowups(response?.Text).Body));
                 bool holds = SpokenLineGuard.Holds(line, told, spoken);
                 if (holds)
                 {

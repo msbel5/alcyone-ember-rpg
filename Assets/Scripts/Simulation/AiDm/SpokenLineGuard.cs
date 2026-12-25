@@ -48,6 +48,13 @@ namespace EmberCrpg.Simulation.AiDm
             return string.Join(" ", kept);
         }
 
+        /// <summary>A model that may say only so much stops in the middle of a sentence. What it finished before that is enough.</summary>
+        public static string Finished(string line)
+        {
+            var whole = Regex.Match(line ?? string.Empty, @"^.*[.!?…][”""']?(?=\s|$)", RegexOptions.Singleline);
+            return whole.Success ? whole.Value : line ?? string.Empty;
+        }
+
         /// <summary>Whether an old line of a talk claims what only the rules can know. It is not told to a model again.</summary>
         public static bool Binds(string line) => Binding.IsMatch(line ?? string.Empty);
     }

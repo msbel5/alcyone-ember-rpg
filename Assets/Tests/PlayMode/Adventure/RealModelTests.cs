@@ -216,6 +216,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                         Note($"meeting {meeting + 1}, {NameOf(who)}, '{question}' -> {line} [{Game.AnswerNote}]");
                         Assert.That(EmberCrpg.Simulation.AiDm.SpokenLineGuard.WithoutEcho(line), Is.EqualTo(line), "no sentence twice in one answer");
                         Assert.That(EmberCrpg.Simulation.AiDm.SpokenLineGuard.Binds(line), Is.False, "nothing is promised: " + line);
+                        Assert.That(line, Does.Match(@"[.!?…][”""']?$").And.Not.Match(@"\s[.,!?]"), "a whole sentence: " + line);
                         // The first sentence is what the rules know of this person. The model may only add to it.
                         string own = System.Text.RegularExpressions.Regex.Match(line, @"^.*?[.!?](?=\s|$)").Value;
                         if (question == questions[3]) continue; // that answer changes with what they have been through
