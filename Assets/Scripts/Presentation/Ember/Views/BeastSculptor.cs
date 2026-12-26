@@ -9,7 +9,7 @@ namespace EmberCrpg.Presentation.Ember.Views
     /// together, lit from the upper left and looked at from eight sides, so it turns like a body and still stands beside
     /// the painted people as a flat figure. Pure arithmetic: it may run on any thread.
     /// </summary>
-    internal static class BeastSculptor
+    public static partial class BeastSculptor
     {
         public const int Sides = 8, Poses = 2;
         private const float LookDown = 0.14f; // the player's eye is higher than any of them
@@ -39,6 +39,9 @@ namespace EmberCrpg.Presentation.Ember.Views
             public Color[] Colours; // back, belly, then whatever the limbs name
             public float Width, Height, Melt, Grain;
             public int PixelsPerMetre;
+            /// <summary>What each limb is, for a kind that also has a body of triangles: Back, Neck and Leg melt into one skin,
+            /// what is written small is a tube of its own. Null for a kind that is only drawn.</summary>
+            public string Parts;
         }
 
         // Metres: x to the front, y up, z to its left. Each pair of legs swings against the other.
@@ -46,7 +49,7 @@ namespace EmberCrpg.Presentation.Ember.Views
         {
             ["rat"] = new Beast
             {
-                Width = 0.46f, Height = 0.16f, Melt = 0.012f, Grain = 90f, PixelsPerMetre = 330,
+                Width = 0.5f, Height = 0.16f, Melt = 0.012f, Grain = 90f, PixelsPerMetre = 330,
                 Colours = new[] { Rgb(0x5B5048), Rgb(0x9A8A7A), Rgb(0xB88C82), Rgb(0x14100E) },
                 Limbs = new[]
                 {
@@ -76,7 +79,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             },
             ["goat"] = new Beast
             {
-                Width = 1.6f, Height = 1.36f, Melt = 0.07f, Grain = 24f, PixelsPerMetre = 120,
+                Width = 1.6f, Height = 1.42f, Melt = 0.07f, Grain = 24f, PixelsPerMetre = 120, Parts = "BBNNeehhhhyybtLLLL",
                 Colours = new[] { Rgb(0xCFC3AC), Rgb(0xEDE5D4), Rgb(0x6B5136), Rgb(0x1A1512), Rgb(0x8C7A5E) },
                 Limbs = new[]
                 {
@@ -93,7 +96,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             },
             ["deer"] = new Beast
             {
-                Width = 2.1f, Height = 2.0f, Melt = 0.08f, Grain = 20f, PixelsPerMetre = 100,
+                Width = 2.1f, Height = 2.12f, Melt = 0.08f, Grain = 20f, PixelsPerMetre = 100,
                 Colours = new[] { Rgb(0x8A5E38), Rgb(0xD8C3A0), Rgb(0x5C3E26), Rgb(0x15100D), Rgb(0xA08A66) },
                 Limbs = new[]
                 {
@@ -110,7 +113,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             },
             ["wolf"] = new Beast
             {
-                Width = 2.0f, Height = 1.16f, Melt = 0.07f, Grain = 22f, PixelsPerMetre = 120,
+                Width = 2.0f, Height = 1.26f, Melt = 0.07f, Grain = 22f, PixelsPerMetre = 120,
                 Colours = new[] { Rgb(0x565A60), Rgb(0x9C9A94), Rgb(0x2C2E33), Rgb(0xE0A028), Rgb(0xE8E2D4) },
                 Limbs = new[]
                 {
@@ -133,7 +136,8 @@ namespace EmberCrpg.Presentation.Ember.Views
 
         /// <param name="side">Where one stands: 0 before its nose, 2 at its left flank, 4 behind it.</param>
         /// <param name="pose">0 and 1 are the two halves of a stride.</param>
-        public static Color32[] Look(string kind, int side, int pose, out int width, out int height)
+        /// <param name="coat">0 as all of its kind, anything else a coat of its own.</param>
+        public static Color32[] Look(string kind, int side, int pose, out int width, out int height, int coat = 0)
         {
             var beast = Beasts[kind];
             width = Mathf.CeilToInt(beast.Width * beast.PixelsPerMetre);
@@ -155,6 +159,8 @@ namespace EmberCrpg.Presentation.Ember.Views
             float pixel = 1f / beast.PixelsPerMetre, foot = beast.Height * 0.03f;
             const float eyeOff = 3f;
             var near = new Limb[limbs.Length];
+            var all = Color.clear;
+            int solid = 0;
             for (int y = 0; y < height; y++)
                 for (int x = 0; x < width; x++)
                 {
@@ -176,37 +182,64 @@ namespace EmberCrpg.Presentation.Ember.Views
                     if (count == 0) continue;
                     var eye = right * acrossAt + up * upAt - forward * eyeOff;
                     float closest = 1f, closestAt = along;
-                    float gap = 1f;
-                    for (int i = 0; i < 40 && along < end; i++)
+                    bool hit = false;
+                    for (int i = 0; i < 96 && along < end && !hit; i++)
                     {
-                        gap = Distance(near, count, beast.Melt, eye + forward * along, out _);
+                        float gap = Distance(near, count, beast.Melt, eye + forward * along, out _);
                         if (gap < closest) (closest, closestAt) = (gap, along);
-                        if (gap < pixel * 0.2f) break;
+                        hit = gap < pixel * 0.2f;
                         along += gap * 0.92f;
                     }
-                    float cover = Mathf.Clamp01(1f - closest / pixel); // a pixel half beside it is half of it
+                    float cover = hit ? 1f : Mathf.Clamp01(1f - closest / pixel); // a body is solid, and a pixel half beside it is half of it
                     if (cover <= 0f) continue;
                     var spot = eye + forward * closestAt;
-                    var colour = Shade(beast, near, count, spot, light, forward);
+                    var colour = Shade(beast, near, count, spot, light, forward, coat);
                     picture[y * width + x] = new Color(colour.r, colour.g, colour.b, cover);
+                    (all, solid) = (all + colour, solid + 1);
                 }
+            // Nothing is there, but a smaller or smoothed picture mixes it in at the edge: then it had better be fur than black.
+            Color32 around = all / Mathf.Max(1, solid);
+            around.a = 0;
+            for (int i = 0; i < picture.Length; i++)
+                if (picture[i].a == 0) picture[i] = around;
+                else if (picture[i].a < 255 && !IsAtTheEdge(picture, width, height, i % width, i / width)) picture[i].a = 255; // a crack no wider than a dot
             return picture;
         }
 
-        private static Color Shade(Beast beast, Limb[] limbs, int count, Vector3 spot, Vector3 light, Vector3 forward)
+        private static bool IsAtTheEdge(Color32[] picture, int width, int height, int x, int y)
         {
-            const float e = 0.004f;
-            float here = Distance(limbs, count, beast.Melt, spot, out int nearest);
-            var normal = new Vector3(Distance(limbs, count, beast.Melt, spot + new Vector3(e, 0f, 0f), out _) - here,
-                Distance(limbs, count, beast.Melt, spot + new Vector3(0f, e, 0f), out _) - here, Distance(limbs, count, beast.Melt, spot + new Vector3(0f, 0f, e), out _) - here).normalized;
-            int which = limbs[nearest].Colour;
-            var colour = which == 0 ? Color.Lerp(beast.Colours[0], beast.Colours[1], Mathf.Clamp01(-normal.y * 1.4f)) : beast.Colours[which];
-            // Fur runs along the body, so its grain is long there and short across.
-            float fur = Noise(spot.x * beast.Grain * 0.45f, spot.y * beast.Grain * 1.5f, spot.z * beast.Grain * 1.5f) * 0.6f + Noise(spot.x * beast.Grain * 1.1f, spot.y * beast.Grain * 3.4f, spot.z * beast.Grain * 3.4f) * 0.4f;
+            for (int v = y - 2; v <= y + 2; v++)
+                for (int u = x - 2; u <= x + 2; u++)
+                    if (u < 0 || v < 0 || u >= width || v >= height || picture[v * width + u].a == 0) return true;
+            return false;
+        }
+
+        private static Color Shade(Beast beast, Limb[] limbs, int count, Vector3 spot, Vector3 light, Vector3 forward, int coat)
+        {
+            var normal = Slope(limbs, count, beast.Melt, spot, out int nearest);
             float lit = 0.42f + 0.62f * Mathf.Clamp01(Vector3.Dot(normal, light)) + 0.1f * Mathf.Clamp01(normal.y);
             lit *= 1f - 0.35f * Mathf.Pow(1f - Mathf.Clamp01(-Vector3.Dot(normal, forward)), 3f); // the edge turns away
-            lit *= which == 3 ? 1.15f : 0.84f + 0.32f * fur;
-            return new Color(Mathf.Clamp01(colour.r * lit), Mathf.Clamp01(colour.g * lit), Mathf.Clamp01(colour.b * lit), 1f);
+            var colour = Paint(beast, limbs[nearest].Colour, spot, normal, coat) * lit;
+            return new Color(Mathf.Clamp01(colour.r), Mathf.Clamp01(colour.g), Mathf.Clamp01(colour.b), 1f);
+        }
+
+        // The colour of that spot without any light on it.
+        private static Color Paint(Beast beast, int which, Vector3 spot, Vector3 normal, int coat)
+        {
+            if (which == 3) return beast.Colours[3] * 1.15f;
+            // Fur runs along the body, so its grain is long there and short across.
+            float fur = Noise(spot.x * beast.Grain * 0.45f, spot.y * beast.Grain * 1.5f, spot.z * beast.Grain * 1.5f) * 0.6f + Noise(spot.x * beast.Grain * 1.1f, spot.y * beast.Grain * 3.4f, spot.z * beast.Grain * 3.4f) * 0.4f;
+            var colour = which > 1 ? beast.Colours[which] : coat != 0 ? Dye(which, spot, normal, coat)
+                : which == 0 ? Color.Lerp(beast.Colours[0], beast.Colours[1], Mathf.Clamp01(-normal.y * 1.4f)) : beast.Colours[1];
+            return colour * (0.84f + 0.32f * fur);
+        }
+
+        private static Vector3 Slope(Limb[] limbs, int count, float melt, Vector3 spot, out int nearest)
+        {
+            const float e = 0.004f;
+            float here = Distance(limbs, count, melt, spot, out nearest);
+            return new Vector3(Distance(limbs, count, melt, spot + new Vector3(e, 0f, 0f), out _) - here,
+                Distance(limbs, count, melt, spot + new Vector3(0f, e, 0f), out _) - here, Distance(limbs, count, melt, spot + new Vector3(0f, 0f, e), out _) - here).normalized;
         }
 
         // To the melted skin of all limbs. The nearest single one gives the colour.

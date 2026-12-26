@@ -123,9 +123,13 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             view._goal = view.Spot();
             root.transform.position = view._goal;
             view._floor = view._goal.y;
-            BeastTurn.Attach(picture, animal.Kind, new Vector3(Mathf.Sin(animal.Id * 1.7f), 0f, Mathf.Cos(animal.Id * 1.7f)));
+            var turn = BeastTurn.Attach(picture, animal.Kind, new Vector3(Mathf.Sin(animal.Id * 1.7f), 0f, Mathf.Cos(animal.Id * 1.7f)));
+            RuntimeBeastBody.On(root, skin, turn, animal.Kind, CoatOf(game.World.WorldProfile?.Seed ?? 0u, animal.Id));
             return view;
         }
+
+        /// <summary>The same animal of the same world always wears the same coat.</summary>
+        public static int CoatOf(uint world, ulong animal) => 1 + (int)(Fnv1a.Fold32(unchecked(world * Fnv1a.Prime32 ^ (uint)animal), "coat") % 240u);
 
         public override string Prompt => _game.OfferOf(AnimalRules.IdOf(_game.Town, _animal)).Prompt ?? string.Empty;
         public override string Obstacle => _game.OfferOf(AnimalRules.IdOf(_game.Town, _animal)).Obstacle;

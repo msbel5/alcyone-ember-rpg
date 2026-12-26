@@ -13,8 +13,8 @@ namespace EmberCrpg.Presentation.Ember.Views
     {
         private const float StepMetres = 0.28f;
 
-        private static readonly Dictionary<(string Kind, int Side, int Pose), Sprite> Made = new Dictionary<(string, int, int), Sprite>();
-        private static readonly Dictionary<(string Kind, int Side, int Pose), Task<(Color32[] Dots, int Width, int Height)>> Underway = new Dictionary<(string, int, int), Task<(Color32[], int, int)>>();
+        private static readonly Dictionary<(string Kind, int Side, int Pose, int Coat), Sprite> Made = new Dictionary<(string, int, int, int), Sprite>();
+        private static readonly Dictionary<(string Kind, int Side, int Pose, int Coat), Task<(Color32[] Dots, int Width, int Height)>> Underway = new Dictionary<(string, int, int, int), Task<(Color32[], int, int)>>();
 
         private string _kind;
         private SpriteRenderer _renderer;
@@ -22,6 +22,10 @@ namespace EmberCrpg.Presentation.Ember.Views
         private float _gone;
 
         public static bool Knows(string kind) => BeastSculptor.Knows(kind);
+        /// <summary>The way it looks.</summary>
+        public Vector3 Heading => _heading;
+        /// <summary>0 as all of its kind are drawn, or a coat of its own.</summary>
+        public int Coat { get; set; }
 
         /// <param name="mover">The body whose way it follows. The picture itself always faces the player.</param>
         public static BeastTurn Attach(GameObject picture, string kind, Vector3 heading)
@@ -64,25 +68,25 @@ namespace EmberCrpg.Presentation.Ember.Views
             var left = -Vector3.Cross(Vector3.up, _heading);
             float angle = Mathf.Atan2(Vector3.Dot(toEye, left), Vector3.Dot(toEye, _heading));
             int side = (Mathf.RoundToInt(angle / (Mathf.PI * 2f) * BeastSculptor.Sides) + BeastSculptor.Sides) % BeastSculptor.Sides;
-            var sprite = Picture(_kind, side, (int)(_gone / StepMetres) % BeastSculptor.Poses);
+            var sprite = Picture(_kind, side, (int)(_gone / StepMetres) % BeastSculptor.Poses, Coat);
             if (sprite != null && _renderer.sprite != sprite) _renderer.sprite = sprite;
         }
 
         // Null while it is being made. Then whatever is there already stays.
-        private static Sprite Picture(string kind, int side, int pose)
+        private static Sprite Picture(string kind, int side, int pose, int coat)
         {
-            var key = (kind, side, pose);
+            var key = (kind, side, pose, coat);
             if (Made.TryGetValue(key, out var sprite) && sprite != null) return sprite;
             if (!Underway.TryGetValue(key, out var work))
             {
-                if (Underway.Count > 1) return Made.TryGetValue((kind, side, 1 - pose), out var other) ? other : null; // two at a time leave the game its cores
-                Underway.Add(key, work = Task.Run(() => (BeastSculptor.Look(kind, side, pose, out int width, out int height), width, height)));
+                if (Underway.Count > 1) return Made.TryGetValue((kind, side, 1 - pose, coat), out var other) ? other : null; // two at a time leave the game its cores
+                Underway.Add(key, work = Task.Run(() => (BeastSculptor.Look(kind, side, pose, out int width, out int height, coat), width, height)));
             }
-            if (!work.IsCompleted) return Made.TryGetValue((kind, side, 1 - pose), out var half) ? half : null;
+            if (!work.IsCompleted) return Made.TryGetValue((kind, side, 1 - pose, coat), out var half) ? half : null;
             Underway.Remove(key);
             if (work.IsFaulted) throw work.Exception;
             var (dots, wide, high) = work.Result;
-            var picture = new Texture2D(wide, high, TextureFormat.RGBA32, mipChain: true) { name = $"{kind} {side}/{pose}", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            var picture = new Texture2D(wide, high, TextureFormat.RGBA32, mipChain: true) { name = $"{kind} {side}/{pose}/{coat}", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             picture.SetPixels32(dots);
             picture.Apply(updateMipmaps: true, makeNoLongerReadable: true);
             sprite = Sprite.Create(picture, new Rect(0f, 0f, wide, high), new Vector2(0.5f, 0.03f), BeastSculptor.PixelsPerMetre(kind));

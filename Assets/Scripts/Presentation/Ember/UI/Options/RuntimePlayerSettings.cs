@@ -22,6 +22,7 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
         private const string CompassKey = "ember_quest_compass";
         private const string AtmosphereKey = "ember_dm_atmosphere";
         private const string PortraitKey = "ember_portrait_timeout";
+        private const string RoundKey = "ember_animals_round";
 
         public static float MusicVolume = PlayerPrefs.GetFloat(MusicKey, 1f);
         public static float SfxVolume = PlayerPrefs.GetFloat(SfxKey, 1f);
@@ -39,6 +40,8 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
         public static bool QuestCompass = PlayerPrefs.GetInt(CompassKey, 1) != 0;
         public static bool Atmosphere = PlayerPrefs.GetInt(AtmosphereKey, 1) != 0;
         public static float PortraitTimeoutSeconds = PlayerPrefs.GetFloat(PortraitKey, 120f);
+        /// <summary>FRP-42, being tried out: goats with a body in the round instead of a drawn figure.</summary>
+        public static bool AnimalsInTheRound = PlayerPrefs.GetInt(RoundKey, 0) != 0;
 
         public static void Save()
         {
@@ -54,6 +57,7 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
             PlayerPrefs.SetInt(CompassKey, QuestCompass ? 1 : 0);
             PlayerPrefs.SetInt(AtmosphereKey, Atmosphere ? 1 : 0);
             PlayerPrefs.SetFloat(PortraitKey, PortraitTimeoutSeconds);
+            PlayerPrefs.SetInt(RoundKey, AnimalsInTheRound ? 1 : 0);
             PlayerPrefs.Save();
             ApplyToOptions();
         }

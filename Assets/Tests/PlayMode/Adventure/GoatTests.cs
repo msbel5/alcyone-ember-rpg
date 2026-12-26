@@ -1,0 +1,228 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using EmberCrpg.Domain.Core;
+using EmberCrpg.Domain.World;
+using EmberCrpg.Presentation.Ember.UI.Options;
+using EmberCrpg.Presentation.Ember.Views;
+using EmberCrpg.Presentation.Ember.WorldDirector;
+using EmberCrpg.Simulation.Living;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.TestTools;
+
+namespace EmberCrpg.Tests.PlayMode.Adventure
+{
+    /// <summary>FRP-42: animals one cannot see through, and a goat in the round that turns, walks, stops and climbs.</summary>
+    public sealed class GoatTests : SceneDriver
+    {
+        private bool _before;
+
+        [SetUp]
+        public void Remember() => _before = RuntimePlayerSettings.AnimalsInTheRound;
+
+        [TearDown]
+        public void PutBack() => RuntimePlayerSettings.AnimalsInTheRound = _before;
+
+        private sealed class Goat
+        {
+            public GameObject Root;
+            public SpriteRenderer Figure;
+            public BeastTurn Turn;
+            public RuntimeBeastBody Body;
+        }
+
+        // An animal for the camera alone. What the animals of the town do is not at issue here.
+        private static Goat Put(string kind, Vector3 spot, int coat)
+        {
+            var goat = new Goat { Root = new GameObject("Shown " + kind) };
+            goat.Root.transform.position = spot;
+            var picture = new GameObject("Picture");
+            picture.transform.SetParent(goat.Root.transform, worldPositionStays: false);
+            goat.Figure = picture.AddComponent<SpriteRenderer>();
+            RuntimeFigureLight.On(goat.Figure, goat.Root.transform);
+            picture.AddComponent<CameraFacingBillboard>();
+            goat.Turn = BeastTurn.Attach(picture, kind, Vector3.right);
+            RuntimeBeastBody.On(goat.Root, goat.Figure, goat.Turn, kind, coat);
+            goat.Body = goat.Root.GetComponent<RuntimeBeastBody>();
+            return goat;
+        }
+
+        private static Vector3 Floor(Vector3 at) => Physics.Raycast(at + Vector3.up * 3f, Vector3.down, out var hit, 8f, ~(1 << 2), QueryTriggerInteraction.Ignore) ? hit.point : at;
+
+        /// <summary>GOAT-01, 02 and 05.</summary>
+        [UnityTest]
+        public IEnumerator AGoatInTheRound_IsSeenFromEverySide_AndItsFeetStayWhereTheyStand()
+        {
+            yield return NewAdventure();
+            var eye = UnityEngine.Camera.main.transform;
+            var middle = Floor(Rig.position + Rig.forward * 3.2f);
+            RuntimePlayerSettings.AnimalsInTheRound = false;
+            var goat = Put("goat", middle, 6);
+            yield return Until(() => goat.Figure.sprite != null, "the figure");
+            yield return Frames(30);
+            Assert.That((goat.Body.IsShown, goat.Figure.enabled, goat.Turn.Coat), Is.EqualTo((false, true, 0)), "who does not ask for it sees what was always there");
+            PlayerRoutes.Picture("goat-0-figure");
+            RuntimePlayerSettings.AnimalsInTheRound = true;
+            float asked = Time.realtimeSinceStartup;
+            yield return Until(() => goat.Body.IsShown, "the body", 1200);
+            Note($"the goat has {goat.Body.Faces} faces and stood there {(Time.realtimeSinceStartup - asked) * 1000f:0} ms after it was asked for");
+            Assert.That(goat.Figure.enabled, Is.False);
+
+            for (int side = 0; side < 8; side++)
+            {
+                goat.Turn.LookTo(Quaternion.Euler(0f, side * 45f, 0f) * Vector3.forward);
+                yield return Frames(4);
+                PlayerRoutes.Picture($"goat-1-side-{side}");
+                yield return Frames(4);
+            }
+
+            // It walks, runs, turns back and stops. A foot that stands does not slide.
+            var across = eye.right;
+            across.y = 0f;
+            across.Normalize();
+            float walked = 0f, slid = 0f, highest = 0f;
+            var before = new Vector3[4];
+            IEnumerator Go(Vector3 way, float speed, float metres, string name)
+            {
+                int taken = 0;
+                float step = 0f;
+                for (float gone = 0f; gone < metres; gone += step)
+                {
+                    step = speed * Time.deltaTime;
+                    goat.Root.transform.position = Floor(goat.Root.transform.position + way * step);
+                    yield return null; // its feet were set at the end of the last picture, for the spot it stood on then
+                    bool turned = Vector3.Angle(goat.Turn.Heading, way) < 3f && gone > 0.4f;
+                    for (int leg = 0; leg < 4; leg++)
+                    {
+                        var hoof = goat.Body.HoofAt(leg);
+                        float up = hoof.y - goat.Root.transform.position.y;
+                        highest = Mathf.Max(highest, up);
+                        var moved = hoof - before[leg];
+                        moved.y = 0f;
+                        if (turned && up < 0.004f && moved.magnitude < 0.2f) slid += moved.magnitude;
+                        before[leg] = hoof;
+                    }
+                    if (turned) walked += step;
+                    if (name != null && gone > taken * metres / 6f) PlayerRoutes.Picture($"goat-2-{name}-{taken++}");
+                }
+            }
+            goat.Root.transform.position = Floor(middle - across * 1.6f);
+            yield return Go(across, 0.8f, 3.2f, "walks");
+            yield return Go(-across, 2.1f, 3.2f, "runs-back");
+            Note($"it went {walked:0.0} m, its standing feet slid {slid / 4f:0.00} m each, and a foot was lifted {highest * 100f:0} cm at most");
+            Assert.That(slid / 4f, Is.LessThan(walked * 0.06f));
+            Assert.That(highest, Is.InRange(0.03f, 0.16f));
+            yield return new WaitForSeconds(0.6f);
+            for (int leg = 0; leg < 4; leg++) Assert.That(goat.Body.HoofAt(leg).y - goat.Root.transform.position.y, Is.InRange(-0.02f, 0.012f), "all four feet on the ground when it stands");
+            PlayerRoutes.Picture("goat-3-stands");
+
+            // On a slope its back goes with the ground.
+            var ramp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            ramp.transform.position = middle + across * 0.2f + Vector3.up * 0.1f;
+            ramp.transform.rotation = Quaternion.LookRotation(across) * Quaternion.Euler(-16f, 0f, 0f);
+            ramp.transform.localScale = new Vector3(1.6f, 0.1f, 3.4f);
+            yield return Frames(3);
+            goat.Root.transform.position = Floor(middle - across * 1f);
+            yield return Go(across, 0.8f, 1.6f, "climbs");
+            var back = goat.Root.transform.Find("Body");
+            Assert.That(Vector3.Angle(back.up, Vector3.up), Is.InRange(9f, 23f), "it climbs with its back along the slope");
+            Object.Destroy(ramp);
+
+            // From afar the figure stands for it, in the same coat, and the switch takes it back at once. It was one animal all the time.
+            goat.Root.transform.position = Floor(eye.position + eye.forward * 24f);
+            yield return Until(() => !goat.Body.IsShown, "the figure to stand for it", 300);
+            Assert.That((goat.Figure.enabled, goat.Turn.Coat), Is.EqualTo((true, 6)));
+            goat.Root.transform.position = middle;
+            yield return Until(() => goat.Body.IsShown, "the body again", 300);
+            RuntimePlayerSettings.AnimalsInTheRound = false;
+            yield return Frames(3);
+            Assert.That((goat.Body.IsShown, goat.Figure.enabled, goat.Turn.Coat), Is.EqualTo((false, true, 0)));
+            Object.Destroy(goat.Root);
+        }
+
+        /// <summary>ALPHA-01: against black and against white an animal looks the same, except along its edge.</summary>
+        [UnityTest]
+        public IEnumerator NobodySeesThroughAnAnimal([Values("rat", "cat", "goat", "deer", "wolf")] string kind)
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("there is no graphics card here");
+            yield return NewAdventure();
+            RuntimePlayerSettings.AnimalsInTheRound = false;
+            var far = new Vector3(0f, 400f, 0f); // up in the air, with nothing round it
+            var shown = Put(kind, far, 1);
+            var camera = new GameObject("Eye").AddComponent<UnityEngine.Camera>();
+            camera.CopyFrom(UnityEngine.Camera.main);
+            camera.tag = "Untagged";
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.enabled = false;
+            var screen = new RenderTexture(512, 512, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 1 };
+            camera.targetTexture = screen;
+            camera.fieldOfView = 40f;
+            var picture = new Texture2D(512, 512, TextureFormat.RGBA32, false);
+            float high = kind == "rat" ? 0.16f : kind == "cat" ? 0.5f : 1.3f;
+            yield return Until(() => shown.Figure.sprite != null, "the figure", 600);
+            foreach (float away in new[] { 2f, 6f, 14f })
+                foreach (float light in new[] { 1f, 0.12f })
+                {
+                    camera.transform.position = far + new Vector3(0f, high * 0.6f, -away * Mathf.Max(0.35f, high));
+                    camera.transform.LookAt(far + Vector3.up * high * 0.5f);
+                    yield return Until(() => shown.Figure.sprite.name.StartsWith(kind), "its picture");
+                    yield return Frames(20);
+                    var block = new MaterialPropertyBlock();
+                    block.SetTexture("_MainTex", shown.Figure.sprite.texture);
+                    block.SetColor("_Color", new Color(light, light, light, 1f));
+                    Color32[] Against(Color wall)
+                    {
+                        shown.Figure.transform.rotation = camera.transform.rotation;
+                        shown.Figure.SetPropertyBlock(block);
+                        camera.backgroundColor = wall;
+                        camera.Render();
+                        RenderTexture.active = screen;
+                        picture.ReadPixels(new Rect(0, 0, 512, 512), 0, 0);
+                        RenderTexture.active = null;
+                        return picture.GetPixels32();
+                    }
+                    var black = Against(Color.black);
+                    var white = Against(Color.white);
+                    int Through(int x, int y) => x < 0 || y < 0 || x > 511 || y > 511 ? 255 : white[y * 512 + x].g - black[y * 512 + x].g;
+                    int body = 0, holes = 0;
+                    for (int y = 0; y < 512; y++)
+                        for (int x = 0; x < 512; x++)
+                        {
+                            if (Through(x, y) > 200) continue;
+                            body++;
+                            bool inside = true;
+                            for (int dy = -2; dy <= 2 && inside; dy++) for (int dx = -2; dx <= 2 && inside; dx++) inside = Through(x + dx, y + dy) < 128;
+                            if (inside && Through(x, y) > 3) holes++;
+                        }
+                    Note($"{kind} from {away * Mathf.Max(0.35f, high):0.0} m in light {light}: {body} dots, {holes} one can see through");
+                    Assert.That(body, Is.GreaterThan(60));
+                    Assert.That(holes, Is.LessThanOrEqualTo(body / 400));
+                }
+            Object.Destroy(shown.Root);
+            Object.Destroy(camera.gameObject);
+        }
+
+        /// <summary>GOAT-05: the animals of a town are the same ones, whichever way they are shown.</summary>
+        [UnityTest]
+        public IEnumerator TheAnimalsOfTheWorld_AreTheSame_FigureOrBody()
+        {
+            yield return NewAdventure();
+            string All() => string.Join(";", World.Critters.Select(animal => $"{animal.Id} {animal.Kind} {animal.SiteId}"));
+            string before = All();
+            var site = Residents.SiteOf(Game.Town.Town);
+            var goat = World.Critters.FirstOrDefault(animal => animal.Kind == "goat");
+            Assert.That(goat, Is.Not.Null, "a goat somewhere in this world");
+            int Shown() => Object.FindObjectsByType<RuntimeAnimal>(FindObjectsSortMode.None).Length;
+            int bodies = Shown();
+            RuntimePlayerSettings.AnimalsInTheRound = true;
+            yield return new WaitForSeconds(1f);
+            Assert.That((All(), Shown()), Is.EqualTo((before, bodies)));
+            RuntimePlayerSettings.AnimalsInTheRound = false;
+            yield return new WaitForSeconds(0.5f);
+            Assert.That((All(), Shown()), Is.EqualTo((before, bodies)));
+            Assert.That(RuntimeAnimal.CoatOf(5u, 9ul), Is.EqualTo(RuntimeAnimal.CoatOf(5u, 9ul)).And.GreaterThan(0));
+        }
+    }
+}

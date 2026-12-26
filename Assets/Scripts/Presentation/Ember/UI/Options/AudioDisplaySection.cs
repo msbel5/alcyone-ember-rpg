@@ -69,6 +69,8 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
                 RuntimePlayerSettings.Save();
                 voices.text = VoicesText();
             });
+            Toggle(mount, "Goats in the round (being tried out)", -456f, RuntimePlayerSettings.AnimalsInTheRound,
+                v => { RuntimePlayerSettings.AnimalsInTheRound = v; RuntimePlayerSettings.Save(); });
         }
 
         private static string VoicesText() => !Audio.PiperSpeechSynth.Available ? "Windows (the game's own are not installed)"
