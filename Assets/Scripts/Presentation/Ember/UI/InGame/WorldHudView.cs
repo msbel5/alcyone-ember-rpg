@@ -220,14 +220,19 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 b.style.unityFontStyleAndWeight = FontStyle.Bold;
                 buttons.Add(b);
             }
-            var dm = new Button(() => OnConsulDm?.Invoke()) { text = Inputs.EmberKeys.Name("consul") + " · DM" };
-            ResetButton(dm);
-            dm.style.height = 34; Radius(dm, 7);
-            dm.style.paddingLeft = 10; dm.style.paddingRight = 10;
-            dm.style.backgroundColor = C(10, 9, 8, 0.72f); Border(dm, Amber, 1);
-            dm.style.fontSize = Px(13); dm.style.color = Gold; ApplyFont(dm, Sans);
-            dm.style.unityFontStyleAndWeight = FontStyle.Bold; dm.style.letterSpacing = 1f;
-            buttons.Add(dm);
+            // What the town hears, and what only the one at the table hears.
+            foreach (var (text, click) in new (string, Action)[] { (Inputs.EmberKeys.Name("say") + " · SAY", () => OnOpenScreen?.Invoke("say")), (Inputs.EmberKeys.Name("consul") + " · DM", () => OnConsulDm?.Invoke()) })
+            {
+                var words = new Button(click) { text = text };
+                ResetButton(words);
+                words.style.height = 34; Radius(words, 7);
+                words.style.marginLeft = buttons.childCount > 5 ? 6 : 0;
+                words.style.paddingLeft = 10; words.style.paddingRight = 10;
+                words.style.backgroundColor = C(10, 9, 8, 0.72f); Border(words, Amber, 1);
+                words.style.fontSize = Px(13); words.style.color = Gold; ApplyFont(words, Sans);
+                words.style.unityFontStyleAndWeight = FontStyle.Bold; words.style.letterSpacing = 1f;
+                buttons.Add(words);
+            }
             bottom.Add(buttons);
 
             canvas.Add(bottom);

@@ -6,7 +6,7 @@ namespace EmberCrpg.Presentation.Ember.Audio
 {
     /// <summary>
     /// Everything said to the player aloud: the person they talk to, the question they picked and the Dungeon Master.
-    /// Each speaker keeps one voice. Sentences of an answer that is still being written are read as they are finished.
+    /// Each speaker keeps one voice. An answer is read once it is settled, never while it is still being written.
     /// The game's own voices come first, the voice of Windows when those are missing or the player prefers it. With
     /// neither, or at level zero, the text on the screen is all there is.
     /// </summary>
@@ -45,23 +45,13 @@ namespace EmberCrpg.Presentation.Ember.Audio
             if (pickedQuestion != null) SpeakRouted(pickedQuestion, playerKey, woman, null);
         }
 
-        public static void FeedPartial(ulong voiceKey, string displayLine)
-        {
-            if (string.IsNullOrWhiteSpace(displayLine)) return;
-            var text = StripDisplaySuffix(displayLine);
-            if (!IsPlaceholder(text)) Feed(voiceKey, text, finished: false);
-        }
-
+        /// <summary>The same line may be handed over in every frame. It is said once.</summary>
         public static void FeedFinal(ulong voiceKey, string finalLine)
         {
-            if (!string.IsNullOrWhiteSpace(finalLine)) Feed(voiceKey, finalLine, finished: true);
-        }
-
-        private static void Feed(ulong voiceKey, string text, bool finished)
-        {
+            if (string.IsNullOrWhiteSpace(finalLine)) return;
             if (voiceKey != _speaker) Answer.Begin();
             _speaker = voiceKey;
-            var sentences = Answer.Next(text, finished, out bool replaced);
+            var sentences = Answer.Next(finalLine, true, out bool replaced);
             if (replaced) Silence();
             bool here = voiceKey == _anchorKey;
             foreach (var sentence in sentences)
@@ -96,10 +86,5 @@ namespace EmberCrpg.Presentation.Ember.Audio
             WindowsSpeechService.SpeakChunk(text, voiceKey, woman);
         }
 
-        private static string StripDisplaySuffix(string line)
-            => line.EndsWith(" …", StringComparison.Ordinal) ? line.Substring(0, line.Length - 2) : line;
-
-        private static bool IsPlaceholder(string line)
-            => line == "Thinking…" || line.EndsWith(" thinks…", StringComparison.Ordinal) || line == "...";
     }
 }

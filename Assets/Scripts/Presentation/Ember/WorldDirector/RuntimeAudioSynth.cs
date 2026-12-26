@@ -17,7 +17,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     ///    re-excited in stick-slip bursts (the elastoplastic friction feel) instead of one pluck.
     /// All clips render OFFLINE at attach time from fixed seeds (determinism contract; no asset files).
     /// </summary>
-    public static class RuntimeAudioSynth
+    public static partial class RuntimeAudioSynth
     {
         public const int Rate = 22050;
 

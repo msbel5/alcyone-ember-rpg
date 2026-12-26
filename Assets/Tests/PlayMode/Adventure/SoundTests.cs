@@ -75,8 +75,20 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Until(() => Voice.isPlaying, "the greeting's first sentence");
             Assert.That(Voice.spatialBlend, Is.EqualTo(1f), "one hears where they stand");
             Assert.That(Apart(Voice.transform.position, ViewOf(World.Actors.Get(merchant)).transform.position), Is.LessThan(1f));
+            Assert.That(Voice.transform.position.y - ViewOf(World.Actors.Get(merchant)).transform.position.y, Is.InRange(1.4f, 1.8f), "from their mouth and not from their boots");
             yield return Tap(Keys.escapeKey);
             yield return Silence("Esc");
+
+            // Whoever is gone says nothing more, and least of all from where they stood.
+            yield return TalkTo(merchant);
+            yield return Until(() => Voice.isPlaying, "the merchant's greeting");
+            var figure = ViewOf(World.Actors.Get(merchant)).gameObject;
+            figure.SetActive(false);
+            yield return Frames(3);
+            yield return Silence("they were gone");
+            figure.SetActive(true);
+            yield return Tap(Keys.escapeKey);
+            yield return Until(() => Free, "the talk to end");
 
             // Somebody else, and a second question before the first is answered to the end.
             var smith = World.Actors.Get(Somebody(NpcRole.Blacksmith));

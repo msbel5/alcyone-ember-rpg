@@ -30,6 +30,7 @@ PACKAGES = [
     ("pictures-nvidia", "*/Plugins/x86_64/onnxruntime_providers_tensorrt.dll", None, None),
     (None, "*/libtashkeel_model.ort", None, None),  # piper reads it for Arabic only
     ("voices", MODELS + "tts/*", "piper 1.2.0, en_US-libritts_r-medium, espeak-ng", "MIT, CC BY 4.0, GPL-3.0. See PAKETLER-VE-HAKLAR.md"),
+    ("ear", MODELS + "stt/*", "whisper.cpp 1.9.2, ggml-base.en made from OpenAI Whisper base.en", "MIT"),
     ("core", MODELS + "manifest.json", "this project", "see THIRD-PARTY-NOTICES.txt"),
     (None, MODELS + "*", None, None),
     (None, "*DoNotShip*", None, None),

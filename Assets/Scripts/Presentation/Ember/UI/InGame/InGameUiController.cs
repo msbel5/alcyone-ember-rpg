@@ -148,7 +148,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                     string.Join(" · ",
                         "Move " + EmberKeys.Name("forward") + EmberKeys.Name("left") + EmberKeys.Name("back") + EmberKeys.Name("right"),
                         "Talk and use " + EmberKeys.Name("interact"), "Map " + EmberKeys.Name("worldmap"),
-                        "Wait " + EmberKeys.Name("wait"), "Sleep " + EmberKeys.Name("rest"), "Ask the DM " + EmberKeys.Name("consul")), "BEGIN");
+                        "Wait " + EmberKeys.Name("wait"), "Sleep " + EmberKeys.Name("rest"), "Say aloud " + EmberKeys.Name("say"), "Ask the DM " + EmberKeys.Name("consul")), "BEGIN");
             }
 
             if (_hud == null) return;
@@ -199,9 +199,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                     _activeDialog.UpdateLatestLoading(line); // M3a: the bubble streams too
                 // PLAYTEST FIX ("tts yok"): finished lines are spoken; the service dedupes on
                 // text so the per-frame poll costs one string compare while nothing changes.
-                if (_activeDialogSource.IsThinking)
-                    EmberCrpg.Presentation.Ember.Audio.SpeechDirector.FeedPartial(_activeDialogSource.VoiceKey, line);
-                else
+                if (!_activeDialogSource.IsThinking) // only what is settled is said aloud: a line that is still being written may yet be refused
                     EmberCrpg.Presentation.Ember.Audio.SpeechDirector.FeedFinal(_activeDialogSource.VoiceKey, line);
                 if (_activeDialog.HasPendingResponse && !_activeDialogSource.IsThinking)
                     _activeDialog.ResolveLatestResponse(line);
@@ -458,7 +456,13 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 case "colony":
                     new ColonyView(c, StepBack, (EmberDomainAdapterLocator.Current as DomainSimulationAdapter)?.ReadTown());
                     break;
+                case "say":
+                    EmberCrpg.Presentation.Ember.Audio.VoiceInput.Hint = () => (EmberDomainAdapterLocator.Current as DomainSimulationAdapter)?.LikelyWords();
+                    _say = new SayView(c, CloseScreen, SayIt);
+                    _say.Focus();
+                    break;
                 case "consul":
+                    EmberCrpg.Presentation.Ember.Audio.VoiceInput.Hint = () => (EmberDomainAdapterLocator.Current as DomainSimulationAdapter)?.LikelyWords();
                     _activeOracle = new ConsulFateView(c, StepBack, AskOracle);
                     if (_host is ISpriteByName oracleSprites)
                     {
@@ -575,6 +579,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         }
 
         private string _activeDialogTopicsSig;
+        private SayView _say;
 
         // The list as it stands now. An id is never shown: an option without words is none.
         private List<DialogTopicOption> BuildDialogTopics(IDialogSource src, out string signature)
@@ -586,6 +591,38 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                     if (src.GetTopicLabel(id) is { Length: > 0 } label) topics.Add(new DialogTopicOption(id, label, src.WasAsked(id)));
             signature = string.Join("\u0001", topics.ConvertAll(t => t.Label + t.Asked));
             return topics;
+        }
+
+        /// <summary>As if it had been written into the talk that is open.</summary>
+        public void AskInTalk(string words)
+        {
+            if (_activeDialog == null || _activeDialogSource == null) return;
+            _activeDialog.BeginQuestion(words);
+            _activeDialogSource.AskFreeText(words);
+        }
+
+        // Said once: the line closes first, so whatever comes of it happens in the world.
+        private void SayIt(string words, EmberCrpg.Simulation.Living.Loudness loud)
+        {
+            CloseScreen();
+            var eyes = FindFirstObjectByType<EmberCrpg.Presentation.Ember.Interaction.EmberPlayerInteractRaycaster>();
+            var said = (EmberDomainAdapterLocator.Current as DomainSimulationAdapter)?.SayAloud(words, loud, eyes == null ? default : eyes.Faced);
+            if (said is { OpensATalk: true } && eyes != null) eyes.TalkTo(said.Addressed.Id, words);
+        }
+
+        private bool _speakHeld;
+
+        // The key to speak is held in the world, or let go again.
+        private void HoldToSpeak()
+        {
+            if (_speakHeld && !EmberInput.Held("speak"))
+            {
+                _speakHeld = false;
+                EmberCrpg.Presentation.Ember.Audio.VoiceInput.End();
+            }
+            if (_speakHeld || !EmberInput.Pressed("speak") || IsAnyOpen() || _timeSkipRunning || _deathScreenShown || !EmberCrpg.Presentation.Ember.Audio.VoiceInput.IsOffered) return;
+            OpenScreen("say");
+            _speakHeld = _say.Listen();
         }
 
         private void ConsulDm() => OpenScreen("consul");
@@ -1417,6 +1454,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         // key closes it again. The death screen, the options, a journey and a night's sleep take no screen keys.
         private void HandleScreenInput()
         {
+            HoldToSpeak();
             if (_deathScreenShown || _timeSkipRunning || EmberCrpg.Presentation.Ember.UI.Options.OptionsScreen.IsOpen) return;
             if (EmberInput.PauseDown) { StepBack(); return; }
             if (IsTextInputFocused()) return; // typing "r" must not reopen the screen
@@ -1436,6 +1474,9 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                     case "character": case "inventory": case "worldmap": case "journal":
                     case "colony": case "consul": case "crafting":
                         if (_activeScreenId == row.Id) CloseScreen(); else OpenScreen(row.Id);
+                        return;
+                    case "say":
+                        if (!IsAnyOpen()) OpenScreen("say");
                         return;
                     case "screens": ToggleBrowser(); return;
                     case "wait": case "rest":

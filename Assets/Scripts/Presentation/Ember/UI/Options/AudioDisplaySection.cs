@@ -71,7 +71,23 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
             });
             Toggle(mount, "Goats in the round (being tried out)", -456f, RuntimePlayerSettings.AnimalsInTheRound,
                 v => { RuntimePlayerSettings.AnimalsInTheRound = v; RuntimePlayerSettings.Save(); });
+
+            // Nothing is asked of the system before the player asks for it: the list of devices is read when the button is pressed.
+            Toggle(mount, Audio.SpeechRecognizer.Available ? $"Microphone, only while {Inputs.EmberKeys.Name("speak")} is held" : "Microphone (nothing here understands speech)", -500f, RuntimePlayerSettings.Microphone,
+                v => { RuntimePlayerSettings.Microphone = v; RuntimePlayerSettings.Save(); });
+            Label(mount, "Which one", new Vector2(24f, -544f), 300f, EmberPalette.Parchment);
+            TextMeshProUGUI device = null;
+            device = Button(mount, DeviceText(), new Vector2(340f, -544f), 420f, () =>
+            {
+                var all = Microphone.devices;
+                int next = System.Array.IndexOf(all, RuntimePlayerSettings.MicrophoneDevice) + 1;
+                RuntimePlayerSettings.MicrophoneDevice = next < all.Length ? all[next] : string.Empty;
+                RuntimePlayerSettings.Save();
+                device.text = all.Length == 0 ? "No microphone is connected" : DeviceText();
+            });
         }
+
+        private static string DeviceText() => string.IsNullOrEmpty(RuntimePlayerSettings.MicrophoneDevice) ? "The one Windows prefers" : RuntimePlayerSettings.MicrophoneDevice;
 
         private static string VoicesText() => !Audio.PiperSpeechSynth.Available ? "Windows (the game's own are not installed)"
             : RuntimePlayerSettings.WindowsVoice ? "The voices of Windows" : "The game's own voices";

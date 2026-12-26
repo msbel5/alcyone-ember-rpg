@@ -49,6 +49,12 @@ VOICES PACKAGE
   ONNX Runtime 1.14
       Copyright Microsoft Corporation. MIT.
 
+EAR PACKAGE
+  whisper.cpp 1.9.2 and ggml, used as a separate program
+      Copyright 2023-2026 The ggml authors. MIT.
+  Whisper base.en, converted to the ggml format
+      Copyright 2022 OpenAI. MIT.
+
 MIT LICENSE
   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
   files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy,

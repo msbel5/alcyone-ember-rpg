@@ -214,6 +214,7 @@ inventory = ToInventoryData(world.PlayerInventory),
                 looseItems = ToLooseItemData(world.LooseItems),
                 shops = ToShopData(world.Shops),
                 lastItemId = world.LastItemId,
+                spokenAloud = world.SpokenAloud,
                 litItemId = world.LitItemId,
                 townFacts = ToTownFactsData(world.TownFacts),
                 overlandRules = world.Overland?.Rules ?? world.OverlandRules,
@@ -496,6 +497,7 @@ world.Items = ToItemStore(data.itemRecords);
             world.EncounterActive = data.encounterActive;
             world.LastNarrative = data.lastNarrative;
             world.LastItemId = data.lastItemId;
+            world.SpokenAloud = data.spokenAloud;
             world.LitItemId = data.litItemId;
             ItemNumbers.Settle(world);
             return world;

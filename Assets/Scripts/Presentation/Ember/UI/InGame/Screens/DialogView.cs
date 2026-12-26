@@ -469,6 +469,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             ApplyFont(ask, Sans);
             Border(ask, Amber, 1);
             Radius(ask, 8);
+            row.Add(new MicButton(field, 40f));
             row.Add(ask);
 
             var hint = Text("Ask or answer " + ((npcName ?? "them").Split(' ')[0]) + " — type freely…", Serif, 12, Alpha(Ink, 0.36f), FontStyle.Italic);

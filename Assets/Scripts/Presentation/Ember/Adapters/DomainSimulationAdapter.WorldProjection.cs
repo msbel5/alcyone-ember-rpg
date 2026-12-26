@@ -98,7 +98,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 InTheScene(at, origin),
                 UnityEngine.Quaternion.identity,
                 visible: IsInThisPlace(actor), // someone who left your company here has gone home
-                activity: away ? null : DescribeActivity(actor),
+                activity: away ? null : LooksUp(actor) ? "listens" : DescribeActivity(actor),
                 // W34 SLEEP: the IsAsleepAtHome hour+Chebyshev GUESS is executed — the sim now
                 // TELLS the view who sleeps: only a Running/terminal Sleep action lies down.
                 bed: bed,

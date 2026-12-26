@@ -176,6 +176,7 @@ public DungeonRoomSaveData[] dungeonRooms;
         public LooseItemSaveData[] looseItems;
         public ShopSaveData[] shops;
         public ulong lastItemId; // v6: 0 in older saves, see ItemNumbers
+        public long spokenAloud;
         public ulong litItemId; // v6: the lantern that burns
         // v5 too: a save without them is of a world whose towns are laid out by their kind alone.
         public TownFactsSaveData[] townFacts;

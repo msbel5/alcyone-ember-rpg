@@ -151,6 +151,8 @@ Assets/StreamingAssets/Models/matte.meta
 .validation-dotnet-home/
 Assets/StreamingAssets/Models/tts/
 Assets/StreamingAssets/Models/tts.meta
+Assets/StreamingAssets/Models/stt/
+Assets/StreamingAssets/Models/stt.meta
 
 # Unity package examples not needed in repo
 Assets/TextMesh Pro/Examples & Extras/

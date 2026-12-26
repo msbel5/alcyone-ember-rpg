@@ -62,6 +62,7 @@ namespace EmberCrpg.Presentation.Ember.Inputs
 
         /// <summary>True on the frame the player's key for this <see cref="EmberKeys"/> row goes down.</summary>
         public static bool Pressed(string id) => Actions.Key(id).WasPressedThisFrame();
+        public static bool Held(string id) => Actions.Key(id).IsPressed();
 
         /// <summary>The next read rebuilds the action map from the current options. A rebind arrives while the
         /// input system is still processing its events, so the live map is not disposed here.</summary>

@@ -360,6 +360,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             Border(ask, Amber, 1);
             Radius(ask, 10);
             ApplyFont(ask, Sans);
+            askRow.Add(new MicButton(field, 48f));
             askRow.Add(ask);
             if (table.Item3.Count > 0) pane.Add(AttemptRow(table.Item3, field));
             pane.Add(askRow);

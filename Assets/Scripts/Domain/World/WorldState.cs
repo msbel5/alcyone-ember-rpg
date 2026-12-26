@@ -301,6 +301,8 @@ namespace EmberCrpg.Domain.World
         public List<EmberCrpg.Domain.Overland.Wayfarer> Wayfarers = new List<EmberCrpg.Domain.Overland.Wayfarer>();
         /// <summary>The highest number any thing of this world ever had, 0 before the first was handed out. See <see cref="ItemNumbers"/>.</summary>
         public ulong LastItemId;
+        /// <summary>How often the player has spoken aloud in the world. Each time is one event with a number of its own.</summary>
+        public long SpokenAloud;
         /// <summary>The number of the lantern that burns, or 0. See LanternRules.</summary>
         public ulong LitItemId;
 
@@ -414,6 +416,7 @@ namespace EmberCrpg.Domain.World
             LooseItems = other.LooseItems;
             Shops = other.Shops;
             LastItemId = other.LastItemId;
+            SpokenAloud = other.SpokenAloud;
             LitItemId = other.LitItemId;
             Wayfarers = other.Wayfarers;
             TownFacts = other.TownFacts;

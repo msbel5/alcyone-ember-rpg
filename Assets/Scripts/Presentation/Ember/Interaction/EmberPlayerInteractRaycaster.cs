@@ -1,3 +1,4 @@
+using EmberCrpg.Domain.Core;
 using UnityEngine;
 using EmberCrpg.Domain.Configuration;
 using EmberCrpg.Presentation.Ember.UI;
@@ -178,6 +179,19 @@ namespace EmberCrpg.Presentation.Ember.Interaction
             _dof.active = true;
             // Simple focus on a fixed distance or raycast hit
             _dof.focusDistance.Override(EmberRuntimeOptionsProvider.Current.Interaction.DofFocusDistance);
+        }
+
+        /// <summary>The person the player looks at, or empty.</summary>
+        public ActorId Faced => FindNearestInFront() is { HasActorId: true } person ? person.ActorId : default;
+
+        /// <summary>Begins a talk with somebody who was spoken to aloud, with what was said as the first question.</summary>
+        public bool TalkTo(ActorId who, string words)
+        {
+            var target = System.Array.Find(FindObjectsByType<EmberInteractable>(FindObjectsSortMode.None), person => person.HasActorId && person.ActorId.Equals(who));
+            if (target == null) return false;
+            OpenDialog(target, target.transform.position);
+            FindFirstObjectByType<InGameUiController>(FindObjectsInactive.Include)?.AskInTalk(words);
+            return true;
         }
 
         private void OpenDialog(EmberInteractable target, Vector3 hitPoint)

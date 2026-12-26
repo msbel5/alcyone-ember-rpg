@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.World;
@@ -48,6 +49,29 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Assert.That(widest, Is.LessThan(1f), "nobody touched it");
         }
 
+        /// <summary>FRP-44 VOICE-01: what is heard of one door, looked up in every picture.</summary>
+        private sealed class DoorEar : MonoBehaviour
+        {
+            public Vector3 Doorway;
+            public readonly List<DoorSound> Heard = new List<DoorSound>();
+            private int _count = RuntimeAudioDirector.LastDoor.Count;
+
+            public static DoorEar At(RuntimeDoorView door)
+            {
+                var ear = door.gameObject.AddComponent<DoorEar>();
+                ear.Doorway = door.Doorway;
+                return ear;
+            }
+
+            private void LateUpdate()
+            {
+                var last = RuntimeAudioDirector.LastDoor;
+                if (last.Count == _count) return;
+                _count = last.Count;
+                if (Apart(last.At, Doorway) < 0.3f) Heard.Add(last.Sound);
+            }
+        }
+
         [UnityTest]
         public IEnumerator TheTavernDoor_OpensAndShutsWithTheKey_AndStaysAsItWasLeft()
         {
@@ -61,6 +85,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Assert.That(EmberPlayerInteractRaycaster.Prompt, Is.EqualTo("Open the tavern door"));
             Assert.That(Ahead(-outward, 1.6f), Does.StartWith("DoorPanel"), "shut, it stops the player");
 
+            var ear = DoorEar.At(door);
             Press(Keys.eKey); // and it is held down
             yield return Until(() => door.IsOpen, "the door");
             for (int i = 0; i < 45; i++)
@@ -70,6 +95,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             }
             Release(Keys.eKey);
             Assert.That(Record(Plan.Tavern).Open, Is.True);
+            Assert.That(ear.Heard, Is.EqualTo(new[] { DoorSound.Open }), "it is heard once, from where it hangs");
             Assert.That(Ahead(-outward, 1.6f), Is.EqualTo("nothing"), "open, it is in nobody's way");
             PlayerRoutes.Picture("door-open");
             yield return Frames(3);
@@ -87,6 +113,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Tap(Keys.eKey);
             yield return Until(() => door.IsShut, "the door to shut");
             Assert.That(Touching(), Is.EqualTo("nothing"), "and nobody is caught in it");
+            yield return Frames(20);
+            Assert.That(ear.Heard, Is.EqualTo(new[] { DoorSound.Open, DoorSound.Close }));
 
             var before = Rig;
             yield return Tap(Keys.f9Key);
@@ -150,9 +178,11 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Face(entrance);
             yield return Frames(6);
             Assert.That(EmberPlayerInteractRaycaster.Prompt, Is.EqualTo("Knock on a stranger's door"));
+            var ear = DoorEar.At(DoorOf(house));
             yield return Tap(Keys.eKey);
             yield return Frames(4);
             Assert.That(Shows("Nobody answers."), Is.True, Everything);
+            Assert.That(ear.Heard, Is.EqualTo(new[] { DoorSound.Knock }), "a knock is a knock and no creaking");
             Assert.That(DoorOf(house).IsShut, Is.True);
 
             yield return Tap(Keys.vKey);
@@ -174,6 +204,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Tap(Keys.escapeKey);
             yield return Frames(30);
             Assert.That(DoorOf(house).IsOpen, Is.EqualTo(Record(house)?.Open == true), "the leaf shows what the dice decided");
+            Assert.That(ear.Heard, Is.EqualTo(new[] { DoorSound.Knock, Record(house)?.Damage is null or FixtureDamage.None ? DoorSound.Hold : DoorSound.Break }), "and so does what is heard");
         }
     }
 }

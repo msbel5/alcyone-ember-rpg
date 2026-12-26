@@ -15,6 +15,7 @@
 | pictures | Stable Diffusion 1.5, işlemcide de çalışır | 2,1 GB | Portreler taslak kalır |
 | pictures-nvidia | SDXL Turbo, CUDA ve cuDNN dosyaları | 7,7 GB | Portreler `pictures` ile, yavaş |
 | voices | Piper ve 904 ses | 107 MB | Altyazı; istenirse Windows sesi |
+| ear | whisper.cpp ve küçük İngilizce modeli | 151 MB | Mikrofon düğmesi görünmez, yazarak oynanır |
 
 Çevrimiçi kullanım (OpenRouter) kuruluma boyut eklemez. Bedelini oyuncu kendi hesabından öder, oyun oturum başına istek sınırı koyar.
 
@@ -35,6 +36,8 @@ Pakete girmeyenler: hata ayıklama klasörü, MiniLM (oyun artık okumuyor), res
 | SDXL Turbo (ONNX) | rocca/SDXL-Turbo-ONNX-FP16 | Stability araştırma lisansı, 28.11.2023 (dosyada) | **Hayır** | Yalnız ticari olmayan | Bildirim satırı | **DUR** |
 | Piper 1.2.0 | GitHub | MIT | Evet | Evet | Bildirimde | Doğrulanacak: yanında lisans dosyası yok |
 | espeak-ng (piper kullanıyor) | GitHub | GPL-3.0 | Evet | Lisans metni ve kaynak kod sunumu gerekir | GPL metni pakette | Doğrulanacak: ayrı program olarak çağrılıyor |
+| whisper.cpp 1.9.2 (whisper-cli.exe, whisper.dll, ggml*.dll) | GitHub ggml-org/whisper.cpp, `whisper-bin-x64.zip`, SHA-256 `49dcc16d…674a` | MIT | Evet | Evet | Lisans metni yanında, bildirimde | Uygun |
+| ggml-base.en.bin (OpenAI Whisper base.en) | Hugging Face ggerganov/whisper.cpp, SHA-256 `a03779c8…d002` | MIT | Evet | Evet | Lisans metni yanında, bildirimde | Uygun. Model eğitim verisinin listesini vermiyor |
 | Ses modeli en_US-libritts_r | LibriTTS-R (dosyada) | CC BY 4.0 | Evet | Evet | Bildirimde | Model kartı doğrulanacak |
 | Jost, Spectral, Liberation Sans | Yazı tipinin içinde yazıyor | SIL OFL 1.1 | Evet | Evet | Lisans metni pakette | Uygun |
 | TextMesh Pro örnek yazı tipleri (5 adet) | Yalnız bu bilgisayardaki, Git'e girmeyen klasör | Dördü OFL/Apache, "Electronic Highway Sign" belirsiz | Belirsiz | Belirsiz | - | Klasör silinmeli: `Assets/TextMesh Pro/Examples & Extras`. Oyun kullanmıyor, sizin dosyanız olduğu için silmedim |

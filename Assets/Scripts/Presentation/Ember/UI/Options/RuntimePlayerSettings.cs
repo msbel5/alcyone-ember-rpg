@@ -23,6 +23,7 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
         private const string AtmosphereKey = "ember_dm_atmosphere";
         private const string PortraitKey = "ember_portrait_timeout";
         private const string RoundKey = "ember_animals_round";
+        private const string MicrophoneKey = "ember_microphone", MicrophoneDeviceKey = "ember_microphone_device";
 
         public static float MusicVolume = PlayerPrefs.GetFloat(MusicKey, 1f);
         public static float SfxVolume = PlayerPrefs.GetFloat(SfxKey, 1f);
@@ -39,6 +40,10 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
         public static bool QuestGuidance = PlayerPrefs.GetInt(GuidanceKey, 1) != 0;
         public static bool QuestCompass = PlayerPrefs.GetInt(CompassKey, 1) != 0;
         public static bool Atmosphere = PlayerPrefs.GetInt(AtmosphereKey, 1) != 0;
+        /// <summary>Off until the player switches it on. Even then it listens only while a key or a button is held.</summary>
+        public static bool Microphone = PlayerPrefs.GetInt(MicrophoneKey, 0) != 0;
+        /// <summary>Its name, or empty for the one Windows prefers.</summary>
+        public static string MicrophoneDevice = PlayerPrefs.GetString(MicrophoneDeviceKey, string.Empty);
         public static float PortraitTimeoutSeconds = PlayerPrefs.GetFloat(PortraitKey, 120f);
         /// <summary>FRP-42, being tried out: goats with a body in the round instead of a drawn figure.</summary>
         public static bool AnimalsInTheRound = PlayerPrefs.GetInt(RoundKey, 0) != 0;
@@ -58,6 +63,8 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
             PlayerPrefs.SetInt(AtmosphereKey, Atmosphere ? 1 : 0);
             PlayerPrefs.SetFloat(PortraitKey, PortraitTimeoutSeconds);
             PlayerPrefs.SetInt(RoundKey, AnimalsInTheRound ? 1 : 0);
+            PlayerPrefs.SetInt(MicrophoneKey, Microphone ? 1 : 0);
+            PlayerPrefs.SetString(MicrophoneDeviceKey, MicrophoneDevice ?? string.Empty);
             PlayerPrefs.Save();
             ApplyToOptions();
         }

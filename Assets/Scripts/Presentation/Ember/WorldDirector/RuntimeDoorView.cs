@@ -1,3 +1,4 @@
+using EmberCrpg.Presentation.Ember.Adapters;
 using EmberCrpg.Presentation.Ember.Views;
 using EmberCrpg.Simulation.WorldDirector;
 using UnityEngine;
@@ -7,7 +8,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     /// <summary>
     /// The leaf in a doorway. It stands as the world says, and besides it lets through whoever's way leads through this
     /// very door and falls shut behind them. Shut, it stops the player. While it moves or stands open it is in nobody's way.
-    /// It makes no sound: no effect with cleared rights is there yet.
+    /// It is heard when it opens and when it falls shut.
     /// </summary>
     public sealed class RuntimeDoorView : RuntimeHingeView
     {
@@ -35,6 +36,26 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             foreach (var resident in ActorView.Shown)
                 if (resident.PassesThrough(doorway, _outward)) return true;
             return false;
+        }
+
+        private const float ByOthers = 0.3f, Quiet = 2.5f, Earshot = 14f;
+        private static float _othersAt;
+
+        // Once for each time. What the player does to a door is loud. People who go in and out all day are heard only from near by,
+        // and not one after the other.
+        protected override void Begins(bool opening)
+        {
+            var state = State;
+            bool touched = state != null && state.Open == opening && EmberDomainAdapterLocator.Current is DomainSimulationAdapter game && game.World.Time.TotalMinutes - state.ChangedAt <= 1L;
+            if (touched && opening && state.Damage != EmberCrpg.Domain.World.FixtureDamage.None) return; // it was heard breaking
+            float loud = 0.8f;
+            if (!touched)
+            {
+                if (Time.time < _othersAt + Quiet && Time.time >= _othersAt || _player == null || (_player.position - transform.position).sqrMagnitude > Earshot * Earshot) return;
+                _othersAt = Time.time;
+                loud = ByOthers;
+            }
+            RuntimeAudioDirector.PlayDoor(opening ? DoorSound.Open : DoorSound.Close, Doorway, loud);
         }
 
         protected override void Moved(float share)

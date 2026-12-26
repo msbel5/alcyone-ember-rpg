@@ -11,6 +11,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     public static class RuntimeAudioForge
     {
         public static AudioClip Wind, Sting, Click, DoorCreak, Hit, Rain, Swing, Inn;
+        public static AudioClip[][] Doors; // by DoorSound, two of each
         // The foe's side of a fight: it draws back, the player is hurt, steel stops the blow, a ward does.
         public static AudioClip Windup, Hurt, Block, Ward, Fizzle;
         // F30 SES v3: biome ambience layers (day birds / night crickets) + two new grounds.
@@ -48,6 +49,12 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             BirdLoop = ForgeMetered("biome_birds", RuntimeAudioSynth.RenderBirdChirps(0xB19Du));
             CricketLoop = ForgeMetered("biome_crickets", RuntimeAudioSynth.RenderCrickets(0xC91Cu));
             Inn = ForgeMetered("inn", RuntimeAudioSynth.RenderInn(0x1AA7u));
+            Doors = new AudioClip[System.Enum.GetValues(typeof(DoorSound)).Length][];
+            for (int kind = 0; kind < Doors.Length; kind++)
+            {
+                Doors[kind] = new AudioClip[2];
+                for (uint k = 0; k < 2; k++) Doors[kind][k] = ForgeMetered("door_" + ((DoorSound)kind).ToString().ToLowerInvariant() + "_" + k, RuntimeAudioSynth.RenderDoor((DoorSound)kind, 0xD0012u + (uint)kind * 7919u + k * 104729u));
+            }
             DoorCreak = ForgeMetered("door_creak", RuntimeAudioSynth.RenderDoorCreak(0xC4EA7u));
             Hit = ForgeMetered("hit_impact", RuntimeAudioSynth.RenderHitImpact(0x1417u));
             Swing = ForgeMetered("swing_whoosh", RuntimeAudioSynth.RenderSwingWhoosh(0x51117u));
@@ -278,6 +285,21 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             int origin = 100 + (Mathf.RoundToInt(doorWorldPos.x) * 73856093 ^ Mathf.RoundToInt(doorWorldPos.z) * 19349663) % 1000;
             s_current.PlayAt(origin, RuntimeAudioForge.DoorCreak, 0.8f, priority: 2, doorWorldPos);
         }
+
+        /// <summary>The door of a house. Whatever happens to it next takes the place of what is still sounding, so one door is never
+        /// heard twice at once.</summary>
+        public static void PlayDoor(DoorSound sound, Vector3 doorWorldPos, float volume = 0.8f)
+        {
+            if (s_current == null || volume <= 0f) return;
+            int origin = 5000 + ((Mathf.RoundToInt(doorWorldPos.x * 2f) * 73856093 ^ Mathf.RoundToInt(doorWorldPos.z * 2f) * 19349663) & 0xFFF);
+            var clips = RuntimeAudioForge.Doors[(int)sound];
+            LastDoor = (sound, doorWorldPos, ++_doorsPlayed);
+            s_current.PlayAt(origin, clips[_doorsPlayed % clips.Length], volume, priority: 2, doorWorldPos);
+        }
+
+        private static int _doorsPlayed;
+        /// <summary>What was heard of a door last, and how many sounds of doors that makes.</summary>
+        public static (DoorSound Sound, Vector3 At, int Count) LastDoor { get; private set; }
 
         private AudioSource _rain;
 

@@ -8,7 +8,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     /// state of its own.</summary>
     public class RuntimeHingeView : MonoBehaviour
     {
-        private const float SwingSeconds = 0.38f, Pause = 0.08f;
+        private const float SwingSeconds = RuntimeAudioSynth.DoorSwing, Pause = 0.08f;
 
         protected FixtureId Id { get; private set; }
         private Quaternion _shut, _open;
@@ -32,6 +32,9 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         protected virtual bool ShouldStandOpen() => State?.Open == true;
 
+        /// <summary>Called when it sets out to open or to shut, and not for how it stood when it was hung.</summary>
+        protected virtual void Begins(bool opening) { }
+
         /// <summary>Called whenever it has moved, and once when it is hung.</summary>
         protected virtual void Moved(float share) { }
 
@@ -40,7 +43,9 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             if (Time.time >= _next)
             {
                 _next = Time.time + Pause;
-                _wantsOpen = ShouldStandOpen();
+                bool wants = ShouldStandOpen();
+                if (wants != _wantsOpen) Begins(wants);
+                _wantsOpen = wants;
             }
             float goal = _wantsOpen ? 1f : 0f;
             if (!Mathf.Approximately(_t, goal)) Turn(Mathf.MoveTowards(_t, goal, Time.deltaTime / SwingSeconds));

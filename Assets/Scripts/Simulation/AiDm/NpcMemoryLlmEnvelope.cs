@@ -79,6 +79,7 @@ namespace EmberCrpg.Simulation.AiDm
                             : $"You saw {culprit} {(PlayerCrimeRules.IsMurder(fact) ? "kill" : "strike")} {subject}.");
                         break;
                     case PropertyCrimeRules.Heard: facts.Add($"You heard {subject}. You did not see who it was."); break;
+                    case PublicSpeech.Memory: facts.Add(fact.ActorSeen.IsEmpty ? $"You heard somebody speak aloud of {subject}. You do not know who it was." : $"You heard the traveller speak aloud of {subject}."); break;
                     case PropertyCrimeRules.Missed: facts.Add($"Somebody took {subject}. You do not know who."); break;
                     case "fine_paid": facts.Add("The traveller paid you their fine."); break;
                     case "companion_joined": facts.Add($"You agreed to travel with {subject}."); break;

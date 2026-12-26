@@ -10,6 +10,8 @@ PACKAGES
   pictures          portraits painted on the processor. Slow: a minute or more for each
   pictures-nvidia   the same on an NVIDIA card with 8 GB
   voices            spoken lines. Without it Windows' own English voices can be chosen
+  ear               makes words out of what you say into a microphone, on this computer alone. English. Off until you
+                    switch it on under Audio & Display, and then only while its key is held
   Install a package by copying its folder over the game's folder. Remove it by deleting the files that
   ember-<package>.package.json lists. Options > Local models shows what was found and can check every file.
 

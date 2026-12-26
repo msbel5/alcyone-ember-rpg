@@ -54,6 +54,8 @@ namespace EmberCrpg.Presentation.Ember.Inputs
             new Row("wait", "Wait one hour", o => o.WaitPath, (o, p) => o.WaitPath = p),
             new Row("rest", "Sleep until dawn", o => o.RestPath, (o, p) => o.RestPath = p),
             new Row("lantern", "Light or put out the lantern", o => o.LanternPath, (o, p) => o.LanternPath = p),
+            new Row("say", "Say something aloud", o => o.SayPath, (o, p) => o.SayPath = p),
+            new Row("speak", "Hold to speak (microphone)", o => o.SpeakPath, (o, p) => o.SpeakPath = p),
         };
 
         // Esc and Enter close and confirm, digits cast, arrows also move: a rebind must not take them.

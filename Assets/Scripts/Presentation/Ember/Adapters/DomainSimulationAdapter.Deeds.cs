@@ -53,10 +53,26 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             return (deeds[0], DeedNames.Phrase(deeds[0], name), verdict.Refusal == null ? null : char.ToUpperInvariant(name[0]) + name.Substring(1) + ". " + verdict.Refusal, deeds.Count > 1);
         }
 
+        // What the hand does to it. That it opens or falls shut is heard from the door itself.
+        private void DoorIsHeard(DeedScene at, DeedCommand wish)
+        {
+            if (!TownThings.TryFind(at.Town, wish.Target, out var door)) return;
+            bool broken = _world.Fixtures.Find(wish.Target) is { Damage: not FixtureDamage.None };
+            WorldDirector.DoorSound? sound = wish.Verb switch
+            {
+                Deed.Knock => WorldDirector.DoorSound.Knock,
+                Deed.Pick or Deed.Unlock => WorldDirector.DoorSound.Pick,
+                Deed.Force or Deed.Break => broken ? WorldDirector.DoorSound.Break : WorldDirector.DoorSound.Hold,
+                _ => null,
+            };
+            if (sound is { } heard) WorldDirector.RuntimeAudioDirector.PlayDoor(heard, new UnityEngine.Vector3(door.X, 1.2f, door.Z));
+        }
+
         public DeedResult Do(DeedCommand wish)
         {
             var at = Hands;
             var result = at == null ? new DeedResult(false, "nowhere", "There is nothing like that out here.") : DeedRules.Do(at, wish);
+            if (result.Done && wish.Target.Kind == FixtureKind.Door) DoorIsHeard(at, wish);
             if (result.Done && wish.Verb == Deed.Sleep) result = new DeedResult(true, "ok", TrySleepAtTavern());
             DeedLog.Info($"action={wish.Verb} actor={at?.Actor.Id.Value ?? 0} target={wish.Target} item={wish.Item.Value} quantity={wish.Quantity} "
                 + $"result={(result.Done ? "done" : "denied")} reason={result.Reason} crime={result.Crime} tick={_world.Time.TotalMinutes}");

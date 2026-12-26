@@ -174,6 +174,8 @@ namespace EmberCrpg.Presentation.Ember.Audio
         private AudioSource _source;
         private float _nextPoll;
         private Transform _currentAnchor;
+        private bool _anchored; // it belongs to somebody who stands somewhere
+        private static readonly Vector3 Head = Vector3.up * 1.6f; // over the feet of a figure
 
         /// <summary>Somebody talks to the player, or is about to.</summary>
         public static bool Speaking => s_instance != null && (s_instance._queue.Count > 0 || s_instance._source.isPlaying);
@@ -210,8 +212,14 @@ namespace EmberCrpg.Presentation.Ember.Audio
             if (_source == null) return;
             // Words must not cover the sound of a foe that draws back for a blow.
             _source.volume = UI.Options.RuntimePlayerSettings.VoiceVolume * (WorldDirector.RuntimeBattleMirror.Active ? 0.3f : 1f);
+            if (_anchored && (_source.isPlaying || _queue.Count > 0) && (_currentAnchor == null || !_currentAnchor.gameObject.activeInHierarchy))
+            {
+                _anchored = false;
+                Flush(); // whoever is gone says nothing more
+                return;
+            }
             if (_currentAnchor != null && _source.isPlaying)
-                transform.position = _currentAnchor.position; // the voice walks with the speaker
+                transform.position = _currentAnchor.position + Head; // the voice walks with the speaker
             if (_source.isPlaying || _queue.Count == 0) return;
             if (Time.unscaledTime < _nextPoll) return;
             _nextPoll = Time.unscaledTime + 0.10f;
@@ -224,7 +232,8 @@ namespace EmberCrpg.Presentation.Ember.Audio
             // (player voice, oracle, narration) reset to 2D - a stale blend must never leak.
             _currentAnchor = anchor;
             _source.spatialBlend = anchor != null ? 1f : 0f;
-            if (anchor != null) transform.position = anchor.position;
+            _anchored = anchor != null;
+            if (anchor != null) transform.position = anchor.position + Head;
             _source.pitch = pitch;
             if (_source.clip != null) Destroy(_source.clip); // every sentence is a clip of its own
             _source.clip = clip;
