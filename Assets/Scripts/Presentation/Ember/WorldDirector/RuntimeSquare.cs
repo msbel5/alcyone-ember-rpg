@@ -18,6 +18,22 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             return stand;
         }
 
+        /// <summary>Where one arrives: the corner of the table nearest to the door of the inn from which nothing on the square stands
+        /// in the way of the eye.</summary>
+        public static Vector3 Arrival(TownPlan plan, Vector3 door)
+        {
+            float Off(Vector3 from, float x, float z, SquareThing thing)
+            {
+                var (atX, atZ) = plan.OnTheSquare(x, z, thing);
+                Vector2 way = new Vector2(door.x - from.x, door.z - from.z), to = new Vector2(atX - from.x, atZ - from.z);
+                return (to - way * Mathf.Clamp01(Vector2.Dot(to, way) / way.sqrMagnitude)).magnitude;
+            }
+            var nearest = new Vector3(door.x < 0f ? -2.8f : 2.8f, 0.2f, door.z < 0f ? -1.8f : 1.8f);
+            foreach (var spot in new[] { nearest, new Vector3(-nearest.x, nearest.y, nearest.z), new Vector3(nearest.x, nearest.y, -nearest.z), new Vector3(-nearest.x, nearest.y, -nearest.z) })
+                if (Off(spot, TownPlan.LandmarkX, TownPlan.LandmarkZ, SquareThing.Landmark) > 2.4f && Off(spot, TownThings.WellX, TownThings.WellZ, SquareThing.Well) > 1.8f) return spot;
+            return nearest;
+        }
+
         public static void Well(Transform root, TownPlan plan)
         {
             var stand = Stand(root, "Well", plan, SquareThing.Well, TownThings.WellX, TownThings.WellZ);

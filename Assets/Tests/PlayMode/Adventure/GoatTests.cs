@@ -185,6 +185,9 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                     }
                     var black = Against(Color.black);
                     var white = Against(Color.white);
+                    // The rim of a picture is as soft as its own dots are large. From near by one of them covers several of the screen.
+                    float metre = 512f / (2f * Mathf.Tan(20f * Mathf.Deg2Rad) * away * Mathf.Max(0.35f, high));
+                    int rim = 2 + Mathf.CeilToInt(1.5f * metre / shown.Figure.sprite.pixelsPerUnit);
                     int Through(int x, int y) => x < 0 || y < 0 || x > 511 || y > 511 ? 255 : white[y * 512 + x].g - black[y * 512 + x].g;
                     int body = 0, holes = 0;
                     for (int y = 0; y < 512; y++)
@@ -193,15 +196,30 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                             if (Through(x, y) > 200) continue;
                             body++;
                             bool inside = true;
-                            for (int dy = -2; dy <= 2 && inside; dy++) for (int dx = -2; dx <= 2 && inside; dx++) inside = Through(x + dx, y + dy) < 128;
+                            for (int dy = -rim; dy <= rim && inside; dy++) for (int dx = -rim; dx <= rim && inside; dx++) inside = Through(x + dx, y + dy) < 128;
                             if (inside && Through(x, y) > 3) holes++;
                         }
-                    Note($"{kind} from {away * Mathf.Max(0.35f, high):0.0} m in light {light}: {body} dots, {holes} one can see through");
+                    Note($"{kind} from {away * Mathf.Max(0.35f, high):0.0} m in light {light}: {body} dots, {holes} one can see through, the rim is {rim} wide");
                     Assert.That(body, Is.GreaterThan(60));
                     Assert.That(holes, Is.LessThanOrEqualTo(body / 400));
                 }
             Object.Destroy(shown.Root);
             Object.Destroy(camera.gameObject);
+        }
+
+        /// <summary>Two pictures that were begun for animals nobody sees any more must not keep every other kind from being drawn.</summary>
+        [UnityTest]
+        public IEnumerator WhatWasBegunForSomebodyWhoIsGone_KeepsNobodyWaiting()
+        {
+            yield return NewAdventure();
+            RuntimePlayerSettings.AnimalsInTheRound = false;
+            var far = new Vector3(0f, 400f, 0f);
+            var gone = new[] { Put("cat", far, 5), Put("rat", far, 5) }; // in coats nobody else wears
+            yield return Frames(2);
+            foreach (var one in gone) Object.Destroy(one.Root);
+            var wolf = Put("wolf", far, 2);
+            yield return Until(() => wolf.Figure.sprite != null, "the wolf", 600);
+            Object.Destroy(wolf.Root);
         }
 
         /// <summary>GOAT-05: the animals of a town are the same ones, whichever way they are shown.</summary>

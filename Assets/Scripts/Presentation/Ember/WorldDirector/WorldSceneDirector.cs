@@ -77,7 +77,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 if (start == "tavern" || start == "forge")
                     spawn = door + outward * 2.2f + Vector3.up * 0.2f;
                 else
-                    spawn = new Vector3(door.x < 0f ? -2.8f : 2.8f, 0.2f, door.z < 0f ? -1.8f : 1.8f);
+                    spawn = RuntimeSquare.Arrival(plan, door);
                 facing = Quaternion.LookRotation(Vector3.ProjectOnPlane(door - spawn, Vector3.up));
             }
             // TAVAN-SPAWN FIX ("zindanlarin tavaninda goruyorum kendimi"): the fixed (0,0.2,0)

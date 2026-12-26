@@ -77,21 +77,30 @@ namespace EmberCrpg.Presentation.Ember.Views
         {
             var key = (kind, side, pose, coat);
             if (Made.TryGetValue(key, out var sprite) && sprite != null) return sprite;
-            if (!Underway.TryGetValue(key, out var work))
-            {
-                if (Underway.Count > 1) return Made.TryGetValue((kind, side, 1 - pose, coat), out var other) ? other : null; // two at a time leave the game its cores
-                Underway.Add(key, work = Task.Run(() => (BeastSculptor.Look(kind, side, pose, out int width, out int height, coat), width, height)));
-            }
-            if (!work.IsCompleted) return Made.TryGetValue((kind, side, 1 - pose, coat), out var half) ? half : null;
+            TakeWhatIsDone(); // also what nobody asks for any more, or it would keep the others waiting for ever
+            if (Made.TryGetValue(key, out sprite) && sprite != null) return sprite;
+            if (Underway.Count < 2 && !Underway.ContainsKey(key)) // two at a time leave the game its cores
+                Underway.Add(key, Task.Run(() => (BeastSculptor.Look(kind, side, pose, out int width, out int height, coat), width, height)));
+            return Made.TryGetValue((kind, side, 1 - pose, coat), out var other) ? other : null;
+        }
+
+        // One of them in a picture of the game.
+        private static void TakeWhatIsDone()
+        {
+            var key = default((string Kind, int Side, int Pose, int Coat));
+            Task<(Color32[] Dots, int Width, int Height)> work = null;
+            foreach (var row in Underway) if (row.Value.IsCompleted) { (key, work) = (row.Key, row.Value); break; }
+            if (work == null) return;
             Underway.Remove(key);
             if (work.IsFaulted) throw work.Exception;
+            var (kind, side, pose, coat) = key;
             var (dots, wide, high) = work.Result;
             var picture = new Texture2D(wide, high, TextureFormat.RGBA32, mipChain: true) { name = $"{kind} {side}/{pose}/{coat}", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             picture.SetPixels32(dots);
             picture.Apply(updateMipmaps: true, makeNoLongerReadable: true);
-            sprite = Sprite.Create(picture, new Rect(0f, 0f, wide, high), new Vector2(0.5f, 0.03f), BeastSculptor.PixelsPerMetre(kind));
+            var sprite = Sprite.Create(picture, new Rect(0f, 0f, wide, high), new Vector2(0.5f, 0.03f), BeastSculptor.PixelsPerMetre(kind));
             sprite.hideFlags = HideFlags.DontSave;
-            return Made[key] = sprite;
+            Made[key] = sprite;
         }
     }
 }
