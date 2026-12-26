@@ -31,7 +31,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             {
                 var other = Nearby[i];
                 Nearby[i] = null;
-                if (other is TerrainCollider) continue;
+                if (other is TerrainCollider || BillboardGroundingView.IsWalkingSurface(other.name)) continue; // the next steps of a stair are no wall
                 // Of two people one gives way, or both would for ever.
                 var person = other.GetComponentInParent<ActorView>();
                 if (person == self || !everybody && person != null && person.GetInstanceID() > self.GetInstanceID()) continue;

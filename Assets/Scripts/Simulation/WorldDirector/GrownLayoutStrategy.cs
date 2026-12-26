@@ -105,7 +105,7 @@ namespace EmberCrpg.Simulation.WorldDirector
                     : use == HouseUse.Watch ? Has(use) && _facts.Homes >= 14
                     : Has(use);
                 if (!wanted) return;
-                var size = HouseLook.SizeOf(use);
+                var size = HouseLook.SizeOf(use, _context.Stairs);
                 foreach (var site in _sites.OrderBy(wish).ThenBy(site => site.Lane).ThenBy(site => site.Along).ThenBy(site => site.Hand))
                     if (Build(site, use, size.Wide, size.Deep, size.High, wing: HouseLook.HasWing(use))) return;
                 Refuse("no plot for " + use);
@@ -191,7 +191,8 @@ namespace EmberCrpg.Simulation.WorldDirector
                     if (Fits(room, out _)) side = to;
                 }
 
-                _houses.Add(new BuildingPlacement(x, z, Round(sizeX), Round(sizeZ), high, _look.Wall(use), new HouseStyle(door, side, _look.Roof(use), _look.Roofing(use))));
+                int stair = !_context.Stairs || !HouseLook.HasStairs(use) ? 0 : side != 0 ? -side : _dice.NextInt(2) == 0 ? 1 : -1;
+                _houses.Add(new BuildingPlacement(x, z, Round(sizeX), Round(sizeZ), high, _look.Wall(use), new HouseStyle(door, side, _look.Roof(use), _look.Roofing(use)), stair));
                 _town.Uses.Add(use);
                 _town.LaneOf.Add(site.Lane);
                 _taken.Add(main);

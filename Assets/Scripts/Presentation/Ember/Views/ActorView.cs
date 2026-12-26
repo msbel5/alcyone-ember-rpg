@@ -89,7 +89,7 @@ namespace EmberCrpg.Presentation.Ember.Views
         // and round corners. This class alone writes the position of the root, once a frame.
         private readonly List<Vector3> _way = new List<Vector3>();
         private IWorldViewReadModel _land;
-        private Vector3 _feet; // on the way, on the ground plane
+        private Vector3 _feet; // on the way, on the ground plane, or as high over it as the stair and the upper floor are
         private Vector3 _aside, _asideGoal; // elbow room next to a table, a well or the player
         private Vector3 _lookedRoundAt;
         private float _nextLookRound, _floor, _floorGoal;
@@ -279,8 +279,8 @@ namespace EmberCrpg.Presentation.Ember.Views
             {
                 _nextLookRound = Time.time + 0.25f;
                 _lookedRoundAt = _feet;
-                _asideGoal = _target.Bed != null || _target.Fallen ? Vector3.zero : GeneratedNpcAccessibilityGuard.StepAside(this, new Vector3(_feet.x, float.IsNaN(_floor) ? 0f : _floor, _feet.z));
-                if (BillboardGroundingView.TryFindFloor(transform, new Vector3(_feet.x, float.IsNaN(_floor) ? 0f : _floor, _feet.z), out float floor)) _floorGoal = floor;
+                _asideGoal = _target.Bed != null || _target.Fallen ? Vector3.zero : GeneratedNpcAccessibilityGuard.StepAside(this, new Vector3(_feet.x, float.IsNaN(_floor) ? _feet.y : _floor, _feet.z));
+                if (BillboardGroundingView.TryFindFloor(transform, new Vector3(_feet.x, float.IsNaN(_floor) ? _feet.y : Mathf.Max(_floor, _feet.y), _feet.z), out float floor)) _floorGoal = floor;
             }
             _aside = Vector3.MoveTowards(_aside, _asideGoal, Time.deltaTime);
             _floor = float.IsNaN(_floor) ? _floorGoal : Mathf.MoveTowards(_floor, _floorGoal, Time.deltaTime * 1.5f);

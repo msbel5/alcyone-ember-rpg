@@ -8,8 +8,9 @@ namespace EmberCrpg.Simulation.WorldDirector
     /// </summary>
     public readonly struct SettlementContext
     {
-        public SettlementContext(string name, SettlementKind kind, BiomeKind biome, uint seed, TownFacts facts = null)
+        public SettlementContext(string name, SettlementKind kind, BiomeKind biome, uint seed, TownFacts facts = null, bool stairs = false)
         {
+            Stairs = stairs;
             Facts = facts;
             Name = name;
             Kind = kind;
@@ -28,5 +29,7 @@ namespace EmberCrpg.Simulation.WorldDirector
 
         /// <summary>Its people, roads and past. Null for a town of the older rules.</summary>
         public TownFacts Facts { get; }
+        /// <summary>Its inn and its temple have an upper floor. The towns of older worlds stay as they were.</summary>
+        public bool Stairs { get; }
     }
 }

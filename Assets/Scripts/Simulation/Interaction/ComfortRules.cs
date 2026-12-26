@@ -48,7 +48,7 @@ namespace EmberCrpg.Simulation.Interaction
         // The inn gives a bed for coin. All other beds belong to somebody.
         private static DeedVerdict JudgeBed(DeedScene at, TownThing bed)
         {
-            if (at.Town.Plan.UseOf(bed.House) != HouseUse.Inn)
+            if (at.Town.Plan.UseOf(at.Town.Plan.GroundOf(bed.House)) != HouseUse.Inn)
                 return DeedVerdict.Refuse("not_yours", Household.KeeperOf(at.World, at.Town, bed.House) == null ? "The straw is wet and full of mice. The inn has a dry bed." : "That is somebody's bed. The inn has one for a guest.");
             foreach (var person in at.World.Actors.Records)
                 if (!TownThings.IsGuestBed(bed) && person.IsAlive && person.ActionState.CurrentAction == ActorActionType.Sleep && at.Town.HouseOf(person.Position) == bed.House && IsAt(at, person, bed, 1.7f))

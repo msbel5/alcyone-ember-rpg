@@ -16,10 +16,14 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private GridPosition? _questGuidancePlayerPosition;
         private (float X, float Z)? _bodyMetres; // the same to the centimetre, from the middle of the place
 
+        private int _bodyFloor;
+
         /// <summary>Where the first-person body stands, in metres from the middle of the place.</summary>
-        public void StandAt(float x, float z)
+        /// <param name="y">How high its feet are over the ground of the town. That tells upstairs from downstairs.</param>
+        public void StandAt(float x, float z, float y = 0f)
         {
-            UpdateQuestGuidancePlayerLocalPosition(new GridPosition((int)System.Math.Round(x), (int)System.Math.Round(z)));
+            _bodyFloor = _world?.OpenLand == null && _town != null ? _town.FloorAt(x, y, z) : 0;
+            UpdateQuestGuidancePlayerLocalPosition(new GridPosition((int)System.Math.Round(x), (int)System.Math.Round(z), _bodyFloor));
             _bodyMetres = (x, z);
             WalkTheRound(x, z);
         }
@@ -28,9 +32,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         {
             var origin = BillboardOrigin();
             _bodyMetres = (localPosition.X, localPosition.Y);
-            _questGuidancePlayerPosition = new GridPosition(
-                origin.X + localPosition.X,
-                origin.Y + localPosition.Y);
+            _questGuidancePlayerPosition = origin.Plus(localPosition);
             CompanionService.RecordPlayerCell(_world, _questGuidancePlayerPosition.Value);
             WakeTheStreet(_questGuidancePlayerPosition.Value);
         }

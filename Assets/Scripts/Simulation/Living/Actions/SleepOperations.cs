@@ -32,7 +32,9 @@ namespace EmberCrpg.Simulation.Living.Actions
         /// joins no site-scoped sweep or count).</summary>
         public static string BedKey(GridPosition home)
             => BedPrefix + home.X.ToString(CultureInfo.InvariantCulture)
-             + ":" + home.Y.ToString(CultureInfo.InvariantCulture);
+             + ":" + home.Y.ToString(CultureInfo.InvariantCulture) + (home.Floor == 0 ? string.Empty : Upstairs);
+
+        private const string Upstairs = ":up";
 
         // Every sleeper asks every minute, and there are only as many tags as beds.
         private static readonly System.Collections.Generic.Dictionary<string, GridPosition?> Read = new System.Collections.Generic.Dictionary<string, GridPosition?>();
@@ -56,6 +58,8 @@ namespace EmberCrpg.Simulation.Living.Actions
             if (itemTag == null || !itemTag.StartsWith(BedPrefix, System.StringComparison.Ordinal))
                 return false;
             var body = itemTag.Substring(BedPrefix.Length);
+            bool up = body.EndsWith(Upstairs, System.StringComparison.Ordinal);
+            if (up) body = body.Substring(0, body.Length - Upstairs.Length);
             var split = body.IndexOf(':');
             if (split < 0)
                 return false;
@@ -66,7 +70,7 @@ namespace EmberCrpg.Simulation.Living.Actions
             if (!int.TryParse(body.Substring(split + 1), NumberStyles.AllowLeadingSign,
                     CultureInfo.InvariantCulture, out var y))
                 return false;
-            home = new GridPosition(x, y);
+            home = new GridPosition(x, y, up ? 1 : 0);
             return true;
         }
 

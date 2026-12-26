@@ -76,7 +76,7 @@ namespace EmberCrpg.Simulation.Interaction
             if (at.House == window.House)
             {
                 var outside = at.World.Actors.Records.Where(person => IsPerson(at, person) && at.Town.HouseOf(person.Position) < 0
-                    && person.Position.ChebyshevDistanceTo(at.Cell) <= PlayerCrimeRules.SightCells).Take(3).Select(person => Name(at, person)).ToList();
+                    && person.Position.ChebyshevDistanceTo(at.Cell.On(0)) <= PlayerCrimeRules.SightCells).Take(3).Select(person => Name(at, person)).ToList();
                 return outside.Count == 0 ? "The street is empty." : "Outside: " + string.Join(", ", outside) + ".";
             }
             var house = at.Town.Plan.Buildings[window.House];
@@ -85,9 +85,9 @@ namespace EmberCrpg.Simulation.Interaction
             var wall = HouseShape.Walls(house).Find(known => known.Number == window.Id.Number);
             float behindX = wall.GapX - wall.OutX * 0.6f, behindZ = wall.GapZ - wall.OutZ * 0.6f;
             bool InView(float x, float z) => HouseShape.IsInside(house, x, z, 0f) && HouseShape.IsOpenBetween(house, behindX, behindZ, x, z);
-            var seen = at.World.Actors.Records.Where(person => IsPerson(at, person) && InView(person.Position.X - at.Town.Centre.X - house.OriginX, person.Position.Y - at.Town.Centre.Y - house.OriginZ))
+            var seen = at.World.Actors.Records.Where(person => IsPerson(at, person) && person.Position.Floor == house.Floor && InView(person.Position.X - at.Town.Centre.X - house.OriginX, person.Position.Y - at.Town.Centre.Y - house.OriginZ))
                 .Select(person => Name(at, person) + (person.ActionState.CurrentAction == ActorActionType.Sleep ? ", asleep" : "")).ToList();
-            var things = at.Town.Plan.Things(window.House).Where(piece => InView(piece.X, piece.Z)).Select(piece => piece.Thing == HouseThing.Crate ? "a chest" : piece.Thing == HouseThing.Bed ? "a bed" : "a table")
+            var things = at.Town.Plan.Things(window.House).Where(piece => InView(piece.X, piece.Z)).Select(piece => piece.Thing == HouseThing.Crate ? "a chest" : piece.Thing == HouseThing.Bed ? "a bed" : piece.Thing == HouseThing.Stair ? "a stair" : "a table")
                 .Distinct().ToList();
             return "You look inside. " + (seen.Count == 0 ? "Nobody is there" : string.Join("; ", seen)) + (things.Count == 0 ? "." : ". You make out " + string.Join(", ", things) + ".");
         }

@@ -43,7 +43,8 @@ namespace EmberCrpg.Simulation.Interaction
             }
             if (!TryFindThing(at, wish, out var thing))
             {
-                answer = $"There is no {wish.Thing.ToString().ToLowerInvariant()} within reach.";
+                answer = wish.Thing == FixtureKind.Bed && at.House >= 0 && at.Floor == 0 && at.Town.Plan.UpperOf(at.House) >= 0 ? "The beds of this house are upstairs."
+                    : $"There is no {wish.Thing.ToString().ToLowerInvariant()} within reach.";
                 return true;
             }
             var verb = wish.Verb == Deed.Open && thing.Id.Kind == FixtureKind.Chest && at.StateOf(thing)?.Open == true ? Deed.Look : wish.Verb; // searching an open chest

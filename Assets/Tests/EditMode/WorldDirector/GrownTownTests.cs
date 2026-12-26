@@ -38,6 +38,7 @@ namespace EmberCrpg.Tests.EditMode.WorldDirector
             var tile = new RegionTile(0, 0, new RegionId(1UL), biome, new[] { Town }, seed);
             var map = new OverlandMap(1, 1, new[] { tile }, new[] { new OverlandSettlement(Town, kind, new GridPosition(0, 0), "Testburg", "test") });
             if (facts != null) map.Remember(new[] { facts });
+            if (facts != null && seed % 2u == 0u) map.DrawnBy(OverlandMap.DryTowns); // of every three towns one has upper floors
             return TownPlan.Of(map, Town);
         }
 
@@ -59,6 +60,16 @@ namespace EmberCrpg.Tests.EditMode.WorldDirector
             }
             for (int plot = 0; plot < TownPlan.FieldSide * TownPlan.FieldSide; plot++)
                 Reached(plan.FieldCorner.Translate(plot % TownPlan.FieldSide * TownPlan.PlotStep, plot / TownPlan.FieldSide * TownPlan.PlotStep), "the field");
+        }
+
+        [Test]
+        public void WhoeverIsPressedIntoACorner_ComesOutOfIt()
+        {
+            var walls = new BlockedCellSet();
+            foreach (var cell in new[] { new GridPosition(0, 0), new GridPosition(1, 0), new GridPosition(0, 1), new GridPosition(-1, 0), new GridPosition(0, -1) }) walls.Add(cell);
+            var ways = new WayFields(walls, default, 12);
+            Assert.That(ways.TryStep(new GridPosition(0, 0), new GridPosition(8, 8), 0, out var step), Is.True);
+            Assert.That((step.Outcome, step.Position), Is.EqualTo((MovementStepOutcome.Moved, new GridPosition(1, 1))), "a step that stays where it is would hold them there for ever");
         }
 
         [Test]

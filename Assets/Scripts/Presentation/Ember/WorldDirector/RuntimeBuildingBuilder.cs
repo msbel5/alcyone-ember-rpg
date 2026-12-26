@@ -31,7 +31,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var house = plan.Buildings[index];
             var root = new GameObject("Building");
             root.transform.SetParent(parent, worldPositionStays: false);
-            root.transform.localPosition = new Vector3(house.OriginX, 0f, house.OriginZ);
+            root.transform.localPosition = new Vector3(house.OriginX, house.Floor * HouseStair.Storey, house.OriginZ);
             root.AddComponent<BuildingAccessibilityVolume>().Configure(house, margin: 0.9f);
 
             var wall = house.Style != null ? RuntimeWallPictures.Of(house.MaterialIndex) : RuntimeMaterialPalette.House(RuntimeMaterialPalette.WallTextureId(house.MaterialIndex),
@@ -40,7 +40,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             foreach (var piece in HouseShape.Walls(house)) AddWall(batch, piece, wall);
             AddFloors(batch, house, groundAt, wall);
             if (house.Style == null) AddRoofs(batch, house, wall);
-            else RuntimeRoofs.Add(batch, house, plan.UseOf(index), wall);
+            else RuntimeRoofs.Add(batch, house, plan.UseOf(plan.GroundOf(index)), wall);
             batch.Build(root.transform);
             return root;
         }
@@ -52,7 +52,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             if (plan.UseOf(index) == HouseUse.Ruin) return;
             var walls = HouseShape.Walls(house);
             RuntimeHouseFittings.Furnish(root, plan.Things(index), town, house);
-            RuntimeHouseFittings.AddDoor(root, walls[HouseShape.Front], new FixtureId(town, house.Address, FixtureKind.Door, HouseShape.Front));
+            if (house.Floor == 0) RuntimeHouseFittings.AddDoor(root, walls[HouseShape.Front], new FixtureId(town, house.Address, FixtureKind.Door, HouseShape.Front));
             foreach (var piece in walls)
                 if (piece.Gap == WallGap.Window) RuntimeHouseFittings.AddWindow(root, piece, new FixtureId(town, house.Address, FixtureKind.Window, piece.Number));
             RuntimeHouseFittings.AddHearth(root, house);
@@ -82,6 +82,12 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         {
             HouseShape.Measure(house, 0f, 0f, out _, out _, out float halfDepth, out float halfSide);
             var boards = RuntimeMaterialPalette.Solid(new Color(0.42f, 0.31f, 0.19f));
+            if (house.Floor != 0)
+            {
+                RuntimeStairs.AddUpperFloor(batch, house, boards);
+                return;
+            }
+            if (house.Stair != 0) RuntimeStairs.AddSteps(batch, house);
             var sill = RuntimeMaterialPalette.Solid(new Color(0.31f, 0.27f, 0.22f));
             const float half = Thick / 2f, floor = HouseShape.FloorTop, sillTop = HouseShape.FloorTop - 0.015f;
             Slab("Floor", boards, -halfDepth + half, halfDepth - half, -halfSide + half, halfSide - half, 0f, floor);

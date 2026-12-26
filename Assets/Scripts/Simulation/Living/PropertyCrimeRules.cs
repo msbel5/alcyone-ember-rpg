@@ -56,7 +56,7 @@ namespace EmberCrpg.Simulation.Living
             foreach (var listener in world.Actors.Records)
             {
                 if (!PlayerCrimeRules.CanBearWitness(listener) || CompanionService.IsCompanion(world, listener.Id) || present != null && !present(listener)) continue;
-                int far = listener.Position.ChebyshevDistanceTo(at);
+                int far = listener.Position.On(0).ChebyshevDistanceTo(at.On(0)) + (at.Floor == listener.Position.Floor ? 0 : Ceiling);
                 if (far > earshot || PlayerCrimeRules.Sees(world, listener, at)) continue;
                 if (far * 2 > earshot && !Sight.Clear(world.NavView, listener.Position, at)) continue;
                 var memory = world.NpcMemory.GetOrCreate(listener.Id);
@@ -64,6 +64,8 @@ namespace EmberCrpg.Simulation.Living
                 memory.RecordEvent(new InteractionEvent(now, Heard, default, sound, occasion, 0, at));
             }
         }
+
+        private const int Ceiling = 3; // cells farther off a noise seems that comes through the floor
 
         /// <summary>The one it belonged to finds it gone. Whoever saw it taken has nothing left to find out.</summary>
         public static void Miss(WorldState world, ActorRecord owner, ulong house, string what, GameTime now)

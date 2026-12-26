@@ -236,6 +236,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         public void MoveMiddle(GridPosition cell)
         {
             _world.OpenLand = cell;
+            _world.Blocked?.MoveWood(cell);
             if (TryGetPlayer(out var player)) player.MoveTo(cell);
         }
 
@@ -288,6 +289,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             }
             string halted = JourneyRules.Walk(_world, Roads, minutes, Ground);
             _world.OpenLand = _world.Journey.Spot(_world.Overland).Cell;
+            _world.Blocked?.MoveWood(_world.OpenLand.Value);
             MoveParty(_world.OpenLand.Value);
             if (halted != null)
             {

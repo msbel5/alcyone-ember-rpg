@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using EmberCrpg.Data.GeneratedAssets;
 using EmberCrpg.Domain.Core;
@@ -165,6 +166,14 @@ namespace EmberCrpg.Presentation.Ember.Views
             var gone = new List<ulong>();
             foreach (var pair in _spawnedRoots)
                 if (pair.Value == null || !far.TryGetValue(pair.Key, out float metres) || metres > limit) gone.Add(pair.Key);
+            // Of those who are left the farthest make room for whoever stands a good deal nearer and is not drawn yet.
+            var drawn = _spawnedRoots.Keys.Where(id => !gone.Contains(id)).OrderByDescending(id => far[id]).ToList();
+            int next = 0;
+            foreach (float metres in far.Where(row => !_spawnedRoots.ContainsKey(row.Key)).Select(row => row.Value).OrderBy(metres => metres).Skip(Mathf.Max(0, cap - drawn.Count)))
+            {
+                if (next >= drawn.Count || metres + Closer >= far[drawn[next]]) break;
+                gone.Add(drawn[next++]);
+            }
             foreach (ulong id in gone)
             {
                 if (_spawnedRoots[id] != null) Destroy(_spawnedRoots[id]);

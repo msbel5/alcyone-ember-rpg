@@ -87,7 +87,7 @@ namespace EmberCrpg.Simulation.Living
             var named = world.NpcSeeds.Where(seed => seed != null && seed.Home.Equals(town) && seed.Id.Value < LastGenerated).ToList();
             var places = new Dictionary<ulong, (GridPosition Home, GridPosition Day)>();
             TownHousing.Settle(plan, default, named, places);
-            var taken = new HashSet<int>(places.Values.Select(place => plan.HouseAt(place.Home.X, place.Home.Y)));
+            var taken = new HashSet<int>(places.Values.Select(place => plan.HouseAt(place.Home.X, place.Home.Y, place.Home.Floor)));
             var homes = plan.Homes().Where(house => plan.FoundedAs(house) == HouseUse.Home && !taken.Contains(house)).OrderBy(house => plan.Buildings[house].Address).ToList();
             var families = new Dictionary<int, Family>();
             int people = facts.People - facts.Named;

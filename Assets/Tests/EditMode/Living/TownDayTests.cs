@@ -47,7 +47,7 @@ namespace EmberCrpg.Tests.EditMode.Living
                 {
                     var was = before[person.Id.Value];
                     var day = days[person.Id.Value];
-                    int step = person.Position.ChebyshevDistanceTo(was.Position);
+                    int step = person.Position.On(0).ChebyshevDistanceTo(was.Position.On(0)); // also up a stair
                     Assert.That(step, Is.LessThanOrEqualTo(1), $"{person.Name} walks, never jumps");
                     day.Steps += step;
                     if (person.ActionState.CurrentAction == ActorActionType.Sleep && was.ActionState.CurrentAction == ActorActionType.Sleep)

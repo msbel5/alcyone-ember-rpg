@@ -95,7 +95,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             if (sleeping && bed == null) bed = new Berth(new EmberCrpg.Domain.Actors.GridPosition(at.X - origin.X, at.Y - origin.Y),
                 at.X - origin.X, at.Y - origin.Y, alongX: true, isBed: false);
             return new ActorViewState(
-                new UnityEngine.Vector3(at.X - origin.X, 0f, at.Y - origin.Y),
+                InTheScene(at, origin),
                 UnityEngine.Quaternion.identity,
                 visible: IsInThisPlace(actor), // someone who left your company here has gone home
                 activity: away ? null : DescribeActivity(actor),
@@ -107,13 +107,17 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 fallen: !actor.IsAlive);
         }
 
+        // On the ground plane, or as high over it as the stair or the upper floor is there.
+        private UnityEngine.Vector3 InTheScene(EmberCrpg.Domain.Actors.GridPosition cell, EmberCrpg.Domain.Actors.GridPosition origin)
+            => new UnityEngine.Vector3(cell.X - origin.X, cell.Floor == 0 || _town == null ? 0f : _town.HeightOf(cell.Translate(-origin.X, -origin.Y)), cell.Y - origin.Y);
+
         /// <summary>The cells between two spots of this place, or null when it is farther than one watches a person go.</summary>
         public IReadOnlyList<UnityEngine.Vector3> WayBetween(UnityEngine.Vector3 from, UnityEngine.Vector3 to)
         {
             const int farthest = 24;
             var origin = BillboardOrigin();
             EmberCrpg.Domain.Actors.GridPosition Cell(UnityEngine.Vector3 at)
-                => origin.Translate(UnityEngine.Mathf.RoundToInt(at.x), UnityEngine.Mathf.RoundToInt(at.z));
+                => origin.Plus(new EmberCrpg.Domain.Actors.GridPosition(UnityEngine.Mathf.RoundToInt(at.x), UnityEngine.Mathf.RoundToInt(at.z), at.y > 0.2f ? 1 : 0));
             EmberCrpg.Domain.Actors.GridPosition cell = Cell(from), goal = Cell(to);
             if (cell.ChebyshevDistanceTo(goal) > farthest) return null;
             var way = new List<UnityEngine.Vector3>();
@@ -122,9 +126,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 var step = EmberCrpg.Domain.Core.MovementService.RouteToward(cell, goal, _world.NavView);
                 if (!step.Moved || way.Count > farthest * 2) return null;
                 if (EmberCrpg.Domain.Core.MovementService.CornerBetween(cell, step.Position, _world.NavView) is { } corner)
-                    way.Add(new UnityEngine.Vector3(corner.X - origin.X, 0f, corner.Y - origin.Y));
+                    way.Add(InTheScene(corner, origin));
                 cell = step.Position;
-                way.Add(new UnityEngine.Vector3(cell.X - origin.X, 0f, cell.Y - origin.Y));
+                way.Add(InTheScene(cell, origin));
             }
             return way;
         }

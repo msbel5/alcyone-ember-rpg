@@ -11,10 +11,12 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private const int BedPrice = HouseServices.BedPrice, HealPrice = 8;
 
         /// <summary>The one who would serve the player in this house now, or null and why nobody does.</summary>
-        public ActorRecord HostOf(int house, out string refusal)
+        public ActorRecord HostOf(int house, out string refusal) => HostOf(house, false, out refusal);
+
+        private ActorRecord HostOf(int house, bool forABed, out string refusal)
         {
             if (_bodyMetres is { } body)
-                return HouseServices.HostOf(_world, _town, CurrentSettlementOrStart, BillboardOrigin(), house, body.X, body.Z, out refusal);
+                return HouseServices.HostOf(_world, _town, CurrentSettlementOrStart, BillboardOrigin(), house, body.X, body.Z, out refusal, _bodyFloor, forABed);
             refusal = "Step inside first.";
             return null;
         }
@@ -27,7 +29,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         {
             if (!TryGetPlayer(out var player) || !player.IsAlive) return "No one to put to bed.";
             if (IsPursued(out var pursuit)) return pursuit;
-            var host = HostOf(_town?.Tavern ?? -1, out var refusal);
+            var host = HostOf(_town?.Tavern ?? -1, true, out var refusal);
             if (host == null) return _lastCombatLine = refusal;
             if (_world.PlayerGold < BedPrice) return _lastCombatLine = "A bed costs 5 gold — your purse is too light.";
             bool late = host.ActionState.CurrentAction == ActorActionType.Sleep;

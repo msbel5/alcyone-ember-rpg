@@ -10,8 +10,12 @@ namespace EmberCrpg.Simulation.WorldDirector
     /// </summary>
     public readonly struct BuildingPlacement
     {
-        public BuildingPlacement(float originX, float originZ, float sizeX, float sizeZ, float height, int materialIndex, HouseStyle? style = null)
+        /// <param name="stair">The side its stair lies at, 1 or -1, or 0 for a house of one floor.</param>
+        /// <param name="upperAddress">Only for the upper floor of a house, which is a house of its own over the lower one.</param>
+        public BuildingPlacement(float originX, float originZ, float sizeX, float sizeZ, float height, int materialIndex, HouseStyle? style = null, int stair = 0, int upperAddress = 0)
         {
+            Stair = stair;
+            _upperAddress = upperAddress;
             Style = style;
             OriginX = originX;
             OriginZ = originZ;
@@ -30,10 +34,13 @@ namespace EmberCrpg.Simulation.WorldDirector
 
         /// <summary>Null for a house of the older towns.</summary>
         public HouseStyle? Style { get; }
+        public int Stair { get; }
+        public int Floor => _upperAddress == 0 ? 0 : 1;
+        private readonly int _upperAddress;
 
         /// <summary>The ground it stands on in one number: decimetres from the middle of the settlement, up to two hundred
         /// metres each way. No two houses share it, and it is the same however the plan lists them.</summary>
-        public int Address => ((int)Math.Round(OriginX * 10f) + 2048 & 0xFFF) << 12 | ((int)Math.Round(OriginZ * 10f) + 2048 & 0xFFF);
+        public int Address => _upperAddress != 0 ? _upperAddress : ((int)Math.Round(OriginX * 10f) + 2048 & 0xFFF) << 12 | ((int)Math.Round(OriginZ * 10f) + 2048 & 0xFFF);
 
         /// <summary>The way out of the door: one of these is 1 or -1, the other 0. It looks at its street, in an older town
         /// toward the middle of the settlement.</summary>
@@ -41,7 +48,7 @@ namespace EmberCrpg.Simulation.WorldDirector
         public int DoorZ => Style?.DoorZ ?? (DoorX != 0 ? 0 : OriginZ >= 0f ? -1 : 1);
 
         /// <summary>Big enough for an inner wall with a doorway and a back room behind it.</summary>
-        public bool HasBackRoom => SizeX > 4.8f && SizeZ > 4.8f;
+        public bool HasBackRoom => Floor == 0 && SizeX > 4.8f && SizeZ > 4.8f;
 
         /// <summary>Which silhouette the house gets, stable for its spot. Through int, because casting a negative
         /// float straight to uint is undefined.</summary>
@@ -52,6 +59,7 @@ namespace EmberCrpg.Simulation.WorldDirector
         {
             get
             {
+                if (Floor != 0) return 0;
                 if (Style is { } own) return own.Wing;
                 uint pick = Variation % 100u;
                 bool wing = pick >= 30u && pick < 55u || pick < 30u && !(SizeX > 4f && SizeZ > 4f);

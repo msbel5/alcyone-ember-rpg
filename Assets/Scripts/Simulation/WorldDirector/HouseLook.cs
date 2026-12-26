@@ -40,11 +40,14 @@ namespace EmberCrpg.Simulation.WorldDirector
         public HouseRoof Roof(HouseUse use) => use == HouseUse.Ruin ? HouseRoof.Open : use == HouseUse.Watch ? HouseRoof.Battlement
             : _roof == HouseRoof.Flat ? HouseRoof.Flat : use == HouseUse.Study || use == HouseUse.Market ? HouseRoof.Hip : use == HouseUse.Temple || use == HouseUse.Granary ? HouseRoof.Gable : _roof;
 
+        public static bool HasStairs(HouseUse use) => use == HouseUse.Inn || use == HouseUse.Temple;
+
         public static bool HasWing(HouseUse use) => use == HouseUse.Inn || use == HouseUse.Shop || use == HouseUse.Farm || use == HouseUse.Harbour;
 
-        /// <summary>Metres along the street, from it, and up to the roof.</summary>
-        public static (float Wide, float Deep, float High) SizeOf(HouseUse use)
+        /// <summary>Metres along the street, from it, and up to the roof or to the floor above.</summary>
+        public static (float Wide, float Deep, float High) SizeOf(HouseUse use, bool stairs)
         {
+            if (stairs && HasStairs(use)) return (6.8f, HouseStair.Depth, HouseStair.Storey);
             switch (use)
             {
                 case HouseUse.Inn: return (6.8f, 6.2f, 3.4f);

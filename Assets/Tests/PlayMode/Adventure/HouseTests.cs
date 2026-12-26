@@ -72,7 +72,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             var plan = Plan;
             var inn = plan.Buildings[Plan.Tavern];
             var middle = new Vector3(inn.OriginX, 0f, inn.OriginZ);
-            var wall = HouseShape.Walls(inn).First(w => w.Gap == WallGap.Window && (w.Number == HouseShape.Right || w.Number == HouseShape.Left));
+            var wall = HouseShape.Walls(inn).Where(w => w.Gap == WallGap.Window && w.Number != HouseShape.SideEnd).OrderBy(w => w.Number == HouseShape.Right || w.Number == HouseShape.Left ? 0 : 1).First(); // at the side where the stair does not lie, or at the back
             Vector3 window = middle + new Vector3(wall.X, 1.55f, wall.Z), outward = new Vector3(wall.OutX, 0f, wall.OutZ);
             var pane = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => r.name == "WindowPane").OrderBy(r => (r.bounds.center - window).sqrMagnitude).First();
             Assert.That((pane.bounds.center - window).magnitude, Is.LessThan(0.05f));
@@ -82,7 +82,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
 
             var street = plan.Free(new GridPosition(Mathf.RoundToInt(window.x + wall.OutX * 3f), Mathf.RoundToInt(window.z + wall.OutZ * 3f)));
             yield return WalkTo(Spot(street), 0.4f);
-            var fire = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l => l.name == "HearthLight").OrderBy(l => Apart(l.transform.position, middle)).First();
+            var fire = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l => l.name == "HearthLight" && l.transform.position.y < HouseStair.Storey).OrderBy(l => Apart(l.transform.position, middle)).First();
             yield return Looked("window-day", window);
             Assert.That(fire.enabled, Is.True, "the innkeeper is up");
             Color day = pane.sharedMaterial.color;

@@ -29,7 +29,8 @@ namespace EmberCrpg.Simulation.Living
             var beds = new int[plan.Buildings.Count];
             var homes = plan.Homes();
             int watch = 0, field = 0, others = 0;
-            bool HasBed(int house, int most) => beds[house] < Math.Min(most, plan.Berths(house).Count);
+            IReadOnlyList<Berth> BedsOf(int house) => plan.Berths(plan.UpperOf(house) is var upper && upper >= 0 ? upper : house); // over their work, up the stair
+            bool HasBed(int house, int most) => beds[house] < Math.Min(most, BedsOf(house).Count);
             int NextHome()
             {
                 for (int most = PerHouse; most <= PerHouse * 3; most += PerHouse)
@@ -47,7 +48,7 @@ namespace EmberCrpg.Simulation.Living
 
                 GridPosition home, day;
                 if (outcast) home = plan.OpenGround(Around(others, 32), 1); // nobody shares a roof with them
-                else home = beds[house] < plan.Berths(house).Count ? plan.Berths(house)[beds[house]].Beside : room[beds[house] % room.Count];
+                else home = beds[house] < BedsOf(house).Count ? BedsOf(house)[beds[house]].Beside : room[beds[house] % room.Count];
 
                 bool outside = person.Role == NpcRole.Guard || person.Role == NpcRole.Knight || person.Role == NpcRole.Farmer; // they live over their work and do it out of doors
                 if (staff && !outside) day = room[beds[house] % room.Count];
@@ -57,7 +58,7 @@ namespace EmberCrpg.Simulation.Living
                 else day = plan.Free(Around(others, 5 + others % 7));
 
                 if (!outcast) beds[house]++;
-                places[person.Id.Value] = (centre.Translate(home.X, home.Y), centre.Translate(day.X, day.Y));
+                places[person.Id.Value] = (centre.Plus(home), centre.Plus(day));
             }
         }
 
@@ -100,7 +101,7 @@ namespace EmberCrpg.Simulation.Living
                 GridPosition? free = null;
                 foreach (var berth in plan.Berths(house))
                 {
-                    var home = centre.Translate(berth.Beside.X, berth.Beside.Y);
+                    var home = centre.Plus(berth.Beside);
                     if (taken.Contains(home)) sleepers++; else free ??= home;
                 }
                 if (!free.HasValue || sleepers >= fewest) continue;
@@ -133,7 +134,7 @@ namespace EmberCrpg.Simulation.Living
             foreach (var actor in without)
             {
                 var old = actor.Home;
-                int house = plan.HouseAt(old.X - centre.X, old.Y - centre.Y);
+                int house = plan.HouseAt(old.X - centre.X, old.Y - centre.Y, old.Floor);
                 if (!(house >= 0 && SpareBed(plan, centre, taken, new[] { house }, ref old)) && !SpareBed(plan, centre, taken, plan.Homes(), ref old)) continue;
                 taken.Add(old);
                 actor.Rehome(old, actor.DayAnchor);

@@ -58,7 +58,7 @@ namespace EmberCrpg.Simulation.Interaction
                     yield return new TownThing(Id(wall.Gap == WallGap.Window ? FixtureKind.Window : FixtureKind.Door, wall.Number), house,
                         place.OriginX + wall.GapX, place.OriginZ + wall.GapZ);
             foreach (var piece in town.Plan.Things(house))
-                yield return new TownThing(Id(KindOf(piece.Thing), piece.Number), house, place.OriginX + piece.X, place.OriginZ + piece.Z,
+                if (piece.Thing != HouseThing.Stair) yield return new TownThing(Id(KindOf(piece.Thing), piece.Number), house, place.OriginX + piece.X, place.OriginZ + piece.Z,
                     piece.Thing == HouseThing.Table ? TableTop : 0f);
             if (town.Plan.HasCounter(house))
                 foreach (var shelf in ShopShelves.Of(place))
@@ -66,8 +66,9 @@ namespace EmberCrpg.Simulation.Interaction
                     var (x, z) = HouseShape.Place(place, shelf.Depth, shelf.Side);
                     yield return new TownThing(Id(FixtureKind.Shelf, shelf.Number), house, place.OriginX + x, place.OriginZ + z);
                 }
-            // An inn always has a bed for a guest, also when its plan shows only mats. One asks for it in the taproom.
-            if (town.Plan.UseOf(house) == HouseUse.Inn) yield return new TownThing(Id(FixtureKind.Bed, GuestBed), house, place.OriginX, place.OriginZ);
+            // An inn always has a bed for a guest, also when its plan shows only mats. One asks for it in the taproom. Where it has an
+            // upper floor its beds are there to be seen.
+            if (town.Plan.UseOf(house) == HouseUse.Inn && town.Plan.UpperOf(house) < 0) yield return new TownThing(Id(FixtureKind.Bed, GuestBed), house, place.OriginX, place.OriginZ);
         }
 
         public static bool IsGuestBed(TownThing thing) => thing.Id.Kind == FixtureKind.Bed && thing.Id.Number == GuestBed;
@@ -133,7 +134,7 @@ namespace EmberCrpg.Simulation.Interaction
             for (int i = 0; i < town.Plan.Buildings.Count; i++)
             {
                 var place = town.Plan.Buildings[i];
-                if (town.Plan.UseOf(i) == HouseUse.Ruin) continue;
+                if (town.Plan.UseOf(i) == HouseUse.Ruin || place.Floor != 0) continue;
                 HouseShape.Measure(place, 0f, 0f, out _, out _, out float halfDepth, out _);
                 var (x, z) = HouseShape.Place(place, halfDepth, 0f);
                 var middle = town.CellAt(place.OriginX + x, place.OriginZ + z);

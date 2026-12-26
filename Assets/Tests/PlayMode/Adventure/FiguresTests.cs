@@ -93,6 +93,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             {
                 var body = view.GetComponent<FigureEye>() is { } eye ? eye.Body : view.transform.position;
                 int home = House(Local(actor.Home)), seen = House(body);
+                if (actor.Role == ActorRole.Guard && actor.ActionState.CurrentAction != ActorActionType.Sleep) continue; // one of them has the watch tonight
                 if (actor.ActionState.CurrentAction != ActorActionType.Sleep) wrong.Add($"{actor.Name} is not asleep but {actor.ActionState.CurrentAction}");
                 else if (home < 0 || home != seen) wrong.Add($"{actor.Name} sleeps at {body}, in house {seen}, and lives at {Local(actor.Home)}, in house {home}");
                 else
@@ -100,7 +101,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                     var origin = Game.BillboardOriginCell();
                     var bed = Plan.BerthBeside(actor.Home.Translate(-origin.X, -origin.Y));
                     if (bed == null || !beds.Add(bed)) wrong.Add($"{actor.Name} has no bed of their own at {Local(actor.Home)}");
-                    else if (Apart(body, new Vector3(bed.X, 0f, bed.Z)) > 0.25f || Mathf.Abs(body.y - (bed.IsBed ? 0.5f : 0.12f)) > 0.04f)
+                    else if (Apart(body, new Vector3(bed.X, 0f, bed.Z)) > 0.25f || Mathf.Abs(body.y - bed.Beside.Floor * HouseStair.Storey - (bed.IsBed ? 0.5f : 0.12f)) > 0.04f)
                         wrong.Add($"{actor.Name} lies at {body} and the {(bed.IsBed ? "bed" : "mat")} is at {bed.X:0.0}, {bed.Z:0.0}");
                 }
             }
@@ -319,10 +320,11 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 var origin = Game.BillboardOriginCell();
                 return Plan.BerthBeside(who.Home.Translate(-origin.X, -origin.Y));
             }
-            var (view, actor) = Residents_().Where(p => House(p.View.transform.position) < 0)
+            var (view, actor) = Residents_().Where(p => House(p.View.transform.position) < 0 && p.Actor.Role != ActorRole.Guard) // the watch may be up all night
                 .OrderBy(p => BedOf(p.Actor).IsBed ? 0 : 1).ThenBy(p => Apart(Local(p.Actor.Home), Rig.position)).First();
             var bed = BedOf(actor);
             int house = House(Local(actor.Home));
+            AskedInto(house); // they lock up when they go to bed
             var door = RuntimeBuildingBuilder.Entrance(Plan.Buildings[house], out var outward);
             yield return WalkTo(door + outward * 0.6f, 0.4f);
             var curfew = view.GetComponent<NightCurfewView>();

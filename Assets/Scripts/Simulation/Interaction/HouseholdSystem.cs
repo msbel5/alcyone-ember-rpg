@@ -24,7 +24,7 @@ namespace EmberCrpg.Simulation.Interaction
             foreach (var state in world.Fixtures.Rows.ToList())
             {
                 if (state.Keeper.IsEmpty || !world.Actors.TryGet(state.Keeper, out var keeper) || !keeper.IsAlive) continue;
-                bool atHome = keeper.Position.ChebyshevDistanceTo(keeper.Home) <= AtHomeCells;
+                bool atHome = keeper.Position.On(0).ChebyshevDistanceTo(keeper.Home.On(0)) <= AtHomeCells; // on either floor
                 if (!atHome) continue;
                 bool isUp = keeper.ActionState.CurrentAction != ActorActionType.Sleep;
 

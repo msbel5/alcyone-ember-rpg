@@ -97,6 +97,9 @@ namespace EmberCrpg.Simulation.Living
             // keep the curfew commute: classic routing for both.
             if (actor.Role == ActorRole.Guard || actor.Role == ActorRole.Enemy)
                 return ClassicTarget(actor, workHour);
+            // Whoever lives over their work is there for the guests till the town goes to bed, tired or not.
+            if (time.Hour >= WorkStartHour && time.Hour < NeedConsumptionSystem.NightStartHour && actor.Home.Floor != actor.DayAnchor.Floor)
+                return ClassicTarget(actor, workHour: true);
 
             int rest = actor.Needs.Fatigue.Value + (workHour ? 0 : NightRestBonus);
             int work = workHour && !actor.ScheduleState.IsIdle ? WorkScore : 0;

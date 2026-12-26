@@ -21,8 +21,10 @@ namespace EmberCrpg.Simulation.Interaction
             float x = loose.X - at.X, z = loose.Z - at.Z;
             if (loose.Town != at.Town.Town.Value || x * x + z * z > Reach * Reach) return false;
             int house = at.House;
-            return house == at.Town.Plan.HouseAt(loose.X, loose.Z) && (house < 0 || at.HasOpenWayTo(loose.X, loose.Z, house));
+            return house == at.Town.Plan.HouseAt(loose.X, loose.Z, FloorOf(loose.Y)) && (house < 0 || at.HasOpenWayTo(loose.X, loose.Z, house));
         }
+
+        private static int FloorOf(float high) => high > WorldDirector.HouseStair.Storey / 2f ? 1 : 0;
 
         public static DeedVerdict Judge(DeedScene at, DeedCommand wish)
         {
@@ -55,7 +57,7 @@ namespace EmberCrpg.Simulation.Interaction
 
         public static DeedResult Do(DeedScene at, DeedCommand wish)
         {
-            if (wish.Verb == Deed.Drop) return LetGo(at, wish, at.X, 0f, at.Z, "You put {0} down.");
+            if (wish.Verb == Deed.Drop) return LetGo(at, wish, at.X, 0f, at.Z, "You put {0} down."); // shortcut: from a step it slides up to the landing, give it the height of the step when somebody minds
             var loose = Find(at, wish.Item);
             if (wish.Verb == Deed.Look) return new DeedResult(true, "ok", $"{loose.Item.DisplayName}, {loose.Item.Quantity}.");
             var piece = Goods.Piece(at.World, loose.Item, wish.Quantity, Goods.InHands(loose.Item, at.Actor.Id));
@@ -82,12 +84,12 @@ namespace EmberCrpg.Simulation.Interaction
             for (int i = 0; i < 8; i++)
             {
                 (lieX, lieZ) = i == 0 ? (x, z) : (x + (float)Math.Cos(i * 2.4) * 0.35f, z + (float)Math.Sin(i * 2.4) * 0.35f);
-                bool taken = at.World.LooseItems.Exists(other => other.Town == at.Town.Town.Value && Math.Abs(other.X - lieX) < 0.2f && Math.Abs(other.Z - lieZ) < 0.2f);
-                if (!taken && at.Town.Plan.HouseAt(lieX, lieZ) == at.Town.Plan.HouseAt(x, z)) break;
+                bool taken = at.World.LooseItems.Exists(other => other.Town == at.Town.Town.Value && FloorOf(other.Y) == at.Floor && Math.Abs(other.X - lieX) < 0.2f && Math.Abs(other.Z - lieZ) < 0.2f);
+                if (!taken && at.Town.Plan.HouseAt(lieX, lieZ, at.Floor) == at.Town.Plan.HouseAt(x, z, at.Floor)) break;
             }
             LetGoOf(at.World, item);
             at.World.PlayerInventory.TryRemove(wish.Item, wish.Quantity);
-            at.World.LooseItems.Add(new LooseItem { Item = piece, Town = at.Town.Town.Value, X = lieX, Y = y, Z = lieZ });
+            at.World.LooseItems.Add(new LooseItem { Item = piece, Town = at.Town.Town.Value, X = lieX, Y = y + at.Floor * WorldDirector.HouseStair.Storey, Z = lieZ });
             return new DeedResult(true, "ok", done);
         }
 

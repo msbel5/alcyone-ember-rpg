@@ -107,7 +107,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             var aside = new Vector3(outward.z, 0f, -outward.x);
             yield return WalkTo(Spot(plan.Free(new GridPosition(Mathf.RoundToInt((entrance + outward * 7f).x), Mathf.RoundToInt((entrance + outward * 7f).z)))), 0.5f);
             yield return Face(entrance);
-            var view = ActorView.Shown.First(v => v.HasDomainActorId && World.Actors.Get(v.DomainActorId).Role == ActorRole.Talker);
+            var view = ActorView.Shown.Where(v => v.HasDomainActorId && World.Actors.Get(v.DomainActorId) is { Role: ActorRole.Talker } who && who.Position.Floor == 0 && who.Home.Floor == 0)
+                .OrderBy(v => Apart(v.transform.position, entrance)).First();
             var person = World.Actors.Get(view.DomainActorId);
             GridPosition Cell(Vector3 spot) => Game.Town.CellAt(spot.x, spot.z);
 

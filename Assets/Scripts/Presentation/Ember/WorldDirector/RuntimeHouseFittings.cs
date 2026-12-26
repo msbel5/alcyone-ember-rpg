@@ -98,7 +98,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         public static void AddHearth(Transform root, BuildingPlacement house)
         {
             // It hangs on a chain from the ceiling, over everybody's head.
-            float high = Mathf.Max(2.2f, Mathf.Min(house.Height - 0.5f, house.Height * 0.7f));
+            float ceiling = house.Stair != 0 && house.Floor == 0 ? house.Height - HouseStair.Boards : house.Height;
+            float high = Mathf.Max(2.2f, Mathf.Min(ceiling - 0.5f, ceiling * 0.7f));
             var go = new GameObject(HearthName);
             go.transform.SetParent(root, worldPositionStays: false);
             go.transform.localPosition = new Vector3(0f, high, 0f);
@@ -114,9 +115,9 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             // What is left when the flame goes out: the first child is the flame alone.
             var iron = RuntimeMaterialPalette.Solid(new Color(0.17f, 0.16f, 0.16f));
             var frame = new RuntimeBoxBatch();
-            float chain = house.Height - high - 0.14f; // it ends inside the hook
+            float chain = ceiling - high - 0.14f; // it ends inside the hook
             frame.Add("LampChain", new Vector3(0f, 0.12f + chain / 2f, 0f), new Vector3(0.022f, chain, 0.022f), iron, solid: false);
-            frame.Add("LampHook", new Vector3(0f, house.Height - high - 0.02f, 0f), new Vector3(0.14f, 0.04f, 0.14f), iron, solid: false);
+            frame.Add("LampHook", new Vector3(0f, ceiling - high - 0.02f, 0f), new Vector3(0.14f, 0.04f, 0.14f), iron, solid: false);
             for (int end = -1; end <= 1; end += 2) frame.Add("LampFrame", new Vector3(0f, 0.105f * end, 0f), new Vector3(0.19f, 0.03f, 0.19f), iron, solid: false);
             for (int corner = 0; corner < 4; corner++) frame.Add("LampFrame", new Vector3((corner & 1) == 0 ? -0.08f : 0.08f, 0f, corner < 2 ? -0.08f : 0.08f), new Vector3(0.018f, 0.2f, 0.018f), iron, solid: false);
             frame.Build(go.transform);
@@ -130,6 +131,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var blanket = RuntimeMaterialPalette.Solid(new Color(0.55f, 0.20f, 0.18f));
             foreach (var piece in things)
             {
+                if (piece.Thing == HouseThing.Stair) continue; // belongs to the walls
                 var thing = new RuntimeBoxBatch();
                 switch (piece.Thing)
                 {

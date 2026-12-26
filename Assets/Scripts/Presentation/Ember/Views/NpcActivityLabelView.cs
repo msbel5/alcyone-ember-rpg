@@ -56,6 +56,9 @@ namespace EmberCrpg.Presentation.Ember.Views
                 Quaternion.LookRotation(_label.transform.position - cam.transform.position);
             if (_renderer == null || Time.unscaledTime < _nextCullCheck) return;
             _nextCullCheck = Time.unscaledTime + 0.6f;
+            // Under a low ceiling the word hangs lower, or it would be in the boards.
+            float room = Physics.Raycast(transform.position + Vector3.up * 1.5f, Vector3.up, out var ceiling, 1.8f, ~(1 << 2), QueryTriggerInteraction.Ignore) ? 1.5f + ceiling.distance - 0.34f : 2.85f;
+            _label.transform.localPosition = new Vector3(0f, Mathf.Clamp(room, 2.1f, 2.85f), 0f);
             bool near = (cam.transform.position - transform.position).sqrMagnitude < VisibleMeters * VisibleMeters && InSight(transform);
             if (_renderer.enabled != near) _renderer.enabled = near;
         }

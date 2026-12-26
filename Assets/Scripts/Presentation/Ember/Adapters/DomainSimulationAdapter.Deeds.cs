@@ -31,7 +31,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
         /// <summary>The player as somebody who can do something here, or null.</summary>
         public DeedScene Hands => Town != null && _bodyMetres is { } body && TryGetPlayer(out var player)
-            ? new DeedScene(_world, Town, player, body.X, body.Z, IsInThisPlace) : null;
+            ? new DeedScene(_world, Town, player, body.X, body.Z, IsInThisPlace, _bodyFloor) : null;
 
         public bool Reaches(FixtureId id) => Hands is { } at && TownThings.TryFind(at.Town, id, out var thing) && at.Reaches(thing);
 

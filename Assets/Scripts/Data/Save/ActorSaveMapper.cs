@@ -31,11 +31,14 @@ namespace EmberCrpg.Data.Save
                 role = (int)actor.Role,
                 positionX = actor.Position.X,
                 positionY = actor.Position.Y,
+                positionFloor = actor.Position.Floor,
                 hasHomeAnchor = true,
                 homeX = actor.Home.X,
                 homeY = actor.Home.Y,
+                homeFloor = actor.Home.Floor,
                 dayAnchorX = actor.DayAnchor.X,
                 dayAnchorY = actor.DayAnchor.Y,
+                dayAnchorFloor = actor.DayAnchor.Floor,
                 mig = actor.Stats.Mig,
                 agi = actor.Stats.Agi,
                 end = actor.Stats.End,
@@ -99,7 +102,7 @@ namespace EmberCrpg.Data.Save
                 new VitalStat(save.healthCurrent, Math.Max(1, save.healthMax)),
                 new VitalStat(save.fatigueCurrent, Math.Max(1, save.fatigueMax)),
                 new VitalStat(save.manaCurrent, Math.Max(1, save.manaMax)));
-            var position = new GridPosition(save.positionX, save.positionY);
+            var position = new GridPosition(save.positionX, save.positionY, save.positionFloor);
 
             // Save format carries needs/mood if present; default to comfortable/null-neutral.
             // Codex audit (A/P3): the original "mood <= 0 → Neutral" heuristic
@@ -158,8 +161,8 @@ namespace EmberCrpg.Data.Save
                 needs: needs,
                 mood: mood,
                 memory: memory,
-                home: save.hasHomeAnchor ? new GridPosition(save.homeX, save.homeY) : (GridPosition?)null,
-                dayAnchor: save.hasHomeAnchor ? new GridPosition(save.dayAnchorX, save.dayAnchorY) : (GridPosition?)null);
+                home: save.hasHomeAnchor ? new GridPosition(save.homeX, save.homeY, save.homeFloor) : (GridPosition?)null,
+                dayAnchor: save.hasHomeAnchor ? new GridPosition(save.dayAnchorX, save.dayAnchorY, save.dayAnchorFloor) : (GridPosition?)null);
 
             record.ReplaceAskedTopics(asked);
             record.RestoreWounds(save.wounds);

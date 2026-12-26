@@ -65,6 +65,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         protected static Transform Rig => GameObject.Find("PlayerRig")?.transform;
         protected static float Yaw => Rig.eulerAngles.y;
 
+        private readonly List<InputDevice> _aside = new List<InputDevice>();
+
         // The main menu starts the models, also the one a player opens with. Every route begins without them, the first as well.
         private static void StopTheModels()
         {
@@ -81,8 +83,17 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             }
             else
             {
-                if (Application.isEditor) base.Setup(); // a player has nobody else's devices to put aside
-                else InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                if (Application.isEditor) base.Setup();
+                else
+                {
+                    InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                    // Whoever works at this computer meanwhile moves the real mouse, and that would pull the pointer off every button.
+                    foreach (var device in InputSystem.devices.Where(device => device.enabled && (device is Mouse || device is Keyboard)).ToList())
+                    {
+                        InputSystem.DisableDevice(device);
+                        _aside.Add(device);
+                    }
+                }
                 // The input system throws away everything dated between the moments the Editor left edit mode and entered
                 // play mode, counted from the start of the Editor. These devices live long after that.
                 if (Application.isEditor) currentTime = 1e6;
@@ -142,6 +153,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             }
             InputSystem.RemoveDevice(Keys);
             InputSystem.RemoveDevice(Pointer);
+            foreach (var device in _aside) InputSystem.EnableDevice(device);
+            _aside.Clear();
         }
 
         // The fixture's own Set asks Unity's test runner what kind of test this is, and a player has none.
@@ -338,7 +351,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                     {
                         Walk(false);
                         Assert.Fail($"never reached {path[path.Count - 1]}: stuck at {Rig.position} before {path[i]}, touching {Touching()}, "
-                            + $"ahead {Ahead(path[i] - Rig.position)}. Prompt '{EmberPlayerInteractRaycaster.Prompt}'. On screen: {Everything}");
+                            + $"ahead {Ahead(path[i] - Rig.position)}, on the way {string.Join(" ", path.Skip(Mathf.Max(0, i - 4)))}. Prompt '{EmberPlayerInteractRaycaster.Prompt}'. On screen: {Everything}");
                     }
                 }
             }
@@ -359,8 +372,14 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             float Side(Vector3 spot) => Vector3.Dot(spot - doorway, outward);
             bool Within(Vector3 spot) => new Vector2(spot.x - doorway.x, spot.z - doorway.z).magnitude < 1.2f;
             float here = Side(Rig.position);
-            for (int i = next; i < Mathf.Min(next + 4, path.Count); i++)
-                if (Side(path[i]) * here < 0f && Mathf.Abs(Side(path[i])) > 0.6f && Within(path[Mathf.Max(i - 1, 0)])) return door;
+            bool through = false; // the way crosses the threshold, and then goes on into the house
+            for (int i = next; i < Mathf.Min(next + 5, path.Count); i++)
+            {
+                var from = i == next ? Rig.position : path[i - 1];
+                float before = Side(from), after = Side(path[i]);
+                if (before * after < 0f) through = after * here < 0f && Within(Vector3.Lerp(from, path[i], before / (before - after)));
+                if (through && Mathf.Abs(after) > 0.6f) return door;
+            }
             brushes = Side(path[next]) * here <= 0f && next < path.Count - 1;
             return brushes ? door : null;
         }
@@ -410,6 +429,14 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             GridPosition Cell(Vector3 p) => origin.Translate(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.z));
             var way = new List<Vector3>();
             var at = Cell(Rig.position);
+            // Whoever was pushed against a wall begins on their own side of it.
+            if (!((IWorldNavigability)World).IsWalkable(at) && Game.Town is { } town)
+            {
+                int side = town.Plan.HouseAt(Rig.position.x, Rig.position.z);
+                var beside = Enumerable.Range(0, 9).Select(i => at.Translate(i % 3 - 1, i / 3 - 1)).Where(cell => ((IWorldNavigability)World).IsWalkable(cell) && town.HouseOf(cell) == side)
+                    .OrderBy(cell => Apart(new Vector3(cell.X - origin.X, 0f, cell.Y - origin.Y), Rig.position)).ToList();
+                if (beside.Count > 0) way.Add(new Vector3((at = beside[0]).X - origin.X, 0f, at.Y - origin.Y));
+            }
             var to = Cell(goal);
             int radius = ((IWorldNavigability)World).IsWalkable(to) ? 0 : 1; // beside a thing nobody can enter
             for (int i = 0; i < 400; i++)
@@ -417,10 +444,11 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 var step = MovementService.RouteToward(at, to, World, radius);
                 if (step.Outcome == MovementStepOutcome.NoRoute) Assert.Fail($"no way from {at} to {to}");
                 if (!step.Moved) break;
+                if (MovementService.CornerBetween(at, step.Position, World) is { } corner) way.Add(new Vector3(corner.X - origin.X, 0f, corner.Y - origin.Y)); // as everybody goes round a post
                 at = step.Position;
                 way.Add(new Vector3(at.X - origin.X, 0f, at.Y - origin.Y));
             }
-            if (radius == 0 && way.Count > 0) way.RemoveAt(way.Count - 1); // the last cell is the goal itself
+            if (radius == 0 && way.Count > 0 && at.Equals(to)) way.RemoveAt(way.Count - 1); // the last cell is the goal itself
             way.Add(goal);
             return way;
         }

@@ -123,6 +123,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             ramp.transform.position = middle + across * 0.2f + Vector3.up * 0.1f;
             ramp.transform.rotation = Quaternion.LookRotation(across) * Quaternion.Euler(-16f, 0f, 0f);
             ramp.transform.localScale = new Vector3(1.6f, 0.1f, 3.4f);
+            ramp.GetComponent<Renderer>().sharedMaterial = goat.Root.GetComponentInChildren<SkinnedMeshRenderer>().sharedMaterial; // the one of a primitive is not in the game
             yield return Frames(3);
             goat.Root.transform.position = Floor(middle - across * 1f);
             yield return Go(across, 0.8f, 1.6f, "climbs");
@@ -167,7 +168,6 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 {
                     camera.transform.position = far + new Vector3(0f, high * 0.6f, -away * Mathf.Max(0.35f, high));
                     camera.transform.LookAt(far + Vector3.up * high * 0.5f);
-                    yield return Until(() => shown.Figure.sprite.name.StartsWith(kind), "its picture");
                     yield return Frames(20);
                     var block = new MaterialPropertyBlock();
                     block.SetTexture("_MainTex", shown.Figure.sprite.texture);

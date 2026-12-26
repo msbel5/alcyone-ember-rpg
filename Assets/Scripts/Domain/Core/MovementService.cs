@@ -92,10 +92,17 @@ namespace EmberCrpg.Domain.Core
             // Closed-form specialization of the same shortest-route contract for a graph
             // proven open. This avoids allocating/expanding the A* frontier once per actor
             // per tick in blocker-free settlements; custom/blocked nav still uses A* below.
-            if (nav.IsOpenBetween(from, to))
+            if (from.Floor == to.Floor && nav.IsOpenBetween(from, to))
                 return OpenGraphStep(from, to);
             if (nav.TryStep(from, to, goalRadius, out var known))
                 return known;
+            if (from.Floor != to.Floor)
+            {
+                // In a town nobody sees, nobody knows its stairs: one comes down where one is, and goes up where one is going.
+                if (to.Floor == 0) return new MovementStepResult(MovementStepOutcome.Moved, from.On(0));
+                var below = RouteToward(from, to.On(from.Floor), nav, goalRadius, nodeBudget, radiusBudget);
+                return below.Outcome == MovementStepOutcome.Arrived ? new MovementStepResult(MovementStepOutcome.Moved, from.On(to.Floor)) : below;
+            }
 
             var open = new SearchHeap();
             var bestCost = new Dictionary<GridPosition, int>();
@@ -160,9 +167,10 @@ namespace EmberCrpg.Domain.Core
             // from their target. Keep their original allocation-free one-step primitive;
             // action advancers use RouteToward directly and therefore retain bounded,
             // observable NoRoute semantics.
+            if (from.Floor != to.Floor) return RouteToward(from, to, nav).Position;
             var dx = Math.Sign((long)to.X - from.X);
             var dy = Math.Sign((long)to.Y - from.Y);
-            var candidate = new GridPosition(from.X + dx, from.Y + dy);
+            var candidate = from.Translate(dx, dy);
             if (nav == null)
                 return candidate;
 
@@ -178,9 +186,9 @@ namespace EmberCrpg.Domain.Core
         /// side. The rules count the step as one, only what is seen walking has shoulders.</summary>
         public static GridPosition? CornerBetween(GridPosition from, GridPosition to, IWorldNavigability nav)
         {
-            if (nav == null || from.X == to.X || from.Y == to.Y) return null;
-            var beside = new GridPosition(to.X, from.Y);
-            var ahead = new GridPosition(from.X, to.Y);
+            if (nav == null || from.X == to.X || from.Y == to.Y || from.Floor != to.Floor) return null;
+            var beside = from.Translate(to.X - from.X, 0);
+            var ahead = from.Translate(0, to.Y - from.Y);
             bool besideOpen = nav.IsWalkable(beside), aheadOpen = nav.IsWalkable(ahead);
             return besideOpen == aheadOpen ? (GridPosition?)null : besideOpen ? beside : ahead;
         }
@@ -193,13 +201,13 @@ namespace EmberCrpg.Domain.Core
         {
             if (dx != 0)
             {
-                var xAxial = new GridPosition(from.X + dx, from.Y);
+                var xAxial = from.Translate(dx, 0);
                 if (nav.IsWalkable(xAxial))
                     return xAxial;
             }
             if (dy != 0)
             {
-                var yAxial = new GridPosition(from.X, from.Y + dy);
+                var yAxial = from.Translate(0, dy);
                 if (nav.IsWalkable(yAxial))
                     return yAxial;
             }
@@ -221,9 +229,7 @@ namespace EmberCrpg.Domain.Core
         {
             var dx = Math.Sign((long)to.X - from.X);
             var dy = Math.Sign((long)to.Y - from.Y);
-            return new MovementStepResult(
-                MovementStepOutcome.Moved,
-                new GridPosition(from.X + dx, from.Y + dy));
+            return new MovementStepResult(MovementStepOutcome.Moved, from.Translate(dx, dy));
         }
 
         private static bool IsGoal(GridPosition cell, GridPosition target, int goalRadius)
@@ -240,7 +246,7 @@ namespace EmberCrpg.Domain.Core
         {
             var dx = Math.Abs((long)left.X - right.X);
             var dy = Math.Abs((long)left.Y - right.Y);
-            return Math.Max(dx, dy);
+            return Math.Max(Math.Max(dx, dy), left.Floor == right.Floor ? 0L : GridPosition.FloorsApart);
         }
 
         private static long ManhattanTieBreak(GridPosition left, GridPosition right)
@@ -263,7 +269,7 @@ namespace EmberCrpg.Domain.Core
                 next = from;
                 return false;
             }
-            next = new GridPosition((int)x, (int)y);
+            next = new GridPosition((int)x, (int)y, from.Floor);
             return true;
         }
 

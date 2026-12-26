@@ -5,7 +5,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 {
     /// <summary>
     /// What a house of a grown town carries on its walls, and what shows from the street which trade is done under it. No
-    /// storey is hinted at that one cannot go up to.
+    /// storey is hinted at that one cannot go up to. Of two floors the lower one has the street and the upper one the roof.
     /// </summary>
     internal static class RuntimeRoofs
     {
@@ -22,6 +22,12 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var tiles = RuntimeMaterialPalette.House(RuntimeMaterialPalette.RoofTextureId(style.Roofing), RuntimeMaterialPalette.RoofColor(style.Roofing), 1f / 3.2f);
             float top = house.Height, sizeX = house.SizeX + Eaves * 2f, sizeZ = house.SizeZ + Eaves * 2f;
             var beam = RuntimeMaterialPalette.Solid(new Color(0.27f, 0.19f, 0.12f));
+            if (house.Stair != 0 && house.Floor == 0)
+            {
+                if (house.WingSide != 0) SideRoof(batch, house, style.Roof == HouseRoof.Flat ? wall : tiles);
+                Crown(batch, house, use, top, tiles, wall);
+                return;
+            }
             batch.Add("Roof", new Vector3(0f, top + Slab / 2f, 0f), new Vector3(style.Roof == HouseRoof.Flat || style.Roof == HouseRoof.Battlement ? house.SizeX + 0.2f : sizeX, Slab, style.Roof == HouseRoof.Flat || style.Roof == HouseRoof.Battlement ? house.SizeZ + 0.2f : sizeZ),
                 style.Roof == HouseRoof.Flat || style.Roof == HouseRoof.Battlement ? wall : beam);
             float steep = style.Roofing == 0 ? 0.95f : style.Roofing == 1 ? 1.05f : style.Roofing == 2 ? 0.55f : 0.75f; // straw and slate shed the snow, tiles need not
@@ -86,7 +92,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var side = house.DoorX != 0 ? Vector3.forward : Vector3.right; // as HouseShape counts it
             Vector3 Before(float aside, float out_, float high) => way * (halfDepth + out_) + side * aside + Vector3.up * high;
             Vector3 Size(float aside, float high, float out_) => new Vector3(Mathf.Abs(side.x) * aside + Mathf.Abs(way.x) * out_, high, Mathf.Abs(side.z) * aside + Mathf.Abs(way.z) * out_);
-            foreach (var piece in HouseFront.Of(house, use))
+            bool roofed = house.Stair == 0 || house.Floor != 0, street = house.Floor == 0;
+            if (street) foreach (var piece in HouseFront.Of(house, use))
             {
                 var (atX, atZ, halfX, halfZ) = HouseFront.Place(house, piece);
                 batch.Add(piece.Name, new Vector3(atX, piece.From + piece.High / 2f, atZ), new Vector3(halfX * 2f, piece.High, halfZ * 2f),
@@ -94,6 +101,9 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             }
             switch (use)
             {
+                case HouseUse.Temple when !roofed:
+                case HouseUse.Inn when !street:
+                    break;
                 case HouseUse.Temple: // a bell over the gable
                     var front = way * (halfDepth - 0.7f);
                     foreach (int hand in new[] { -1, 1 }) batch.Add("BellPost", front + side * (hand * 0.55f) + Vector3.up * (top + 0.35f), new Vector3(0.18f, 1.9f, 0.18f), wall, solid: false);

@@ -79,13 +79,13 @@ namespace EmberCrpg.Tests.EditMode.Ui
         [Test]
         public void Rebind_ChangesTheNameAndSurvivesARestart()
         {
-            Assert.That(EmberKeys.TryRebind("journal", "<Keyboard>/l", out var message), Is.True, message);
-            Assert.That(EmberKeys.Name("journal"), Is.EqualTo("L"));
+            Assert.That(EmberKeys.TryRebind("journal", "<Keyboard>/u", out var message), Is.True, message);
+            Assert.That(EmberKeys.Name("journal"), Is.EqualTo("U"));
 
             EmberRuntimeOptionsProvider.ResetToDefaults(); // what a fresh start of the game sees
             Assert.That(EmberKeys.Name("journal"), Is.EqualTo("J"));
             EmberKeys.LoadSaved();
-            Assert.That(EmberKeys.Name("journal"), Is.EqualTo("L"));
+            Assert.That(EmberKeys.Name("journal"), Is.EqualTo("U"));
         }
 
         [TestCase("<Keyboard>/m", "World map")] // already the map key

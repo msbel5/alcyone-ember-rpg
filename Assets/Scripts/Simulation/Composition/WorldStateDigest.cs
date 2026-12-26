@@ -94,6 +94,7 @@ namespace EmberCrpg.Simulation.Composition
                 AppendIntField(sb, actor.Position.X);
                 sb.Append('|');
                 AppendIntField(sb, actor.Position.Y);
+                if (actor.Position.Floor != 0) sb.Append("up"); // as every world without stairs has always been written
                 sb.Append('|');
                 AppendBoolField(sb, actor.ScheduleState.IsIdle);
                 sb.Append('|');

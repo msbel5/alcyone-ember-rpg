@@ -67,11 +67,11 @@ namespace EmberCrpg.Simulation.WorldDirector
             var walls = new List<HouseWall>();
 
             // The walls in front and at the back close the corners, the others stand between them.
-            Add(Front, halfDepth, 0f, 1, 0, halfSide * 2f + thick, house.Height, WallGap.Entrance);
+            Add(Front, halfDepth, 0f, 1, 0, halfSide * 2f + thick, house.Height, house.Floor == 0 ? WallGap.Entrance : WallGap.Window);
             Add(Back, -halfDepth, 0f, -1, 0, halfSide * 2f + thick, house.Height, WallGap.Window);
             float aside = SideDoorDepth(house) * (house.DoorX + house.DoorZ);
-            Add(Right, 0f, halfSide, 0, 1, halfDepth * 2f - thick, house.Height, house.WingSide > 0 ? WallGap.SideRoom : WallGap.Window, house.WingSide > 0 ? aside : 0f);
-            Add(Left, 0f, -halfSide, 0, -1, halfDepth * 2f - thick, house.Height, house.WingSide < 0 ? WallGap.SideRoom : WallGap.Window, house.WingSide < 0 ? aside : 0f);
+            Add(Right, 0f, halfSide, 0, 1, halfDepth * 2f - thick, house.Height, house.WingSide > 0 ? WallGap.SideRoom : house.Stair > 0 ? WallGap.None : WallGap.Window, house.WingSide > 0 ? aside : 0f);
+            Add(Left, 0f, -halfSide, 0, -1, halfDepth * 2f - thick, house.Height, house.WingSide < 0 ? WallGap.SideRoom : house.Stair < 0 ? WallGap.None : WallGap.Window, house.WingSide < 0 ? aside : 0f);
             if (house.HasBackRoom)
                 Add(Inner, -halfDepth * 2f * TownPlan.BackRoomDepth, 0f, -1, 0, halfSide * 2f - thick, house.Height, WallGap.BackRoom);
             if (house.WingSide == 0) return walls;

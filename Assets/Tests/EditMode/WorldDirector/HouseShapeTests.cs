@@ -52,20 +52,24 @@ namespace EmberCrpg.Tests.EditMode.WorldDirector
         [TestCaseSource(nameof(Worlds))]
         public void WhatIsBuilt_IsWhatThePlanSays(uint seed, bool shortAdventure)
         {
-            int houses = 0, side = 0, back = 0, windows = 0, cells = 0, routes = 0, sideBeds = 0;
+            int houses = 0, uppers = 0, side = 0, back = 0, windows = 0, cells = 0, routes = 0, sideBeds = 0;
             var wrong = new List<string>();
             var planes = new Dictionary<string, int>();
             foreach (var plan in Plans(seed, shortAdventure))
             {
                 var walls = new BlockedCellSet();
                 plan.BlockWalls(default, walls);
+                if (walls.Stairs.Count > 0) walls.Ways = new WayFields(walls, default, (int)plan.Layout.GroundRadius + 14);
                 var town = new WorldState { Blocked = walls };
                 for (int i = 0; i < plan.Buildings.Count; i++)
                 {
                     var house = plan.Buildings[i];
+                    if (house.Floor != 0) continue; // it is built and looked over with the house under it
                     houses++;
                     var land = new GameObject("Land");
                     RuntimeBuildingBuilder.Build(land.transform, plan, i);
+                    int upper = plan.UpperOf(i);
+                    if (upper >= 0) RuntimeBuildingBuilder.Build(land.transform, plan, upper);
                     Physics.SyncTransforms();
                     void Say(string what) => wrong.Add($"{plan.Kind}, house {i} at {house.OriginX:0.0}, {house.OriginZ:0.0}: {what}");
 
@@ -111,6 +115,16 @@ namespace EmberCrpg.Tests.EditMode.WorldDirector
                             if (MovementService.RouteToward(step, new GridPosition(x, z), town).Outcome == MovementStepOutcome.NoRoute) Say($"no way from the street to {x}, {z}");
                         }
                     if (house.WingSide != 0 && !sideRoom) Say("nobody can stand in the side room");
+                    if (upper >= 0)
+                        foreach (var cell in plan.Room(upper))
+                        {
+                            uppers++;
+                            var spot = new Vector3(cell.X, HouseStair.Storey, cell.Y);
+                            var things = InTheWay(spot, spot, 0.24f).Where(name => name.StartsWith("W")).Concat(InTheWay(spot, spot, 0.12f)).Distinct().ToList();
+                            if (things.Count > 0) Say($"upstairs the plan is open at {cell}, where {string.Join(", ", things)} stands");
+                            if (!Physics.Raycast(spot + Vector3.up, Vector3.down, out var boards, 1.2f) || Mathf.Abs(boards.point.y - HouseStair.Storey - HouseShape.FloorTop) > 0.01f) Say($"upstairs there is no floor at {cell}");
+                            if (MovementService.RouteToward(step, cell, town).Outcome == MovementStepOutcome.NoRoute) Say($"no way from the street up to {cell}");
+                        }
                     foreach (var berth in plan.Berths(i))
                         if (HouseShape.IsInSideRoom(house, berth.X - house.OriginX, berth.Z - house.OriginZ, 0f))
                         {
@@ -128,7 +142,7 @@ namespace EmberCrpg.Tests.EditMode.WorldDirector
                 }
             }
             TestContext.WriteLine($"seed {seed}, {(shortAdventure ? "short adventure" : "large world")}: {houses} houses, {side} side rooms ({sideBeds} with a bed), {back} back rooms, "
-                + $"{windows} windows, {cells} cells and {routes} ways tried, {wrong.Count} contradictions, {planes.Count} kinds of shared planes");
+                + $"{windows} windows, {cells} cells, {uppers} upstairs, and {routes} ways tried, {wrong.Count} contradictions, {planes.Count} kinds of shared planes");
             Assert.That(side, Is.GreaterThan(0));
             Assert.That(wrong, Is.Empty, string.Join("\n", wrong.Take(12)));
             Assert.That(planes, Is.Empty, "surfaces that flicker: " + string.Join("; ", planes.Select(p => $"{p.Key} ({p.Value})")));

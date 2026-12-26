@@ -12,14 +12,19 @@ namespace EmberCrpg.Presentation.Ember.Views
         {
             // Pick only actual walking surfaces. Well posts, signs, actors and
             // furniture used to lift the billboard several metres into the air.
+            // In a house of two floors it is the one these feet are on, or the next step.
+            const float step = 0.7f;
             height = float.MinValue;
+            float highest = float.MinValue;
             int count = Physics.RaycastNonAlloc(at + Vector3.up * 60f, Vector3.down, Hits, 160f, Physics.AllLayers, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 var hit = Hits[i];
                 if (hit.transform.IsChildOf(self) || !(hit.collider is TerrainCollider) && !IsWalkingSurface(hit.transform.name)) continue;
-                height = Mathf.Max(height, hit.point.y);
+                highest = Mathf.Max(highest, hit.point.y);
+                if (hit.point.y <= at.y + step) height = Mathf.Max(height, hit.point.y);
             }
+            if (height == float.MinValue) height = highest; // the land rises here
             return height > float.MinValue;
         }
 

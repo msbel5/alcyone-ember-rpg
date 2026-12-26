@@ -83,6 +83,7 @@ namespace EmberCrpg.Data.Save
         public int homeY;
         public int dayAnchorX;
         public int dayAnchorY;
+        public int positionFloor, homeFloor, dayAnchorFloor; // 1 upstairs, and 0 in every save of a world without stairs
         public int mig;
         public int agi;
         public int end;

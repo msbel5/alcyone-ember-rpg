@@ -10,6 +10,7 @@ using EmberCrpg.Presentation.Ember.WorldDirector;
 using EmberCrpg.Simulation.Interaction;
 using EmberCrpg.Simulation.Inventory;
 using EmberCrpg.Simulation.Quest;
+using EmberCrpg.Simulation.WorldDirector;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -31,11 +32,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Game.FinishHomecoming();
             yield return Until(() => Shows("HOME AGAIN"), "the closing page");
             Assert.That(Shows("hands you a lantern. It is in your pack."), Is.True, Everything);
-            for (int i = 0; i < 5 && !Free; i++) // the first picture after the start of the game may swallow a click
-            {
-                yield return Click("CONTINUE");
-                yield return Frames(20);
-            }
+            yield return Click("CONTINUE");
             yield return Until(() => Free, "the story to let go");
         }
 
@@ -177,13 +174,13 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             var inn = Plan.Buildings[Plan.Tavern];
             var middle = new Vector3(inn.OriginX, 0f, inn.OriginZ);
             yield return Frames(60);
-            var lamp = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(light => light.name == "HearthLight").OrderBy(light => Apart(light.transform.position, middle)).First();
+            var lamp = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(light => light.name == "HearthLight" && light.transform.position.y < HouseStair.Storey).OrderBy(light => Apart(light.transform.position, middle)).First();
             var parts = lamp.GetComponentsInChildren<MeshRenderer>(true);
             float top = parts.Max(part => part.bounds.max.y), foot = parts.Min(part => part.bounds.min.y);
             float roof = Physics.Raycast(lamp.transform.position, Vector3.up, out var over, 6f) ? over.point.y : -1f;
             Assert.That(top, Is.EqualTo(roof).Within(0.05f), "it hangs from the ceiling");
             Assert.That(foot, Is.GreaterThan(1.95f), "over everybody's head");
-            var pane = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(part => part.name == "WindowPane").OrderBy(part => Apart(part.bounds.center, middle)).First();
+            var pane = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(part => part.name == "WindowPane" && part.bounds.center.y < HouseStair.Storey).OrderBy(part => Apart(part.bounds.center, middle)).First();
             yield return Frames(30);
             Assert.That(pane.sharedMaterial, Is.EqualTo(RuntimeMaterialPalette.Glass(lit: true)), "it glows into the street");
             yield return WalkTo(Plan.Room(Plan.Tavern).Select(Spot).Where(spot => Touching(spot + Vector3.up * 0.1f) == "nothing").OrderBy(spot => Apart(spot, middle)).First(), 0.5f);

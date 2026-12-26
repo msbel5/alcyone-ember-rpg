@@ -22,10 +22,10 @@ namespace EmberCrpg.Simulation.Interaction
         public SettlementId Town { get; }
         public GridPosition Centre { get; }
 
-        public GridPosition CellAt(float x, float z) => Centre.Translate((int)Math.Round(x), (int)Math.Round(z));
+        public GridPosition CellAt(float x, float z, int floor = 0) => Centre.Plus(new GridPosition((int)Math.Round(x), (int)Math.Round(z), floor));
 
         /// <summary>The house whose walls are round this person, or -1.</summary>
-        public int HouseOf(GridPosition cell) => Plan.HouseAt(cell.X - Centre.X, cell.Y - Centre.Y);
+        public int HouseOf(GridPosition cell) => Plan.HouseAt(cell.X - Centre.X, cell.Y - Centre.Y, cell.Floor);
 
         /// <summary>The house a thing belongs to, by its number in the plan, or -1.</summary>
         public int HouseOf(FixtureId thing)
@@ -43,8 +43,10 @@ namespace EmberCrpg.Simulation.Interaction
     public sealed class DeedScene
     {
         /// <param name="present">Who is really there. The grid is shared, and a companion may be somewhere else.</param>
-        public DeedScene(WorldState world, TownScene town, ActorRecord actor, float x, float z, Func<ActorRecord, bool> present = null)
+        /// <param name="floor">0 on the ground, 1 upstairs. See TownPlan.FloorAt.</param>
+        public DeedScene(WorldState world, TownScene town, ActorRecord actor, float x, float z, Func<ActorRecord, bool> present = null, int floor = 0)
         {
+            Floor = floor;
             World = world;
             Town = town;
             Actor = actor;
@@ -58,11 +60,13 @@ namespace EmberCrpg.Simulation.Interaction
         public ActorRecord Actor { get; }
         public float X { get; }
         public float Z { get; }
+        public int Floor { get; }
         public Func<ActorRecord, bool> Present { get; }
 
-        public GridPosition Cell => Town.CellAt(X, Z);
-        /// <summary>The house one stands in, or -1. Whoever stands in the plane of the wall is in the doorway and counts as outside.</summary>
-        public int House => Town.Plan.HouseAt(X, Z);
+        public GridPosition Cell => Town.CellAt(X, Z, Floor);
+        /// <summary>The house one stands in, or -1. Whoever stands in the plane of the wall is in the doorway and counts as outside.
+        /// Upstairs is a house of its own, so nothing up there is in reach of whoever stands below.</summary>
+        public int House => Town.Plan.HouseAt(X, Z, Floor);
         public FixtureState StateOf(TownThing thing) => World.Fixtures.Find(thing.Id);
 
         /// <summary>Close enough to lay a hand on it, and no wall between.</summary>
@@ -71,7 +75,7 @@ namespace EmberCrpg.Simulation.Interaction
             float far = (float)Math.Sqrt((thing.X - X) * (thing.X - X) + (thing.Z - Z) * (thing.Z - Z));
             if (far > TownThings.ReachOf(thing.Id.Kind)) return false;
             int house = House;
-            if (thing.Id.Kind == FixtureKind.Door || thing.Id.Kind == FixtureKind.Window) return house < 0 || house == thing.House;
+            if (thing.Id.Kind == FixtureKind.Door || thing.Id.Kind == FixtureKind.Window) return house == thing.House || house < 0 && Town.Plan.Buildings[thing.House].Floor == 0;
             return house == thing.House && (house < 0 || HasOpenWayTo(thing.X, thing.Z, house));
         }
 

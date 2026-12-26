@@ -20,8 +20,10 @@ namespace EmberCrpg.Simulation.Living
         public const int BedPrice = 5;
 
         /// <summary>The one who serves there now, or null and the reason a guest can act on.</summary>
+        /// <param name="guestFloor">Nobody serves through the ceiling.</param>
+        /// <param name="forABed">The host comes when a guest calls for a bed, from below or from upstairs.</param>
         public static ActorRecord HostOf(WorldState world, TownPlan plan, SettlementId town, GridPosition centre, int house,
-            float guestX, float guestZ, out string refusal)
+            float guestX, float guestZ, out string refusal, int guestFloor = 0, bool forABed = false)
         {
             refusal = "There is nobody here to serve you.";
             if (world?.NpcSeeds == null || plan == null || house < 0 || house >= plan.Buildings.Count) return null;
@@ -49,6 +51,12 @@ namespace EmberCrpg.Simulation.Living
                 if (person.ActionState.CurrentAction == ActorActionType.Sleep && plan.UseOf(house) != HouseUse.Inn)
                 {
                     away = person.Name + " is asleep. Come back in the morning.";
+                    continue;
+                }
+                bool lies = person.ActionState.CurrentAction == ActorActionType.Sleep; // and gets up
+                if (!forABed && !lies && at.Floor != guestFloor)
+                {
+                    away = person.Name + (at.Floor > guestFloor ? " is upstairs." : " is downstairs.");
                     continue;
                 }
                 host = person;

@@ -52,7 +52,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             (_uprightPosition, _uprightRotation, _uprightScale) = (board.localPosition, board.localRotation, board.localScale);
             float height = _sprite.sprite.bounds.size.y * board.localScale.y;
             board.localScale *= Mathf.Min(1f, (Berth.Length - 0.05f) / height); // a tall hat does not hang out of the bed
-            var middle = new Vector3(bed.X, bed.IsBed ? BedTop + 0.01f : transform.position.y + MatThickness + 0.01f, bed.Z);
+            var middle = new Vector3(bed.X, bed.IsBed ? bed.Beside.Floor * EmberCrpg.Simulation.WorldDirector.HouseStair.Storey + BedTop + 0.01f : transform.position.y + MatThickness + 0.01f, bed.Z);
             // On the back, head on the pillow: the builder leaves that end of the blanket bare.
             board.rotation = Quaternion.LookRotation(Vector3.down, bed.AlongX ? Vector3.left : Vector3.back);
             board.position = middle;

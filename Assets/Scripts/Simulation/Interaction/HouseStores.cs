@@ -55,7 +55,7 @@ namespace EmberCrpg.Simulation.Interaction
         {
             var store = new InventoryState(FixtureState.Room);
             var dice = new XorShiftRng(Fnv1a.Fold32(at.Town.Plan.Seed, chest.Id.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-            var goods = GoodsOf(at.Town.Plan.UseOf(chest.House));
+            var goods = GoodsOf(at.Town.Plan.UseOf(at.Town.Plan.GroundOf(chest.House)));
             var owner = keeper?.Id ?? default;
             int kinds = keeper == null ? dice.NextInt(2) : 2 + dice.NextInt(3); // not much is left where nobody lives
             for (int i = 0; i < kinds; i++)

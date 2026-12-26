@@ -20,7 +20,7 @@ namespace EmberCrpg.Simulation.Living
                     || person.ActionState.CurrentAction == ActorActionType.Sleep) continue;
                 int x = person.Position.X - centre.X, z = person.Position.Y - centre.Y;
                 if (System.Math.Abs(x) > reach || System.Math.Abs(z) > reach) continue;
-                int house = plan.HouseAt(x, z);
+                int house = plan.HouseAt(x, z, person.Position.Floor);
                 if (house >= 0) lit.Add(house);
             }
             if (!town.IsEmpty)

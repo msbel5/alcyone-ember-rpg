@@ -17,13 +17,17 @@ namespace EmberCrpg.Simulation.Interaction
         /// <summary>After a knock somebody waits this many minutes behind the door.</summary>
         public const int AnswerMinutes = 10;
 
+        // An upper floor belongs to the people of the house under it.
+        private static bool IsIn(TownScene town, GridPosition cell, int house) => town.HouseOf(cell) is var at && at >= 0 && town.Plan.GroundOf(at) == town.Plan.GroundOf(house);
+
         /// <summary>Everybody alive whose bed stands there, in the order of their ids. The first one speaks for the house.</summary>
         public static List<ActorRecord> Of(WorldState world, TownScene town, int house)
         {
             var people = new List<ActorRecord>();
+            if (house < 0) return people;
             foreach (var seed in world.NpcSeeds)
                 if (seed != null && seed.Home.Equals(town.Town) && world.Actors.TryGet(Residents.BodyOf(seed.Id), out var person)
-                    && person.IsAlive && town.HouseOf(person.Home) == house) people.Add(person);
+                    && person.IsAlive && IsIn(town, person.Home, house)) people.Add(person);
             people.Sort((a, b) => a.Id.Value.CompareTo(b.Id.Value));
             return people;
         }
@@ -33,7 +37,7 @@ namespace EmberCrpg.Simulation.Interaction
         /// <summary>One of them who is in and up, or null. Then somebody may still be asleep there.</summary>
         public static ActorRecord Awake(WorldState world, TownScene town, int house, out bool asleep)
         {
-            var home = Of(world, town, house).FindAll(person => town.HouseOf(person.Position) == house);
+            var home = Of(world, town, house).FindAll(person => IsIn(town, person.Position, house));
             var up = home.Find(person => person.ActionState.CurrentAction != ActorActionType.Sleep);
             asleep = up == null && home.Count > 0;
             return up;
@@ -49,7 +53,7 @@ namespace EmberCrpg.Simulation.Interaction
             int hour = world.Time.Hour;
             if (town.Plan.IsPublic(house)) return hour < ShopOpens || hour >= ShopCloses;
             var people = Of(world, town, house);
-            return people.Count > 0 && (SleepOperations.IsNightHour(hour) || !people.Exists(person => town.HouseOf(person.Position) == house));
+            return people.Count > 0 && (SleepOperations.IsNightHour(hour) || !people.Exists(person => IsIn(town, person.Position, house)));
         }
 
         public static HousePermit PermitOf(WorldState world, ulong house, ActorId guest)
@@ -59,7 +63,8 @@ namespace EmberCrpg.Simulation.Interaction
         /// in, or anybody where nobody lives.</summary>
         public static bool Welcomes(WorldState world, TownScene town, int house, ActorRecord visitor)
         {
-            if (house < 0 || PermitOf(world, town.KeyOf(house), visitor.Id) != null || town.HouseOf(visitor.Home) == house && visitor.Role != ActorRole.Player) return true;
+            house = house < 0 ? house : town.Plan.GroundOf(house); // who may go in may go up
+            if (house < 0 || PermitOf(world, town.KeyOf(house), visitor.Id) != null || IsIn(town, visitor.Home, house) && visitor.Role != ActorRole.Player) return true;
             if (town.Plan.IsPublic(house)) return town.Plan.UseOf(house) == HouseUse.Inn || world.Time.Hour >= ShopOpens && world.Time.Hour < ShopCloses;
             return Of(world, town, house).Count == 0;
         }
@@ -70,7 +75,7 @@ namespace EmberCrpg.Simulation.Interaction
         /// <summary>What a house is called by somebody who knows this much of it: "the tavern", "Mira's house".</summary>
         public static string NameOf(WorldState world, TownScene town, int house)
         {
-            switch (town.Plan.UseOf(house))
+            switch (house < 0 ? HouseUse.Home : town.Plan.UseOf(town.Plan.GroundOf(house)))
             {
                 case HouseUse.Inn: return "the tavern";
                 case HouseUse.Temple: return "the temple";
