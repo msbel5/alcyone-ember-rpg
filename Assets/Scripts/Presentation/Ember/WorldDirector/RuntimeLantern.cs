@@ -74,13 +74,15 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             _hand.transform.SetParent(eye != null ? eye.transform : transform, worldPositionStays: false);
             _hand.transform.localPosition = new Vector3(-0.52f, -0.42f, 0.82f);
             _hand.transform.localRotation = Quaternion.Euler(0f, 22f, 0f);
-            _flame = RuntimeLantern.On(RuntimeGoods.Build(_hand.transform, WorldItemCatalog.LanternTemplateId).transform, 9f, 0.15f);
-            RuntimeLantern.Shine(_flame.gameObject, "HandLight", new Vector3(0.05f, 0.12f, -0.3f), 0.12f, 1.5f, 1 << RuntimeLantern.HandLayer);
+            _flame = RuntimeLantern.On(RuntimeGoods.Build(_hand.transform, WorldItemCatalog.LanternTemplateId).transform, 7.5f, 0.3f);
+            RuntimeLantern.Shine(_flame.gameObject, "HandLight", new Vector3(0.4f, 0.3f, -0.3f), 0.3f, 1.7f, 1 << RuntimeLantern.HandLayer);
             var fist = new RuntimeBoxBatch();
             var glove = RuntimeMaterialPalette.Solid(new Color(0.45f, 0.31f, 0.19f));
             fist.Add("Fist", Vector3.zero, new Vector3(0.05f, 0.045f, 0.075f), glove, solid: false);
             fist.Add("Thumb", new Vector3(0.012f, 0.026f, 0.018f), new Vector3(0.022f, 0.02f, 0.045f), glove, solid: false);
-            fist.Add("Cuff", new Vector3(0f, -0.004f, -0.075f), new Vector3(0.06f, 0.056f, 0.09f), RuntimeMaterialPalette.Solid(new Color(0.30f, 0.27f, 0.24f)), solid: false);
+            var cloth = RuntimeMaterialPalette.Solid(new Color(0.30f, 0.27f, 0.24f));
+            fist.Add("Cuff", new Vector3(0f, -0.004f, -0.075f), new Vector3(0.06f, 0.056f, 0.09f), cloth, solid: false);
+            fist.Add("Sleeve", new Vector3(0f, -0.006f, -0.4f), new Vector3(0.078f, 0.074f, 0.6f), cloth, solid: false); // on out of the picture, or it is an arm without a body
             var wrist = new GameObject("Wrist");
             wrist.transform.SetParent(_hand.transform, worldPositionStays: false);
             wrist.transform.localPosition = new Vector3(0f, 0.262f, 0f);

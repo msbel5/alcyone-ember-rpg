@@ -235,7 +235,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             var tint = EmberCrpg.Simulation.AiDm.NpcVariantTintService.TintFor((ulong)candidate.Seed);
             renderer.color = new Color(tint.R, tint.G, tint.B, renderer.color.a);
             EmberCrpg.Presentation.Ember.WorldDirector.RuntimeFigureLight.On(renderer, root.transform);
-            if (spriteRole.IndexOf("guard", System.StringComparison.OrdinalIgnoreCase) >= 0) EmberCrpg.Presentation.Ember.WorldDirector.RuntimeWatchLantern.On(root, new EmberCrpg.Domain.Core.ActorId(candidate.Id));
+            if (spriteRole.IndexOf("guard", System.StringComparison.OrdinalIgnoreCase) >= 0) EmberCrpg.Presentation.Ember.WorldDirector.RuntimeWatchLantern.On(root, renderer, FigureOf(spriteRole, candidate.Seed), new EmberCrpg.Domain.Core.ActorId(candidate.Id));
 
             // F10 hit feel: every spawned actor can flash on a landed strike and fall flat on death.
             root.AddComponent<ActorCombatFeedbackView>().Bind(candidate.Id, renderer, facing);

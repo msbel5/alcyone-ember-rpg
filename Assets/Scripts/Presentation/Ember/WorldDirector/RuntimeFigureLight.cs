@@ -87,15 +87,33 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         }
     }
 
-    /// <summary>The lantern of the guard who has the watch tonight. It hangs at the side of their picture, whichever way that turns.</summary>
+    /// <summary>The lantern of the guard who has the watch tonight. It hangs from the fist in their picture, whichever way that turns.</summary>
     public sealed class RuntimeWatchLantern : MonoBehaviour
     {
-        private const float Pause = 1f;
+        private const float Pause = 1f, Ring = 0.262f, LightAt = 1.35f; // from the foot of a lantern to its ring, and how high a light has to be so as not to burn a hole into the ground
+
+        // Where the fist is in each picture of a guard, in parts of its height: aside from the middle, and up from the middle.
+        private static readonly Dictionary<string, Vector2> Fists = new Dictionary<string, Vector2>
+        {
+            ["art_guard_watchman"] = new Vector2(0.168f, 0.34f), // round the staff
+            ["art_knight"] = new Vector2(0.157f, -0.045f),
+        };
+
         private ActorId _guard;
+        private SpriteRenderer _picture;
+        private Vector2 _fist;
         private GameObject _lantern;
         private float _next;
 
-        public static void On(GameObject figure, ActorId guard) => figure.AddComponent<RuntimeWatchLantern>()._guard = guard;
+        /// <param name="look">The name of the figure this guard wears.</param>
+        public static void On(GameObject figure, SpriteRenderer picture, string look, ActorId guard)
+        {
+            var watch = figure.AddComponent<RuntimeWatchLantern>();
+            (watch._picture, watch._guard) = (picture, guard);
+            watch._fist = Fists.TryGetValue(look, out var known) ? known : new Vector2(0.16f, -0.05f); // at the hip
+        }
+
+        private float High => _picture.bounds.center.y + _fist.y * _picture.bounds.size.y;
 
         private void LateUpdate()
         {
@@ -108,7 +126,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                     _lantern = RuntimeGoods.Build(transform, EmberCrpg.Simulation.Inventory.WorldItemCatalog.LanternTemplateId);
                     _lantern.name = "WatchLantern";
                     foreach (var body in _lantern.GetComponentsInChildren<Collider>()) body.enabled = false;
-                    RuntimeLantern.On(_lantern.transform);
+                    RuntimeLantern.On(_lantern.transform, 2.5f, raised: Mathf.Max(0.05f, LightAt - (High - transform.position.y - Ring)));
                 }
                 else if (!has && _lantern != null)
                 {
@@ -121,7 +139,10 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var to = eye.transform.position - transform.position;
             to.y = 0f;
             to = to.sqrMagnitude > 0.01f ? to.normalized : Vector3.forward;
-            _lantern.transform.position = transform.position + Vector3.Cross(Vector3.up, to) * 0.36f + to * 0.14f + Vector3.up * 0.5f;
+            // The picture turns its right to the left of whoever looks at it.
+            var fist = transform.position + Vector3.Cross(Vector3.up, to) * (_fist.x * _picture.bounds.size.y) + to * 0.09f;
+            fist.y = High - Ring;
+            _lantern.transform.position = fist;
         }
     }
 }

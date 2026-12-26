@@ -39,15 +39,16 @@ namespace EmberCrpg.Presentation.Ember.Sprites
                 : null;
         }
 
+        /// <summary>A figure of the library, cut out of its paper. See <see cref="CutOutRim"/>.</summary>
         public static Sprite TryLoadRelativeSprite(string assetsRelativePath, string cacheKey = null)
         {
             if (string.IsNullOrWhiteSpace(assetsRelativePath)) return null;
             return GeneratedCoreAssetStore.TryResolveAssetPath(assetsRelativePath, out var path)
-                ? LoadCachedSprite(string.IsNullOrWhiteSpace(cacheKey) ? assetsRelativePath : cacheKey, path)
+                ? LoadCachedSprite(string.IsNullOrWhiteSpace(cacheKey) ? assetsRelativePath : cacheKey, path, cutOut: true)
                 : null;
         }
 
-        private static Sprite LoadCachedSprite(string cacheKey, string path)
+        private static Sprite LoadCachedSprite(string cacheKey, string path, bool cutOut = false)
         {
             var ticks = File.GetLastWriteTimeUtc(path).Ticks;
             if (Cache.TryGetValue(cacheKey, out var cached)
@@ -56,7 +57,7 @@ namespace EmberCrpg.Presentation.Ember.Sprites
                 && cached.LastWriteTicks == ticks)
                 return cached.Sprite;
 
-            var sprite = LoadSprite(path, cacheKey);
+            var sprite = LoadSprite(path, cacheKey, cutOut);
             if (sprite != null)
                 Cache[cacheKey] = new CachedSprite { Path = path, LastWriteTicks = ticks, Sprite = sprite };
             return sprite;
@@ -82,7 +83,7 @@ namespace EmberCrpg.Presentation.Ember.Sprites
                 : GeneratedCoreAssetStore.NormalizeKey(id);
         }
 
-        private static Sprite LoadSprite(string path, string key)
+        private static Sprite LoadSprite(string path, string key, bool cutOut)
         {
             try
             {
@@ -94,6 +95,13 @@ namespace EmberCrpg.Presentation.Ember.Sprites
                 }
 
                 tex.name = key;
+                if (cutOut)
+                {
+                    var dots = tex.GetPixels32();
+                    CutOutRim.Clean(dots, tex.width, tex.height);
+                    tex.SetPixels32(dots);
+                    tex.Apply(false);
+                }
                 var sprite = Sprite.Create(tex, new Rect(0f, 0f, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
                 sprite.name = key;
                 return sprite;

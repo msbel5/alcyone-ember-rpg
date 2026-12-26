@@ -79,6 +79,17 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Game.WaitFor((21 - World.Time.Hour) * 60);
             yield return Frames(30);
             var guard = Keeper;
+            var figure = ActorView.Of(guard.Id.Value);
+            yield return WalkTo(Beside(figure.position, 2.6f), 0.4f);
+            yield return LookAt(figure.position + Vector3.up * 1.1f);
+            PlayerRoutes.Picture("night-guard-lamp");
+            yield return Frames(3);
+            // The glove round the staff: to the left of whoever looks, a sixth of the picture's height from its middle and five sixths up.
+            var frame = figure.Find("Billboard").GetComponent<SpriteRenderer>().bounds;
+            var ring = figure.Find("WatchLantern").position + Vector3.up * 0.26f;
+            var left = Vector3.Cross(Vector3.up, (Rig.position - figure.position).normalized);
+            Assert.That((ring.y - frame.min.y) / frame.size.y, Is.EqualTo(0.84f).Within(0.03f), "it hangs from his fist and not beside his knee");
+            Assert.That(Vector3.Dot(ring - figure.position, left) / frame.size.y, Is.EqualTo(0.17f).Within(0.03f));
             yield return TalkTo(guard.Id);
             PlayerRoutes.Picture("night-guard");
             yield return Click("I will walk the round with my lantern.");
@@ -201,6 +212,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Tap(Keys.lKey);
             yield return Frames(5);
             PlayerRoutes.Picture("night-lit");
+            var elbow = Rig.GetComponentInChildren<UnityEngine.Camera>().WorldToViewportPoint(InTheHand.transform.root.GetComponentsInChildren<Transform>().First(part => part.name == "Wrist").TransformPoint(0f, 0f, -0.7f));
+            Assert.That(elbow.x < 0f || elbow.y < 0f, Is.True, $"the arm comes in from outside the picture, and does not end in it at {elbow}");
             yield return Tap(Keys.lKey);
             yield return Frames(5);
             PlayerRoutes.Picture("night-dark");
