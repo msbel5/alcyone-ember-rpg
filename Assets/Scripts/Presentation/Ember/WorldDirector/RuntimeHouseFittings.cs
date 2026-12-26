@@ -105,7 +105,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var light = go.AddComponent<Light>();
             light.type = LightType.Point;
             light.color = new Color(1f, 0.78f, 0.55f);
-            light.intensity = 1.5f;
+            light.intensity = 2.2f;
             light.range = Mathf.Max(house.SizeX, house.SizeZ) * 1.2f;
             light.shadows = LightShadows.None; // many small rooms: keep them cheap
             var lamp = new RuntimeBoxBatch();
@@ -114,7 +114,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             // What is left when the flame goes out: the first child is the flame alone.
             var iron = RuntimeMaterialPalette.Solid(new Color(0.17f, 0.16f, 0.16f));
             var frame = new RuntimeBoxBatch();
-            float chain = house.Height - high - 0.12f;
+            float chain = house.Height - high - 0.14f; // it ends inside the hook
             frame.Add("LampChain", new Vector3(0f, 0.12f + chain / 2f, 0f), new Vector3(0.022f, chain, 0.022f), iron, solid: false);
             frame.Add("LampHook", new Vector3(0f, house.Height - high - 0.02f, 0f), new Vector3(0.14f, 0.04f, 0.14f), iron, solid: false);
             for (int end = -1; end <= 1; end += 2) frame.Add("LampFrame", new Vector3(0f, 0.105f * end, 0f), new Vector3(0.19f, 0.03f, 0.19f), iron, solid: false);

@@ -76,8 +76,21 @@ namespace EmberCrpg.Simulation.WorldDirector
         private static readonly HouseUse[] FirstOfOld = { HouseUse.Inn, HouseUse.Temple, HouseUse.Shop };
 
         /// <summary>What this house is for.</summary>
-        public HouseUse UseOf(int house) => house < 0 || house >= Buildings.Count ? HouseUse.Home
+        public HouseUse UseOf(int house) => _usedNow != null && _usedNow.TryGetValue(house, out var now) ? now : FoundedAs(house);
+
+        /// <summary>What it was for when the town was laid out. Who lives where follows from that, whoever has moved since.</summary>
+        public HouseUse FoundedAs(int house) => house < 0 || house >= Buildings.Count ? HouseUse.Home
             : Layout.Grown != null ? Layout.Grown.Uses[house] : house < FirstOfOld.Length ? FirstOfOld[house] : HouseUse.Home;
+
+        private volatile Dictionary<int, HouseUse> _usedNow; // only of houses whose people have moved out or in
+
+        /// <summary>From now on it is used for something else. See FamilyStores.</summary>
+        public void UseNowAs(int house, HouseUse use)
+        {
+            var now = _usedNow == null ? new Dictionary<int, HouseUse>() : new Dictionary<int, HouseUse>(_usedNow);
+            now[house] = use;
+            _usedNow = now;
+        }
 
         /// <summary>The first house of that use, by its number, or -1 where the town has none.</summary>
         public int First(HouseUse use)
@@ -372,7 +385,7 @@ namespace EmberCrpg.Simulation.WorldDirector
         public List<int> Homes()
         {
             var homes = new List<int>();
-            for (int i = 0; i < Buildings.Count; i++) if (UseOf(i) == HouseUse.Home || UseOf(i) == HouseUse.Farm) homes.Add(i);
+            for (int i = 0; i < Buildings.Count; i++) if (FoundedAs(i) == HouseUse.Home || FoundedAs(i) == HouseUse.Farm) homes.Add(i);
             for (int i = 0; homes.Count == 0 && i < Buildings.Count; i++) homes.Add(i); // nothing but workplaces: they live over them
             homes.Sort((a, b) =>
             {

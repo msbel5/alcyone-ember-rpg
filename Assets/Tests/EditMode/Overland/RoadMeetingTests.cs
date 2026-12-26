@@ -485,7 +485,23 @@ namespace EmberCrpg.Tests.EditMode.Overland
             Assert.That(world.PlayerInventory.Items.Any(item => item.Owner.Equals(who.Id)), Is.True, "and it stays theirs");
             adapter.LootWagon(who.Id);
             Assert.That(world.PlayerGold - purse, Is.EqualTo(gold), "once");
-            Pass(adapter, 60 * Day);
+            // LIFE4-01: the line stands still, and then somebody else of that town builds a wagon and drives it.
+            Assert.That(world.LostLines.Single().Wagon, Is.EqualTo(wagon.Id.Value));
+            var opened = world.FindTradeRoute(new TradeRouteId(WagonDrivers.LineOf(wagon.Id)));
+            var pile = world.FindStockpile(opened.OriginSiteId);
+            for (int day = 0; day < 25; day++)
+            {
+                pile.Remove("fuel", pile.Get("fuel"));
+                Pass(adapter, Day);
+            }
+            Assert.That(world.Caravans.Count(other => WagonDrivers.LineOf(other.Id) == opened.Id.Value), Is.Zero, "nobody drives it without a wagon, and there is no wood for one");
+            pile.Add("fuel", 6);
+            Pass(adapter, 35 * Day);
+            var next = world.Caravans.Single(other => WagonDrivers.LineOf(other.Id) == opened.Id.Value);
+            Assert.That((next.Id.Equals(wagon.Id), world.LostLines.Count), Is.EqualTo((false, 0)));
+            var heir = WagonDrivers.Meet(world, next);
+            Assert.That((heir.Id.Equals(who.Id), heir.Name == who.Name, heir.IsAlive), Is.EqualTo((false, false, true)), "another person, with a name of their own");
+            Assert.That(world.Shops.Where(shop => shop.Keeper.Equals(who.Id)).Sum(shop => shop.Gold + shop.Stock.Items.Count), Is.Zero, "and nothing of the lost wagon is there again");
             Assert.That(world.PlayerBountyGold > 0, Is.EqualTo(!kill), "a driver who got away has told the watch of the town");
         }
 

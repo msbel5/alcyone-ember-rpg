@@ -33,6 +33,12 @@ namespace EmberCrpg.Simulation.World
 
         private static readonly ConditionalWeakTable<OverlandMap, Dictionary<ulong, int[]>> Roads = new ConditionalWeakTable<OverlandMap, Dictionary<ulong, int[]>>();
 
+        private const ulong Driver = 1_000_000UL; // each new driver of a line has a number so much higher
+
+        /// <summary>The line a wagon was built for, whoever drives it.</summary>
+        public static ulong LineOf(CaravanId wagon) => wagon.Value % Driver;
+        public static CaravanId After(CaravanId lost) => new CaravanId(lost.Value + Driver);
+
         public static ActorId BodyOf(CaravanId wagon) => Residents.BodyOf(new NpcId(Marker | wagon.Value));
         public static bool IsDriver(NpcId id) => (id.Value & Marker) != 0UL;
         public static bool IsDriver(ActorId id) => Residents.IsGenerated(id) && IsDriver(Residents.PersonOf(id));
@@ -73,7 +79,7 @@ namespace EmberCrpg.Simulation.World
             if (wagon.PayloadRemaining == 0) wagon.Load(TownTrade.TakeLoad(world, line));
             var id = BodyOf(wagon.Id);
             if (world.Actors.TryGet(id, out var known)) return known;
-            var opened = world.FindTradeRoute(new TradeRouteId(wagon.Id.Value)) ?? line; // whichever way the wagon rolls now
+            var opened = world.FindTradeRoute(new TradeRouteId(LineOf(wagon.Id))) ?? line; // whichever way the wagon rolls now
             Residents.TryTownOf(opened.OriginSiteId, out var home);
             var facts = world.Overland.FactsOf(home);
             var dice = new XorShiftRng(unchecked((uint)wagon.Id.Value * 2654435761u ^ (world.WorldProfile?.Seed ?? 0u)) | 1u);
@@ -120,6 +126,7 @@ namespace EmberCrpg.Simulation.World
             if (wares == null) world.Shops.Add(wares = new Shop(Road, driver.Id, null, 0));
             if (wagon.PayloadRemaining > 0) wares.Stock.TryAdd(new InventoryItem(world.MintItem(), line.ItemTag, SettlementTradeService.NameFor(world, line.ItemTag), wagon.PayloadRemaining));
             world.Caravans.Remove(wagon);
+            world.LostLines.Add(new LostLine { Wagon = wagon.Id.Value, Day = world.Time.TotalMinutes / GameTime.MinutesPerDay });
             JourneyRules.Note(world, $"wagon_lost id:{wagon.Id.Value} item:{line.ItemTag} load:{wagon.PayloadRemaining}");
         }
 

@@ -31,7 +31,11 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Game.FinishHomecoming();
             yield return Until(() => Shows("HOME AGAIN"), "the closing page");
             Assert.That(Shows("hands you a lantern. It is in your pack."), Is.True, Everything);
-            yield return Click("CONTINUE");
+            for (int i = 0; i < 5 && !Free; i++) // the first picture after the start of the game may swallow a click
+            {
+                yield return Click("CONTINUE");
+                yield return Frames(20);
+            }
             yield return Until(() => Free, "the story to let go");
         }
 
@@ -51,7 +55,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
 
             yield return Tap(Keys.lKey);
             yield return Frames(3);
-            Assert.That((LanternRules.Burns(World), InTheHand?.Burns, InTheHand?.GetComponent<Light>().isActiveAndEnabled), Is.EqualTo((true, (bool?)true, (bool?)true)));
+            Assert.That((LanternRules.Burns(World), InTheHand?.Burns, InTheHand?.GetComponentInChildren<Light>().isActiveAndEnabled), Is.EqualTo((true, (bool?)true, (bool?)true)));
             yield return Tap(Keys.lKey);
             yield return Frames(3);
             Assert.That((LanternRules.Burns(World), InTheHand?.Burns), Is.EqualTo((false, (bool?)false)), "still in the hand, and dark");

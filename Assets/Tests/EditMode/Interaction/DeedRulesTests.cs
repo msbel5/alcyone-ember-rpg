@@ -237,8 +237,18 @@ namespace EmberCrpg.Tests.EditMode.Interaction
             HouseholdSystem.Tick(world, night);
             Assert.That(world.Fixtures.Find(door.Id).Open, Is.False, "shut for the night, though it does not lock");
             Assert.That(world.Fixtures.Find(door.Id).Damage, Is.EqualTo(FixtureDamage.LockBroken));
+            // LIFE4-01: without wood and iron nobody mends a lock, and what it takes is gone from the store of the town.
+            var pile = world.FindStockpile(EmberCrpg.Simulation.Living.Residents.SiteOf(adapter.Town.Town));
+            pile.Remove("fuel", pile.Get("fuel"));
             HouseholdSystem.Tick(world, new GameTime(night.TotalMinutes + 4 * GameTime.MinutesPerDay));
+            Assert.That(world.Fixtures.Find(door.Id).Damage, Is.EqualTo(FixtureDamage.LockBroken));
+            pile.Add("fuel", 3);
+            pile.Add("iron_ore", 2);
+            int iron = pile.Get("iron_ore") + pile.Get("iron_ingot");
+            HouseholdSystem.Tick(world, new GameTime(night.TotalMinutes + 7 * GameTime.MinutesPerDay));
             Assert.That((world.Fixtures.Find(door.Id).Damage, world.Fixtures.Find(door.Id).Mended), Is.EqualTo((FixtureDamage.None, 1)));
+            HouseholdSystem.Tick(world, new GameTime(night.TotalMinutes + 8 * GameTime.MinutesPerDay));
+            Assert.That((pile.Get("fuel"), pile.Get("iron_ore") + pile.Get("iron_ingot")), Is.EqualTo((2, iron - 1)), "once");
         }
 
         [Test]

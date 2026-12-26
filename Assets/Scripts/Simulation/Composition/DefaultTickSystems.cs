@@ -455,6 +455,7 @@ namespace EmberCrpg.Simulation.Composition
                 long told = world.Events?.TotalAppended ?? 0L;
                 _caravans.Tick(world.Caravans, world.FindTradeRoute, world.FindStockpile, context.Stamp, world.Events);
                 EmberCrpg.Simulation.World.TownTrade.Day(world, context.Stamp);
+                FamilyStores.Day(world, context.Stamp);
                 if (world.Shops.Count == 0 || world.Events == null) return;
                 // Whatever came in with the goods of the town is for the counters of its traders.
                 int since = Math.Max(0, world.Events.Events.Count - (int)(world.Events.TotalAppended - told)), until = world.Events.Events.Count;

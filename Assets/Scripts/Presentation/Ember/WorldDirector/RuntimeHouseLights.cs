@@ -69,7 +69,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         // The panes know no light of their own. By day all of them are clear.
         private static void ColourPanes()
         {
-            float day = Mathf.Clamp01(RenderSettings.ambientLight.grayscale / 0.5f);
+            float day = Mathf.InverseLerp(0.17f, 0.5f, RenderSettings.ambientLight.grayscale);
             RuntimeMaterialPalette.Glass(lit: false).color = Color.Lerp(new Color(0.03f, 0.05f, 0.10f, 0.55f), new Color(0.72f, 0.82f, 0.92f, 0.16f), day);
             RuntimeMaterialPalette.Glass(lit: true).color = Color.Lerp(new Color(1f, 0.70f, 0.32f, 0.45f), new Color(0.80f, 0.84f, 0.88f, 0.16f), day);
         }

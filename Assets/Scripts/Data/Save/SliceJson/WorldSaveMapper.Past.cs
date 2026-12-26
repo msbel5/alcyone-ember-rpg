@@ -11,6 +11,24 @@ namespace EmberCrpg.Data.Save
     /// <summary>What towns are laid out from, and the past of the world with the names of everyone it touched.</summary>
     public static partial class WorldSaveMapper
     {
+        private static LarderSaveData[] ToLarderData(List<Domain.World.Larder> rows) => (rows ?? new List<Domain.World.Larder>()).Select(row => new LarderSaveData
+        {
+            town = row.Town, began = row.Began, grown = row.Grown, bought = row.Bought, eaten = row.Eaten, spoiled = row.Spoiled, food = row.Food, hungryDays = row.HungryDays, day = row.Day,
+        }).ToArray();
+
+        private static List<Domain.World.Larder> ToLarders(LarderSaveData[] rows) => (rows ?? Array.Empty<LarderSaveData>()).Where(row => row != null && row.town != 0UL && row.food >= 0).Select(row => new Domain.World.Larder
+        {
+            Town = row.town, Began = row.began, Grown = row.grown, Bought = row.bought, Eaten = row.eaten, Spoiled = row.spoiled, Food = row.food, HungryDays = Math.Max(0, row.hungryDays), Day = row.day,
+        }).ToList();
+
+        private static FamilyMoveSaveData[] ToFamilyMoveData(List<Domain.World.FamilyMove> rows) => (rows ?? new List<Domain.World.FamilyMove>()).Select(row => new FamilyMoveSaveData
+        {
+            from = row.From, to = row.To, fromHouse = row.FromHouse, toHouse = row.ToHouse, people = row.People, day = row.Day,
+        }).ToArray();
+
+        private static List<Domain.World.FamilyMove> ToFamilyMoves(FamilyMoveSaveData[] rows) => (rows ?? Array.Empty<FamilyMoveSaveData>()).Where(row => row != null && row.from != 0UL && row.to != 0UL && row.people > 0)
+            .Select(row => new Domain.World.FamilyMove { From = row.from, To = row.to, FromHouse = row.fromHouse, ToHouse = row.toHouse, People = row.people, Day = row.day }).ToList();
+
         private static TownFactsSaveData[] ToTownFactsData(List<TownFacts> facts) => (facts ?? new List<TownFacts>()).Select(row => new TownFactsSaveData
         {
             town = row.Town.Value, lord = row.Lord, people = row.People, named = row.Named, countryfolk = row.Countryfolk,

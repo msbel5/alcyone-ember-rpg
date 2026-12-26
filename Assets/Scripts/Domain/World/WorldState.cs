@@ -53,6 +53,10 @@ namespace EmberCrpg.Domain.World
         public List<StockpileComponent> Stockpiles = new List<StockpileComponent>();
         public List<TradeRouteDef> TradeRoutes = new List<TradeRouteDef>();
         public List<CaravanInstance> Caravans = new List<CaravanInstance>();
+        /// <summary>What the families of each town have to eat, who of them has moved, and the lines nobody drives. See FamilyStores and TownTrade.</summary>
+        public List<Larder> Larders = new List<Larder>();
+        public List<FamilyMove> FamilyMoves = new List<FamilyMove>();
+        public List<LostLine> LostLines = new List<LostLine>();
         public List<ToolCallTraceRecord> ToolCallTrace = new List<ToolCallTraceRecord>();
         public List<LlmProposalLogEntry> LlmProposalLog = new List<LlmProposalLogEntry>();
         public List<NpcSeedRecord> NpcSeeds = new List<NpcSeedRecord>();
@@ -92,6 +96,9 @@ namespace EmberCrpg.Domain.World
             Stockpiles ??= new List<StockpileComponent>();
             TradeRoutes ??= new List<TradeRouteDef>();
             Caravans ??= new List<CaravanInstance>();
+            Larders ??= new List<Larder>();
+            FamilyMoves ??= new List<FamilyMove>();
+            LostLines ??= new List<LostLine>();
             ToolCallTrace ??= new List<ToolCallTraceRecord>();
             LlmProposalLog ??= new List<LlmProposalLogEntry>();
             NpcSeeds ??= new List<NpcSeedRecord>();
@@ -359,6 +366,9 @@ namespace EmberCrpg.Domain.World
             Stockpiles = other.Stockpiles;
             TradeRoutes = other.TradeRoutes;
             Caravans = other.Caravans;
+            Larders = other.Larders;
+            FamilyMoves = other.FamilyMoves;
+            LostLines = other.LostLines;
             ToolCallTrace = other.ToolCallTrace;
             LlmProposalLog = other.LlmProposalLog;
             NpcSeeds = other.NpcSeeds;

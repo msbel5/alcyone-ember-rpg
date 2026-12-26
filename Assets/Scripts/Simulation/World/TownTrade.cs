@@ -16,7 +16,8 @@ namespace EmberCrpg.Simulation.World
     /// </summary>
     public static class TownTrade
     {
-        private const ulong FirstLine = 1000UL; // the authored route of the slice scene is number one
+        internal const ulong FirstLine = 1000UL; // the authored route of the slice scene is number one
+        private const int NextDriverAfter = 20, TimberForAWagon = 4;
         private const int LinesPerTown = 2, Load = 8, Rest = 3, Full = 120, Yield = 10, Bread = 24, Farthest = 14;
 
         /// <summary>Pairs of towns with a line between them, the youngest ties first. The same pair is named once.</summary>
@@ -98,7 +99,23 @@ namespace EmberCrpg.Simulation.World
                 else if (world.FindTradeRoute(wagon.RouteId) is { } line && world.FindStockpile(line.OriginSiteId) is { } pile && pile.Get(line.ItemTag) < Full)
                     pile.Add(line.ItemTag, line.ItemTag == "wheat" ? Bread : Yield); // the town eats of its bread too
             }
+            TakeUpLostLines(world, now, day);
             WagonDrivers.Follow(world);
+        }
+
+        // Somebody else of the town the line was opened from builds a wagon and drives. It begins empty: what was on the lost one is lost.
+        private static void TakeUpLostLines(WorldState world, GameTime now, long day)
+        {
+            for (int i = world.LostLines.Count - 1; i >= 0; i--)
+            {
+                var lost = world.LostLines[i];
+                ulong line = WagonDrivers.LineOf(new CaravanId(lost.Wagon));
+                if (day - lost.Day < NextDriverAfter || world.FindTradeRoute(new TradeRouteId(line)) is not { } route || world.FindStockpile(route.OriginSiteId) is not { } pile || pile.Get("fuel") < TimberForAWagon) continue;
+                pile.Remove("fuel", TimberForAWagon);
+                world.LostLines.RemoveAt(i);
+                world.Caravans.Add(new CaravanInstance(WagonDrivers.After(new CaravanId(lost.Wagon)), route.Id, route.OriginSiteId, 0, 0, CaravanState.Arrived));
+                world.Events?.Append(new WorldEvent(now, WorldEventKind.ChronicleEvent, default, route.OriginSiteId, $"line_taken_up:{line}"));
+            }
         }
 
         /// <summary>What a wagon carries leaves the store of the town when the wagon does, as far as it is there.</summary>

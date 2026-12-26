@@ -53,6 +53,29 @@ namespace EmberCrpg.Data.Save
     }
 
     [Serializable]
+    public sealed class LarderSaveData
+    {
+        public ulong town;
+        public int began, grown, bought, eaten, spoiled, food, hungryDays;
+        public long day;
+    }
+
+    [Serializable]
+    public sealed class FamilyMoveSaveData
+    {
+        public ulong from, to;
+        public int fromHouse, toHouse, people;
+        public long day;
+    }
+
+    [Serializable]
+    public sealed class LostLineSaveData
+    {
+        public ulong wagon;
+        public long day;
+    }
+
+    [Serializable]
     public sealed class CaravanSaveData
     {
         public long id;

@@ -138,12 +138,12 @@ namespace EmberCrpg.Simulation.Composition
         {
             Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.Economy.cs", 72, "stockpile.Add(entry.itemTag, entry.count);"),
             Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.Economy.cs", 74, "stockpiles.Add(stockpile);"),
-            Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.cs", 319, "world.Stockpiles = ToStockpiles(data.stockpiles);"),
+            Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.cs", 322, "world.Stockpiles = ToStockpiles(data.stockpiles);"),
             Callsite("Assets/Scripts/Domain/Process/StockpileRecipeInventory.cs", 25, "return _pile.Remove(itemTag, quantity) == quantity;"),
             Callsite("Assets/Scripts/Domain/Process/StockpileRecipeInventory.cs", 33, "_pile.Add(itemTag, quantity);"),
             Callsite("Assets/Scripts/Domain/World/WorldState.cs", 53, "public List<StockpileComponent> Stockpiles = new List<StockpileComponent>();"),
-            Callsite("Assets/Scripts/Domain/World/WorldState.cs", 92, "Stockpiles ??= new List<StockpileComponent>();"),
-            Callsite("Assets/Scripts/Domain/World/WorldState.cs", 359, "Stockpiles = other.Stockpiles;"),
+            Callsite("Assets/Scripts/Domain/World/WorldState.cs", 96, "Stockpiles ??= new List<StockpileComponent>();"),
+            Callsite("Assets/Scripts/Domain/World/WorldState.cs", 366, "Stockpiles = other.Stockpiles;"),
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 188, "larder.Add(\"wheat\", 150 * (facts?.Provision ?? 100) / 100);"),
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 189, "if (facts != null && EmberCrpg.Simulation.World.TownTrade.GoodsOf(facts) is var own && own != \"wheat\") larder.Add(own, 40);"),
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 190, "_world.Stockpiles.Add(larder);"),
@@ -167,8 +167,12 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Simulation/Magic/SpellResolver.cs", 130, "context.TerrainStockpile.Add(context.ResultTerrainTag, 1);"),
             Callsite("Assets/Scripts/Simulation/World/CaravanSystem.cs", 50, "var loaded = origin?.Remove(route.ItemTag, route.QuantityPerCaravan) ?? 0;"),
             Callsite("Assets/Scripts/Simulation/World/CaravanSystem.cs", 92, "destination.Add(route.ItemTag, caravan.PayloadRemaining);"),
-            Callsite("Assets/Scripts/Simulation/World/TownTrade.cs", 99, "pile.Add(line.ItemTag, line.ItemTag == \"wheat\" ? Bread : Yield); // the town eats of its bread too"), // FRP-35: inside world.caravans@Daily:10, what the land yields for the wagon
-            Callsite("Assets/Scripts/Simulation/World/TownTrade.cs", 108, "return pile == null ? 0 : pile.Remove(line.ItemTag, line.QuantityPerCaravan);"), // FRP-36: inside world.caravans@Daily:10 the load leaves with the wagon, or when the party meets it
+            Callsite("Assets/Scripts/Simulation/World/TownTrade.cs", 100, "pile.Add(line.ItemTag, line.ItemTag == \"wheat\" ? Bread : Yield); // the town eats of its bread too"), // FRP-35: inside world.caravans@Daily:10, what the land yields for the wagon
+            Callsite("Assets/Scripts/Simulation/World/TownTrade.cs", 125, "return pile == null ? 0 : pile.Remove(line.ItemTag, line.QuantityPerCaravan);"), // FRP-36: inside world.caravans@Daily:10 the load leaves with the wagon, or when the party meets it
+            Callsite("Assets/Scripts/Simulation/World/TownTrade.cs", 114, "pile.Remove(\"fuel\", TimberForAWagon);"), // FRP-41: inside world.caravans@Daily:10, the wood of the wagon that follows a lost one
+            Callsite("Assets/Scripts/Simulation/Living/FamilyStores.cs", 65, "bought += DaysInASack * pile.Remove(\"wheat\", Math.Min(SacksADay, Math.Max(0, pile.Get(\"wheat\") - TownKeeps)));"), // FRP-41: inside world.caravans@Daily:10, what the town can spare for its families
+            Callsite("Assets/Scripts/Simulation/Interaction/HouseholdSystem.cs", 62, "pile.Remove(Timber, 1);"), // FRP-41: once an hour with the households, wood for what is mended
+            Callsite("Assets/Scripts/Simulation/Interaction/HouseholdSystem.cs", 63, "if (lockToo) pile.Remove(iron, 1);"),
             Callsite("Assets/Scripts/Simulation/World/RuntimeHistorySystem.cs", 107, "destination.Add(\"wheat\", quantity);"),
             Callsite("Assets/Scripts/Simulation/World/WorldFactory.cs", 129, "furnaceStock.Add(\"iron\", 8);"),
             Callsite("Assets/Scripts/Simulation/World/WorldFactory.cs", 131, "stallStock.Add(\"coin\", 100);"),

@@ -70,6 +70,7 @@ namespace EmberCrpg.Simulation.Living
                 case WorldEventKind.ChronicleEvent:
                     return evt.SiteId.IsEmpty || reason.StartsWith("journey_", System.StringComparison.Ordinal) ? null // the player's own way
                         : reason == Quest.Homecoming.News ? Quest.Homecoming.NewsLine
+                        : FamilyStores.Told(reason) is { } told ? told
                         : "The chroniclers wrote a new page this month, so the elders say.";
                 case WorldEventKind.VerminTheft:
                     return "Rats got into the larder again - the stores are lighter for it.";

@@ -92,7 +92,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 _world.Overland = EmberCrpg.Simulation.Overland.OverlandWorldgen.Generate(
                     generated,
                     new EmberCrpg.Domain.Overland.OverlandParameters(geo.Width, geo.Height),
-                    _world.OverlandRules > 0 ? _world.OverlandRules : _world.TownFacts.Count > 0 ? EmberCrpg.Domain.Overland.OverlandMap.GrownTowns : EmberCrpg.Domain.Overland.OverlandMap.OldRules,
+                    _world.TownFacts.Count == 0 ? EmberCrpg.Domain.Overland.OverlandMap.OldRules : _world.OverlandRules > 0 ? _world.OverlandRules : EmberCrpg.Domain.Overland.OverlandMap.GrownTowns,
                     _world.MainQuest.Delves.Count > 0 ? _world.MainQuest.Delves : null);
                 if (_world.TownFacts.Count > 0) _world.Overland.Remember(_world.TownFacts); // its towns stay as they were laid out, whatever this version would make of its past
                 UnityEngine.Debug.Log("[Load] B02 overland rebuilt from profile seed=" + profile.Seed
@@ -113,6 +113,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             EmberCrpg.Simulation.Living.TownWorkplaces.KeepOldPlans(_world);
             if (!EmberCrpg.Simulation.Overland.JourneyRules.IsSound(_world.Journey, _world.Overland)) _world.Journey = null; // the party stays where it was last seen
             MendTheStory();
+            EmberCrpg.Simulation.Living.FamilyStores.MoveIn(_world);
             OpenTown();
 
             // DET-01: re-derive the composer's hourly/daily tick accumulators from the restored

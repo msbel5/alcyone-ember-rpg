@@ -19,6 +19,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
     {
         public string Name;
         public int Food, AtWork;
+        /// <summary>The families of its houses, and for how many days they have bread. -1 where nobody has counted yet.</summary>
+        public int Families, FamilyDays = -1;
         public string News, Trouble;
         public readonly List<TownPerson> People = new List<TownPerson>();
     }
@@ -46,6 +48,11 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             foreach (var entry in FoodPileCache.Build(_world, foods))
                 if (entry.Pile.SiteId.Equals(site))
                     foreach (var food in foods) town.Food += entry.Pile.Get(food);
+            if (_world.Overland?.FactsOf(here) is { } facts && FamilyStores.Mouths(_world, facts) is > 0 and var mouths)
+            {
+                town.Families = mouths;
+                if (FamilyStores.Of(_world, here.Value) is { } larder) town.FamilyDays = larder.Food / mouths;
+            }
             town.News = _world.Rumors?.FindLast(rumor => rumor.SiteId.Equals(site))?.Text;
             town.Trouble = TownTrouble(site, town);
             return town;
@@ -54,6 +61,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         // What anybody can see for themselves by walking round: empty larder, cold forge.
         private string TownTrouble(EmberCrpg.Domain.Core.SiteId site, TownReport town)
         {
+            if (town.FamilyDays == 0) return "The families have nothing left at home. Some speak of leaving.";
             if (town.Food < town.People.Count) return town.Food == 0 ? "The larder is empty." : "Food is running short.";
             bool forge = false;
             foreach (var bench in _world.Worksites.Records)

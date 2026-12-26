@@ -14,7 +14,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     /// </summary>
     public sealed class RuntimeFigureLight : MonoBehaviour
     {
-        private const float Pause = 0.15f, LampsAnew = 0.5f, Chest = 0.9f, FromTheSky = 1.25f, FromTheSun = 0.55f, FromALamp = 0.75f;
+        private const float Pause = 0.15f, LampsAnew = 0.5f, Chest = 0.9f, FromTheSky = 1.25f, FromTheSun = 0.55f, FromALamp = 0.7f;
         private static readonly int Tint = Shader.PropertyToID("_Color");
         private static readonly List<Light> Lamps = new List<Light>();
         private static Light _sun;
@@ -62,9 +62,10 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             {
                 if (lamp == null || !lamp.isActiveAndEnabled) continue;
                 var from = lamp.transform.position;
-                float far = (from - spot).sqrMagnitude / (lamp.range * lamp.range);
+                float metres = (from - spot).sqrMagnitude, far = metres / (lamp.range * lamp.range);
                 if (far >= 1f || IsHidden(from, spot, self)) continue;
-                light += lamp.color * (lamp.intensity * FromALamp * (1f - far) * (1f - far));
+                far = 1f - far * far;
+                light += lamp.color * (lamp.intensity * FromALamp * far * far / Mathf.Max(0.6f, metres)); // as it falls on a wall that far away
             }
             return new Color(Mathf.Clamp01(light.r), Mathf.Clamp01(light.g), Mathf.Clamp01(light.b), 1f);
         }
@@ -82,7 +83,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             _sun = null;
             foreach (var light in FindObjectsByType<Light>(FindObjectsSortMode.None))
                 if (light.type == LightType.Directional) _sun = light;
-                else Lamps.Add(light);
+                else if (light.cullingMask != 1 << RuntimeLantern.HandLayer) Lamps.Add(light);
         }
     }
 

@@ -31,6 +31,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             head.style.paddingLeft = 24; head.style.paddingRight = 24;
             head.Add(Fact("People", town.People.Count + ", " + town.AtWork + " at work"));
             head.Add(Fact("Food in store", town.Food == 0 ? "none" : town.Food + (town.Food == 1 ? " meal" : " meals")));
+            if (town.Families > 0) head.Add(Fact("Families", town.Families + " people, " + (town.FamilyDays < 0 ? "nobody has counted their bread" : town.FamilyDays == 0 ? "no bread left at home" : "bread for " + town.FamilyDays + (town.FamilyDays == 1 ? " day" : " days"))));
             head.Add(Fact("Trouble", town.Trouble ?? "None that anybody speaks of."));
             head.Add(Fact("Latest word", string.IsNullOrEmpty(town.News) ? "A quiet day." : town.News));
             content.Add(head);

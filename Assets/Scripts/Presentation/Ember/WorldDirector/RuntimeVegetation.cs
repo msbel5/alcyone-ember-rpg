@@ -33,15 +33,15 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             {
                 var foot = new Vector3((float)(tree.Spot.East - corner.East), 0f, (float)(tree.Spot.North - corner.North));
                 foot.y = terrain.SampleHeight(tile.position + foot);
-                float yaw = tree.Seed % 360u;
+                float yaw = tree.Seed % 360u, tall = Mathf.Max(1f, tree.Scale); // a young one is thin and not low: one walks under its branches
                 for (int i = 0; i < Tiers.Length; i++)
                 {
                     var (y, wide, high, turn) = Tiers[i];
-                    Box(corners, normals, faces[i == 0 ? 0 : 1 + (int)((tree.Seed >> 14) & 1)], foot + Vector3.up * y * tree.Scale, new Vector3(wide, high, wide) * (tree.Scale / 2f), Quaternion.Euler(0f, yaw + turn, 0f));
+                    Box(corners, normals, faces[i == 0 ? 0 : 1 + (int)((tree.Seed >> 14) & 1)], foot + Vector3.up * y * tall, new Vector3(wide * tree.Scale, high * tall, wide * tree.Scale) / 2f, Quaternion.Euler(0f, yaw + turn, 0f));
                 }
                 var trunk = root.AddComponent<CapsuleCollider>();
                 trunk.radius = tree.TrunkRadius;
-                trunk.height = 2.6f * tree.Scale + 1f; // it goes on under the ground, so that nobody slips over its foot
+                trunk.height = 2.6f * tall + 1f; // it goes on under the ground, so that nobody slips over its foot
                 trunk.center = foot + Vector3.up * (trunk.height / 2f - 1f);
             }
             var mesh = new Mesh { name = "Trees", hideFlags = HideFlags.DontSave, indexFormat = corners.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16, subMeshCount = 3 };

@@ -37,7 +37,13 @@ namespace EmberCrpg.Simulation.Living
         private const ulong Marker = 1UL << 44;
         private const ulong LastGenerated = 1_000_000UL; // ids above it were given to somebody while the game ran
 
-        private static readonly ConditionalWeakTable<TownPlan, Dictionary<int, Family>> Known = new ConditionalWeakTable<TownPlan, Dictionary<int, Family>>();
+        private sealed class Census
+        {
+            public Dictionary<int, Family> Founding, Now;
+            public int Moves = -1;
+        }
+
+        private static readonly ConditionalWeakTable<TownPlan, Census> Known = new ConditionalWeakTable<TownPlan, Census>();
         private static readonly Dictionary<int, Family> Nobody = new Dictionary<int, Family>();
 
         public static bool IsFolk(NpcId id) => id.Value >= Marker && id.Value < Marker << 1;
@@ -47,8 +53,33 @@ namespace EmberCrpg.Simulation.Living
         public static IReadOnlyDictionary<int, Family> Of(WorldState world, TownPlan plan, SettlementId town)
         {
             if (plan?.Layout.Grown == null || world?.NpcSeeds == null || plan.Kind == SettlementKind.Dungeon) return Nobody;
-            return Known.GetValue(plan, _ => MoveIn(world, plan, town));
+            var census = Counted(world, plan, town);
+            if (census.Moves == world.FamilyMoves.Count) return census.Now;
+            var now = new Dictionary<int, Family>(census.Founding);
+            foreach (var move in world.FamilyMoves)
+            {
+                if (move.From == town.Value) now.Remove(HouseAt(plan, move.FromHouse));
+                if (move.To != town.Value || HouseAt(plan, move.ToHouse) is var house && house < 0) continue;
+                var origin = TownPlan.Of(world.Overland, new SettlementId(move.From));
+                if (origin == null || !Counted(world, origin, new SettlementId(move.From)).Founding.TryGetValue(HouseAt(origin, move.FromHouse), out var family)) continue;
+                now[house] = new Family { House = house, Name = family.Name, Children = family.Children, IsNew = true,
+                    Grown = family.Grown.Select(person => new NpcSeedRecord(person.Id, town, person.Faction, person.Name, person.BirthYear, person.Role)).ToList() };
+            }
+            census.Now = now;
+            census.Moves = world.FamilyMoves.Count;
+            return now;
         }
+
+        private static Census Counted(WorldState world, TownPlan plan, SettlementId town) => Known.GetValue(plan, _ => new Census { Founding = MoveIn(world, plan, town) });
+
+        private static int HouseAt(TownPlan plan, int address)
+        {
+            for (int i = 0; i < plan.Buildings.Count; i++) if (plan.Buildings[i].Address == address) return i;
+            return -1;
+        }
+
+        /// <summary>Whether the party is or was among them: somebody of its families is a person now.</summary>
+        public static bool IsAwake(WorldState world, SettlementId town) => world.NpcSeeds.Any(seed => seed != null && seed.Home.Equals(town) && IsFolk(seed.Id));
 
         private static Dictionary<int, Family> MoveIn(WorldState world, TownPlan plan, SettlementId town)
         {
@@ -57,7 +88,7 @@ namespace EmberCrpg.Simulation.Living
             var places = new Dictionary<ulong, (GridPosition Home, GridPosition Day)>();
             TownHousing.Settle(plan, default, named, places);
             var taken = new HashSet<int>(places.Values.Select(place => plan.HouseAt(place.Home.X, place.Home.Y)));
-            var homes = plan.Homes().Where(house => plan.UseOf(house) == HouseUse.Home && !taken.Contains(house)).OrderBy(house => plan.Buildings[house].Address).ToList();
+            var homes = plan.Homes().Where(house => plan.FoundedAs(house) == HouseUse.Home && !taken.Contains(house)).OrderBy(house => plan.Buildings[house].Address).ToList();
             var families = new Dictionary<int, Family>();
             int people = facts.People - facts.Named;
             if (homes.Count == 0 || people <= 0) return families;
@@ -143,12 +174,12 @@ namespace EmberCrpg.Simulation.Living
             return plan.Free(new GridPosition((int)Math.Round(x), (int)Math.Round(z)));
         }
 
-        /// <summary>They eat what they have at home, three times a day and when they are hungry.
-        /// shortcut: nobody counts those stores, count them when a famine is to reach a family by its name.</summary>
+        /// <summary>They eat what they have at home, three times a day and when they are hungry. FamilyStores has counted it for
+        /// the whole town that day, so nothing is taken away here. Where it has run out there is no supper.</summary>
         public static void Supper(WorldState world, GameTime now)
         {
             foreach (var actor in world.Actors.Records)
-                if (actor != null && actor.IsAlive && actor.Needs.Hunger.Value >= NeedConsumptionSystem.HungerEatThreshold && IsFolk(actor.Id)
+                if (actor != null && actor.IsAlive && actor.Needs.Hunger.Value >= NeedConsumptionSystem.HungerEatThreshold && IsFolk(actor.Id) && !FamilyStores.IsBare(world, actor.Id)
                     && actor.ActionState.CurrentAction != ActorActionType.Sleep) Actions.FoodOperations.Feed(actor);
         }
 

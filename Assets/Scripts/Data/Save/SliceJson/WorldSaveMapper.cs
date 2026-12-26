@@ -217,6 +217,9 @@ inventory = ToInventoryData(world.PlayerInventory),
                 litItemId = world.LitItemId,
                 townFacts = ToTownFactsData(world.TownFacts),
                 overlandRules = world.Overland?.Rules ?? world.OverlandRules,
+                larders = ToLarderData(world.Larders),
+                familyMoves = ToFamilyMoveData(world.FamilyMoves),
+                lostLines = (world.LostLines ?? new List<LostLine>()).Select(row => new LostLineSaveData { wagon = row.Wagon, day = row.Day }).ToArray(),
                 chronicle = ToPastData(world.Chronicle),
                 playerKnownSpellIds = (world.PlayerKnownSpellIds ?? new List<string>()).ToArray(),
                 playerKnownSpellIdsAuthored = world.PlayerKnownSpellIds != null, // B20
@@ -467,6 +470,9 @@ world.Items = ToItemStore(data.itemRecords);
             world.Shops = ToShops(data.shops);
             world.TownFacts = ToTownFacts(data.townFacts);
             world.OverlandRules = data.overlandRules;
+            world.Larders = ToLarders(data.larders);
+            world.FamilyMoves = ToFamilyMoves(data.familyMoves);
+            world.LostLines = (data.lostLines ?? Array.Empty<LostLineSaveData>()).Where(row => row != null && row.wagon != 0UL).Select(row => new LostLine { Wagon = row.wagon, Day = row.day }).ToList();
             world.Chronicle = ToPast(data.chronicle);
             world.Camp = data.inCamp ? new GridPosition(data.campX, data.campY) : (GridPosition?)null;
             world.OpenLand = data.inOpenLand ? new GridPosition(data.openLandX, data.openLandY) : (GridPosition?)null;

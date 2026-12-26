@@ -50,7 +50,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             ["rope"] = new[] { Turned(0f, 0f, 0f, 0xB89B62, 0f, 0.1f, 0.02f, 0.11f, 0.04f, 0.1f), Turned(0f, 0.04f, 0f, 0xA98C56, 0f, 0.095f, 0.02f, 0.105f, 0.04f, 0.09f), Turned(0f, 0.079f, 0f, 0x2A2118, 0f, 0.05f, 0.002f, 0.05f) },
             ["lantern_hooded"] = new[]
             {
-                Turned(0f, 0f, 0f, 0x3E3E44, 0f, 0.055f, 0.02f, 0.055f, 0.035f, 0.04f), Turned(0f, 0.035f, 0f, 0xBFAF82, 0f, 0.036f, 0.055f, 0.042f, 0.11f, 0.036f),
+                Turned(0f, 0f, 0f, 0x3E3E44, 0f, 0.055f, 0.02f, 0.055f, 0.035f, 0.04f), Turned(0f, 0.035f, 0f, 0xE6DCC2, 0f, 0.013f, 0.05f, 0.012f, 0.055f, 0.004f), // a candle in an open frame
                 Turned(0f, 0.145f, 0f, 0x3E3E44, 0f, 0.05f, 0.015f, 0.055f, 0.045f, 0.022f, 0.055f, 0.012f),
                 Box(-0.047f, 0.03f, 0f, 0.008f, 0.12f, 0.012f, 0x55555C), Box(0.047f, 0.03f, 0f, 0.008f, 0.12f, 0.012f, 0x55555C), Box(0f, 0.03f, 0.047f, 0.012f, 0.12f, 0.008f, 0x55555C), Box(0f, 0.03f, -0.047f, 0.012f, 0.12f, 0.008f, 0x55555C),
                 Box(-0.035f, 0.19f, 0f, 0.007f, 0.065f, 0.007f, 0x55555C), Box(0.035f, 0.19f, 0f, 0.007f, 0.065f, 0.007f, 0x55555C), Box(0f, 0.25f, 0f, 0.077f, 0.008f, 0.012f, 0x55555C),

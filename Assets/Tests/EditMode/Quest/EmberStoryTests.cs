@@ -25,7 +25,7 @@ namespace EmberCrpg.Tests.EditMode.Quest
         [TearDown]
         public void TearDown() => RuntimeMainQuestMirror.FinaleRequested = false;
 
-        private static DomainSimulationAdapter Large(out WorldState world, uint seed = OwnersWorld)
+        internal static DomainSimulationAdapter Large(out WorldState world, uint seed = OwnersWorld)
         {
             world = new WorldFactory().Create(roomSeed: 7);
             var adapter = new DomainSimulationAdapter(world);

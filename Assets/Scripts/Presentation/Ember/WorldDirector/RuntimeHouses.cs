@@ -21,6 +21,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private sealed class House
         {
             public int Index;
+            public HouseUse Use; // as it was built
             public Vector3 At;
             public GameObject Shell, Front, Fittings;
         }
@@ -33,6 +34,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private ulong _town;
         private Transform _player;
         private int _shells;
+        private bool _whole;
+        private float _nextLook;
 
         /// <summary>Houses with rooms in them now, for whoever measures.</summary>
         public int Fitted { get; private set; }
@@ -48,7 +51,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             for (int i = 0; i < plan.Buildings.Count; i++)
                 houses._houses.Add(new House { Index = i, At = new Vector3(plan.Buildings[i].OriginX, 0f, plan.Buildings[i].OriginZ) });
             var body = houses.Body();
-            bool whole = plan.Buildings.Count <= Whole;
+            bool whole = houses._whole = plan.Buildings.Count <= Whole;
             foreach (var house in houses._houses)
             {
                 float far = Far(house, body);
@@ -57,7 +60,6 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 if (whole || far < FittedAtOnce) houses.FitOut(house);
             }
             houses._houses.Sort((a, b) => Far(a, body).CompareTo(Far(b, body)));
-            houses.enabled = !whole;
         }
 
         // Before the player is put into the scene they are about to stand on the square.
@@ -71,6 +73,12 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         private void Update()
         {
+            if (Time.time >= _nextLook)
+            {
+                _nextLook = Time.time + 2f;
+                foreach (var house in _houses) if (house.Shell != null && house.Use != _plan.UseOf(house.Index)) BuildAnew(house); // its people have left it
+            }
+            if (_whole) return;
             var body = Body();
             _clock.Restart();
             for (int i = 0; _shells < _houses.Count && i < _houses.Count && _clock.Elapsed.TotalMilliseconds < Budget; i++)
@@ -86,14 +94,25 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             if (next != null && _clock.Elapsed.TotalMilliseconds < Budget) FitOut(next);
         }
 
+        private void BuildAnew(House house)
+        {
+            Destroy(house.Shell);
+            if (house.Fittings != null) Fitted--;
+            (house.Shell, house.Front, house.Fittings) = (null, null, null);
+            _shells--;
+            Raise(house);
+            if (_whole) FitOut(house);
+        }
+
         private void Raise(House house)
         {
             var place = _plan.Buildings[house.Index];
+            house.Use = _plan.UseOf(house.Index);
             house.Shell = RuntimeBuildingBuilder.Shell(transform, _plan, house.Index,
                 _game == null ? (System.Func<float, float, float>)null : (x, z) => _game.HeightAt(place.OriginX + x, place.OriginZ + z));
             RuntimeHouseSigns.Hang(house.Shell, _plan, house.Index);
             _shells++;
-            if (!enabled || _plan.Buildings.Count <= Whole) return;
+            if (_whole) return;
             house.Front = new GameObject("Front");
             house.Front.transform.SetParent(house.Shell.transform, worldPositionStays: false);
             RuntimeHouseFittings.PaintFront(house.Front.transform, place, _plan.UseOf(house.Index));

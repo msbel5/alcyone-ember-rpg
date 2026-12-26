@@ -28,7 +28,7 @@ namespace EmberCrpg.Simulation.Interaction
                 if (!atHome) continue;
                 bool isUp = keeper.ActionState.CurrentAction != ActorActionType.Sleep;
 
-                if (state.Damage != FixtureDamage.None && now.TotalMinutes - state.ChangedAt >= MendDays * GameTime.MinutesPerDay)
+                if (state.Damage != FixtureDamage.None && now.TotalMinutes - state.ChangedAt >= MendDays * GameTime.MinutesPerDay && Mends(world, state, now))
                 {
                     state.Damage = FixtureDamage.None;
                     state.Mended++;
@@ -46,6 +46,25 @@ namespace EmberCrpg.Simulation.Interaction
                     && now.TotalMinutes - state.KnockedAt > Household.AnswerMinutes) world.Fixtures.Forget(state.Id);
             }
         }
+
+        // Wood from the store of the town, and iron as well for a lock. Whoever has learned it does it in three days, and a house
+        // that has to do it alone takes twice as long. Without the wood it stays as it is.
+        private static bool Mends(WorldState world, FixtureState state, GameTime now)
+        {
+            var town = new Domain.Worldgen.SettlementId(state.Id.Town);
+            if (world.FindStockpile(Residents.SiteOf(town)) is not { } pile) return false;
+            bool lockToo = state.Damage == FixtureDamage.LockBroken;
+            string iron = pile.Get("iron_ingot") > 0 ? "iron_ingot" : "iron_ore";
+            if (pile.Get(Timber) < 1 || lockToo && pile.Get(iron) < 1) return false;
+            bool craft = world.NpcSeeds.Any(seed => seed != null && seed.Home.Equals(town) && (seed.Role == Domain.Worldgen.NpcRole.Artisan || seed.Role == Domain.Worldgen.NpcRole.Blacksmith)
+                && world.Actors.TryGet(Residents.BodyOf(seed.Id), out var hand) && hand.IsAlive);
+            if (!craft && now.TotalMinutes - state.ChangedAt < 2 * MendDays * GameTime.MinutesPerDay) return false;
+            pile.Remove(Timber, 1);
+            if (lockToo) pile.Remove(iron, 1);
+            return true;
+        }
+
+        private const string Timber = "fuel";
 
         // As the house itself keeps it.
         private static void Leave(FixtureState state, GameTime now, ActorRecord keeper)

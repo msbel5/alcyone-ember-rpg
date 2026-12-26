@@ -7,23 +7,37 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     /// <summary>The flame of a lantern and the light that falls from it, wherever the lantern is.</summary>
     public sealed class RuntimeLantern : MonoBehaviour
     {
-        private const float GlassMiddle = 0.09f;
+        private const float Wick = 0.1f;
+        /// <summary>What is held before the eye is on the layer of the player's own body, and the light for the land leaves that layer out.</summary>
+        internal const int HandLayer = 2;
 
-        public static RuntimeLantern On(Transform lantern)
+        /// <param name="raised">Metres over the flame from which the light falls. From the flame itself it would burn a hole into the ground
+        /// beside it.</param>
+        public static RuntimeLantern On(Transform lantern, float strength = 4f, float raised = 0.7f)
         {
             var flame = new GameObject("LanternFlame");
             flame.transform.SetParent(lantern, worldPositionStays: false);
-            flame.transform.localPosition = Vector3.up * GlassMiddle;
+            flame.transform.localPosition = Vector3.up * Wick;
             var glow = new RuntimeBoxBatch();
-            glow.Add("Flame", Vector3.zero, new Vector3(0.062f, 0.1f, 0.062f), RuntimeMaterialPalette.Glow(new Color(1f, 0.8f, 0.42f)), solid: false);
+            glow.Add("Flame", Vector3.zero, new Vector3(0.05f, 0.075f, 0.05f), RuntimeMaterialPalette.Glow(new Color(1f, 0.82f, 0.45f)), solid: false);
             glow.Build(flame.transform);
-            var light = flame.AddComponent<Light>();
+            Shine(flame, "LanternLight", Vector3.up * raised, strength, 17f, ~(1 << HandLayer));
+            return flame.AddComponent<RuntimeLantern>();
+        }
+
+        internal static Light Shine(GameObject from, string name, Vector3 at, float strength, float range, int layers)
+        {
+            var light = new GameObject(name).AddComponent<Light>();
+            light.transform.SetParent(from.transform, worldPositionStays: false);
+            light.transform.localPosition = at;
             light.type = LightType.Point;
             light.color = new Color(1f, 0.82f, 0.52f);
-            light.range = 12f;
-            light.intensity = 2.4f;
+            light.range = range;
+            light.intensity = strength;
             light.shadows = LightShadows.None;
-            return flame.AddComponent<RuntimeLantern>();
+            light.cullingMask = layers;
+            light.renderMode = LightRenderMode.ForcePixel; // a piece of land takes four lamps, and this is always one of them
+            return light;
         }
 
         public bool Burns
@@ -58,18 +72,22 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var eye = GetComponentInChildren<UnityEngine.Camera>();
             _hand = new GameObject("LeftHand");
             _hand.transform.SetParent(eye != null ? eye.transform : transform, worldPositionStays: false);
-            _hand.transform.localPosition = new Vector3(-0.36f, -0.4f, 0.66f);
-            _flame = RuntimeLantern.On(RuntimeGoods.Build(_hand.transform, WorldItemCatalog.LanternTemplateId).transform);
-            var arm = new RuntimeBoxBatch();
-            var glove = RuntimeMaterialPalette.Solid(new Color(0.34f, 0.23f, 0.14f));
-            arm.Add("Fist", Vector3.zero, new Vector3(0.075f, 0.06f, 0.085f), glove, solid: false);
-            arm.Add("Sleeve", new Vector3(0f, -0.01f, -0.2f), new Vector3(0.085f, 0.085f, 0.32f), RuntimeMaterialPalette.Solid(new Color(0.24f, 0.22f, 0.2f)), solid: false);
+            _hand.transform.localPosition = new Vector3(-0.52f, -0.42f, 0.82f);
+            _hand.transform.localRotation = Quaternion.Euler(0f, 22f, 0f);
+            _flame = RuntimeLantern.On(RuntimeGoods.Build(_hand.transform, WorldItemCatalog.LanternTemplateId).transform, 9f, 0.15f);
+            RuntimeLantern.Shine(_flame.gameObject, "HandLight", new Vector3(0.05f, 0.12f, -0.3f), 0.12f, 1.5f, 1 << RuntimeLantern.HandLayer);
+            var fist = new RuntimeBoxBatch();
+            var glove = RuntimeMaterialPalette.Solid(new Color(0.45f, 0.31f, 0.19f));
+            fist.Add("Fist", Vector3.zero, new Vector3(0.05f, 0.045f, 0.075f), glove, solid: false);
+            fist.Add("Thumb", new Vector3(0.012f, 0.026f, 0.018f), new Vector3(0.022f, 0.02f, 0.045f), glove, solid: false);
+            fist.Add("Cuff", new Vector3(0f, -0.004f, -0.075f), new Vector3(0.06f, 0.056f, 0.09f), RuntimeMaterialPalette.Solid(new Color(0.30f, 0.27f, 0.24f)), solid: false);
             var wrist = new GameObject("Wrist");
             wrist.transform.SetParent(_hand.transform, worldPositionStays: false);
             wrist.transform.localPosition = new Vector3(0f, 0.262f, 0f);
-            wrist.transform.localRotation = Quaternion.Euler(-24f, 24f, 0f); // from the shoulder, which is behind and below
-            arm.Build(wrist.transform);
+            wrist.transform.localRotation = Quaternion.Euler(-32f, 8f, 0f); // from below and behind
+            fist.Build(wrist.transform);
             foreach (var body in _hand.GetComponentsInChildren<Collider>()) body.enabled = false; // one's own hand is not in one's way
+            foreach (var part in _hand.GetComponentsInChildren<Transform>(true)) part.gameObject.layer = RuntimeLantern.HandLayer;
         }
     }
 }
