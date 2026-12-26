@@ -84,7 +84,7 @@ namespace EmberCrpg.Simulation.Inventory
 
         public static string GetSlotLabel(EquipmentSlot slot)
         {
-            return slot == EquipmentSlot.Weapon ? "weapon" : "slot";
+            return slot == EquipmentSlot.Weapon ? "weapon" : slot == EquipmentSlot.OffHand ? "lantern" : "slot";
         }
     }
 }

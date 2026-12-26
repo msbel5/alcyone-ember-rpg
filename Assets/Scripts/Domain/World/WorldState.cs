@@ -294,6 +294,8 @@ namespace EmberCrpg.Domain.World
         public List<EmberCrpg.Domain.Overland.Wayfarer> Wayfarers = new List<EmberCrpg.Domain.Overland.Wayfarer>();
         /// <summary>The highest number any thing of this world ever had, 0 before the first was handed out. See <see cref="ItemNumbers"/>.</summary>
         public ulong LastItemId;
+        /// <summary>The number of the lantern that burns, or 0. See LanternRules.</summary>
+        public ulong LitItemId;
 
         /// <summary>A number nothing in this world has or ever had. Everything that comes into being takes its number here.</summary>
         public ItemId MintItem()
@@ -399,6 +401,7 @@ namespace EmberCrpg.Domain.World
             LooseItems = other.LooseItems;
             Shops = other.Shops;
             LastItemId = other.LastItemId;
+            LitItemId = other.LitItemId;
             Wayfarers = other.Wayfarers;
             TownFacts = other.TownFacts;
             Chronicle = other.Chronicle;

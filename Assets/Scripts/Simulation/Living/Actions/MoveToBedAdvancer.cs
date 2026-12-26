@@ -38,7 +38,13 @@ namespace EmberCrpg.Simulation.Living.Actions
                 return;
             }
 
-            if (FarmOperations.Chebyshev(actor.Position, actor.Home) > SleepOperations.BedReachCells)
+            bool beside = FarmOperations.Chebyshev(actor.Position, actor.Home) == SleepOperations.BedReachCells;
+            if (beside && !IsTaken(world, actor))
+            {
+                var last = MovementService.RouteToward(actor.Position, actor.Home, world?.NavView);
+                if (last.Moved) actor.MoveTo(last.Position);
+            }
+            else if (!beside && !actor.Position.Equals(actor.Home))
             {
                 var movement = MovementService.RouteToward(
                     actor.Position, actor.Home, world?.NavView, SleepOperations.BedReachCells);
@@ -49,12 +55,19 @@ namespace EmberCrpg.Simulation.Living.Actions
                 }
                 actor.MoveTo(movement.Position);
             }
-            // Arrival = within BedReachCells (NOT the exact cell): family members share the
-            // Home cell, so they settle in the 3x3 bedroom instead of stacking on one tile.
-            if (FarmOperations.Chebyshev(actor.Position, actor.Home) <= SleepOperations.BedReachCells)
+            // Arrival is the bed itself, or beside it where one of the family lies there already: they
+            // settle in the 3x3 bedroom instead of stacking on one tile.
+            if (beside || actor.Position.Equals(actor.Home))
                 TransitionTo(world, actor, state.Succeeded(), ActionLogReason.Arrived, stamp);
             else
                 TransitionTo(world, actor, state.Advanced(), ActionLogReason.ProgressTicked, stamp);
+        }
+
+        private static bool IsTaken(WorldState world, ActorRecord actor)
+        {
+            foreach (var other in world.Actors.Records)
+                if (other != actor && other.IsAlive && other.Position.Equals(actor.Home)) return true;
+            return false;
         }
     }
 }

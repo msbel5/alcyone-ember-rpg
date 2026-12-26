@@ -38,7 +38,7 @@ namespace EmberCrpg.Simulation.Living.Actions
                 Fail(world, actor, ActionFailureReason.Interrupted, stamp);
                 return;
             }
-            if (!ScheduleSystem.IsWorkHour(stamp))
+            if (!ScheduleSystem.IsWorkHour(stamp) && !Quest.NightWatch.IsOnDuty(world, actor, stamp))
             {
                 TransitionTo(world, actor, state.Succeeded(), ActionLogReason.Completed, stamp);
                 return;

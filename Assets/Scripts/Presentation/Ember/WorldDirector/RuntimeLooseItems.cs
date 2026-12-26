@@ -5,6 +5,7 @@ using EmberCrpg.Domain.World;
 using EmberCrpg.Presentation.Ember.Adapters;
 using EmberCrpg.Presentation.Ember.Interaction;
 using EmberCrpg.Simulation.Interaction;
+using EmberCrpg.Simulation.Inventory;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.WorldDirector
@@ -27,7 +28,10 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 _shown.Remove(gone);
             }
             foreach (var loose in here)
-                if (!_shown.ContainsKey(loose.Item.Id)) _shown.Add(loose.Item.Id, Lay(loose));
+            {
+                if (!_shown.TryGetValue(loose.Item.Id, out var thing)) _shown.Add(loose.Item.Id, thing = Lay(loose));
+                if (LanternRules.IsLantern(loose.Item)) thing.GetComponentInChildren<RuntimeLantern>(true).Burns = LanternRules.Burns(game.World, loose);
+            }
         }
 
         private GameObject Lay(LooseItem loose)
@@ -38,7 +42,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             // On whatever is under it: the boards, the street, the top of a table.
             if (Physics.Raycast(spot + Vector3.up * 0.4f, Vector3.down, out var hit, 3f, ~(1 << 2), QueryTriggerInteraction.Ignore)) spot = hit.point;
             thing.transform.position = spot;
-            RuntimeGoods.Build(thing.transform, loose.Item.TemplateId);
+            var goods = RuntimeGoods.Build(thing.transform, loose.Item.TemplateId);
+            if (LanternRules.IsLantern(loose.Item)) RuntimeLantern.On(goods.transform);
             thing.AddComponent<RuntimeLooseItem>().Id = loose.Item.Id;
             return thing;
         }

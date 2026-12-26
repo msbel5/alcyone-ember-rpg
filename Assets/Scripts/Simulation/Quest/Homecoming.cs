@@ -4,6 +4,7 @@ using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.Process;
 using EmberCrpg.Domain.World;
 using EmberCrpg.Domain.Worldgen;
+using EmberCrpg.Simulation.Inventory;
 using EmberCrpg.Simulation.Living;
 using EmberCrpg.Simulation.Living.Actions;
 using EmberCrpg.Simulation.World;
@@ -16,7 +17,8 @@ namespace EmberCrpg.Simulation.Quest
     {
         public const int Reward = 35, Nights = 3;
         public const string NightsSaid = "three";
-        public const int DuskHour = 18;
+        /// <summary>The watch is taken over from the first of these hours on and before the second.</summary>
+        public const int DuskHour = 18, WatchEndHour = 2;
         /// <summary>Public news: that they are home. How it was done stays with those who know.</summary>
         public const string News = "homecoming";
         public const string NewsLine = "The three who went below with the last caravan are home again.";
@@ -37,6 +39,7 @@ namespace EmberCrpg.Simulation.Quest
             if (quest.KeptPact)
             {
                 quest.NightsOwed = Nights;
+                TryHandOverLantern(world); // with a full pack it waits for the player
                 if (!quest.WatchPassages.Contains(home.Value)) quest.WatchPassages.Add(home.Value); // one of the watch now
             }
             else world.PlayerGold += Reward;
@@ -103,7 +106,20 @@ namespace EmberCrpg.Simulation.Quest
             TownWorkplaces.OnePlotEach(world, home);
         }
 
-        public static bool IsWatchHour(GameTime time) => time.Hour >= DuskHour || time.Hour < 2;
+        public static bool IsWatchHour(GameTime time) => time.Hour >= DuskHour || time.Hour < WatchEndHour;
+
+        /// <summary>Whether the lantern of the oath was never handed over: the pack was full, or the game is from before it was one.</summary>
+        public static bool LanternWaits(WorldState world) => world?.MainQuest is { KeptPact: true, ReturnedHome: true, LanternId: 0UL } && world.IsShortAdventure;
+
+        /// <summary>The lantern of the oath, once per game. It comes as a thing with a number, or not at all.</summary>
+        public static bool TryHandOverLantern(WorldState world)
+        {
+            if (!LanternWaits(world) || !world.PlayerInventory.HasRoomFor(WorldItemCatalog.CreateLantern(default))) return false;
+            var lantern = WorldItemCatalog.CreateLantern(world.MintItem());
+            world.PlayerInventory.TryAdd(lantern);
+            world.MainQuest.LanternId = lantern.Id.Value;
+            return true;
+        }
 
         /// <summary>The ending as it really went. A narrator may add to it and never replaces it.</summary>
         public static string Closing(WorldState world, SettlementId home, string town, string delve)
@@ -112,7 +128,8 @@ namespace EmberCrpg.Simulation.Quest
             var story = new MissingStory(world);
             string text = quest.KeptPact
                 ? $"The Warden of {delve} took your word and laid down its watch. {story.Others} walk through the gate of {town}. "
-                    + $"Your {story.Kin} {story.Lost} hands you a lantern. You owe the town {NightsSaid} nights of watch."
+                    + $"Your {story.Kin} {story.Lost} " + (LanternWaits(world) ? "has a lantern for you, and will keep it until your pack has room." : "hands you a lantern. It is in your pack.")
+                    + $" You owe the town {NightsSaid} nights of watch."
                 : $"The Warden of {delve} is dead. {story.Others} walk through the gate of {town}. "
                     + $"Your {story.Kin} {story.Lost} sets a fourth bowl on the table at the inn. The town pays you {Reward} gold.";
             string party = string.Join(" and ", world.CompanionIds.ConvertAll(id =>

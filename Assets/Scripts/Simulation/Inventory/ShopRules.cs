@@ -30,7 +30,7 @@ namespace EmberCrpg.Simulation.Inventory
                 if (shop != null) shop.Keeper = keeper.Id;
                 else world.Shops.Add(shop = new Shop(town, keeper.Id, null, 0));
             }
-            if (shop.Usual.Count == 0 && goods != null) Open(world, shop, Residents.SeedOf(world, keeper.Id)?.Role ?? NpcRole.Merchant, goods);
+            if (goods != null && (shop.Usual.Count == 0 || Lacks(shop, goods))) Open(world, shop, Residents.SeedOf(world, keeper.Id)?.Role ?? NpcRole.Merchant, goods);
             return shop;
         }
 
@@ -69,18 +69,26 @@ namespace EmberCrpg.Simulation.Inventory
             return last ?? first;
         }
 
+        // A counter of an older game has never had a lantern. The merchant gets one like everybody who opens now.
+        private static bool Lacks(Shop shop, IReadOnlyList<TradeSeedItem> goods)
+            => shop.Usual.Exists(row => row.TemplateId == "lantern_oil") && !shop.Usual.Exists(row => row.TemplateId == WorldItemCatalog.LanternTemplateId)
+                && goods.Any(row => row.TemplateId == WorldItemCatalog.LanternTemplateId);
+
         private static void Open(WorldState world, Shop shop, NpcRole trade, IReadOnlyList<TradeSeedItem> goods)
         {
+            bool first = shop.Usual.Count == 0;
             uint dice = unchecked((uint)(shop.Keeper.Value * 2654435761UL >> 7));
             foreach (var row in goods)
             {
                 if (row.Quantity <= 0 || !Carries(trade, row)) continue;
                 dice = unchecked(dice * 1664525u + 1013904223u);
+                if (!first && row.TemplateId != WorldItemCatalog.LanternTemplateId) continue;
                 int most = trade == NpcRole.Merchant ? row.Quantity : (row.Quantity + 1) / 2;
                 int quantity = Math.Max(1, most * (60 + (int)(dice >> 16) % 41) / 100);
                 shop.Usual.Add(new ShopOrder(row.TemplateId, row.DisplayName, quantity));
-                if (!shop.Stock.Contains(row.TemplateId)) shop.Stock.TryAdd(new InventoryItem(world.MintItem(), row.TemplateId, row.DisplayName, quantity));
+                if (!shop.Stock.Contains(row.TemplateId)) shop.Stock.TryAdd(WorldItemCatalog.Goods(world.MintItem(), row.TemplateId, row.DisplayName, quantity));
             }
+            if (!first) return;
             int purse = trade == NpcRole.Merchant ? 400 : trade == NpcRole.Blacksmith ? 250 : trade == NpcRole.Innkeeper ? 200 : 60;
             shop.UsualGold = Math.Max(shop.UsualGold, purse + (int)(dice >> 8) % (purse / 4));
             if (shop.Gold == 0) shop.Gold = shop.UsualGold;
@@ -95,7 +103,7 @@ namespace EmberCrpg.Simulation.Inventory
             switch (trade)
             {
                 case NpcRole.Merchant: return true;
-                case NpcRole.Blacksmith: return Is("weapon_component", "armor_component", "ore") || row.TemplateId == "whetstone" || row.TemplateId == "lantern_oil";
+                case NpcRole.Blacksmith: return Is("weapon_component", "armor_component", "ore") || row.TemplateId == "whetstone" || row.TemplateId == "lantern_oil" || row.TemplateId == WorldItemCatalog.LanternTemplateId;
                 case NpcRole.Innkeeper: return Is("food", "drink") || row.TemplateId == "candle";
                 case NpcRole.Priest:
                 case NpcRole.Healer: return Is("herb") || row.TemplateId == "candle" || row.TemplateId == "linen";
@@ -124,7 +132,7 @@ namespace EmberCrpg.Simulation.Inventory
             {
                 int lacks = row.Quantity - shop.Stock.Items.Where(item => item.TemplateId == row.TemplateId && item.Owner.IsEmpty).Sum(item => item.Quantity);
                 int part = (lacks + 1) / 2;
-                if (part > 0 && shop.Stock.TryAdd(new InventoryItem(world.MintItem(), row.TemplateId, row.Name, part))) brought += part;
+                if (part > 0 && shop.Stock.TryAdd(WorldItemCatalog.Goods(world.MintItem(), row.TemplateId, row.Name, part))) brought += part;
             }
             if (shop.Gold < shop.UsualGold) shop.Gold += (shop.UsualGold - shop.Gold + 1) / 2;
             shop.SuppliedAt = now.TotalMinutes;

@@ -48,6 +48,14 @@ namespace EmberCrpg.Simulation.Inventory
             return new InventoryItem(id, ForgedIronSwordTemplateId, "Forged Iron Sword", 1, EquipmentSlot.Weapon, 10, 7);
         }
 
+        public const string LanternTemplateId = "lantern_hooded";
+
+        public static InventoryItem CreateLantern(ItemId id) => new InventoryItem(id, LanternTemplateId, "Hooded Lantern", 1, EquipmentSlot.OffHand, 0, 0);
+
+        /// <summary>Goods as they come onto a counter. A lantern is for the hand and never lies on a heap.</summary>
+        public static InventoryItem Goods(ItemId id, string templateId, string name, int quantity)
+            => templateId == LanternTemplateId ? CreateLantern(id) : new InventoryItem(id, templateId, name, quantity);
+
         public const string TarnishedKeyTemplateId = "tarnished_delve_key";
 
         /// <summary>F20: the delve key — found in a middle room, CONSUMED by the boss door's lock.

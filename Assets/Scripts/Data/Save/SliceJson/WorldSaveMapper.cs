@@ -185,6 +185,12 @@ inventory = ToInventoryData(world.PlayerInventory),
                 mainQuestWatchPassages = (world.MainQuest?.WatchPassages ?? new List<ulong>()).ToArray(),
                 mainQuestReason = world.MainQuest?.Reason ?? string.Empty,
                 mainQuestNightsOwed = world.MainQuest?.NightsOwed ?? 0,
+                mainQuestNightsWalked = world.MainQuest?.NightsWalked ?? 0,
+                mainQuestNightsPaid = world.MainQuest?.NightsPaid ?? 0,
+                mainQuestWatchGold = world.MainQuest?.WatchGold ?? 0,
+                mainQuestLastNight = (world.MainQuest?.LastNight ?? -1L) + 1L,
+                mainQuestLanternId = world.MainQuest?.LanternId ?? 0UL,
+                mainQuestRound = ToRoundData(world.MainQuest?.Round),
                 mainQuestDelves = ToPlaceData(world.MainQuest?.Delves),
                 mainQuestFerries = ToFerryData(world.MainQuest?.Ferries),
                 inCamp = world.Camp.HasValue,
@@ -208,6 +214,7 @@ inventory = ToInventoryData(world.PlayerInventory),
                 looseItems = ToLooseItemData(world.LooseItems),
                 shops = ToShopData(world.Shops),
                 lastItemId = world.LastItemId,
+                litItemId = world.LitItemId,
                 townFacts = ToTownFactsData(world.TownFacts),
                 chronicle = ToPastData(world.Chronicle),
                 playerKnownSpellIds = (world.PlayerKnownSpellIds ?? new List<string>()).ToArray(),
@@ -443,6 +450,12 @@ world.Items = ToItemStore(data.itemRecords);
                 WatchPassages = new List<ulong>(data.mainQuestWatchPassages ?? Array.Empty<ulong>()),
                 Reason = data.mainQuestReason ?? string.Empty,
                 NightsOwed = Math.Max(0, data.mainQuestNightsOwed),
+                NightsWalked = Math.Max(0, data.mainQuestNightsWalked),
+                NightsPaid = Math.Max(0, data.mainQuestNightsPaid),
+                WatchGold = Math.Max(0, data.mainQuestWatchGold),
+                LastNight = data.mainQuestLastNight - 1L,
+                LanternId = data.mainQuestLanternId,
+                Round = data.mainQuestNightsOwed > 0 ? ToRound(data.mainQuestRound) : null,
                 Delves = ToDelves(data.mainQuestDelves),
                 Ferries = ToFerries(data.mainQuestFerries),
             };
@@ -475,6 +488,7 @@ world.Items = ToItemStore(data.itemRecords);
             world.EncounterActive = data.encounterActive;
             world.LastNarrative = data.lastNarrative;
             world.LastItemId = data.lastItemId;
+            world.LitItemId = data.litItemId;
             ItemNumbers.Settle(world);
             return world;
         }

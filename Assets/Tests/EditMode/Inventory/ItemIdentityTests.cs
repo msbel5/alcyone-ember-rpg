@@ -103,6 +103,7 @@ namespace EmberCrpg.Tests.EditMode.Inventory
             Do(adapter, Deed.Open, chest.Id);
             int All() => Everything(world).Sum(item => item.Quantity);
             int things = All();
+            ulong first = world.MintItem().Value;
             for (int turn = 0; turn < 300; turn++)
             {
                 var pack = world.PlayerInventory.Items.Where(item => !world.PlayerEquipment.IsEquipped(item.Id)).ToList();
@@ -125,7 +126,7 @@ namespace EmberCrpg.Tests.EditMode.Inventory
                 AssertEachHasItsOwnNumber(world, "after a load");
                 Assert.That(All(), Is.EqualTo(things));
             }
-            Assert.That(world.LooseItems.Count + world.PlayerInventory.Items.Count, Is.GreaterThan(3), "something was really going on");
+            Assert.That(world.MintItem().Value - first, Is.GreaterThan(20UL), "something was really going on");
         }
 
         // Two heaps with one number, as the version before left them behind.

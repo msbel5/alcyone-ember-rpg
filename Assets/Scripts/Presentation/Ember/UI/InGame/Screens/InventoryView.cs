@@ -56,7 +56,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             title.style.letterSpacing = 1.8f;
             title.style.marginBottom = 12;
             pane.Add(title);
-            var weapon = Array.Find(pack.Items, item => item.Equipped);
+            var weapon = Array.Find(pack.Items, item => item.Equipped && item.Flame == null);
             if (weapon == null)
                 pane.Add(Text("Bare hands", Serif, 16, ParchDim));
             else
@@ -64,6 +64,17 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                 pane.Add(BuildSecondaryButton(weapon.Name, false, () => Refresh(weapon.Id)));
                 pane.Add(BuildKeyValue("Accuracy", $"+{weapon.Accuracy}"));
                 pane.Add(BuildKeyValue("Damage", $"+{weapon.Damage}"));
+            }
+            var lantern = Array.Find(pack.Items, item => item.Equipped && item.Flame != null);
+            if (lantern != null)
+            {
+                var left = Text("LEFT HAND", Sans, 10, Gold, FontStyle.Bold);
+                left.style.letterSpacing = 1.8f;
+                left.style.marginTop = 18;
+                left.style.marginBottom = 12;
+                pane.Add(left);
+                pane.Add(BuildSecondaryButton(lantern.Name, false, () => Refresh(lantern.Id)));
+                pane.Add(BuildKeyValue("Flame", lantern.Flame == "Put it out" ? "burning" : "out"));
             }
             var footer = new VisualElement();
             footer.style.marginTop = StyleKeyword.Auto;
@@ -187,7 +198,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             if (item.Weight > 0) pane.Add(BuildDividerValue("Weight", item.Weight.ToString("0.0") + " kg"));
             if (item.Value > 0) pane.Add(BuildDividerValue("Value", item.Value + " gp"));
             pane.Add(BuildDividerValue("Quantity", item.Quantity.ToString()));
-            if (item.Equipment)
+            if (item.Equipment && item.Flame == null)
             {
                 pane.Add(BuildDividerValue("Accuracy", $"+{item.Accuracy}"));
                 pane.Add(BuildDividerValue("Damage", $"+{item.Damage}"));
@@ -203,13 +214,19 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             }
             if (item.Equipment || !string.IsNullOrEmpty(item.UseEffect))
             {
-                var label = item.Equipment ? (item.Equipped ? "Unequip" : "Equip") : "Use";
+                var label = item.Flame != null ? (item.Equipped ? "Put it away" : "Take it in hand") : item.Equipment ? (item.Equipped ? "Unequip" : "Equip") : "Use";
                 var button = BuildSecondaryButton(label, true, () => Refresh(item.Id, _source.ApplyPackAction(item)));
                 button.style.marginTop = 16;
                 pane.Add(button);
             }
+            if (item.Flame != null)
+            {
+                var flame = BuildSecondaryButton(item.Flame, true, () => Refresh(item.Id, _source.SwitchLantern()));
+                flame.style.marginTop = 8;
+                pane.Add(flame);
+            }
             if (item.NotYours) pane.Add(Text("It belongs to somebody else.", Sans, 13, Orange));
-            if (!item.Equipped)
+            if (!item.Equipped || item.Flame != null)
                 foreach (int many in item.Quantity > 1 ? new[] { 1, item.Quantity } : new[] { 1 })
                 {
                     var down = BuildSecondaryButton(many > 1 ? "Put all down" : item.Quantity > 1 ? "Put one down" : "Put down", true, () => Refresh(item.Id, _source.PutDown(item, many)));

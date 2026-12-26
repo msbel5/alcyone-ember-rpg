@@ -8,6 +8,12 @@ namespace EmberCrpg.Data.Save
 {
     public static partial class WorldSaveMapper
     {
+        private static WatchRoundSaveData ToRoundData(WatchRound round)
+            => round == null ? null : new WatchRoundSaveData { night = round.Night, seen = round.Seen, door = round.Door, shutIt = round.ShutIt };
+
+        private static WatchRound ToRound(WatchRoundSaveData data)
+            => data == null || data.door == 0UL ? null : new WatchRound { Night = data.night, Seen = data.seen & 3, Door = data.door, ShutIt = data.shutIt };
+
         private static QuestStateSaveData[] ToQuestStoreData(QuestStore store)
         {
             if (store == null)

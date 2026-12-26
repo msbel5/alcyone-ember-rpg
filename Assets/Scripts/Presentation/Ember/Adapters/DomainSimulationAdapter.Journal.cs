@@ -3,6 +3,7 @@ using System.Globalization;
 using EmberCrpg.Data.Quests;
 using EmberCrpg.Domain.Quest;
 using EmberCrpg.Presentation.Ember.UI;
+using EmberCrpg.Simulation.Quest;
 
 namespace EmberCrpg.Presentation.Ember.Adapters
 {
@@ -27,8 +28,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var story = Missing;
             bool done = quest.ReturnedHome && quest.NightsOwed < 1;
             string body = $"Your {story.Kin} {story.Lost} vanished with {story.Others}.\n"
-                + (quest.ReturnedHome ? "They are home." + (done && quest.KeptPact ? " Your oath is paid." : "\n") : string.Empty)
-                + (done ? string.Empty : $"Next: {next.Line}\nWhere: {next.TargetName}");
+                + (quest.ReturnedHome ? "They are home." + (done && quest.KeptPact ? " Your oath is paid. " + NightWatch.HowItWasPaid(quest) : "\n") : string.Empty)
+                + (done ? string.Empty : $"Next: {next.Line}\nWhere: {next.TargetName}")
+                + (NightWatch.IsOwed(_world) ? "\n" + WatchInWords() + " " + LanternInWords() : string.Empty);
             return StoryChapter(0, HomeName, new JournalEntryRow("missing", "The Missing", LastStoryDate(), body, "Main",
                 done ? JournalEntryStatus.Completed : JournalEntryStatus.Active, EndingPicture));
         }

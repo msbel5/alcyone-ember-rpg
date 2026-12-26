@@ -26,6 +26,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     public static class ScreenRequestSignal
     {
         private static string s_pending;
+        public static string Pending => s_pending;
         public static void Request(string screen) => s_pending = screen;
         public static string Consume() { var p = s_pending; s_pending = null; return p; }
     }

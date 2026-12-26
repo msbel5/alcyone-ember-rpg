@@ -83,6 +83,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 var concern = NpcLocalVoice.Concern(actor);
                 if (concern != null) self += " On your mind now: " + concern;
                 var traveller = CompanionService.FindPlayer(_world)?.Name;
+                if (EmberCrpg.Simulation.Inventory.LanternRules.Burns(_world)) self += " This traveller carries a burning lantern.";
                 if (_knownBeforeVisit && traveller != null)
                     self += $" You already know this traveller, {traveller}. Do not introduce yourself again.";
                 if (CompanionService.IsCompanion(_world, actor.Id))
@@ -277,6 +278,17 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 return;
             }
             if (TryHearOnTheRoad(text)) return;
+            _pendingFateFollowups = null;
+            if ((HearOfTheWatch(text, Speaker) ?? HearOfWaiting(text)) is { } told)
+            {
+                _oathOffered = false;
+                _topicsStale = true;
+                _currentDialogLine = told;
+                _offer = ConsumePendingFateFollowups()?.FirstOrDefault();
+                if (_waitMinutes > 0) BrokenOffBecause = told;
+                return;
+            }
+            _nightPrice = 0; // whatever else is said puts the price off the table
             if (!_activeDialogActorId.IsEmpty && TryPlayerAction(text, _activeDialogActorId, out var resolution))
             {
                 _oathOffered = false;

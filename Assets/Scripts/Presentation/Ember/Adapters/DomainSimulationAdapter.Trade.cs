@@ -143,17 +143,23 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         /// <summary>What one unit costs the player, or what they get for it. 0 when it has no market.</summary>
         private int PriceOf(string templateId, bool buys)
         {
-            var basePrice = ResolveTradeMeta(templateId).BasePrice;
-            if (basePrice <= 0) return 0;
-            int live = _world?.Prices?.GetPrice(SettlementSiteId(CurrentSettlementOrStart), templateId) ?? 0;
-            // The town's own market moves its price every day, scarce goods up and plentiful ones down, but never
-            // past half or double: nobody pays more, they would wait for the next caravan.
-            int basis = live > 0 ? Math.Max((basePrice + 1) / 2, Math.Min(basePrice * 2, live)) : basePrice;
+            int basis = MarketPrice(templateId, SettlementSiteId(CurrentSettlementOrStart));
+            if (basis <= 0) return 0;
             int presence = _world?.Actors?.FirstByRole(ActorRole.Player)?.Stats.Pre ?? 50;
             if (!buys) return _tradeService.ComputeSellPrice(basis, presence);
             // F23: a good name moves prices, reputation 5 and more buys 10% cheaper.
             if ((_world?.PlayerReputation ?? 0) >= 5) basis = Math.Max(1, basis * 90 / 100);
             return Math.Max(_tradeService.ComputeBuyPrice(basis, presence), _tradeService.ComputeSellPrice(basis, presence) + 1);
+        }
+
+        /// <summary>What one unit is worth in that town, whoever asks. The town's own market moves its price every day, scarce goods up
+        /// and plentiful ones down, but never past half or double: nobody pays more, they would wait for the next caravan.</summary>
+        private int MarketPrice(string templateId, EmberCrpg.Domain.Core.SiteId town)
+        {
+            var basePrice = ResolveTradeMeta(templateId).BasePrice;
+            if (basePrice <= 0) return 0;
+            int live = _world?.Prices?.GetPrice(town, templateId) ?? 0;
+            return live > 0 ? Math.Max((basePrice + 1) / 2, Math.Min(basePrice * 2, live)) : basePrice;
         }
 
         /// <summary>The market starts from the usual price. Without it the daily step would climb up from nothing.</summary>

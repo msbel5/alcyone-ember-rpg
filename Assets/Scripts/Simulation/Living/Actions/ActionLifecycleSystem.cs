@@ -157,7 +157,8 @@ namespace EmberCrpg.Simulation.Living.Actions
                 // next decision tick. Threshold >= 1 keeps the fiat's "Fatigue > 0" gate verbatim;
                 // the guard live-pursuit gate above already covers this rule (chase outranks bed).
                 // A companion sleeps when the player does (ApplyRest), never by walking home alone.
-                if (!isCompanion && SleepOperations.IsNightHour(stamp.Hour)
+                bool hasTheNight = _enableGuardAndCombat && !isCompanion && Quest.NightWatch.IsOnDuty(world, actor, stamp);
+                if (!isCompanion && SleepOperations.IsNightHour(stamp.Hour) && !hasTheNight
                     && actor.Needs.Fatigue.Value >= SleepOperations.FatigueSleepThreshold)
                 {
                     if (!SleepOperations.IsRoused(world, actor, stamp)) TryDecideRest(world, actor, stamp);
@@ -178,7 +179,7 @@ namespace EmberCrpg.Simulation.Living.Actions
                     // W36 GUARD+COMBAT: idle guard with no pursuit and no eat need walks the
                     // beat. Live pursuit was already gated at the top (HasLivePursuit), so this
                     // path only fires when the watch has NOTHING better to do than stand post.
-                    if (_enableGuardAndCombat)
+                    if (_enableGuardAndCombat && (hasTheNight || ScheduleSystem.IsWorkHour(stamp))) // night: silent, ScheduleSystem routes home
                         TryDecideWatch(world, actor, stamp);
                     continue; // the watch does not farm or work
                 }
@@ -672,7 +673,6 @@ namespace EmberCrpg.Simulation.Living.Actions
         // scattering to their homes, and the 2-day soak gate breaks with "the crowd stacks".
         private void TryDecideWatch(WorldState world, ActorRecord actor, GameTime stamp)
         {
-            if (!ScheduleSystem.IsWorkHour(stamp)) return; // night: silent, ScheduleSystem routes home
             // Live pursuit outranks the beat AND blocks re-arming it. Without this the guard
             // ping-pongs OnWatch/Failed/Idle each pair of ticks while ScheduleSystem — which
             // could route the chase — sees the non-None action state and skips the actor,

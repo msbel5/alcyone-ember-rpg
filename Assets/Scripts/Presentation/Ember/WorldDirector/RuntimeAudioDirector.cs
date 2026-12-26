@@ -224,6 +224,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             // F28: signature-spell consumer rides the same rig (lantern orb + recall snap).
             if (playerRig.GetComponent<RuntimeSpellFxView>() == null)
                 playerRig.AddComponent<RuntimeSpellFxView>();
+            if (playerRig.GetComponent<RuntimeLanternView>() == null)
+                playerRig.AddComponent<RuntimeLanternView>();
             // F33: the post-FX rig (bloom + vignette + context grade).
             if (playerRig.GetComponent<RuntimePostFxView>() == null)
                 playerRig.AddComponent<RuntimePostFxView>();

@@ -248,8 +248,9 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             return look.ToString();
         }
 
+        // The counter of the numbers of things runs on wherever a heap is split. ItemIdentityTests looks after it.
         private static string Changed(Dictionary<string, string> before, Dictionary<string, string> after)
-            => string.Join(" ", after.Keys.Union(before.Keys).Where(k => !before.TryGetValue(k, out var a) || !after.TryGetValue(k, out var b) || a != b)
+            => string.Join(" ", after.Keys.Union(before.Keys).Where(k => k != "lastItemId").Where(k => !before.TryGetValue(k, out var a) || !after.TryGetValue(k, out var b) || a != b)
                 .OrderBy(k => k, StringComparer.Ordinal));
 
         // The outermost fields of a JSON object.

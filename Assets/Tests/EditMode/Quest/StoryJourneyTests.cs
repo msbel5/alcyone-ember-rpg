@@ -28,7 +28,7 @@ namespace EmberCrpg.Tests.EditMode.Quest
         private const string Oath = "I will take the night watch. Teach me the oath.";
         private const string Word = "I swear it. One night of watch for every life that comes back.";
         private const string Home = "How are the people we brought back?";
-        private const string Watch = "I am here for my night watch.";
+        private const string Watch = "I will stand the watch until dawn.";
 
         private SynchronizationContext _context;
         private Router _router;
@@ -221,9 +221,10 @@ namespace EmberCrpg.Tests.EditMode.Quest
             {
                 AssertGuided(adapter, "watch");
                 while (Homecoming.IsWatchHour(world.Time)) adapter.WaitHours(1);
-                Assert.That(Offers(adapter, IdOf(adapter, world, NpcRole.Guard), Watch), Is.False, "nobody hands out a lantern by day");
+                ActorId Keeper() => NightWatch.KeeperOf(world, new SettlementId(home), NightWatch.NextNight(world)).Id;
+                Assert.That(Offers(adapter, Keeper(), Watch), Is.False, "nobody hands the watch over by day");
                 while (!Homecoming.IsWatchHour(world.Time)) adapter.WaitHours(1);
-                Ask(adapter, IdOf(adapter, world, NpcRole.Guard), Watch);
+                Ask(adapter, Keeper(), Watch);
                 Assert.That(ScreenRequestSignal.Consume(), Is.EqualTo("night_watch"));
                 adapter.WaitHours(adapter.RestHoursUntilDawn());
                 adapter.FinishNightWatch();

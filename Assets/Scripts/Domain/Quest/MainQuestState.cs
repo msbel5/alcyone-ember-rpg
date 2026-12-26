@@ -30,15 +30,15 @@ namespace EmberCrpg.Domain.Quest
         public bool ReturnedHome;
         /// <summary>Why the three were sent below, in one sentence. Fixed the first time somebody tells it.</summary>
         public string Reason = string.Empty;
-        /// <summary>Nights of watch still owed for the lives the oath freed.</summary>
-        public int NightsOwed;
-
-        public bool TryKeepWatch()
-        {
-            if (NightsOwed < 1) return false;
-            NightsOwed--;
-            return true;
-        }
+        /// <summary>Nights of watch still owed for the lives the oath freed, how many were kept and how many paid for, and the gold
+        /// that lies in the watch chest for those. NightWatch alone changes them.</summary>
+        public int NightsOwed, NightsWalked, NightsPaid, WatchGold;
+        /// <summary>The last evening that paid for a night, as the number of its day. One evening is never two nights.</summary>
+        public long LastNight = -1;
+        /// <summary>The watch the player has taken over, or null.</summary>
+        public WatchRound Round;
+        /// <summary>The number of the lantern that was handed to the player for the oath. 0 while it still waits for them.</summary>
+        public ulong LanternId;
 
         public bool TryOfferPact(bool hasPassage)
         {

@@ -8,7 +8,9 @@ using EmberCrpg.Domain.AiDm;
 using EmberCrpg.Domain.Core;
 using EmberCrpg.Presentation.Ember.Forge;
 using EmberCrpg.Simulation.AiDm;
+using EmberCrpg.Simulation.Inventory;
 using EmberCrpg.Simulation.Living;
+using EmberCrpg.Simulation.Quest;
 
 namespace EmberCrpg.Presentation.Ember.Adapters
 {
@@ -75,6 +77,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             string text = (question ?? string.Empty).Trim();
             if (text.Length > 500)
                 return ResolveConsult("Please keep your question under 500 characters.");
+            // The watch, the lantern and the clock are told by the rules alone. A model that added to it could say that something was
+            // paid, handed over or lit which was not.
+            if ((HearOfTheWatch(text, null) ?? HearOfWaiting(text)) is { } told) return ResolveConsult(told);
             if (TryPlayerAction(text, default, out string result))
                 return ResolveConsult(result);
 
@@ -132,8 +137,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     : $"{LostName}, your {MissingKin}, went below with the last caravan. {Missing.Others} are missing too.");
             if (_world.MainQuest.OfferedPact && !_world.MainQuest.KeptPact)
                 known.Add("nights?|watch|oath|lantern|owe", $"You gave your word to keep one night of watch for every life that comes back. Say their names at the sealed door of {FinalDelveName()}.");
-            if (_world.MainQuest.NightsOwed > 0)
-                known.Add("nights?|watch|oath|lantern|owe", $"You owe the town {_world.MainQuest.NightsOwed} more nights of watch.");
+            if (EmberCrpg.Simulation.Quest.NightWatch.IsOwed(_world)) known.Add("nights?|watch|oath|owe|debt|guard", WatchInWords());
+            if (Homecoming.LanternWaits(_world) || LanternRules.Carried(_world) != null) known.Add("lantern|lamp|light|dark", LanternInWords());
             if (TryGetPlayer(out var player))
             {
                 var near = PeopleNear(PlayerCombatPosition(player), 12).Take(5).Select(a => a.Name).ToList();

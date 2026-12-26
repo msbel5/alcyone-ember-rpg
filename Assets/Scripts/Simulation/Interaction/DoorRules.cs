@@ -120,6 +120,7 @@ namespace EmberCrpg.Simulation.Interaction
                         : at.StateOf(door)?.Open == true ? "It stands open." : "It is shut."));
                 case Deed.Shut:
                     DeedRules.Change(at, door).Open = false;
+                    if (at.World.MainQuest?.Round is { } round && round.Door == door.Id.Value) round.ShutIt = true;
                     return new DeedResult(true, "ok", "You shut the door.");
                 case Deed.Open:
                 {

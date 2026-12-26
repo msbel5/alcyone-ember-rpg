@@ -11,6 +11,7 @@ using EmberCrpg.Presentation.Ember.Forge;
 using EmberCrpg.Presentation.Ember.UI;
 using EmberCrpg.Presentation.Ember.WorldDirector;
 using EmberCrpg.Simulation.AiDm;
+using EmberCrpg.Simulation.Inventory;
 using EmberCrpg.Simulation.Living;
 using EmberCrpg.Simulation.Overland;
 using EmberCrpg.Simulation.Quest;
@@ -120,10 +121,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 foreach (var known in past.Events)
                     if (known.SubjectId == debt) return Missing.Welcome(player.Name);
             }
-            if (quest.NightsOwed < 1 || !Homecoming.IsWatchHour(_world.Time)) return null;
-            if (speaker.Role == NpcRole.Guard) return "There you are. The lantern is trimmed. Are you taking the watch?";
-            return ActorIdOf(speaker.Id).Equals(Homecoming.BodyOf(StartingSettlement, 0))
-                ? "I keep a light in the window while you have the watch." : null;
+            return AtHome && Speaker != null ? GreetingOfTheWatch(Speaker) : null;
         }
 
         // Someone from home who travels with you can answer on the road as well.
@@ -146,9 +144,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             if (!TellsTheStory(speaker)) return;
             if (quest.ReturnedHome)
             {
-                if (quest.NightsOwed > 0 && AtHome && Homecoming.IsWatchHour(_world.Time)
-                    && (speaker.Role == NpcRole.Guard || StoryContact(NpcRole.Guard) == null))
-                    topics.Add(new AskAboutTopic(WatchTopic, "I am here for my night watch.", "The lantern.", TopicKind.Deed));
+                AddWatchTopics(topics);
                 topics.Add(new AskAboutTopic(HomeTopic, "How are the people we brought back?", AboutTheReturn(speaker), TopicKind.Fact));
                 return;
             }
@@ -182,7 +178,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var wish = StorySpeech.Read(text, ReadsCopper(StorySpeaker()), _oathOffered);
             string id = wish switch
             {
-                StoryWish.Caravan => CaravanTopic, StoryWish.Copper => CopperTopic, StoryWish.Watch => WatchTopic, StoryWish.AskOath => OathTopic,
+                StoryWish.Caravan => CaravanTopic, StoryWish.Copper => CopperTopic, StoryWish.AskOath => OathTopic,
                 StoryWish.LearnOath => LearnTopic, StoryWish.Swear => SwearTopic, StoryWish.Refuse => RefuseTopic, _ => null,
             };
             var topic = id == null ? null : Topic(id) ?? (wish == StoryWish.Caravan ? Topic(MissingTopic) : null);
@@ -206,10 +202,6 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 case HomeTopic:
                     _currentDialogLine = AboutTheReturn(StorySpeaker());
                     return true;
-                case WatchTopic:
-                    BrokenOffBecause = _currentDialogLine = "You take the lantern and walk the wall.";
-                    ScreenRequestSignal.Request(NightWatchScreen);
-                    return true;
                 case CaravanTopic:
                     bool told = again && quest.HeardWitness;
                     quest.HeardWitness = true;
@@ -228,7 +220,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 case LearnTopic: _currentDialogLine = Oath(StoryWish.LearnOath); return true;
                 case SwearTopic: _currentDialogLine = Oath(StoryWish.Swear); return true;
                 case RefuseTopic: _currentDialogLine = Oath(StoryWish.Refuse); return true;
-                default: return false;
+                default: return TryHandleWatchTopic(topic);
             }
         }
 
@@ -325,7 +317,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var id = ActorIdOf(speaker.Id);
             if (id.Equals(Homecoming.BodyOf(StartingSettlement, 0)))
                 return !quest.KeptPact ? "When it is quiet I still hear the bells. Then I remember that you silenced them."
-                    : quest.NightsOwed > 0 ? "I trimmed a lantern for you. The watch begins at dusk. Come back from it, will you?"
+                    : quest.NightsOwed > 0 ? (LanternKeeper() == null ? "You have my lantern." : "I trimmed a lantern for you.") + " The watch begins at dusk. Come back from it, will you?"
+                    : quest.NightsPaid > 0 ? $"The nights are done. Somebody else stood {NightWatch.Nights(quest.NightsPaid)} of them, and I know who paid."
                     : "You kept every night of it. I sleep now, and nothing below calls for me.";
             for (int slot = 1; slot < 3; slot++)
                 if (id.Equals(Homecoming.BodyOf(StartingSettlement, slot)))
@@ -343,22 +336,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         public void FinishHomecoming()
         {
             if (!Homecoming.TryReturn(_world, CurrentSettlementOrStart, StartingSettlement)) return;
+            if (NightWatch.IsOwed(_world) && WatchKeeper() == null) EnsureWatchOfficers(StartingSettlement); // a debt to the watch needs somebody who has it
             NarrateStory(Homecoming.Closing(_world, StartingSettlement, HomeName, FinalDelveName()), closing: true);
             RuntimeMainQuestMirror.FinaleRequested = true;
-        }
-
-        /// <summary>Dawn after a night on the wall. Returns what there is to say about it.</summary>
-        public string FinishNightWatch()
-        {
-            var quest = _world.MainQuest;
-            if (!quest.TryKeepWatch()) return "Day breaks.";
-            var guard = StoryContact(NpcRole.Guard);
-            if (guard != null) MissingStory.Remember(_world, ActorIdOf(guard.Id), "you took the lantern so that I could sleep", shared: true);
-            string line = quest.NightsOwed > 0
-                ? $"You kept the watch until dawn. The bells below stayed quiet. Nights left: {quest.NightsOwed}."
-                : "You kept the last night of your oath. The bells below stayed quiet, and the town owes you a morning.";
-            NarrateStory(line);
-            return line;
         }
 
         private QuestGuidanceRow PersonalStoryGuidance()
@@ -375,8 +355,19 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 && _world.Actors.TryGet(ActorIdOf(npc.Id), out var body) && body.IsAlive);
 
             if (q.ReturnedHome && q.NightsOwed < 1) return QuestGuidanceRow.None;
-            var ask = q.ReturnedHome ? Ask(StoryContact(NpcRole.Guard) ?? AnyNeighbour(),
-                    $"Nights of watch you owe: {q.NightsOwed}. Take the lantern after {Homecoming.DuskHour}:00.")
+            if (q.Round != null && AtHome && Town != null && NightWatch.NextEnd(q.Round) is >= 0 and var end)
+            {
+                int house = NightWatch.Ends(Town.Plan)[end];
+                var spot = Town.Plan.Doorstep(house);
+                var cell = Town.CellAt(spot.X, spot.Y);
+                string name = NightWatch.NameOfEnd(Town.Plan, house);
+                return new QuestGuidanceRow(true, "The Watch", (LanternRules.Burns(_world) ? "Walk to " : $"Light your lantern ({KeyOf("lantern")}) and walk to ") + name + ".",
+                    Capital(name), DistanceFromPlayer(cell), DirectionFromPlayer(cell), "m");
+            }
+            NpcSeedRecord Watch() => WatchKeeper() is { } guard ? SeedOf(guard.Id) : AnyNeighbour();
+            var ask = q.ReturnedHome ? (q.Round != null ? Ask(Watch(), "Bring the watch back.")
+                    : LanternKeeper() is { } holder ? Ask(SeedOf(holder.Id), $"Fetch your lantern. Nights of watch you owe: {q.NightsOwed}.")
+                    : Ask(Watch(), $"Nights of watch you owe: {q.NightsOwed}. " + (NightWatch.MinutesToTheWatch(_world) == 0 ? "Take the watch over now." : $"Take the watch over after {Homecoming.DuskHour}:00.")))
                 : q.Act == 2 ? Ask(StoryContact(NpcRole.Sage), "Ask the sage to read the copper roll.")
                 : q.Act == 1 && !q.HeardWitness ? Ask(StoryContact(story.WitnessRole), $"Ask about {story.Lost} and the caravan.")
                 : QuestGuidanceRow.None;

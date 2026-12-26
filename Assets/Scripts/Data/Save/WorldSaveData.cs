@@ -151,6 +151,11 @@ public DungeonRoomSaveData[] dungeonRooms;
         public ulong[] mainQuestWatchPassages; // v3: replaces the world-wide guardDoorAccessGranted
         public string mainQuestReason; // absent in older saves: told anew when somebody is asked
         public int mainQuestNightsOwed;
+        // v6: the night watch. The last evening is kept plus one, so that 0 in an older save means none.
+        public int mainQuestNightsWalked, mainQuestNightsPaid, mainQuestWatchGold;
+        public long mainQuestLastNight;
+        public ulong mainQuestLanternId;
+        public WatchRoundSaveData mainQuestRound;
         // v6: the ruins of the world, and the boats to those of an older one. Absent in older saves, whose delves follow from
         // the seed alone.
         public PlaceSaveData[] mainQuestDelves;
@@ -171,6 +176,7 @@ public DungeonRoomSaveData[] dungeonRooms;
         public LooseItemSaveData[] looseItems;
         public ShopSaveData[] shops;
         public ulong lastItemId; // v6: 0 in older saves, see ItemNumbers
+        public ulong litItemId; // v6: the lantern that burns
         // v5 too: a save without them is of a world whose towns are laid out by their kind alone.
         public TownFactsSaveData[] townFacts;
         /// <summary>What happened before the game began, a line for each: thousands of them, so not an object each.</summary>

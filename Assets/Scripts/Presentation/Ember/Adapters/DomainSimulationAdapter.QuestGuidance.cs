@@ -21,6 +21,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         {
             UpdateQuestGuidancePlayerLocalPosition(new GridPosition((int)System.Math.Round(x), (int)System.Math.Round(z)));
             _bodyMetres = (x, z);
+            WalkTheRound(x, z);
         }
 
         public void UpdateQuestGuidancePlayerLocalPosition(GridPosition localPosition)
@@ -212,20 +213,24 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             return vertical + "-" + horizontal;
         }
 
-        private int DistanceFromPlayer(ActorRecord target)
+        private int DistanceFromPlayer(ActorRecord target) => DistanceFromPlayer(target.Position);
+
+        private int DistanceFromPlayer(GridPosition target)
         {
             return TryGetGuidancePlayerPosition(out var playerPosition)
-                ? playerPosition.ChebyshevDistanceTo(target.Position)
+                ? playerPosition.ChebyshevDistanceTo(target)
                 : 0;
         }
 
-        private string DirectionFromPlayer(ActorRecord target)
+        private string DirectionFromPlayer(ActorRecord target) => DirectionFromPlayer(target.Position);
+
+        private string DirectionFromPlayer(GridPosition target)
         {
             if (!TryGetGuidancePlayerPosition(out var playerPosition))
                 return "nearby";
 
-            int dx = target.Position.X - playerPosition.X;
-            int dy = target.Position.Y - playerPosition.Y;
+            int dx = target.X - playerPosition.X;
+            int dy = target.Y - playerPosition.Y;
             if (dx == 0 && dy == 0) return "nearby";
 
             // ACTOR-grid convention: ProjectActor maps grid +Y onto Unity +Z, and +Z is north (the

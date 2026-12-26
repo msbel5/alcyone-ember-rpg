@@ -31,6 +31,15 @@ namespace EmberCrpg.Data.Save
     }
 
     [Serializable]
+    public sealed class WatchRoundSaveData
+    {
+        public long night;
+        public int seen;
+        public ulong door; // 0: there is none
+        public bool shutIt;
+    }
+
+    [Serializable]
     public sealed class QuestStateSaveData
     {
         public long questId;

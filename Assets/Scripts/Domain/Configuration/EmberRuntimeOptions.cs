@@ -78,6 +78,7 @@ namespace EmberCrpg.Domain.Configuration
         public string ScreensPath { get; set; } = "<Keyboard>/tab";
         public string WaitPath { get; set; } = "<Keyboard>/t";
         public string RestPath { get; set; } = "<Keyboard>/h";
+        public string LanternPath { get; set; } = "<Keyboard>/l";
         public float LookSmoothingAlpha { get; set; } = 0.5f;
         public int NumberSlots { get; set; } = 9;
         public int FunctionSlots { get; set; } = 12;

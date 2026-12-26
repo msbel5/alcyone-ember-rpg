@@ -182,13 +182,10 @@ namespace EmberCrpg.Tests.EditMode.Quest
         public void ThreeNights_AreOwedAndPaid_AndASaveKeepsTheCount()
         {
             var world = new WorldFactory().Create(roomSeed: 17);
-            world.MainQuest.NightsOwed = 3;
+            world.MainQuest.NightsOwed = 2;
             world.MainQuest.Reason = "The wells had turned bitter.";
-            Assert.That(world.MainQuest.TryKeepWatch(), Is.True);
             world = WorldSaveMapper.ToWorld(WorldSaveMapper.ToData(world), new WorldFactory().Create(roomSeed: 17));
             Assert.That((world.MainQuest.NightsOwed, world.MainQuest.Reason), Is.EqualTo((2, "The wells had turned bitter.")));
-            Assert.That(world.MainQuest.TryKeepWatch() && world.MainQuest.TryKeepWatch(), Is.True);
-            Assert.That(world.MainQuest.TryKeepWatch(), Is.False);
             Assert.That(Homecoming.IsWatchHour(new GameTime(18 * 60)) && Homecoming.IsWatchHour(new GameTime(60)), Is.True);
             Assert.That(Homecoming.IsWatchHour(new GameTime(12 * 60)), Is.False);
         }

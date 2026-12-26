@@ -238,6 +238,8 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                     if (EmberDomainAdapterLocator.Current is EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter fateAdapter)
                         _activeOracle.AbsorbSuggestions(fateAdapter.ConsumePendingFateFollowups());
                     _oraclePending = false;
+                    if (EmberCrpg.Presentation.Ember.WorldDirector.ScreenRequestSignal.Pending == EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter.WaitScreen)
+                        CloseScreen(); // what was agreed to at the table happens in the world
                 }
             }
 
@@ -279,6 +281,8 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 var requestedScreen = EmberCrpg.Presentation.Ember.WorldDirector.ScreenRequestSignal.Consume();
                 if (requestedScreen == EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter.NightWatchScreen)
                     StartCoroutine(TimeSkipRoutine(aiAdapter, TimeSkip.Watch));
+                else if (requestedScreen == EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter.WaitScreen)
+                    StartCoroutine(TimeSkipRoutine(aiAdapter, TimeSkip.Wait));
                 else if (!string.IsNullOrEmpty(requestedScreen))
                     OpenScreen(requestedScreen);
             }
@@ -1301,21 +1305,34 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         private System.Collections.IEnumerator TimeSkipRoutine(DomainSimulationAdapter adapter, TimeSkip kind, string camp = null)
         {
             _timeSkipRunning = true;
-            int hours = kind == TimeSkip.Wait ? 1 : adapter.RestHoursUntilDawn();
+            int minutes = adapter.TakeWait();
+            if (kind != TimeSkip.Wait) minutes = 60 * adapter.RestHoursUntilDawn();
+            int hours = (minutes + 59) / 60, passed = 0;
+            string stopped = null;
             var overlay = BuildTravelOverlay(kind == TimeSkip.Watch ? "The Night Watch" : camp != null ? "Camp" : kind.ToString(), out var label);
             if (camp != null)
             {
                 label.text = camp;
                 yield return new WaitForSecondsRealtime(1.6f);
             }
-            for (int h = 1; h <= hours; h++)
+            for (int h = 1; h <= hours && stopped == null; h++)
             {
                 label.text = kind == TimeSkip.Rest ? $"You sleep - hour {h} of {hours}"
-                    : kind == TimeSkip.Watch ? $"You walk the wall. Hour {h} of {hours}" : "An hour passes...";
-                adapter.WaitHours(1);
+                    : kind == TimeSkip.Watch ? $"You stand the watch. Hour {h} of {hours}" : hours == 1 ? "An hour passes..." : $"You wait - hour {h} of {hours}";
+                int step = Mathf.Min(60, minutes - passed);
+                adapter.WaitFor(step);
+                passed += step;
+                stopped = adapter.WhatStopsTheWait(kind == TimeSkip.Wait ? minutes - passed : 0);
                 yield return null;
             }
-            if (kind == TimeSkip.Watch)
+            if (stopped != null)
+            {
+                if (kind == TimeSkip.Rest) adapter.ApplyRest(passed / 60);
+                label.text = stopped;
+                adapter.LogCombat(stopped);
+                yield return new WaitForSecondsRealtime(1.6f);
+            }
+            else if (kind == TimeSkip.Watch)
             {
                 label.text = adapter.FinishNightWatch();
                 yield return new WaitForSecondsRealtime(3f);
@@ -1423,6 +1440,9 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                     case "screens": ToggleBrowser(); return;
                     case "wait": case "rest":
                         if (!IsAnyOpen()) BeginTimeSkip(rest: row.Id == "rest");
+                        return;
+                    case "lantern":
+                        if (!IsAnyOpen()) (EmberDomainAdapterLocator.Current as DomainSimulationAdapter)?.SwitchLantern();
                         return;
                 }
             }

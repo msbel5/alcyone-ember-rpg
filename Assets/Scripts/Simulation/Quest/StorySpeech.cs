@@ -48,6 +48,10 @@ namespace EmberCrpg.Simulation.Quest
             return Is(text, @"\bcaravan\b") && !Is(text, Wares) || Is(text, @"\b(?:missing|vanished|disappeared)\b") && Is(text, People) ? StoryWish.Caravan : StoryWish.None;
         }
 
+        /// <summary>Whether it is a question, whatever stands at its end.</summary>
+        internal static bool Asks(string text) => Is(text, Asking);
+        internal static bool Denies(string text) => Is(text, Not);
+
         private static bool Is(string text, string pattern)
             => Regex.IsMatch(text, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }

@@ -101,6 +101,7 @@ namespace EmberCrpg.Simulation.Interaction
                     var state = DeedRules.Change(at, chest);
                     var item = at.World.PlayerInventory.FindById(wish.Item);
                     var piece = Goods.Piece(at.World, item, wish.Quantity, Goods.Outside(item, at.Actor.Id));
+                    LooseItemRules.LetGoOf(at.World, item);
                     at.World.PlayerInventory.TryRemove(wish.Item, wish.Quantity);
                     state.Contents.TryAdd(piece);
                     if (state.Missing == piece.DisplayName && keeper != null && piece.Owner.Equals(keeper.Id)) state.Missing = null; // brought back before anybody noticed

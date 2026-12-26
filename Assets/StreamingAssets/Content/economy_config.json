@@ -29,6 +29,7 @@
       {"item_def_id": "healing_herb", "quantity": 4},
       {"item_def_id": "rope", "quantity": 10},
       {"item_def_id": "lantern_oil", "quantity": 8},
+      {"item_def_id": "lantern_hooded", "quantity": 1},
       {"item_def_id": "candle", "quantity": 15},
       {"item_def_id": "parchment", "quantity": 6},
       {"item_def_id": "iron_ingot", "quantity": 4},

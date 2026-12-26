@@ -24,23 +24,6 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
     {
         private static RuntimeShelfItem PieceOf(ItemId item) => Object.FindObjectsByType<RuntimeShelfItem>(FindObjectsSortMode.None).FirstOrDefault(piece => piece.Item.Equals(item));
 
-        // Until the crosshair is on it: turned and tilted as a hand with a mouse does it.
-        private IEnumerator LookAt(Vector3 spot)
-        {
-            yield return Face(spot);
-            var eye = Rig.GetComponentInChildren<UnityEngine.Camera>().transform;
-            for (int i = 0; i < 90; i++)
-            {
-                var to = spot - eye.position;
-                float off = Mathf.DeltaAngle(eye.eulerAngles.y, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg), now = Mathf.DeltaAngle(0f, eye.eulerAngles.x);
-                float tilt = now + Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg;
-                if (Mathf.Abs(off) < 0.6f && Mathf.Abs(tilt) < 0.6f) break;
-                Nudge(Mathf.Clamp(off * 2f, -120f, 120f), Mathf.Clamp(tilt * 2f, -120f, 120f));
-                yield return null;
-            }
-            yield return Frames(6);
-        }
-
         private IEnumerator Into(int house)
         {
             AskedInto(house);

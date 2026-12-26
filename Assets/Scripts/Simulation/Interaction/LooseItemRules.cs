@@ -43,7 +43,7 @@ namespace EmberCrpg.Simulation.Interaction
             var item = at.World.PlayerInventory?.FindById(wish.Item);
             if (item == null) return DeedVerdict.Refuse("not_carried", "You are not carrying that.");
             if (wish.Quantity < 1 || wish.Quantity > item.Quantity) return DeedVerdict.Refuse("quantity", $"You carry {item.Quantity}.");
-            if (at.World.PlayerEquipment?.IsEquipped(item.Id) == true) return DeedVerdict.Refuse("worn", "Take it off first.");
+            if (at.World.PlayerEquipment?.IsEquipped(item.Id) == true && !Inventory.LanternRules.IsLantern(item)) return DeedVerdict.Refuse("worn", "Take it off first.");
             return null;
         }
 
@@ -64,6 +64,7 @@ namespace EmberCrpg.Simulation.Interaction
             loose.Item.RemoveQuantity(wish.Quantity);
             if (loose.Item.Quantity == 0) at.World.LooseItems.Remove(loose);
             at.World.PlayerInventory.TryAdd(piece);
+            if (Inventory.LanternRules.Burns(at.World, loose)) at.World.PlayerEquipment.Equip(EquipmentSlot.OffHand, piece.Id); // nobody puts a flame into a pack
             int house = at.House;
             return new DeedResult(true, "ok", text, owner == null ? CrimeOutcome.NoCrime : Steal(at, house < 0 ? at.Town.Town.Value : at.Town.KeyOf(house), owner, piece, wish.Quantity));
         }
@@ -84,9 +85,16 @@ namespace EmberCrpg.Simulation.Interaction
                 bool taken = at.World.LooseItems.Exists(other => other.Town == at.Town.Town.Value && Math.Abs(other.X - lieX) < 0.2f && Math.Abs(other.Z - lieZ) < 0.2f);
                 if (!taken && at.Town.Plan.HouseAt(lieX, lieZ) == at.Town.Plan.HouseAt(x, z)) break;
             }
+            LetGoOf(at.World, item);
             at.World.PlayerInventory.TryRemove(wish.Item, wish.Quantity);
             at.World.LooseItems.Add(new LooseItem { Item = piece, Town = at.Town.Town.Value, X = lieX, Y = y, Z = lieZ });
             return new DeedResult(true, "ok", done);
+        }
+
+        /// <summary>What leaves the pack leaves the hand as well.</summary>
+        internal static void LetGoOf(WorldState world, InventoryItem item)
+        {
+            if (world.PlayerEquipment?.IsEquipped(item.Id) == true) world.PlayerEquipment.Unequip(item.EquipmentSlot);
         }
 
         /// <summary>Whoever sees it remembers what was taken and from whom.</summary>

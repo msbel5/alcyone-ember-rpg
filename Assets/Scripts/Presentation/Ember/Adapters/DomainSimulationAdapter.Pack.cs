@@ -13,6 +13,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         public EmberCrpg.Domain.Forge.AssetGenerationRequest Picture { get; init; }
         /// <summary>It was taken without leave.</summary>
         public bool NotYours { get; init; }
+        /// <summary>What can be done with its flame: "Light it", "Put it out", or null for all that has none.</summary>
+        public string Flame { get; init; }
     }
 
     public sealed record PackSnapshot(PackItem[] Items, int Capacity, int Gold);
@@ -23,6 +25,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         string ApplyPackAction(PackItem selected);
         /// <summary>Lays it at the player's feet. Only in a town or a delve, where it can be found again.</summary>
         string PutDown(PackItem selected, int quantity);
+        /// <summary>Lights the lantern that is carried or puts it out.</summary>
+        string SwitchLantern();
     }
 
     public sealed partial class DomainSimulationAdapter : IPlayerPack
@@ -39,12 +43,13 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 ItemDto meta = null;
                 content?.Items.TryGetValue(item.TemplateId, out meta);
                 var restorative = PackConsumable.For(item.TemplateId);
-                var type = item.IsEquipment ? "Weapon" : restorative.Type ?? HumanizeToken(meta?.type);
+                var type = LanternRules.IsLantern(item) ? "Light" : item.IsEquipment ? "Weapon" : restorative.Type ?? HumanizeToken(meta?.type);
                 rows[i] = new PackItem(item.Id.Value, item.DisplayName, string.IsNullOrEmpty(type) ? "Item" : type,
                     meta?.weight ?? 0f, ResolveTradeMeta(item.TemplateId).BasePrice, item.Quantity, item.IsEquipment,
                     item.IsEquipment && _world.PlayerEquipment.IsEquipped(item.Id),
                     item.AccuracyBonus, item.DamageBonus, restorative.Description, meta?.description)
-                    { Picture = EmberCrpg.Simulation.Forge.StoryPictures.Keepsake(_world, item.TemplateId), NotYours = !item.Owner.IsEmpty };
+                    { Picture = EmberCrpg.Simulation.Forge.StoryPictures.Keepsake(_world, item.TemplateId), NotYours = !item.Owner.IsEmpty,
+                        Flame = !LanternRules.IsLantern(item) ? null : item.Id.Value == _world.LitItemId && LanternRules.Burns(_world) ? "Put it out" : "Light it" };
             }
             return new PackSnapshot(rows, pack.Capacity, _world.PlayerGold);
         }
@@ -64,6 +69,12 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 var gear = _world.PlayerEquipment;
                 if (gear.IsEquipped(id) != selected.Equipped) return "Your equipment has changed.";
                 var rules = new EquipmentService();
+                if (LanternRules.IsLantern(item))
+                {
+                    message = selected.Equipped ? LanternRules.PutAway(_world) : LanternRules.Hold(_world, id);
+                    LogCombat(message);
+                    return message;
+                }
                 var result = selected.Equipped
                     ? rules.TryUnequip(gear, item.EquipmentSlot)
                     : rules.TrySwitch(_world.PlayerInventory, gear, id);

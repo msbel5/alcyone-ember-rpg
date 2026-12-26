@@ -19,6 +19,8 @@ namespace EmberCrpg.Domain.Inventory
 
         public static EquipmentSlot None { get; } = new EquipmentSlot("none", 0);
         public static EquipmentSlot Weapon { get; } = new EquipmentSlot("main_hand", 1);
+        /// <summary>The left hand, for a lantern.</summary>
+        public static EquipmentSlot OffHand { get; } = new EquipmentSlot("off_hand", 0);
 
         public string Code => _code ?? None.Code;
         public bool IsEmpty => string.IsNullOrEmpty(_code) || Code == None.Code;
