@@ -124,8 +124,9 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var triangles = new List<int>();
             void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color32 colour) // seen from outside, clockwise
             {
-                var normal = Vector3.Cross(b - a, c - a).normalized;
-                if (normal == Vector3.zero) normal = Vector3.Cross(c - a, d - a).normalized;
+                const float near = 1000f; // the tip of a candle is so small that its direction would be taken for none
+                var normal = Vector3.Cross((b - a) * near, (c - a) * near).normalized;
+                if (normal == Vector3.zero) normal = Vector3.Cross((c - a) * near, (d - a) * near).normalized;
                 int first = corners.Count;
                 corners.AddRange(new[] { a, b, c, d });
                 for (int i = 0; i < 4; i++)
