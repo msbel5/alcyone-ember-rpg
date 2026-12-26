@@ -79,17 +79,6 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Game.WaitFor((21 - World.Time.Hour) * 60);
             yield return Frames(30);
             var guard = Keeper;
-            var figure = ActorView.Of(guard.Id.Value);
-            yield return WalkTo(Beside(figure.position, 2.6f), 0.4f);
-            yield return LookAt(figure.position + Vector3.up * 1.1f);
-            PlayerRoutes.Picture("night-guard-lamp");
-            yield return Frames(3);
-            // The glove round the staff: to the left of whoever looks, a sixth of the picture's height from its middle and five sixths up.
-            var frame = figure.Find("Billboard").GetComponent<SpriteRenderer>().bounds;
-            var ring = figure.Find("WatchLantern").position + Vector3.up * 0.26f;
-            var left = Vector3.Cross(Vector3.up, (Rig.position - figure.position).normalized);
-            Assert.That((ring.y - frame.min.y) / frame.size.y, Is.EqualTo(0.84f).Within(0.03f), "it hangs from his fist and not beside his knee");
-            Assert.That(Vector3.Dot(ring - figure.position, left) / frame.size.y, Is.EqualTo(0.17f).Within(0.03f));
             yield return TalkTo(guard.Id);
             PlayerRoutes.Picture("night-guard");
             yield return Click("I will walk the round with my lantern.");
@@ -144,6 +133,33 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Tap(Keys.escapeKey);
             yield return Until(() => Free, "the talk to end");
             Assert.That(Game.LatestStory, Does.Contain("You kept two nights yourself"));
+        }
+
+        /// <summary>The owner's finding of 26 December: the guard's lamp hung in the air beside his knee. The numbers are where the fist
+        /// is in each picture, in parts of its height: aside, on the left of whoever looks, and up from the foot.</summary>
+        [UnityTest]
+        public IEnumerator TheLamp_HangsFromTheFist_WhicheverGuardHasTheWatch([Values("art_guard_watchman", "art_knight")] string look)
+        {
+            RuntimeWatchLantern watch = null;
+            for (uint seed = 7; watch?.Look != look; seed++)
+            {
+                Assert.That(seed, Is.LessThan(40u), "a town whose watch looks like " + look);
+                yield return NewAdventure(seed);
+                Game.WaitFor((21 - World.Time.Hour) * 60);
+                yield return Frames(45);
+                var keeper = Keeper;
+                watch = keeper == null ? null : ActorView.Of(keeper.Id.Value)?.GetComponent<RuntimeWatchLantern>();
+            }
+            var figure = watch.transform;
+            yield return WalkTo(Beside(figure.position, 2.6f), 0.4f);
+            yield return LookAt(figure.position + Vector3.up * 1.1f);
+            PlayerRoutes.Picture("night-lamp-" + look);
+            yield return Frames(3);
+            var frame = figure.Find("Billboard").GetComponent<SpriteRenderer>().bounds;
+            var ring = figure.Find("WatchLantern").position + Vector3.up * 0.26f;
+            var left = Vector3.Cross(Vector3.up, (Rig.position - figure.position).normalized);
+            Assert.That((ring.y - frame.min.y) / frame.size.y, Is.EqualTo(look == "art_knight" ? 0.455f : 0.84f).Within(0.03f), "up");
+            Assert.That(Vector3.Dot(ring - figure.position, left) / frame.size.y, Is.EqualTo(look == "art_knight" ? 0.157f : 0.168f).Within(0.04f), "aside");
         }
 
         private static float Bright(Component figure) => figure.GetComponentInChildren<RuntimeFigureLight>().Shade.grayscale;

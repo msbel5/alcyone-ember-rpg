@@ -99,17 +99,19 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             ["art_knight"] = new Vector2(0.157f, -0.045f),
         };
 
+        /// <summary>The name of the figure this guard wears.</summary>
+        public string Look { get; private set; }
+
         private ActorId _guard;
         private SpriteRenderer _picture;
         private Vector2 _fist;
         private GameObject _lantern;
         private float _next;
 
-        /// <param name="look">The name of the figure this guard wears.</param>
         public static void On(GameObject figure, SpriteRenderer picture, string look, ActorId guard)
         {
             var watch = figure.AddComponent<RuntimeWatchLantern>();
-            (watch._picture, watch._guard) = (picture, guard);
+            (watch.Look, watch._picture, watch._guard) = (look, picture, guard);
             watch._fist = Fists.TryGetValue(look, out var known) ? known : new Vector2(0.16f, -0.05f); // at the hip
         }
 

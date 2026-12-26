@@ -14,6 +14,24 @@ namespace EmberCrpg.Presentation.Ember.Sprites
         private const int Rings = 2, Beyond = 3, Lighter = 20;
         private const byte Inside = 255;
 
+        // Paper that was left between an arm and a coat: a dot in it, counted from the upper left corner of the picture.
+        private static readonly Dictionary<string, Vector2Int> Left = new Dictionary<string, Vector2Int> { ["art_guard_watchman"] = new Vector2Int(66, 250) };
+
+        /// <summary>Cuts out what the scissors missed in this figure. Nothing for one of which none is known.</summary>
+        public static void Finish(string figure, Color32[] dots, int width, int height)
+        {
+            if (!Left.TryGetValue(figure, out var spot)) return;
+            var paper = dots[(height - 1 - spot.y) * width + spot.x];
+            var next = new Stack<int>(new[] { (height - 1 - spot.y) * width + spot.x });
+            while (next.Count > 0)
+            {
+                int i = next.Pop();
+                if (dots[i].a == 0 || Mathf.Max(Mathf.Abs(dots[i].r - paper.r), Mathf.Abs(dots[i].g - paper.g), Mathf.Abs(dots[i].b - paper.b)) > 60) continue;
+                dots[i].a = 0;
+                foreach (int step in new[] { -1, 1, -width, width }) next.Push(i + step);
+            }
+        }
+
         public static void Clean(Color32[] dots, int width, int height)
         {
             var ring = new byte[dots.Length]; // 0 for clear, else how many dots from the edge

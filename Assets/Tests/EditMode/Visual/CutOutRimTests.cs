@@ -33,6 +33,23 @@ namespace EmberCrpg.Tests.EditMode.Visual
             }
         }
 
+        /// <summary>Between the arm and the coat of the blue guard a scrap of paper was left. It goes, and nothing else.</summary>
+        [Test]
+        public void TheScrapUnderTheGuardsArm_IsCutOut()
+        {
+            var picture = new Texture2D(2, 2);
+            picture.LoadImage(File.ReadAllBytes(Path.Combine(Application.streamingAssetsPath, "Generated/Core/art_guard_watchman.png")));
+            var dots = picture.GetPixels32();
+            var before = (Color32[])dots.Clone();
+            CutOutRim.Finish("art_guard_watchman", dots, picture.width, picture.height);
+            var gone = Enumerable.Range(0, dots.Length).Where(i => dots[i].a != before[i].a).Select(i => (X: i % picture.width, Down: picture.height - 1 - i / picture.width)).ToList();
+            Assert.That(gone.Count, Is.InRange(120, 320));
+            Assert.That(gone.All(dot => dot.X is > 58 and < 76 && dot.Down is > 230 and < 264), Is.True, "all of it in one place");
+            CutOutRim.Finish("art_knight", dots, picture.width, picture.height);
+            Assert.That(dots.Count(dot => dot.a == 0) - before.Count(dot => dot.a == 0), Is.EqualTo(gone.Count));
+            Object.DestroyImmediate(picture);
+        }
+
         /// <summary>Every figure that walks the streets, as it comes from the library and as it is worn.</summary>
         [Test]
         public void NoFigureOfTheStreet_HasALineRoundIt()

@@ -98,6 +98,7 @@ namespace EmberCrpg.Presentation.Ember.Sprites
                 if (cutOut)
                 {
                     var dots = tex.GetPixels32();
+                    CutOutRim.Finish(Path.GetFileNameWithoutExtension(path), dots, tex.width, tex.height);
                     CutOutRim.Clean(dots, tex.width, tex.height);
                     tex.SetPixels32(dots);
                     tex.Apply(false);
