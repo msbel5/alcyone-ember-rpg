@@ -334,10 +334,11 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             }
             yield return WalkTo(new Vector3(middle.x, 0f, middle.z), 0.9f, () => EmberPlayerInteractRaycaster.Prompt.Contains("gold"));
             // Whoever stands before one is spoken to. For what the room offers one turns to where nobody stands.
+            var room = Object.FindObjectsByType<RuntimeServiceRoom>(FindObjectsSortMode.None).First(service => service.House == house);
             for (int turn = 0; turn < 32 && !EmberPlayerInteractRaycaster.Prompt.Contains("gold"); turn++)
             {
                 if (turn % 8 == 7) // whoever stands at one's elbow is there whichever way one turns
-                    yield return WalkTo(Plan.Room(house).Select(Spot).Where(spot => Touching(spot + Vector3.up * 0.1f) == "nothing")
+                    yield return WalkTo(Plan.Room(house).Select(Spot).Where(spot => room.InReach(spot) && Touching(spot + Vector3.up * 0.1f) == "nothing")
                         .OrderByDescending(spot => ActorView.Shown.Min(view => Apart(view.transform.position, spot))).First(), 0.3f);
                 yield return Face(Rig.position + Quaternion.Euler(0f, turn * 45f, 0f) * Vector3.forward);
                 yield return Frames(12);
