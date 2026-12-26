@@ -1,14 +1,18 @@
 {
-  "version": 3,
+  "version": 4,
   "product": "Ember",
-  "baseline": "105c7b00",
-  "branch": "main",
+  "baseline": "255737c9",
+  "branch": "frp-32-37",
   "local_changes_required": false,
   "status": "requirements_for_review",
-  "first": "FRP-32",
+  "first": "FRP-38",
   "guides": [
     "README.md",
     "CLAUDE-HANDOFF.md",
+    "REVIEW-04.md",
+    "FORGE-04.md",
+    "CODEX-HANDOFF-03.md",
+    "TESLIM-32-37.md",
     "REVIEW-03.md",
     "ENGINEERING-03.md",
     "CODEX-HANDOFF-02.md",
@@ -452,6 +456,109 @@
         "FRP-36"
       ],
       "entry": "FiguresTests, TalkTests, TownWalkTests, RoadTests, JourneyTests, ForgeBootstrap, LocalPictureForge, GenerationManager"
+    },
+    {
+      "id": "FRP-38",
+      "file": "38-reachable-quest.md",
+      "title": "Bitirilebilir büyük dünya ve güvenilir görev yönü",
+      "depends": [
+        "FRP-14",
+        "FRP-15",
+        "FRP-20",
+        "FRP-30",
+        "FRP-35"
+      ],
+      "entry": "OverlandWorldgen, OnTilesOfTheirOwn, RoadNetwork, SelectStartingSettlement, ConfigureMainQuest"
+    },
+    {
+      "id": "FRP-39",
+      "file": "39-item-identity.md",
+      "title": "Alınan eşya kaybolmasın",
+      "depends": [
+        "FRP-19",
+        "FRP-20",
+        "FRP-33",
+        "FRP-34",
+        "FRP-36"
+      ],
+      "entry": "SettlementTradeService, Goods.FreshId, LooseItemRules, WorldItemCatalog, WorldSaveMapper"
+    },
+    {
+      "id": "FRP-40",
+      "file": "40-watch-and-dm.md",
+      "title": "Fener, nöbet ve DM'in doğru anlatımı",
+      "depends": [
+        "FRP-11",
+        "FRP-14",
+        "FRP-29",
+        "FRP-39"
+      ],
+      "entry": "Homecoming, StorySpeech, DomainSimulationAdapter.PersonalStory, DomainSimulationAdapter.Fate"
+    },
+    {
+      "id": "FRP-41",
+      "file": "41-land-and-night.md",
+      "title": "Su, ağaçlar, gece ve kasaba hayatı",
+      "depends": [
+        "FRP-32",
+        "FRP-35",
+        "FRP-38",
+        "FRP-40"
+      ],
+      "entry": "PlanetAtlas, WorldGeoSampler, RuntimeVegetation, AddHearth, RuntimeBuildingBuilder"
+    },
+    {
+      "id": "FRP-42",
+      "file": "42-forge-animal.md",
+      "title": "Forge kaplamalı gerçek 3B keçi deneyi",
+      "depends": [
+        "FRP-21",
+        "FRP-23",
+        "FRP-34",
+        "FRP-37"
+      ],
+      "entry": "BeastSculptor.Look, AmbientLifeSystem, LocalPictureForge"
+    },
+    {
+      "id": "FRP-43",
+      "file": "43-geometry-providers.md",
+      "title": "İsteğe bağlı 3B üreticiler ve model paketleri",
+      "depends": [
+        "FRP-21",
+        "FRP-22",
+        "FRP-27",
+        "FRP-42"
+      ],
+      "entry": "ForgeBootstrap, GenerationManager, LocalPictureForge, Windows64BuildMenu"
+    },
+    {
+      "id": "FRP-44",
+      "file": "44-voice-and-hearing.md",
+      "title": "Forge sesleri, konuşan kişiler ve dünyada duyulan oyuncu",
+      "depends": [
+        "FRP-09",
+        "FRP-11",
+        "FRP-21",
+        "FRP-25",
+        "FRP-40"
+      ],
+      "entry": "RuntimeAudioSynth, SpeechPlaybackHost, WindowsSpeechService, NpcVoiceSignatureService, NpcMemoryStore"
+    },
+    {
+      "id": "FRP-45",
+      "file": "45-release-proof.md",
+      "title": "Dördüncü tur kabul ve birleşim kararı",
+      "depends": [
+        "FRP-37",
+        "FRP-38",
+        "FRP-39",
+        "FRP-40",
+        "FRP-41",
+        "FRP-42",
+        "FRP-43",
+        "FRP-44"
+      ],
+      "entry": "WindowsHands.PointAt, MenuTests, MeetingTests, ThingsTests, LiveStoryTests, RoadNetwork"
     }
   ]
 }

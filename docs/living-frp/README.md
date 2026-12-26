@@ -1,6 +1,6 @@
 # Ember · Tek başına oynanan FRP
 
-**Ürün gereksinimleri · İnceleme sürümü 3**
+**Ürün gereksinimleri · İnceleme sürümü 4**
 Unity 6000.3.13f1 · Windows x64 · İngilizce oyuncu arayüzü · Türkçe teknik tarif
 
 Ember'in amacı, birlikte masaüstü FRP oynayacak bir grup bulamayan kişiye kendi dünyasında hareket etme, birine güvenme, yaratıcı bir çözüm önerme ve sonuçlarıyla yaşama özgürlüğü vermektir. Oyuncu ayrıldığında başkasına anlatabileceği kişisel bir anı kalmalı.
@@ -15,17 +15,13 @@ Ember'in amacı, birlikte masaüstü FRP oynayacak bir grup bulamayan kişiye ke
 - **Üretim** · Karakter, portre, görsel kimlik, konuşma ve kabul edilmiş kişisel hikâye AI desteği alır. Yerel metin ve görsele alternatif olarak iki kanal da oyuncunun kendi hesabıyla uzaktan çalışır. Oyuncu karma kurulum seçebilir.
 - **Kapsam** · Aynı Unity reposu. Yeni motor, sıfırdan oyun, başka oyunun varlıklarını kopyalama, zorunlu abonelik, geniş dünya silme, pazarlama kampanyası ve otomatik yayın kapsamda yok.
 
-## FRP-32–37 teslim edildi
+## Dördüncü inceleme ve sıradaki iş
 
-[Teslim kaydı](TESLIM-32-37.md) her kabul satırını kanıtı ve riskiyle taşıyor. [Codex'e üçüncü devir](CODEX-HANDOFF-03.md) sıradaki incelemenin nereden başlayacağını ve sahibin kararlarını söylüyor.
+[İnceleme](REVIEW-04.md) · [101 dünya](worlds-04.csv) · [3B ve ses kararı](FORGE-04.md) · [Claude için görev](CLAUDE-HANDOFF.md) · [Mühendislik](ENGINEERING-03.md) · [Kabul](45-release-proof.md)
 
-## Üçüncü inceleme ve sıradaki iş
+**Birleşim bekliyor.** İncelenen kod frp-32-37 dalında 255737c9. [FRP-32–37 teslimi](TESLIM-32-37.md) ve [üçüncü devir](CODEX-HANDOFF-03.md) bir önceki turun kanıtıdır. [Üçüncü inceleme](REVIEW-03.md) tarihsel bağlam sağlar.
 
-[Üçüncü inceleme](REVIEW-03.md) · [Claude için görev](CLAUDE-HANDOFF.md) · [Uygulama kuralları](ENGINEERING-03.md) · [Kabul ve çalışma zamanı](37-proof-and-runtime.md)
-
-[İkinci devir](CODEX-HANDOFF-02.md) ve [FRP-28–31 teslimi](TESLIM-28-31.md) sonrasında yemin onayı ve yol sınırı için iki düzeltme yapıldı. Kod tabanı `105c7b00`. [İlk devir](CODEX-HANDOFF.md) ve [önceki inceleme](REVIEW-02.md) tarihsel kanıtlardır. Önceden geçen bir test, yeni sürüm kabulü sayılmaz.
-
-Önce FRP-32 ile geçitleri ve görüntüyü düzelt. Kapı durumunu FRP-33 ile paylaş. Ardından FRP-33 → 34 → 35 → 36. FRP-37 her aşamanın kanıtını toplar. Kaynaklar yeterliyse bellek önlemini erkenden uygula. Eski kayıt düzeni, gerçek dünya ölçeği, otomatik yolculukta 60 saniye üst sınırı ve tek kasabalık macera korunur. A–E tablosu ilk sürümün kapsamıdır. Yayın kararı açık.
+Önce zorunlu zindanlar ve görev yönü (38), eşya kimliği (39), fener, nöbet ve DM (40). Sonra dünya, gece ve üst katlar (41), saydamlık ve tek gerçek 3B keçi (42). İsteğe bağlı model sağlayıcıları (43) araştırma aşamasında. Ses ve işitme (44) önce yerel, metinle de çalışır. Her aşamanın kanıtı 45'te. Tek kasaba, eski kayıtlar, gerçek dünya ölçeği ve otomatik yolculukta 60 saniye hedefi korunur. A–E tablosu ilk sürüm kapsamıdır.
 
 ## Teslim sırası
 
@@ -81,6 +77,14 @@ Ember'in amacı, birlikte masaüstü FRP oynayacak bir grup bulamayan kişiye ke
 | [FRP-35](35-settlements.md) | Tarihinden büyüyen yerleşimler | 04, 07, 08, 20, 30, 34 |
 | [FRP-36](36-road-meetings.md) | Yol üstünde dur, tanış, ticaret yap veya savaş | 13, 15, 30, 33, 34 |
 | [FRP-37](37-proof-and-runtime.md) | Görüntü, oyun kuralları ve bellek güvenliği | 21, 23, 26, 31, 32, 33, 34, 35, 36 |
+| [FRP-38](38-reachable-quest.md) | Bitirilebilir büyük dünya ve güvenilir görev yönü | 14, 15, 20, 30, 35 |
+| [FRP-39](39-item-identity.md) | Alınan eşya kaybolmasın | 19, 20, 33, 34, 36 |
+| [FRP-40](40-watch-and-dm.md) | Fener, nöbet ve DM'in doğru anlatımı | 11, 14, 29, 39 |
+| [FRP-41](41-land-and-night.md) | Su, ağaçlar, gece ve kasaba hayatı | 32, 35, 38, 40 |
+| [FRP-42](42-forge-animal.md) | Forge kaplamalı gerçek 3B keçi deneyi | 21, 23, 34, 37 |
+| [FRP-43](43-geometry-providers.md) | İsteğe bağlı 3B üreticiler ve model paketleri | 21, 22, 27, 42 |
+| [FRP-44](44-voice-and-hearing.md) | Forge sesleri, konuşan kişiler ve dünyada duyulan oyuncu | 09, 11, 21, 25, 40 |
+| [FRP-45](45-release-proof.md) | Dördüncü tur kabul ve birleşim kararı | 37, 38, 39, 40, 41, 42, 43, 44 |
 
 Önkoşullar ilgili sözleşmenin mevcut olmasını belirtir. Bir ekranı test etmek için bütün sağlayıcıların bitmesini bekleme. Test çiftleriyle izole sonuç al, sonra birleşik kabulü ayrıca kanıtla.
 
