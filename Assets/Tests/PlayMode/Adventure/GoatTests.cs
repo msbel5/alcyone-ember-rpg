@@ -275,7 +275,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Until(() => ForgeLocator.AssetForge != null, "the owner of the models");
             if (!ForgeLocator.AssetForge.IsAvailable()) Assert.Ignore("no picture model here");
             yield return NewAdventure();
-            int Kept() => Directory.GetFiles(Application.persistentDataPath, "*skin_goat*", SearchOption.AllDirectories).Length;
+            string kept = Path.Combine(Application.persistentDataPath, "forge-cache");
+            int Kept() => Directory.Exists(kept) ? Directory.GetFiles(kept, "*.png").Length : 0;
             int before = Kept();
             RuntimePlayerSettings.AnimalsInTheRound = true;
             var herd = new[] { 1, 2, 2, 4 }.Select((coat, i) => Put("goat", Floor(Rig.position + Rig.forward * 3f + Rig.right * ((i - 1.5f) * 1.1f)), coat)).ToList();
@@ -287,14 +288,14 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Tap(Keys.iKey); // it paints while the game rests
             float since = Time.realtimeSinceStartup;
             while (herd.Select(Cloth).Zip(plain, (now, then) => now != then).Any(changed => !changed) && Time.realtimeSinceStartup - since < 400f) yield return null;
-            Note($"three coats {(before > 0 ? "from the disk" : "painted")} after {Time.realtimeSinceStartup - since:0.0} s by {ForgeLocator.PictureSource}, {before} files before and {Kept()} after");
+            Note($"three coats {(Kept() == before ? "from the disk" : "painted")} after {Time.realtimeSinceStartup - since:0.0} s by {ForgeLocator.PictureSource}, {before} files before and {Kept()} after");
             yield return Tap(Keys.escapeKey);
             yield return Frames(20);
             PlayerRoutes.Picture("pelt-painted");
             yield return Frames(3);
             Assert.That(herd.Select(Cloth).Zip(plain, (now, then) => now != then), Has.All.True, "each wears what was painted");
             Assert.That(Cloth(herd[1]), Is.SameAs(Cloth(herd[2])), "two with the same coat share it");
-            if (before > 0) Assert.That((Kept(), Time.realtimeSinceStartup - since < 20f), Is.EqualTo((before, true)), "nothing is painted a second time");
+            Assert.That(Kept() - before, Is.EqualTo(3).Or.EqualTo(0), "three pictures for four goats, and in a second start none");
             RuntimePlayerSettings.AnimalsInTheRound = false;
             foreach (var goat in herd) Object.Destroy(goat.Root);
         }

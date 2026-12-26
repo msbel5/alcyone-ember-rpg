@@ -117,16 +117,26 @@ namespace EmberCrpg.Presentation.Ember.Views
             float grey = mean.grayscale, off = 0f;
             for (int i = 0; i < tiles.Length; i++) off = Mathf.Max(off, Mathf.Abs(tiles[i] /= each * Mathf.Max(0.02f, grey)) is var share ? Mathf.Abs(share - 1f) : 0f);
             if (grey < 0.06f || grey > 0.94f || off > 0.55f) return null; // black, white, or an animal before a background
-            var fur = new Color[picture.Length];
+            var hairs = new float[picture.Length];
+            float rough = 0f;
             for (int i = 0; i < picture.Length; i++)
             {
                 // The light of the picture round this dot, from the tiles it lies between.
                 float x = Mathf.Clamp((i % size + 0.5f) * Tiles / size - 0.5f, 0f, Tiles - 1f), y = Mathf.Clamp((i / size + 0.5f) * Tiles / size - 0.5f, 0f, Tiles - 1f);
                 int l = Mathf.Min((int)x, Tiles - 2), b = Mathf.Min((int)y, Tiles - 2);
                 float light = Mathf.Lerp(Mathf.Lerp(tiles[b * Tiles + l], tiles[b * Tiles + l + 1], x - l), Mathf.Lerp(tiles[(b + 1) * Tiles + l], tiles[(b + 1) * Tiles + l + 1], x - l), y - b);
-                Color dot = picture[i];
-                float hair = Mathf.Clamp(dot.grayscale / Mathf.Max(0.02f, grey * light), 0.45f, 1.6f);
-                fur[i] = new Color(hair * Mathf.Lerp(1f, mean.r / grey, 0.3f), hair * Mathf.Lerp(1f, mean.g / grey, 0.3f), hair * Mathf.Lerp(1f, mean.b / grey, 0.3f), 1f);
+                hairs[i] = Mathf.Clamp(((Color)picture[i]).grayscale / Mathf.Max(0.02f, grey * light), 0.45f, 1.6f) - 1f;
+                rough += hairs[i] * hairs[i];
+            }
+            // However hard the painter drew its strands, on a back they are hair and not the stripes of a tiger.
+            const float Soft = 0.11f, Tint = 0.12f;
+            float ease = Mathf.Min(1f, Soft / Mathf.Max(0.001f, Mathf.Sqrt(rough / picture.Length)));
+            var tint = new Color(Mathf.Lerp(1f, mean.r / grey, Tint), Mathf.Lerp(1f, mean.g / grey, Tint), Mathf.Lerp(1f, mean.b / grey, Tint), 1f);
+            var fur = new Color[picture.Length];
+            for (int i = 0; i < picture.Length; i++)
+            {
+                float hair = 1f + hairs[i] * ease;
+                fur[i] = new Color(hair * tint.r, hair * tint.g, hair * tint.b, 1f);
             }
             return fur;
         }
