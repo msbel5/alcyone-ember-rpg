@@ -85,7 +85,7 @@ namespace EmberCrpg.Simulation.Interaction
             for (int hand = -1; hand <= 1; hand += 2)
                 for (int seat = -1; seat <= 1; seat++) yield return At(FixtureKind.Seat, seat * SeatStep, hand * BenchZ);
             yield return At(FixtureKind.Table, 0f, 0f, LongTableTop);
-            var (wellX, wellZ) = town.Plan.OnTheSquare(WellX, WellZ);
+            var (wellX, wellZ) = town.Plan.OnTheSquare(WellX, WellZ, SquareThing.Well);
             yield return At(FixtureKind.Well, wellX, wellZ);
         }
 

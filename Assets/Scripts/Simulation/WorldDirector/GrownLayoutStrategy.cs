@@ -345,9 +345,6 @@ namespace EmberCrpg.Simulation.WorldDirector
             private void Adorn(int gate)
             {
                 _town.SquareTurn = (gate / 2 + _dice.NextInt(2)) & 3;
-                var biome = _context.Biome;
-                _town.Landmark = _facts.Water != 0 ? Landmark.Anchor : biome == BiomeKind.Desert ? Landmark.Obelisk : biome == BiomeKind.Tundra || biome == BiomeKind.Ash ? Landmark.Brazier
-                    : _town.Shape == TownShape.Ring ? Landmark.Tree : (Has(HouseUse.Temple) && _dice.NextInt(2) == 0) ? Landmark.Cross : _town.Shape == TownShape.Row ? Landmark.Trough : Landmark.Tree;
             }
 
             private static float Round(float metres) => (float)Math.Round(metres * 10f) / 10f;

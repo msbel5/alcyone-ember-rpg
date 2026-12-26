@@ -8,7 +8,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     /// Pictures run on in metres over all of them: a narrow piece beside a door shows as much of the stone as it is
     /// wide. Every solid box keeps a collider of its own, because people step aside from the piece they meet.
     /// </summary>
-    internal sealed class RuntimeBoxBatch
+    public sealed class RuntimeBoxBatch
     {
         private sealed class Part
         {
@@ -70,6 +70,45 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             }
             Face(part, inside, a, b, c, d); // one may look up at it from below
             part.Solid.Add(new Bounds(at + Vector3.up * (rise * 0.25f), new Vector3(sizeX * 0.7f, rise * 0.5f, sizeZ * 0.7f)));
+        }
+
+        /// <summary>Something turned on a wheel: a column, a bowl, a bell. The steps say how far from the middle it is and how high,
+        /// up its outside and down into it.</summary>
+        public void AddRound(string name, Vector3 at, Material material, int sides, bool solid, params (float Out, float Up)[] steps)
+        {
+            var part = PartOf(name, material);
+            float widest = 0f, low = float.MaxValue, high = float.MinValue;
+            foreach (var step in steps) (widest, low, high) = (Mathf.Max(widest, step.Out), Mathf.Min(low, step.Up), Mathf.Max(high, step.Up));
+            for (int k = 1; k < steps.Length; k++)
+                for (int i = 0; i < sides; i++)
+                {
+                    var (one, other) = (steps[k - 1], steps[k]);
+                    Vector3 Spot((float Out, float Up) step, int side) => at + new Vector3(Mathf.Cos(side * 2f * Mathf.PI / sides) * step.Out, step.Up, Mathf.Sin(side * 2f * Mathf.PI / sides) * step.Out);
+                    float half = (i + 0.5f) * 2f * Mathf.PI / sides, rise = other.Up - one.Up, draw = one.Out - other.Out;
+                    var corners = one.Out <= 0f ? new[] { Spot(one, i), Spot(other, i), Spot(other, i + 1) } : other.Out <= 0f ? new[] { Spot(one, i), Spot(one, i + 1), Spot(other, i) }
+                        : new[] { Spot(one, i), Spot(one, i + 1), Spot(other, i + 1), Spot(other, i) };
+                    var middle = (corners[0] + corners[1] + corners[2]) / 3f;
+                    Face(part, middle - new Vector3(Mathf.Cos(half) * rise, draw, Mathf.Sin(half) * rise), corners);
+                }
+            if (solid) part.Solid.Add(new Bounds(at + Vector3.up * ((low + high) / 2f), new Vector3(widest * 1.8f, high - low, widest * 1.8f)));
+        }
+
+        /// <summary>A square beam from one spot to another, so thick at its beginning and so thin at its end.</summary>
+        public void AddBeam(string name, Vector3 from, Vector3 to, float thick, float thin, Material material, bool solid = false)
+        {
+            var part = PartOf(name, material);
+            var along = (to - from).normalized;
+            var right = Vector3.Cross(Mathf.Abs(along.y) > 0.9f ? Vector3.forward : Vector3.up, along).normalized;
+            var up = Vector3.Cross(along, right);
+            Vector3 Corner(Vector3 at, float size, int i) => at + (right * ((i & 3) is 0 or 3 ? -1f : 1f) + up * ((i & 3) < 2 ? -1f : 1f)) * (size / 2f);
+            var middle = (from + to) / 2f;
+            for (int i = 0; i < 4; i++) Face(part, middle, Corner(from, thick, i), Corner(from, thick, i + 1), Corner(to, thin, i + 1), Corner(to, thin, i));
+            Face(part, middle, Corner(from, thick, 0), Corner(from, thick, 1), Corner(from, thick, 2), Corner(from, thick, 3));
+            Face(part, middle, Corner(to, thin, 0), Corner(to, thin, 1), Corner(to, thin, 2), Corner(to, thin, 3));
+            if (!solid) return;
+            var body = new Bounds(from, Vector3.one * (thick * 0.7f));
+            body.Encapsulate(new Bounds(to, Vector3.one * (thin * 0.7f)));
+            part.Solid.Add(body);
         }
 
         private Part PartOf(string name, Material material)

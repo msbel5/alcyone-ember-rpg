@@ -119,6 +119,45 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Assert.That((World.Actors.Get(who).Name, World.Actors.Get(who).Home), Is.EqualTo((name, home)));
         }
 
+        // Without a page before it and without a body under it.
+        private static Transform FreeEye()
+        {
+            foreach (var page in Object.FindObjectsByType<UIDocument>(FindObjectsSortMode.None)) page.rootVisualElement.style.display = DisplayStyle.None;
+            var eye = UnityEngine.Camera.main.transform;
+            foreach (var part in eye.GetComponentsInParent<MonoBehaviour>()) if (!(part is PlayerRoutes)) part.enabled = false;
+            eye.SetParent(null, worldPositionStays: true);
+            return eye;
+        }
+
+        /// <summary>Everything a town can be known by, side by side, for whoever judges how it looks.</summary>
+        [UnityTest]
+        [UnityPlatform(exclude = new[] { RuntimePlatform.WindowsEditor })] // nothing is drawn there
+        public IEnumerator EveryMark_SideBySide()
+        {
+            yield return NewAdventure();
+            var eye = FreeEye();
+            var root = new GameObject("marks").transform;
+            root.position = Vector3.up * 400f;
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
+            floor.SetParent(root, false);
+            floor.localPosition = Vector3.down * 0.5f;
+            floor.localScale = new Vector3(90f, 1f, 90f);
+            floor.GetComponent<MeshRenderer>().sharedMaterial = RuntimeMaterialPalette.Solid(new Color(0.36f, 0.34f, 0.28f));
+            RuntimeWeatherController.ProofForce("clear");
+            var looks = System.Enum.GetValues(typeof(Landmark)).Cast<Landmark>().Where(kind => kind != Landmark.None).SelectMany(kind => new[] { (kind, 0), (kind, 1) }).ToList();
+            for (int row = 0; row < 4; row++)
+            {
+                var stands = looks.Skip(row * 7).Take(7).Select((look, i) => RuntimeLandmarks.Build(root, look.Item1, look.Item2, BiomeKind.Plains, new Vector3((i - 3) * 5f, 0f, 0f), 0)).ToList();
+                eye.SetPositionAndRotation(root.position + new Vector3(0f, 3.4f, 21f), Quaternion.LookRotation(new Vector3(0f, -0.02f, -1f)));
+                yield return Frames(6);
+                PlayerRoutes.Picture("marks-" + row);
+                yield return Frames(3);
+                foreach (var stand in stands) Object.Destroy(stand);
+                yield return null;
+            }
+            RuntimeWeatherController.ProofForce(null);
+        }
+
         /// <summary>CITY-06, for the eye of the owner: ten towns by day from two sides, without a word on the screen.</summary>
         [UnityTest]
         public IEnumerator TenTowns_FromTwoSides([Values(0, 1, 2, 3, 4, 5, 6, 7, 8, 9)] int number)
@@ -128,13 +167,13 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return StartIn(town.Name);
             var plan = Game.Town.Plan;
             var grown = plan.Layout.Grown;
-            Note($"town {number}: {town.Name}, {grown.Shape}, {plan.Tile.Biome}, {plan.Buildings.Count} houses, wall {(grown.Wall.Count == 0 ? "none" : grown.WallOfStone ? "stone" : "wood")}, {grown.Landmark}");
+            Note($"town {number}: {town.Name}, {grown.Shape}, {plan.Tile.Biome}, {plan.Buildings.Count} houses, wall {(grown.Wall.Count == 0 ? "none" : grown.WallOfStone ? "stone" : "wood")}, {grown.Mark.Landmark} {grown.Mark.Cut}, well {grown.Mark.Well}, flag {grown.Mark.Flag}, order {grown.Mark.Order}");
             yield return Until(() => Houses.Standing == plan.Buildings.Count, "every house", 1800);
             yield return Frames(120);
-            foreach (var page in Object.FindObjectsByType<UIDocument>(FindObjectsSortMode.None)) page.rootVisualElement.style.display = DisplayStyle.None;
-            var eye = UnityEngine.Camera.main.transform;
-            foreach (var part in eye.GetComponentsInParent<MonoBehaviour>()) if (!(part is PlayerRoutes)) part.enabled = false;
-            eye.SetParent(null, worldPositionStays: true);
+            RuntimeWeatherController.ProofForce("clear"); // by day and without rain
+            Game.WaitHours(4);
+            yield return Frames(60);
+            var eye = FreeEye();
             IEnumerator Look(string name, Vector3 from, Vector3 at)
             {
                 eye.SetPositionAndRotation(from, Quaternion.LookRotation(at - from));
@@ -147,7 +186,15 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             float far = plan.Layout.GroundRadius;
             yield return Look("street", along * -5.5f + new Vector3(-along.z, 0f, along.x) * 2.5f + Vector3.up * 1.7f, along * 30f + Vector3.up * 2.2f);
             yield return Look("square", along * 16f + Vector3.up * 1.7f, Vector3.up * 1.6f);
+            // The same square from another side, as somebody sees it who comes out of a side street.
+            var (markX, markZ) = plan.OnTheSquare(TownPlan.LandmarkX, TownPlan.LandmarkZ, SquareThing.Landmark);
+            var mark = new Vector3(markX, 0f, markZ);
+            bool Sees(Vector3 eyes, Vector3 at) => !Physics.SphereCast(eyes, 0.5f, (at - eyes).normalized, out _, (at - eyes).magnitude - 1.6f, ~(1 << 2), QueryTriggerInteraction.Ignore);
+            var aside = new[] { 120f, -120f, 100f, -100f, 140f, -140f, 160f, -160f, 80f, -80f, 180f, 60f, -60f }.SelectMany(turn => new[] { 16f, 14f, 12f, 10f }.Select(metres => Quaternion.Euler(0f, turn, 0f) * along * metres + Vector3.up * 1.7f))
+                .First(eyes => !Physics.CheckSphere(eyes, 0.6f) && Sees(eyes, Vector3.up * 1.7f) && Sees(eyes, mark + Vector3.up * 2.6f));
+            yield return Look("aside", aside, Vector3.up * 1.6f);
             yield return Look("road", along * (far + 24f) + Vector3.up * 2.4f, Vector3.up * 4f);
+            RuntimeWeatherController.ProofForce(null);
             yield return Look("above", new Vector3(-along.z, 0f, along.x) * (far * 0.95f) + along * far * 0.5f + Vector3.up * far * 0.75f, Vector3.zero);
         }
     }

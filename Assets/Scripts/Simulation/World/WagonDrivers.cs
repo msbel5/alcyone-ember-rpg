@@ -96,7 +96,7 @@ namespace EmberCrpg.Simulation.World
         {
             if (!NeedConsumptionSystem.TryGetSiteCentre(world, Residents.SiteOf(town), out var centre)) return default;
             var plan = TownPlan.Of(world.Overland, town);
-            var (x, z) = plan.OnTheSquare(CartX + 2.4f, CartZ + 1.4f);
+            var (x, z) = plan.OnTheSquare(CartX + 2.4f, CartZ + 1.4f, SquareThing.Cart);
             var free = plan.Free(new GridPosition((int)Math.Round(x), (int)Math.Round(z)));
             return centre.Translate(free.X, free.Y);
         }

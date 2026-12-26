@@ -83,17 +83,18 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             var bench = Object.FindObjectsByType<RuntimeThing>(FindObjectsSortMode.None).Where(thing => thing.Id.Kind == FixtureKind.Seat).OrderBy(thing => Apart(thing.transform.position, Rig.position)).First();
             yield return WalkTo(Beside(bench.transform.position, 1.5f), 0.3f);
             yield return LookAt(bench.transform.position);
-            float standing = Eye.position.y;
+            float Height() => Eye.position.y - Rig.position.y; // over the feet: one may step back onto the foot of a cross
+            float standing = Height();
             Assert.That(EmberPlayerInteractRaycaster.Prompt, Does.StartWith("Sit"));
             yield return Tap(Keys.eKey);
             yield return Frames(40);
-            Assert.That(standing - Eye.position.y, Is.GreaterThan(0.25f), "the eyes are lower on a bench");
+            Assert.That(standing - Height(), Is.GreaterThan(0.25f), "the eyes are lower on a bench");
             PlayerRoutes.Picture("bench");
             Press(Keys.sKey);
             yield return Frames(20);
             Release(Keys.sKey);
             yield return Frames(30);
-            Assert.That(Eye.position.y, Is.EqualTo(standing).Within(0.12f), "and up again");
+            Assert.That(Height(), Is.EqualTo(standing).Within(0.12f), "and up again");
             Assert.That(Touching(), Is.EqualTo("nothing"));
 
             // The chest of a house whose people have asked one in: what is taken is in the pack, what is put back is in the chest.

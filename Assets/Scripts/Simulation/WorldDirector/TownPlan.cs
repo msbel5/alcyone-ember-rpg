@@ -155,20 +155,24 @@ namespace EmberCrpg.Simulation.WorldDirector
 
         // What stands on the square, as the middle and half the size with room for a body: the long table with its
         // benches (people eat on the cells round it), the well, the banner, and where the trade cart stops.
-        private static readonly (float X, float Z, float HalfX, float HalfZ)[] Square =
+        private static readonly (SquareThing Thing, float X, float Z, float HalfX, float HalfZ)[] Square =
         {
-            (0f, 0f, 1.8f, 1.5f), (4.6f, 3.8f, 1.1f, 1.1f), (3.2f, 3.2f, 0.4f, 0.4f), (-4.2f, 4.2f, 1.5f, 1.1f), (-2.3f, 4.2f, 1f, 0.4f),
+            (SquareThing.Table, 0f, 0f, 1.8f, 1.5f), (SquareThing.Well, 4.6f, 3.8f, 1.1f, 1.1f), (SquareThing.Banner, 3.2f, 3.2f, 0.4f, 0.4f),
+            (SquareThing.Cart, -4.2f, 4.2f, 1.5f, 1.1f), (SquareThing.Cart, -2.3f, 4.2f, 1f, 0.4f), (SquareThing.Landmark, LandmarkX, LandmarkZ, 1.2f, 1.2f),
         };
 
         public const float LandmarkX = -4.6f, LandmarkZ = -4.2f;
         private const float FarOff = 18f; // no house reaches so far from its middle
 
         /// <summary>Where something on the square stands in this town. Each has turned its square another way.</summary>
-        public (float X, float Z) OnTheSquare(float x, float z)
+        public (float X, float Z) OnTheSquare(float x, float z, SquareThing thing = SquareThing.Table)
         {
-            for (int turn = Layout.Grown?.SquareTurn ?? 0; turn > 0; turn--) (x, z) = (-z, x);
+            for (int turn = TurnOf(thing); turn > 0; turn--) (x, z) = (-z, x);
             return (x, z);
         }
+
+        /// <summary>The quarter turns by which it stands otherwise than in the oldest towns.</summary>
+        public int TurnOf(SquareThing thing) => Layout.Grown == null ? 0 : (Layout.Grown.SquareTurn + Layout.Grown.Mark.TurnOf(thing)) & 3;
 
         private const int MostBerths = 6;
         private const float BedReach = 1.6f;
@@ -247,16 +251,18 @@ namespace EmberCrpg.Simulation.WorldDirector
             lock (Known)
             {
                 var plans = Known.GetOrCreateValue(map);
-                if (!plans.TryGetValue(id, out var plan)) plans[id] = plan = Lay(map.TileAt(place.TilePosition.X, place.TilePosition.Y), place.Kind, facts, map.Rules >= OverlandMap.DryTowns);
+                if (!plans.TryGetValue(id, out var plan)) plans[id] = plan = Lay(map.TileAt(place.TilePosition.X, place.TilePosition.Y), place.Kind, facts, map.Rules >= OverlandMap.DryTowns, TownMarks.Of(map, id));
                 return plan;
             }
         }
 
-        private static TownPlan Lay(RegionTile home, SettlementKind kind, TownFacts facts, bool stairs = false)
+        private static TownPlan Lay(RegionTile home, SettlementKind kind, TownFacts facts, bool stairs = false, TownMark mark = default)
         {
             uint seed = home.PropVariationSeed == 0u ? 1u : home.PropVariationSeed;
             var context = new SettlementContext(string.Empty, kind, home.Biome, seed, facts, stairs);
-            return new TownPlan(home, kind, seed, SettlementLayoutStrategyFactory.For(context).Plan(context));
+            var layout = SettlementLayoutStrategyFactory.For(context).Plan(context);
+            if (layout.Grown != null) layout.Grown.Mark = mark;
+            return new TownPlan(home, kind, seed, layout);
         }
 
         /// <summary>The plan of whatever stands on that tile. Open land counts as a small village.</summary>
@@ -595,14 +601,10 @@ namespace EmberCrpg.Simulation.WorldDirector
             var grown = Layout.Grown;
             foreach (var thing in Square)
             {
-                var (atX, atZ) = OnTheSquare(thing.X, thing.Z);
-                bool turned = grown != null && (grown.SquareTurn & 1) != 0 && thing.X != 0f;
+                if (thing.Thing == SquareThing.Landmark && (grown == null || grown.Mark.Landmark == Landmark.None)) continue;
+                var (atX, atZ) = OnTheSquare(thing.X, thing.Z, thing.Thing);
+                bool turned = (TurnOf(thing.Thing) & 1) != 0 && thing.X != 0f;
                 if (Math.Abs(x - atX) < (turned ? thing.HalfZ : thing.HalfX) && Math.Abs(z - atZ) < (turned ? thing.HalfX : thing.HalfZ)) return true;
-            }
-            if (grown != null && grown.Landmark != Landmark.None)
-            {
-                var (atX, atZ) = OnTheSquare(LandmarkX, LandmarkZ);
-                if (Math.Abs(x - atX) < 1.2f && Math.Abs(z - atZ) < 1.2f) return true;
             }
             return Anvil?.Equals(new GridPosition(x, z)) ?? false;
         }

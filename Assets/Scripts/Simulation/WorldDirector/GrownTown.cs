@@ -6,9 +6,6 @@ namespace EmberCrpg.Simulation.WorldDirector
     /// <summary>The way a town has grown. Its ground, its climate and the ways that lead there decide it.</summary>
     public enum TownShape { Row, Web, Grid, Branches, Shore, Terraces, Courts, Ring }
 
-    /// <summary>What stands on the square beside the table, the well, the banner and the cart.</summary>
-    public enum Landmark { None, Tree, Cross, Obelisk, Brazier, Anchor, Trough }
-
     /// <summary>What is known of the plan of a grown town besides its houses.</summary>
     public sealed class GrownTown
     {
@@ -21,7 +18,8 @@ namespace EmberCrpg.Simulation.WorldDirector
         public List<Lane> Lanes = new List<Lane>();
         /// <summary>Quarter turns by which the things on the square stand otherwise than in an older town.</summary>
         public int SquareTurn;
-        public Landmark Landmark;
+        /// <summary>What one knows it by. Set by whoever knows its neighbours, see TownMarks.</summary>
+        public TownMark Mark;
         public (float X, float Z) Field;
         /// <summary>The pieces of the wall round it with its gates left out. An open town has none.</summary>
         public List<Lane> Wall = new List<Lane>();

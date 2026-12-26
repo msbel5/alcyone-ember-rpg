@@ -242,21 +242,14 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         private static void BuildPlaza(GameObject root, TownPlan plan, EmberCrpg.Simulation.Interaction.TownScene town)
         {
-            Vector3 On(float x, float z)
-            {
-                var (turnedX, turnedZ) = plan.OnTheSquare(x, z);
-                return new Vector3(turnedX, 0f, turnedZ);
-            }
             var grown = plan.Layout.Grown;
             // TRADE CART (F1/caravans): realized once, VISIBLE only while a caravan is at this site — the
             // CaravanCartView polls the mirror the adapter feeds each tick.
-            RuntimeCaravanBuilder.Build(root.transform, On(-4.2f, 4.2f), grown?.SquareTurn ?? 0); // across from the banner
+            var (cartX, cartZ) = plan.OnTheSquare(-4.2f, 4.2f, SquareThing.Cart);
+            RuntimeCaravanBuilder.Build(root.transform, new Vector3(cartX, 0f, cartZ), plan.TurnOf(SquareThing.Cart));
             Debug.Log("[WorldDirector] trade cart realized (visibility bound to the caravan mirror).");
 
-            // REGION BANNER (political identity v1): a pole + flag at the plaza edge, coloured
-            // deterministically from the tile's RegionId — neighbouring towns of the same region fly the
-            // same colours, crossing a border changes them. Faction-level refinement is the queued v2.
-            BuildRegionBanner(root.transform, plan.Tile.RegionId.Value, On(3.2f, 3.2f));
+            RuntimeSquare.Banner(root.transform, plan);
 
             // Paved plaza: the spawn circle was bare ground pretending to be a square. A flat
             // stone disc marks the town heart every layout already keeps clear. A grown town has the stones of its streets there.
@@ -287,21 +280,13 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             }
             var plazaWood = RuntimeMaterialPalette.Solid(new Color(0.40f, 0.29f, 0.17f));
             var plazaWoodDark = RuntimeMaterialPalette.Solid(new Color(0.30f, 0.21f, 0.12f));
-            var plazaStone = RuntimeMaterialPalette.Solid(new Color(0.47f, 0.46f, 0.43f));
             PlazaProp(root.transform, "TableTop", new Vector3(0f, 0.78f, 0f), new Vector3(3.0f, 0.10f, 1.1f), plazaWood);
             PlazaProp(root.transform, "TableTrestleA", new Vector3(-1.2f, 0.38f, 0f), new Vector3(0.18f, 0.76f, 0.9f), plazaWoodDark);
             PlazaProp(root.transform, "TableTrestleB", new Vector3(1.2f, 0.38f, 0f), new Vector3(0.18f, 0.76f, 0.9f), plazaWoodDark);
             const float bench = EmberCrpg.Simulation.Interaction.TownThings.BenchZ;
-            var well = On(EmberCrpg.Simulation.Interaction.TownThings.WellX, EmberCrpg.Simulation.Interaction.TownThings.WellZ);
             PlazaProp(root.transform, "BenchNorth", new Vector3(0f, 0.24f, bench), new Vector3(2.6f, 0.45f, 0.34f), plazaWoodDark);
             PlazaProp(root.transform, "BenchSouth", new Vector3(0f, 0.24f, -bench), new Vector3(2.6f, 0.45f, 0.34f), plazaWoodDark);
-            var wellRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            wellRing.name = "WellRing";
-            wellRing.transform.SetParent(root.transform, worldPositionStays: false);
-            wellRing.transform.localPosition = well + Vector3.up * 0.45f;
-            wellRing.transform.localScale = new Vector3(1.4f, 0.45f, 1.4f);
-            wellRing.GetComponent<MeshRenderer>().sharedMaterial = plazaStone;
-            PlazaProp(root.transform, "WellPost", well + Vector3.up * 1.45f, new Vector3(0.12f, 1.2f, 0.12f), plazaWoodDark);
+            RuntimeSquare.Well(root.transform, plan);
             if (town == null) return;
             foreach (var thing in EmberCrpg.Simulation.Interaction.TownThings.OfSquare(town))
             {
@@ -310,32 +295,6 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 spot.transform.localPosition = new Vector3(thing.X, 0f, thing.Z);
                 RuntimeThing.Attach(spot, thing.Id);
             }
-        }
-
-        private static void BuildRegionBanner(Transform parent, ulong regionValue, Vector3 at)
-        {
-            var root = new GameObject("RegionBanner");
-            root.transform.SetParent(parent, worldPositionStays: false);
-            root.transform.localPosition = at; // plaza edge, clear of the spawn
-
-            float hue = ((regionValue * 47UL) % 360UL) / 360f;
-            var flagColor = Color.HSVToRGB(hue, 0.62f, 0.78f);
-
-            var pole = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            pole.name = "Pole";
-            pole.transform.SetParent(root.transform, worldPositionStays: false);
-            pole.transform.localPosition = new Vector3(0f, 2.1f, 0f);
-            pole.transform.localScale = new Vector3(0.12f, 4.2f, 0.12f);
-            pole.GetComponent<MeshRenderer>().sharedMaterial = RuntimeMaterialPalette.Solid(new Color(0.35f, 0.27f, 0.18f));
-
-            var flag = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            flag.name = "Flag";
-            flag.transform.SetParent(root.transform, worldPositionStays: false);
-            flag.transform.localPosition = new Vector3(0.66f, 3.6f, 0f);
-            flag.transform.localScale = new Vector3(1.2f, 0.8f, 0.05f);
-            flag.GetComponent<MeshRenderer>().sharedMaterial = RuntimeMaterialPalette.Solid(flagColor);
-
-            Debug.Log($"[WorldDirector] region banner raised (region {regionValue}, hue {hue:0.00}).");
         }
 
         // Kind → billboard density: the visible half of settlement identity (layout size is the other half).
