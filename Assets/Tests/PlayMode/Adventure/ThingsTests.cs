@@ -106,7 +106,6 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             int gold = World.PlayerGold;
             var numbers = World.LooseItems.Select(loose => loose.Item.Id.Value).ToList();
             Assert.That((numbers.Count, numbers.Distinct().Count(), Lying().Count), Is.EqualTo((2, 2, 2)), "two in the book, two numbers, two on the boards");
-            PlayerRoutes.Picture("two-candles");
 
             IEnumerator SayIt(string words)
             {
@@ -127,6 +126,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 if (EmberPlayerInteractRaycaster.Prompt.ToLowerInvariant().Contains("candle")) break;
             }
             Assert.That(EmberPlayerInteractRaycaster.Prompt.ToLowerInvariant(), Does.Contain("candle"));
+            PlayerRoutes.Picture("one-of-two-candles");
             yield return Tap(Keys.eKey);
             yield return Tap(Keys.eKey);
             yield return Frames(10);

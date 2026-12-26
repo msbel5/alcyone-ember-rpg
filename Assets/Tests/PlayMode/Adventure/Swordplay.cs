@@ -123,6 +123,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return null;
             float began = Time.time, seenAt = -1f, ready = 0f, calm = 0f;
             KeyControl[] away = null;
+            KeyControl round = null;
             int left = 2, blows = WorldCombatFeedbackFeed.MyBlowStamp, foes = WorldCombatFeedbackFeed.FoeBlowStamp, felled = WorldCombatFeedbackFeed.FelledStamp;
             while (Hero.IsAlive && calm < 1f)
             {
@@ -145,8 +146,11 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 if (!warned) away = null;
                 else if (away == null) away = foe.name.Contains("Warden of") ? WayOut(foe.transform.position) : Array.Empty<KeyControl>();
                 bool steps = away?.Length > 0;
+                // Nobody waits in a corner for the next blow: between two of them one walks round the Warden to where there is room.
+                if (foe == null || drawn || !foe.name.Contains("Warden of") || WayOut(foe.transform.position).Length > 0) round = null;
+                else if (round == null || SideRoom(round) < 0.15f) round = SideRoom(Keys.aKey) > SideRoom(Keys.dKey) ? Keys.aKey : Keys.dKey;
                 if (foe != null && !steps) Aim(foe); // one looks where one was while stepping away
-                foreach (var key in new[] { Keys.sKey, Keys.aKey, Keys.dKey }) Hold(key, steps && gap < 3.4f && away.Contains(key));
+                foreach (var key in new[] { Keys.sKey, Keys.aKey, Keys.dKey }) Hold(key, steps && gap < 3.4f && away.Contains(key) || key == round);
                 Hold(Pointer.rightButton, warned && !steps);
                 Hold(Keys.wKey, foe != null && !drawn && gap > 1.8f);
 
@@ -193,6 +197,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 .Where(w => w.Room >= made && Apart(Rig.position + w.Way * made, foe) > 2.8f)
                 .OrderByDescending(w => w.Room).Select(w => w.Keys).FirstOrDefault() ?? Array.Empty<KeyControl>();
         }
+
+        private float SideRoom(KeyControl key) => RoomAlong(Quaternion.Euler(0f, Yaw + (key == Keys.aKey ? -90f : 90f), 0f) * Vector3.forward);
 
         private static float RoomAlong(Vector3 way)
             => Physics.CapsuleCast(Rig.position + Vector3.up * 0.4f, Rig.position + Vector3.up * 1.5f, 0.33f, way, out var wall, 6f, ~(1 << 2), QueryTriggerInteraction.Ignore)

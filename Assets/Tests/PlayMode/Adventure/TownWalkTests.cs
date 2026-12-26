@@ -90,15 +90,16 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         {
             yield return NewAdventure();
             var bad = new List<string>();
+            const float girth = 0.12f, shin = HouseStair.Storey / (HouseStair.Cells * HouseStair.StepsPerCell) + girth + 0.01f; // over the next step of a stair
             for (int hour = 0; hour < 24; hour++)
             {
                 Game.WaitHours(1);
                 yield return Frames(40);
                 foreach (var view in ActorView.Shown)
                 {
-                    foreach (float height in new[] { 0.35f, 1.5f })
+                    foreach (float height in new[] { shin, 1.5f })
                     {
-                        var solid = Physics.OverlapSphere(view.transform.position + Vector3.up * height, 0.12f, ~(1 << 2), QueryTriggerInteraction.Ignore)
+                        var solid = Physics.OverlapSphere(view.transform.position + Vector3.up * height, girth, ~(1 << 2), QueryTriggerInteraction.Ignore)
                             .Where(c => c.GetComponentInParent<ActorView>() == null).Select(c => c.name).ToList();
                         if (solid.Count > 0)
                             bad.Add($"{World.Time.Hour}:00 {view.name} at {view.transform.position} ({(height > 1f ? "head" : "feet")}) in {string.Join(", ", solid)}");

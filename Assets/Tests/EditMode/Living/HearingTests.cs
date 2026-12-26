@@ -109,16 +109,16 @@ namespace EmberCrpg.Tests.EditMode.Living
         [Test]
         public void TwentyPeopleRound_AndOneSentence()
         {
-            var adapter = Begin(out var world);
-            Stage(adapter, world);
+            var adapter = Quest.EmberStoryTests.Large(out var world); // the small world has sixteen people in all
             var town = adapter.Town;
+            foreach (var actor in world.Actors.Records.Where(actor => actor.Role != ActorRole.Player)) Put(actor, town.Centre.Translate(60, 60));
             var square = town.Plan.Free(new GridPosition(-3, -3));
             adapter.StandAt(square.X, square.Y);
             var crowd = world.Actors.Records.Where(actor => actor.Role != ActorRole.Player && actor.Role != ActorRole.Enemy && Residents.SeedOf(world, actor.Id)?.Home.Value == adapter.CurrentSettlementKey).Take(20).ToList();
             for (int i = 0; i < crowd.Count; i++) Put(crowd[i], town.Centre.Plus(town.Plan.Free(square.Translate(i % 5 - 2, i / 5 + 1))));
             int bounty = world.PlayerBountyGold;
             var said = adapter.SayAloud("Is the watch still taking volunteers?", Loudness.Speak);
-            Assert.That(said.Listeners.Count, Is.GreaterThanOrEqualTo(10));
+            Assert.That((crowd.Count, said.Listeners.Count), Is.EqualTo((20, 20)));
             int texts = (said.OpensATalk ? 1 : 0) + (said.Answer != null ? 1 : 0) + (said.Aside != null ? 1 : 0);
             Assert.That(texts, Is.InRange(1, 2), "one answers, and one other at most has something to say");
             Assert.That(said.Bystander, Is.Not.EqualTo(said.Addressed));

@@ -93,6 +93,7 @@ namespace EmberCrpg.Presentation.Ember.Views
         private Vector3 _aside, _asideGoal; // elbow room next to a table, a well or the player
         private Vector3 _lookedRoundAt;
         private float _nextLookRound, _floor, _floorGoal;
+        private float _hurry = 1f; // times their own pace, up a stair as well as along the street
 
         // Overworld walkers (set by EmberGeneratedActorSpawner): when >0 the figure walks the way of its person at
         // this real m/s. Figures of authored scenes leave it 0 and chase their spot in a straight line.
@@ -261,7 +262,8 @@ namespace EmberCrpg.Presentation.Ember.Views
             float rest = 0f;
             for (int i = 0; i < _way.Count; i++) rest += Vector3.Distance(i == 0 ? _feet : _way[i - 1], _way[i]);
             bool strolling = _way.Count == 1 && rest <= _wanderRadius * 2f && _way[0] != _target.WorldPosition;
-            float left = Time.deltaTime * (strolling ? StrollSpeed : _groundSpeed * Mathf.Max(1f, rest / 1.5f)); // who has fallen behind hurries
+            _hurry = Mathf.Max(1f, rest / 1.5f); // who has fallen behind
+            float left = Time.deltaTime * (strolling ? StrollSpeed : _groundSpeed * _hurry);
             while (_way.Count > 0)
             {
                 float gap = Vector3.Distance(_feet, _way[0]);
@@ -283,7 +285,7 @@ namespace EmberCrpg.Presentation.Ember.Views
                 if (BillboardGroundingView.TryFindFloor(transform, new Vector3(_feet.x, float.IsNaN(_floor) ? _feet.y : Mathf.Max(_floor, _feet.y), _feet.z), out float floor)) _floorGoal = floor;
             }
             _aside = Vector3.MoveTowards(_aside, _asideGoal, Time.deltaTime);
-            _floor = float.IsNaN(_floor) ? _floorGoal : Mathf.MoveTowards(_floor, _floorGoal, Time.deltaTime * 1.5f);
+            _floor = float.IsNaN(_floor) ? _floorGoal : Mathf.MoveTowards(_floor, _floorGoal, Time.deltaTime * 1.5f * _hurry);
             return new Vector3(_feet.x + _aside.x, _floor, _feet.z + _aside.z);
         }
 
