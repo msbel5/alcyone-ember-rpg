@@ -55,14 +55,7 @@ namespace EmberCrpg.Simulation.Worldgen
 
             var town = new SettlementRecord(sites[0].Id, regions[0].Id, sites[0].Name,
                 parameters.NpcCount, SettlementSize.Town, townX, townY);
-            string ruin = parameters.Style switch
-            {
-                WorldStyle.DarkFantasyGrim => "Ossuary",
-                WorldStyle.HighFantasy => "Star Vault",
-                WorldStyle.AncientMythology => "Oracle's Tomb",
-                WorldStyle.SteampunkRevolution => "Deep Foundry",
-                _ => "Sunken Keep"
-            };
+            string ruin = Overland.DelveSites.WordFor(parameters.Style);
             var delve = new SettlementRecord(sites[1].Id, regions[0].Id, sites[1].Name + " " + ruin,
                 1, SettlementSize.Hamlet, townX + step, townY);
             var settlements = new[] { town, delve };

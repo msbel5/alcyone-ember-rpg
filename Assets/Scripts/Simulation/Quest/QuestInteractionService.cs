@@ -27,8 +27,8 @@ namespace EmberCrpg.Simulation.Quest
 
         public IReadOnlyList<AskAboutTopic> BuildTopics(WorldState world, ActorId actorId, NpcSeedRecord npc)
         {
-            if (!IsForgeQuestGiver(world, actorId, npc))
-                return Array.Empty<AskAboutTopic>();
+            if (!IsForgeQuestGiver(world, actorId, npc) || GiverOf(world) is var giver && !giver.IsEmpty && !giver.Equals(actorId))
+                return Array.Empty<AskAboutTopic>(); // another smith's order is no business of theirs
 
             var state = TryGetForgeState(world);
             if (state != null && state.IsComplete)
@@ -89,6 +89,14 @@ namespace EmberCrpg.Simulation.Quest
             AppendQuestEvent(world, WorldEventKind.QuestCompleted, actorId, "quest_completed:Forge an Iron Ingot:success");
             line = $"{npc.Name} weighs the ingot, then wraps it in oiled cloth. \"Good. You can shape iron, and maybe more.\"";
             return true;
+        }
+
+        /// <summary>The smith who waits for the ingot. Nobody before the errand is taken and after it is done, in older games, and
+        /// when that smith has died: then any smith will do.</summary>
+        public static ActorId GiverOf(WorldState world)
+        {
+            var state = TryGetForgeState(world);
+            return state != null && !state.IsComplete && state.Giver != 0UL && world.Actors.TryGet(new ActorId(state.Giver), out var smith) && smith.IsAlive ? smith.Id : default;
         }
 
         public static bool IsForgeQuestGiver(WorldState world, ActorId actorId, NpcSeedRecord npc)
@@ -179,7 +187,7 @@ namespace EmberCrpg.Simulation.Quest
             EnsureInventoryContains(inventory, Fuel, "Fuel", 1);
 
             var quest = QuestCatalog.ForgeIronIngot();
-            world.Quests.Add(quest.Id, new QuestState(quest.Tasks.Count, world.Time));
+            world.Quests.Add(quest.Id, new QuestState(quest.Tasks.Count, world.Time) { Giver = actorId.Value });
             AppendQuestEvent(world, WorldEventKind.QuestStarted, actorId, "quest_started:Forge an Iron Ingot");
 
             line = $"{npc.Name} gives you ore and fuel. \"Use the furnace. Return with one iron ingot, not excuses.\"";

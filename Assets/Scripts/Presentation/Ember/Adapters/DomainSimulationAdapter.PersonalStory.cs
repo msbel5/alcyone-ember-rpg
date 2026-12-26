@@ -12,6 +12,7 @@ using EmberCrpg.Presentation.Ember.UI;
 using EmberCrpg.Presentation.Ember.WorldDirector;
 using EmberCrpg.Simulation.AiDm;
 using EmberCrpg.Simulation.Living;
+using EmberCrpg.Simulation.Overland;
 using EmberCrpg.Simulation.Quest;
 using EmberCrpg.Simulation.World;
 
@@ -138,7 +139,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             const string read = "Will you read this copper inscription?", unread = "It waits to be read.";
             if (!_world.IsShortAdventure)
             {
-                if (quest.Act == 2 && (speaker.Role == NpcRole.Sage || (speaker.Role == NpcRole.Scholar && speaker.Equals(InscriptionReader()))))
+                if (quest.Act == 2 && (InscriptionReaders.IsLearned(speaker.Role) || speaker.Equals(InscriptionReader())))
                     topics.Add(new AskAboutTopic(CopperTopic, read, unread, TopicKind.Deed));
                 return;
             }
@@ -383,7 +384,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 ask = Ask(AnyNeighbour(), "The sage is gone. Ask a neighbour to read the copper roll.");
             if (ask.HasTarget) return ask;
             if (q.Act == 2 || q.Act == 4)
-                return new QuestGuidanceRow(true, title, $"Return to {HomeName}. Open the map with {map}.", HomeName, 1, "home", " tile");
+                return new QuestGuidanceRow(true, title, $"Return to {HomeName}. Open the map with {map}.", HomeName, RoadNetwork.DaysOf(System.Math.Max(0, MinutesTo(StartingSettlement.Value))),
+                    DirectionTo(StartingSettlement.Value), "tiles", StartingSettlement.Value);
             string hint = q.Act == 1 ? "Open the chest in the first room."
                 : q.OfferedPact ? "Keep your oath at the sealed door."
                 : SealBroken ? "The seal is open. Face the Warden."
@@ -392,27 +394,25 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var delve = NearestDungeonRow();
             return new QuestGuidanceRow(true, title, CurrentSettlementKey == q.FinalDelveId ? hint
                     : $"Travel to {FinalDelveName()} with the map ({map}). {hint}",
-                delve.TargetName, delve.DistanceTiles, delve.Direction, delve.Unit);
+                delve.TargetName, delve.DistanceTiles, delve.Direction, delve.Unit, delve.Place);
         }
 
-        /// <summary>Who can read the inscription in the large world: the nearest sage alive, or a scholar when no
-        /// sage is left. The capital does not always have one.</summary>
+        private (ulong Town, long Hour) _readerFor;
+        private NpcSeedRecord _reader;
+
+        /// <summary>Who can read the inscription in the large world, seen from here. Null when nobody is left who could.</summary>
         private NpcSeedRecord InscriptionReader()
         {
-            NpcSeedRecord best = null;
-            int nearest = int.MaxValue;
-            TryGetSettlementTile(CurrentSettlementOrStart, out int x, out int y);
-            foreach (var npc in _world.NpcSeeds)
-            {
-                if (npc == null || (npc.Role != NpcRole.Sage && npc.Role != NpcRole.Scholar)
-                    || !_world.Actors.TryGet(ActorIdOf(npc.Id), out var body) || !body.IsAlive
-                    || !TryGetSettlementTile(npc.Home, out int hx, out int hy)) continue;
-                int far = new GridPosition(hx, hy).ChebyshevDistanceTo(new GridPosition(x, y)) + (npc.Role == NpcRole.Sage ? 0 : 1000);
-                if (far >= nearest) continue;
-                nearest = far;
-                best = npc;
-            }
-            return best;
+            var asked = (CurrentSettlementKey, _world.Time.TotalMinutes / 60L);
+            if (!asked.Equals(_readerFor) || _reader == null || !_world.Actors.TryGet(ActorIdOf(_reader.Id), out var body) || !body.IsAlive)
+                (_readerFor, _reader) = (asked, InscriptionReaders.Nearest(_world, Near()));
+            return _reader;
+        }
+
+        // A night over the pieces, where nobody can read them to the player.
+        private void StudyTheCopper()
+        {
+            if (!_world.IsShortAdventure && _world.MainQuest.Act == 2 && InscriptionReader() == null && _world.MainQuest.TryConsultSage(out var line, alone: true)) NarrateStory(line);
         }
     }
 }

@@ -16,7 +16,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         public string Prompt;       // what the interact key does now, empty for nothing
         public bool ScreenOpen;     // hides the crosshair and the prompt under a screen
         public string CompassLine;  // optional quest/navigation target
-        public string DelveLine;    // F9: always-on nearest-dungeon pointer (quest-independent)
+        public string SideLine;    // beside the story: an errand, or the delve of the short adventure
         public string EnemyName;    // F13 live combat: bound enemy (empty = no encounter)
         public int EnemyHp, EnemyHpMax;
         public bool Guarding;       // the player holds a guard
@@ -40,7 +40,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         /// <summary>Everything the HUD draws. The controller removes it to rebuild the HUD after a settings change.</summary>
         public readonly VisualElement Root = new VisualElement();
 
-        private readonly Label _location, _gold, _level, _eventLine, _compassLine, _delveLine, _enemyName, _notice, _prompt, _myBlow, _foeBlow;
+        private readonly Label _location, _gold, _level, _eventLine, _compassLine, _sideLine, _enemyName, _notice, _prompt, _myBlow, _foeBlow;
         private readonly VisualElement _enemyPanel, _enemyBarFill, _crosshair, _questBlock;
         private readonly VitalBar _hp, _fat, _mp;
         private readonly List<(VisualElement Slot, Label Name, Label State)> _spellSlots = new List<(VisualElement, Label, Label)>();
@@ -166,12 +166,12 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             _compassLine.style.display = DisplayStyle.None;
             eventWrap.Add(_compassLine);
             // F9 ("zindanı bulamadım"): a second, ALWAYS-ON pointer row — nearest dungeon, quest-independent.
-            _delveLine = Text("", Sans, 13, EmberGlow, FontStyle.Bold);
-            _delveLine.style.whiteSpace = WhiteSpace.Normal;
-            _delveLine.style.letterSpacing = 0.8f;
-            _delveLine.style.marginBottom = 4;
-            _delveLine.style.display = DisplayStyle.None;
-            eventWrap.Add(_delveLine);
+            _sideLine = Text("", Sans, 13, EmberGlow, FontStyle.Bold);
+            _sideLine.style.whiteSpace = WhiteSpace.Normal;
+            _sideLine.style.letterSpacing = 0.8f;
+            _sideLine.style.marginBottom = 4;
+            _sideLine.style.display = DisplayStyle.None;
+            eventWrap.Add(_sideLine);
             _eventLine = Text("", Serif, 15, Parch);
             _eventLine.style.whiteSpace = WhiteSpace.Normal;
             eventWrap.Add(_eventLine);
@@ -349,9 +349,9 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             RefreshCompass();
             if (!string.IsNullOrEmpty(d.Location)) _location.text = d.Location;
             SetLine(_compassLine, d.CompassLine);
-            SetLine(_delveLine, d.DelveLine);
+            SetLine(_sideLine, d.SideLine);
             SetLine(_eventLine, d.EventLine);
-            _questBlock.style.visibility = string.IsNullOrEmpty(d.CompassLine) && string.IsNullOrEmpty(d.DelveLine)
+            _questBlock.style.visibility = string.IsNullOrEmpty(d.CompassLine) && string.IsNullOrEmpty(d.SideLine)
                 && string.IsNullOrEmpty(d.EventLine) ? Visibility.Hidden : Visibility.Visible;
             SetLine(_notice, d.Notice);
             SetLine(_prompt, d.ScreenOpen ? null : d.Prompt);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Collections.ObjectModel;
 using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.World;
@@ -140,6 +141,14 @@ namespace EmberCrpg.Simulation.Worldgen
             History = Wrap(history);
             NotableFigures = Wrap(notableFigures);
             Geography = geography;
+        }
+
+        /// <summary>The town a game begins in: the one whose name was asked for, or else the first of the size.</summary>
+        public SettlementId StartFor(SettlementSize size, string name)
+        {
+            if (IsShortAdventure) return Settlements[0].Id;
+            var start = string.IsNullOrWhiteSpace(name) ? null : Settlements.FirstOrDefault(place => place.Name.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0);
+            return (start ?? Settlements.FirstOrDefault(place => place.Size == size) ?? Settlements.FirstOrDefault())?.Id ?? default;
         }
 
         public uint Seed { get; }

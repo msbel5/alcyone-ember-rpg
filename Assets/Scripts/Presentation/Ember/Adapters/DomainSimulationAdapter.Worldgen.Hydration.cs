@@ -187,6 +187,11 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 if (facts != null && EmberCrpg.Simulation.World.TownTrade.GoodsOf(facts) is var own && own != "wheat") larder.Add(own, 40);
                 _world.Stockpiles.Add(larder);
             }
+            foreach (var delve in _world.MainQuest.Delves) // a ruin has a spot, and nobody who eats
+            {
+                int x = delve.TilePosition.X * 40000 + 20000, y = delve.TilePosition.Y * 40000 + 20000;
+                _world.Sites.Add(new SiteRecord(SettlementSiteId(delve.Id), SiteKind.Settlement, delve.Name, new GridPosition(x, y), new GridPosition(x + 14, y + 14)));
+            }
         }
 
         /// <summary>A power that lost its last town. Its people live on, it rules nothing.</summary>

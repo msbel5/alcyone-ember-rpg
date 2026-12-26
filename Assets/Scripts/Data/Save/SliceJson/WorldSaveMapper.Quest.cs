@@ -22,6 +22,7 @@ namespace EmberCrpg.Data.Save
                 rows.Add(new QuestStateSaveData
                 {
                     questId = (long)entry.Key.Value,
+                    giver = entry.Value.Giver,
                     startTickMinutes = entry.Value.StartTick.TotalMinutes,
                     isComplete = entry.Value.IsComplete,
                     isSuccess = entry.Value.IsSuccess,
@@ -46,6 +47,7 @@ namespace EmberCrpg.Data.Save
                 if (row.isComplete)
                     state.SetCompleted(row.isSuccess);
 
+                state.Giver = row.giver;
                 store.Add(new QuestId((ulong)row.questId), state);
             }
 

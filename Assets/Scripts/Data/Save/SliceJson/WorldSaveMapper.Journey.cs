@@ -4,6 +4,7 @@ using System.Linq;
 using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.Overland;
+using EmberCrpg.Domain.Worldgen;
 
 namespace EmberCrpg.Data.Save
 {
@@ -49,6 +50,19 @@ namespace EmberCrpg.Data.Save
             if (journey.Status == JourneyStatus.Event && journey.Waiting == null) journey.Status = JourneyStatus.Halted;
             return journey;
         }
+
+        private static PlaceSaveData[] ToPlaceData(List<OverlandSettlement> places) => (places ?? new List<OverlandSettlement>()).Select(place => new PlaceSaveData
+        {
+            id = place.Id.Value, x = place.TilePosition.X, y = place.TilePosition.Y, name = place.Name,
+        }).ToArray();
+
+        private static List<OverlandSettlement> ToDelves(PlaceSaveData[] rows) => (rows ?? Array.Empty<PlaceSaveData>()).Where(row => row != null && row.id != 0UL && row.x >= 0 && row.y >= 0 && !string.IsNullOrWhiteSpace(row.name))
+            .Select(row => new OverlandSettlement(new SettlementId(row.id), SettlementKind.Dungeon, new GridPosition(row.x, row.y), row.name, "dungeon")).ToList();
+
+        private static FerrySaveData[] ToFerryData(List<Ferry> ferries) => (ferries ?? new List<Ferry>()).Select(boat => new FerrySaveData { fromX = boat.FromX, fromY = boat.FromY, toX = boat.ToX, toY = boat.ToY }).ToArray();
+
+        private static List<Ferry> ToFerries(FerrySaveData[] rows) => (rows ?? Array.Empty<FerrySaveData>()).Where(row => row != null)
+            .Select(row => new Ferry { FromX = row.fromX, FromY = row.fromY, ToX = row.toX, ToY = row.toY }).ToList();
 
         private static string Named(string text) => string.IsNullOrEmpty(text) ? null : text; // the file knows no null
     }

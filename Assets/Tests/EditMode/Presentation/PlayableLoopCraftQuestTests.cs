@@ -93,24 +93,24 @@ namespace EmberCrpg.Tests.EditMode.Presentation
             Assert.That(((IJournalSource)adapter).GetChapters()[0].Entries[0].Status, Is.EqualTo(JournalEntryStatus.Completed));
         }
 
-        // F9 ("zindanı bulamadım"): the delve pointer must exist on a FRESH seeded world and must stay
-        // visible while the forge quest is still active — v0.2 hid it behind quest completion.
+        // F9 ("zindanı bulamadım") and FRP-38C: a fresh large world names its first ruin at once, and no errand hides it.
         [Test]
-        public void DelveGuidance_AvailableOnFreshWorld_AndIndependentOfQuestState()
+        public void TheStory_NamesItsNextDelve_WhateverElseIsTakenOn()
         {
             var world = new WorldFactory().Create(roomSeed: 17);
             var adapter = new DomainSimulationAdapter(world);
             adapter.SeedWorld("grim", "survival", "crossroads", 7u);
+            var source = (IQuestGuidanceSource)adapter;
 
-            var fresh = ((IQuestGuidanceSource)adapter).ReadDelveGuidance();
-            Assert.That(fresh.HasTarget, Is.True, "fresh world must already point at a delve");
-            Assert.That(fresh.Title, Is.EqualTo("Delve Lead"));
-            Assert.That(fresh.TargetName, Is.Not.Empty);
+            var fresh = source.ReadQuestGuidance();
+            Assert.That((fresh.HasTarget, fresh.Step), Is.EqualTo((true, "Recover inscription 1/3")));
+            Assert.That(world.MainQuest.Delves.Select(place => place.Id.Value), Does.Contain(fresh.Place));
+            var smith = source.ReadSideGuidance();
+            Assert.That((smith.HasTarget, smith.Title), Is.EqualTo((true, "Quest Lead")));
 
             world.Quests.Add(QuestCatalog.ForgeIronIngotId, new QuestState(1, world.Time));
-            var during = ((IQuestGuidanceSource)adapter).ReadDelveGuidance();
-            Assert.That(during.HasTarget, Is.True, "active forge quest must not hide the delve pointer");
-            Assert.That(during.TargetName, Is.EqualTo(fresh.TargetName));
+            Assert.That(source.ReadQuestGuidance().TargetName, Is.EqualTo(fresh.TargetName), "an errand beside it changes nothing");
+            Assert.That(source.ReadSideGuidance().Title, Is.EqualTo("Quest Marker"));
         }
 
         // F9 root-cause guard: the EXACT world the proof harness (and a default New Game) seeds — answer
@@ -124,7 +124,7 @@ namespace EmberCrpg.Tests.EditMode.Presentation
             var adapter = new DomainSimulationAdapter(world);
             adapter.SeedWorld("grim", "wanderer", "crossroads", null);
 
-            var row = ((IQuestGuidanceSource)adapter).ReadDelveGuidance();
+            var row = ((IQuestGuidanceSource)adapter).ReadQuestGuidance();
             Assert.That(row.HasTarget, Is.True, "every generated world must contain at least one delve");
             // F19: one delve starved the dungeon game — the floor is now three (variety to travel).
             Assert.That(adapter.ProofListDelveNames().Count, Is.GreaterThanOrEqualTo(3),
@@ -276,7 +276,7 @@ namespace EmberCrpg.Tests.EditMode.Presentation
             var world = new WorldFactory().Create(roomSeed: 17);
             var adapter = new DomainSimulationAdapter(world);
             adapter.SeedWorld("grim", "survival", "crossroads", 7u);
-            var delve = ((IQuestGuidanceSource)adapter).ReadDelveGuidance();
+            var delve = ((IQuestGuidanceSource)adapter).ReadQuestGuidance();
             Assert.That(delve.HasTarget, Is.True);
             Assert.That(adapter.TryTravelToSettlement(delve.TargetName, out _), Is.True);
             // The halls have walls now, so the haunters stand on real floor: in the first passage and just beyond it.
@@ -396,7 +396,7 @@ namespace EmberCrpg.Tests.EditMode.Presentation
             // Chest loot: grants the tier-up sword once, auto-equips it, and refuses a second grab.
             Assert.That(adapter.LootDungeonChest(), Does.Contain("no chest"), "a town square has no delve chest");
             Assert.That(adapter.TryTravelToSettlement(
-                ((IQuestGuidanceSource)adapter).ReadDelveGuidance().TargetName, out _), Is.True);
+                ((IQuestGuidanceSource)adapter).ReadQuestGuidance().TargetName, out _), Is.True);
             var line = adapter.LootDungeonChest();
             Assert.That(line, Does.Contain("Worn Iron Sword").And.Contain("equip"));
             var newWeaponId = world.PlayerEquipment.GetEquippedItemId(EquipmentSlot.Weapon);

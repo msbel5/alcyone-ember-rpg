@@ -67,7 +67,9 @@ namespace EmberCrpg.Data.Save
         // v5 adds what was touched in the houses of a town, who was asked in, what lies about and whose it is. An older
         // build would fill emptied chests again and make stolen goods the player's own. It also keeps what each town is laid
         // out from; an older build would put other streets there.
-        public const int CurrentSchemaVersion = 5;
+        // v6 adds the ruins of the main story and the boats to those of older games. An older build would look for the delves
+        // elsewhere, and find some that nobody can reach.
+        public const int CurrentSchemaVersion = 6;
 
         public static WorldSaveData ToData(WorldState world)
         {
@@ -183,6 +185,8 @@ inventory = ToInventoryData(world.PlayerInventory),
                 mainQuestWatchPassages = (world.MainQuest?.WatchPassages ?? new List<ulong>()).ToArray(),
                 mainQuestReason = world.MainQuest?.Reason ?? string.Empty,
                 mainQuestNightsOwed = world.MainQuest?.NightsOwed ?? 0,
+                mainQuestDelves = ToPlaceData(world.MainQuest?.Delves),
+                mainQuestFerries = ToFerryData(world.MainQuest?.Ferries),
                 inCamp = world.Camp.HasValue,
                 campX = world.Camp?.X ?? 0,
                 campY = world.Camp?.Y ?? 0,
@@ -438,6 +442,8 @@ world.Items = ToItemStore(data.itemRecords);
                 WatchPassages = new List<ulong>(data.mainQuestWatchPassages ?? Array.Empty<ulong>()),
                 Reason = data.mainQuestReason ?? string.Empty,
                 NightsOwed = Math.Max(0, data.mainQuestNightsOwed),
+                Delves = ToDelves(data.mainQuestDelves),
+                Ferries = ToFerries(data.mainQuestFerries),
             };
             world.DelveSites = ToDelveSites(data);
             world.Fixtures = ToFixtures(data.fixtures);

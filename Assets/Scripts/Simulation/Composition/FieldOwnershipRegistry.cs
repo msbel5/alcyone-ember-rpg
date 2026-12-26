@@ -21,10 +21,10 @@ namespace EmberCrpg.Simulation.Composition
         public static readonly IReadOnlyList<string> PositionDebtAllowList = new[]
         {
             // FRP-30: the one place that moves the party along a road and into a settlement.
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 159, "if (TryGetPlayer(out var player)) player.MoveTo(cell);"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 209, "if (TryGetPlayer(out var player)) player.MoveTo(CenterOfSite(SettlementSiteId(id))); // the record says which place it is"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 241, "if (TryGetPlayer(out var player)) player.MoveTo(cell);"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 162, "friend.MoveTo(roundTheTable ? CommunalSeat.For(cell, i) : cell);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 157, "if (TryGetPlayer(out var player)) player.MoveTo(cell);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 207, "if (TryGetPlayer(out var player)) player.MoveTo(CenterOfSite(SettlementSiteId(id))); // the record says which place it is"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 239, "if (TryGetPlayer(out var player)) player.MoveTo(cell);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 160, "friend.MoveTo(roundTheTable ? CommunalSeat.For(cell, i) : cell);"),
             // FRP-13: someone let go in another town is sent home.
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Dialog.Source.cs", 199, "actor.MoveTo(actor.Home);"),
             // FRP-16: a dweller of an older save moves to where its room is now.
@@ -37,7 +37,7 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Road.cs", 167, "who.MoveTo(who.Position.Translate(dx == 0 && dy == 0 ? 1 : Math.Sign(dx), Math.Sign(dy)));"),
             Callsite("Assets/Scripts/Simulation/Overland/Wayfarers.cs", 50, "who.MoveTo(cell);"),
             Callsite("Assets/Scripts/Simulation/Overland/Wayfarers.cs", 89, "who.MoveTo(home);"),
-            Callsite("Assets/Scripts/Presentation/Ember/UI/InGame/Screens/WorldMapView.cs", 247, "pen.MoveTo(from * size / 100f);"), // a pen on the map, nobody walks
+            Callsite("Assets/Scripts/Presentation/Ember/UI/InGame/Screens/WorldMapView.cs", 255, "pen.MoveTo(from * size / 100f);"), // a pen on the map, nobody walks
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 258, "player.MoveTo(CenterOfSite(SettlementSiteId(CurrentSettlementOrStart)));"),
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 296, "outlaw.MoveTo(new GridPosition(player.Position.X + 1, player.Position.Y)); // the duel is adjacent"),
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 374, "dummy.MoveTo(new GridPosition(player.Position.X + 1, player.Position.Y));"),
@@ -137,7 +137,7 @@ namespace EmberCrpg.Simulation.Composition
         {
             Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.Economy.cs", 72, "stockpile.Add(entry.itemTag, entry.count);"),
             Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.Economy.cs", 74, "stockpiles.Add(stockpile);"),
-            Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.cs", 306, "world.Stockpiles = ToStockpiles(data.stockpiles);"),
+            Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.cs", 310, "world.Stockpiles = ToStockpiles(data.stockpiles);"),
             Callsite("Assets/Scripts/Domain/Process/StockpileRecipeInventory.cs", 25, "return _pile.Remove(itemTag, quantity) == quantity;"),
             Callsite("Assets/Scripts/Domain/Process/StockpileRecipeInventory.cs", 33, "_pile.Add(itemTag, quantity);"),
             Callsite("Assets/Scripts/Domain/World/WorldState.cs", 53, "public List<StockpileComponent> Stockpiles = new List<StockpileComponent>();"),

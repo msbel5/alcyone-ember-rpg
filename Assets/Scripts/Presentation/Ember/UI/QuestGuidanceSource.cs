@@ -5,7 +5,7 @@ namespace EmberCrpg.Presentation.Ember.UI
     /// <summary>Read-model for optional navigation help; it reports real world targets, never starts quests.</summary>
     public readonly struct QuestGuidanceRow
     {
-        public QuestGuidanceRow(bool hasTarget, string title, string line, string targetName, int distanceTiles, string direction, string unit = "m")
+        public QuestGuidanceRow(bool hasTarget, string title, string line, string targetName, int distanceTiles, string direction, string unit = "m", ulong place = 0UL, string step = null)
         {
             HasTarget = hasTarget;
             Title = title ?? string.Empty;
@@ -14,11 +14,17 @@ namespace EmberCrpg.Presentation.Ember.UI
             DistanceTiles = distanceTiles;
             Direction = direction ?? string.Empty;
             Unit = string.IsNullOrEmpty(unit) ? "m" : unit;
+            Place = place;
+            Step = step ?? string.Empty;
         }
 
-        /// <summary>"m" when the target shares the player's settlement (local metres); "tiles" when the
-        /// guidance speaks overland — domain site placement is compact, so cross-settlement metre values
-        /// would be meaningless.</summary>
+        /// <summary>The settlement one has to travel to, 0 when the target is where the player is.</summary>
+        public ulong Place { get; }
+        /// <summary>What is to be done there, in three words. Empty where the target says it.</summary>
+        public string Step { get; }
+
+        /// <summary>"m" when the target shares the player's settlement (local metres); "tiles" when it lies elsewhere. Then
+        /// the number is days on the road, the same the map shows.</summary>
         public string Unit { get; }
 
         public bool HasTarget { get; }
@@ -33,11 +39,11 @@ namespace EmberCrpg.Presentation.Ember.UI
 
     public interface IQuestGuidanceSource
     {
+        /// <summary>The main story: what comes next and where. It is there whatever else the player has taken on.</summary>
         QuestGuidanceRow ReadQuestGuidance();
 
-        /// <summary>F9 ("zindanı bulamadım"): the nearest-delve row is ALWAYS available, independent of
-        /// quest state — a fresh game used to hide it behind forge-quest completion.</summary>
-        QuestGuidanceRow ReadDelveGuidance();
+        /// <summary>Beside it: a smith's errand in the large world, the delve in the short adventure.</summary>
+        QuestGuidanceRow ReadSideGuidance();
     }
 
     public interface IQuestGuidanceTracker

@@ -28,14 +28,28 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             }
             _world.MainQuest.Configure(delveCount, finalId);
             JustCreatedWorld = true; // PLAYTEST: the intro overlay consumes this once
-            _world.LastNarrative =
-                "The ember under the world has a name, and the old stones remember it. Gather the " +
-                $"inscription pieces from the delves ({_world.MainQuest.RequiredInscriptions}), carry them " +
-                "to the capital's sage, and face what wards the final dark.";
-            OpeningHook = _world.LastNarrative;
+            var first = ReadQuestGuidance();
+            OpeningHook = _world.LastNarrative =
+                "The ember under the world has a name, and the old stones remember it. It was cut into copper once, and the copper was broken " +
+                $"into {(_world.MainQuest.RequiredInscriptions == 3 ? "three" : _world.MainQuest.RequiredInscriptions.ToString())} pieces and hidden in the ruins. Whoever brings them together and has them read learns what keeps the ember, and where." +
+                (first.HasTarget ? "\n\n" + first.Line : string.Empty);
             UnityEngine.Debug.Log(
                 $"[MainQuest] intro: three acts armed — pieces={_world.MainQuest.RequiredInscriptions}, " +
                 $"finalDelve='{finalName}' (id={finalId}), delves={delveCount}.");
+        }
+
+        // Older games could send the player to a delve across the water where no ship goes. Whoever loads one hears of a boat.
+        private void MendTheStory()
+        {
+            var at = _world.Journey is { OnBoard: true } journey ? new EmberCrpg.Domain.Overland.WorldSpot(journey.Legs[LastAtSea(journey)].X, journey.Legs[LastAtSea(journey)].Y) : PlayerSpot;
+            foreach (var delve in EmberCrpg.Simulation.Overland.StoryWays.Mend(_world, at))
+            {
+                var boat = _world.MainQuest.Ferries[_world.MainQuest.Ferries.Count - 1];
+                var quay = NearestPlace(new EmberCrpg.Domain.Overland.WorldSpot(boat.FromX, boat.FromY), out _);
+                _world.MainQuest.Story.Add(new EmberCrpg.Domain.Quest.StoryEntry { Minutes = _world.Time.TotalMinutes,
+                    Text = $"A boatman near {quay?.Name ?? "the shore"} has found a landing by {delve.Name}. He takes travellers across, there and back for one fare." });
+                UnityEngine.Debug.Log($"[MainQuest] action=ferry to={delve.Id.Value} from={boat.FromX},{boat.FromY} landing={boat.ToX},{boat.ToY} result=opened");
+            }
         }
 
         /// <summary>F31: the capital — the first CITY in the overland list (deterministic);

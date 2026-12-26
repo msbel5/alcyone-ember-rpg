@@ -38,5 +38,6 @@ namespace EmberCrpg.Data.Save
         public bool isComplete;
         public bool isSuccess;
         public bool[] triggeredTasks;
+        public ulong giver; // v6
     }
 }

@@ -70,13 +70,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
         /// <summary>The way the party would take now, with its time and its price. The map shows it and the journey walks it.</summary>
         public RoutePlan PlanJourney(ulong settlementId, bool byLand = false)
-            => NextHarbour is { } harbour ? new RoutePlan { Refusal = $"You are at sea. The ship comes to {harbour.Name} first." }
+            => _world?.Journey is { OnBoard: true } ? new RoutePlan { Refusal = $"You are at sea. The ship comes to {NextHarbour?.Name ?? "the shore"} first." }
                 : Roads?.Plan(PlayerSpot, new SettlementId(settlementId), _world.Time.TotalMinutes, Travellers, byLand)
                 ?? new RoutePlan { Refusal = "That place is not on your map." };
-
-        /// <summary>Minutes from here to every place one can reach.</summary>
-        public IReadOnlyDictionary<ulong, int> MinutesToPlaces(bool byLand = false)
-            => Roads?.Reach(PlayerSpot, _world.Time.TotalMinutes, byLand) ?? new Dictionary<ulong, int>();
 
         /// <summary>Name lookup for proof drivers and tests. The game travels by settlement id.</summary>
         public bool TryBeginTravelToSettlement(string settlementName, out int travelDays, out string message)
@@ -95,7 +91,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         /// The journey's one gate. A refusal changes nothing and its message says why. Setting out is an intention: the
         /// party leaves and nothing of the goal is there yet. <see cref="AdvanceTravelStep"/> brings it on.
         /// </summary>
-        public bool TryBeginTravel(ulong settlementId, out int travelDays, out string message, bool byLand = false)
+        /// <param name="working">The party pays its passages with work, see <see cref="RoutePlan.ForWork"/>.</param>
+        public bool TryBeginTravel(ulong settlementId, out int travelDays, out string message, bool byLand = false, bool working = false)
         {
             travelDays = 0;
             var map = _world?.Overland;
@@ -111,6 +108,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             }
             if (!MaySetOut(out message)) return false;
             var plan = PlanJourney(settlementId, byLand);
+            if (working) plan = plan.ForWork();
             if (!plan.Found)
             {
                 message = plan.Refusal;
@@ -118,7 +116,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             }
             if (plan.Fare > _world.PlayerGold)
             {
-                message = $"The passage costs {plan.Fare} gold and you have {_world.PlayerGold}." + (PlanJourney(settlementId, byLand: true).Found ? " You could go by land." : string.Empty);
+                message = $"The passage costs {plan.Fare} gold and you have {_world.PlayerGold}. " + (PlanJourney(settlementId, byLand: true).Found ? "You could go by land, or work for it." : "You could work for it.");
                 return false;
             }
             var from = PlayerSpot;
@@ -404,6 +402,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         {
             string place = PlaceInWords.Replace("open land, ", string.Empty);
             string weather = EmberCrpg.Presentation.Ember.WorldDirector.RuntimeWeatherMirror.Kind;
+            StudyTheCopper();
             JourneyRules.CampNight(_world, place, weather == "clear" ? "Nothing came but the stars" : "Nothing came but the " + weather);
             int meals = JourneyRules.Meals(_world);
             return "Day breaks. " + (meals == 0 ? "The last of the food is gone." : meals == 1 ? "One meal is left." : meals + " meals are left.");
@@ -434,6 +433,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         public void AbandonJourney()
         {
             if (_world.Journey == null) return;
+            if (_world.Journey.OnBoard && NextHarbour == null) return; // nothing but a bare shore ahead: the boat goes there
             RoadEvents.Leave(_world);
             if (NextHarbour is { } harbour)
             {
@@ -529,6 +529,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     friend.ApplyVitals(EmberCrpg.Simulation.World.PlayerRestService.RestedVitals(friend.Vitals, hoursSlept));
                     friend.ApplyNeeds(friend.Needs.WithFatigue(new NeedValue(friend.Needs.Fatigue.Value * System.Math.Max(0, 8 - hoursSlept) / 8)));
                 }
+            if (hoursSlept >= 6) StudyTheCopper();
             UnityEngine.Debug.Log($"[Rest] player slept {hoursSlept}h - vitals mended.");
         }
 

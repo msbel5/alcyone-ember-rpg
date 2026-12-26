@@ -38,7 +38,7 @@ namespace EmberCrpg.Simulation.Overland
             var all = new List<TownFacts>(map.Settlements.Count);
             foreach (var place in map.Settlements)
             {
-                var record = records[place.Id];
+                if (!records.TryGetValue(place.Id, out var record)) continue; // a ruin: nobody lives there
                 people.TryGetValue(place.Id, out var folk);
                 var facts = new TownFacts { Town = place.Id, Now = now, IsLate = world.Outcome != null && world.Outcome.Late.Contains(place.Id), Named = folk?.Count ?? 0 };
                 if (world.Outcome != null && world.Outcome.Founded.TryGetValue(place.Id, out int year)) facts.Founded = year;

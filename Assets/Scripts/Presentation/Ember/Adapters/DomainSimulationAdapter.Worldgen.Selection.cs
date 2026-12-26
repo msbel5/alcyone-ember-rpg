@@ -40,31 +40,6 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             return generated.Regions[0].Id;
         }
 
-        private static SettlementId SelectStartingSettlement(
-            EmberCrpg.Simulation.Worldgen.GeneratedWorld generated,
-            SettlementSize preferredSize,
-            string startLocation)
-        {
-            if (generated.IsShortAdventure)
-                return generated.Settlements[0].Id;
-
-            if (!string.IsNullOrWhiteSpace(startLocation))
-            {
-                foreach (var settlement in generated.Settlements)
-                {
-                    if (settlement.Name.IndexOf(startLocation, System.StringComparison.OrdinalIgnoreCase) >= 0)
-                        return settlement.Id;
-                }
-            }
-
-            foreach (var settlement in generated.Settlements)
-            {
-                if (settlement.Size == preferredSize)
-                    return settlement.Id;
-            }
-            return generated.Settlements.Count == 0 ? default : generated.Settlements[0].Id;
-        }
-
         private static FactionId SelectStartingFaction(EmberCrpg.Simulation.Worldgen.GeneratedWorld generated, string calling)
         {
             if (generated.Factions.Count == 0) return default;

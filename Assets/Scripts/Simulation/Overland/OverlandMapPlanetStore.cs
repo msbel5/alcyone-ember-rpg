@@ -81,25 +81,32 @@ namespace EmberCrpg.Simulation.Overland
             coal = 0d;
             if (!OverlandMapPlanetStore.TryGet(map, out var field)) return false;
 
-            double lat = (System.Math.PI / 2d) - (((tileY + 0.5d) / map.Height) * System.Math.PI);
-            double lon = (((tileX + 0.5d) / map.Width) * 2d * System.Math.PI) - System.Math.PI;
-            double cosLat = System.Math.Cos(lat);
-            double dx = cosLat * System.Math.Cos(lon), dy = System.Math.Sin(lat), dz = cosLat * System.Math.Sin(lon);
-
-            var grid = field.Grid;
-            int best = 0;
-            double bestDot = double.NegativeInfinity;
-            for (int i = 0; i < grid.Count; i++)
-            {
-                var p = grid.TileAt(i).Position;
-                double dot = (p.X * dx) + (p.Y * dy) + (p.Z * dz);
-                if (dot > bestDot) { bestDot = dot; best = i; }
-            }
-
-            var data = field.TileAt(best);
+            var data = field.TileAt(Under(field, map, tileX, tileY, out _, out _, out _));
             ironOre = data.IronOre;
             coal = data.Coal;
             return true;
+        }
+
+        /// <summary>Whether a lake or a river covers the middle of that tile, as the map paints it. Nobody builds there.</summary>
+        public static bool IsUnderFreshWater(OverlandMap map, int tileX, int tileY)
+            => OverlandMapPlanetStore.TryGet(map, out var field) && field.TileAt(Under(field, map, tileX, tileY, out _, out _, out _)) is var under && (under.IsLake || under.IsRiver);
+
+        // The tile of the globe under the middle of a tile of the map, and the direction from the globe's middle to it.
+        private static int Under(PlanetField field, OverlandMap map, int tileX, int tileY, out double dx, out double dy, out double dz)
+        {
+            double lat = (System.Math.PI / 2d) - (((tileY + 0.5d) / map.Height) * System.Math.PI);
+            double lon = (((tileX + 0.5d) / map.Width) * 2d * System.Math.PI) - System.Math.PI;
+            double cosLat = System.Math.Cos(lat);
+            (dx, dy, dz) = (cosLat * System.Math.Cos(lon), System.Math.Sin(lat), cosLat * System.Math.Sin(lon));
+            int best = 0;
+            double bestDot = double.NegativeInfinity;
+            for (int i = 0; i < field.Grid.Count; i++)
+            {
+                var p = field.Grid.TileAt(i).Position;
+                double dot = (p.X * dx) + (p.Y * dy) + (p.Z * dz);
+                if (dot > bestDot) { bestDot = dot; best = i; }
+            }
+            return best;
         }
 
         private static readonly ConditionalWeakTable<OverlandMap, Dictionary<int, (float x, float y)>> AnchorCache =
@@ -129,20 +136,8 @@ namespace EmberCrpg.Simulation.Overland
 
             // Same equirect cell-centre formula the atlas/geography projection uses, then the same
             // nearest-icosphere-tile rule (max dot product over the unit sphere).
-            double lat = (System.Math.PI / 2d) - (((tileY + 0.5d) / map.Height) * System.Math.PI);
-            double lon = (((tileX + 0.5d) / map.Width) * 2d * System.Math.PI) - System.Math.PI;
-            double cosLat = System.Math.Cos(lat);
-            double dx = cosLat * System.Math.Cos(lon), dy = System.Math.Sin(lat), dz = cosLat * System.Math.Sin(lon);
-
             var grid = field.Grid;
-            int best = 0;
-            double bestDot = double.NegativeInfinity;
-            for (int i = 0; i < grid.Count; i++)
-            {
-                var p = grid.TileAt(i).Position;
-                double dot = (p.X * dx) + (p.Y * dy) + (p.Z * dz);
-                if (dot > bestDot) { bestDot = dot; best = i; }
-            }
+            int best = Under(field, map, tileX, tileY, out double dx, out double dy, out double dz);
 
             // A coastal cell's centre can resolve to an OCEAN tile (the baked dots used to mask this); the
             // settlement is on land by construction, so anchor to the nearest LAND tile in the 2-ring

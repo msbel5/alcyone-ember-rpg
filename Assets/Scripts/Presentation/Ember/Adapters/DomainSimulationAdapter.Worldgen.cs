@@ -49,7 +49,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 parameters);
             GeneratedWorld = generated;
             StartingRegion = SelectStartingRegion(generated, startLocation);
-            StartingSettlement = SelectStartingSettlement(generated, preferredSize, startLocation);
+            StartingSettlement = generated.StartFor(preferredSize, startLocation);
             StartingFaction = SelectStartingFaction(generated, calling);
             _currentSettlement = default;
             _billboardOriginResolved = false; // re-resolve the billboard grid->world origin for this world's starting settlement (lazily, once its site is hydrated)
@@ -72,11 +72,15 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             // Project the overland map at the GeneratedWorld's OWN geography dimensions. The planet mapper
             // builds a 128x64 grid (vs the flat worldgen's Default), and OverlandWorldgen requires the params to
             // match the geography it carries. Deriving from generated.Geography works for either worldgen source.
-            var overlandGeo = generated.Geography;
-            _world.Overland = EmberCrpg.Simulation.Overland.OverlandWorldgen.Generate(
-                generated,
-                new EmberCrpg.Domain.Overland.OverlandParameters(overlandGeo.Width, overlandGeo.Height),
-                EmberCrpg.Domain.Overland.OverlandMap.GrownTowns);
+            var size = new EmberCrpg.Domain.Overland.OverlandParameters(generated.Geography.Width, generated.Geography.Height);
+            if (!_world.IsShortAdventure)
+            {
+                (_world.MainQuest.Delves, _world.MainQuest.Ferries) = EmberCrpg.Simulation.Overland.DelveSites.Choose(generated, size, StartingSettlement, style);
+                if (_world.MainQuest.Delves.Count < EmberCrpg.Simulation.Overland.DelveSites.Pieces)
+                    throw new System.InvalidOperationException("This world has no room for its story round the first town. Begin with another seed.");
+            }
+            _world.Overland = EmberCrpg.Simulation.Overland.OverlandWorldgen.Generate(generated, size, EmberCrpg.Domain.Overland.OverlandMap.GrownTowns, _world.IsShortAdventure ? null : _world.MainQuest.Delves);
+            _world.Overland.Launch(_world.MainQuest.Ferries);
             _world.TownFacts = new System.Collections.Generic.List<EmberCrpg.Domain.Overland.TownFacts>(_world.Overland.Facts);
             HydrateGeneratedWorld(generated); // after the map: a town is laid out by the tile it stands on
             _tickComposer.RebuildAccumulatorsFrom(_world.Time); // a new day begins at midnight, as it does after a load

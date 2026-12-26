@@ -211,7 +211,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
         // path the gameplay scene uses, with the SAME seed, so the centuries of geography + civilisation shown
         // here ARE the world that loads after the dossier. Falls back to the templated reveal if generation
         // fails for any reason (the reveal must never block creation).
-        // Configured era span (years) of the previewed world — stamped by TryGenerateWorldPreview from
+        // Configured era span (years) of the previewed world — stamped by StartPlanetReveal from
         // WorldgenParameters.HistoryYears so the reveal shows a STABLE span, not a per-seed event delta.
         private int _previewEraYears = 400;
 
@@ -240,8 +240,8 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
                 _previewEraYears = parameters.HistoryYears;
                 _planetObserver = new EmberCrpg.Presentation.Ember.Worldgen.StreamingPlanetObserver();
                 uint seed = _seed;
-                _planetGenTask = System.Threading.Tasks.Task.Run(() =>
-                    EmberCrpg.Presentation.Ember.Worldgen.PlanetWorldService.GetOrGenerate(seed, parameters, _planetObserver));
+                string start = _fateStart;
+                _planetGenTask = System.Threading.Tasks.Task.Run(() => Shape(seed, parameters, start, _planetObserver));
             }
             catch (Exception ex)
             {
@@ -265,14 +265,14 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
                 return;
 
             _planetRevealBuilt = true;
-            EmberCrpg.Simulation.Worldgen.GeneratedWorld world =
-                _planetGenTask.Status == System.Threading.Tasks.TaskStatus.RanToCompletion ? _planetGenTask.Result : null;
+            var (world, map, seed) = _planetGenTask.Status == System.Threading.Tasks.TaskStatus.RanToCompletion ? _planetGenTask.Result : default;
             if (world == null || world.History == null || world.History.Count == 0)
             {
                 BuildTemplatedHistoryTimeline();
                 return;
             }
 
+            _seed = seed;
             _historyTimeline.Add("The world awakens - " + world.Settlements.Count + " settlements across "
                 + world.Regions.Count + " regions, across " + world.History.Count + " recorded years of history.");
             var notable = SelectNotableHistory(world.History, 24);
@@ -282,49 +282,32 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
                 string subject = string.IsNullOrWhiteSpace(e.Subject) ? string.Empty : e.Subject + " - ";
                 _historyTimeline.Add("Year " + e.Year + " - " + subject + e.Detail);
             }
-            _revealMapTexture = TryBuildRevealMapTexture(world);
+            _revealMapTexture = TryBuildRevealMapTexture(map);
         }
 
-        // Generate the player's actual world for the reveal. Pure + deterministic (no hydration / no sim side
-        // effects): mirrors DomainSimulationAdapter.SeedWorld's WorldGenesisMapper -> WorldgenParameters ->
-        // WorldgenService.Generate path with the SAME _seed, so reveal == played world.
-        private EmberCrpg.Simulation.Worldgen.GeneratedWorld TryGenerateWorldPreview()
+        // The world of this seed and the map the game will use, with the ruins it will have. A seed whose first town leaves no
+        // room for the story round it is not offered: the next one is.
+        private static (EmberCrpg.Simulation.Worldgen.GeneratedWorld World, EmberCrpg.Domain.Overland.OverlandMap Map, uint Seed) Shape(
+            uint seed, EmberCrpg.Simulation.Worldgen.WorldgenParameters parameters, string start, EmberCrpg.Simulation.Worldgen.Planet.IPlanetGenerationObserver observer)
         {
-            try
+            for (int tries = 1; ; tries++, seed++)
             {
-                var style = WorldGenesisMapper.ToStyle(_worldMood);
-                var genre = WorldGenesisMapper.ToGenre(_worldMood, _playerCalling, _fateStart);
-                var parameters = EmberWorldGenIntent.ShortAdventureSelected
-                    ? EmberCrpg.Simulation.Worldgen.WorldgenParameters.ForShortAdventure(style, genre)
-                    : EmberCrpg.Simulation.Worldgen.WorldgenParameters.For(style, genre);
-                _previewEraYears = parameters.HistoryYears;
-                return EmberCrpg.Simulation.Worldgen.WorldgenService.Generate(_seed, parameters);
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning("[charcreation] world preview generation failed; using templated reveal. " + ex.Message);
-                return null;
+                var world = EmberCrpg.Presentation.Ember.Worldgen.PlanetWorldService.GetOrGenerate(seed, parameters, observer);
+                var size = new EmberCrpg.Domain.Overland.OverlandParameters(world.Geography.Width, world.Geography.Height);
+                var delves = world.IsShortAdventure ? null
+                    : EmberCrpg.Simulation.Overland.DelveSites.Choose(world, size, world.StartFor(WorldGenesisMapper.ToPreferredSettlementSize(start), start), parameters.Style).Delves;
+                if (delves != null && delves.Count < EmberCrpg.Simulation.Overland.DelveSites.Pieces && tries < 8) continue;
+                return (world, EmberCrpg.Simulation.Overland.OverlandWorldgen.Generate(world, size, EmberCrpg.Domain.Overland.OverlandMap.GrownTowns, delves), seed);
             }
         }
 
         // Render the generated continent (the SAME overland map the M screen shows) to a texture for the
         // "World Awakens" reveal, so the player watches their world appear before the dossier. Pure read of
         // the already-generated world; failures degrade to no image (the chronicle text still streams).
-        private Texture2D TryBuildRevealMapTexture(EmberCrpg.Simulation.Worldgen.GeneratedWorld world)
+        private Texture2D TryBuildRevealMapTexture(EmberCrpg.Domain.Overland.OverlandMap map)
         {
             try
             {
-                var geography = world?.Geography;
-                if (geography == null)
-                    throw new InvalidOperationException("Generated world has no geography.");
-
-                var parameters = new EmberCrpg.Domain.Overland.OverlandParameters(
-                    geography.Width,
-                    geography.Height);
-                var map = EmberCrpg.Simulation.Overland.OverlandWorldgen.Generate(
-                    world,
-                    parameters,
-                    EmberCrpg.Domain.Overland.OverlandMap.GrownTowns); // the map the game will use
                 // ONE map truth: the reveal must show the SAME render the in-game map uses. The playtest
                 // caught the two disagreeing by a vertical mirror — the legacy raster path draws the world
                 // flipped relative to the planet atlas. Planet first; raster only for legacy worlds.

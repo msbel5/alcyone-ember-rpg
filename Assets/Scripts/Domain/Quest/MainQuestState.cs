@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using EmberCrpg.Domain.Overland;
 
 // Design note:
 // MainQuestState is the F31 three-act spine: ACT 1 — gather the ancient inscription pieces from
@@ -63,6 +64,11 @@ namespace EmberCrpg.Domain.Quest
         }
         public int RequiredInscriptions = 3;
         public ulong FinalDelveId;
+        /// <summary>The ruins of this world, the last one with the Warden at its end. They were chosen when it was made, so that
+        /// one can walk to each of them from the first town. Empty in older games, where small places became delves.</summary>
+        public List<OverlandSettlement> Delves = new List<OverlandSettlement>();
+        /// <summary>Boats to delves of an older game that no way led to.</summary>
+        public List<Ferry> Ferries = new List<Ferry>();
         /// <summary>Settlement ids of delves that already yielded their piece (one each).</summary>
         public List<ulong> ClaimedDelveIds = new List<ulong>();
 
@@ -72,6 +78,8 @@ namespace EmberCrpg.Domain.Quest
         public void EnsureInvariants()
         {
             ClaimedDelveIds ??= new List<ulong>();
+            Delves ??= new List<OverlandSettlement>();
+            Ferries ??= new List<Ferry>();
             Story ??= new List<StoryEntry>();
             WatchPassages ??= new List<ulong>();
             Reason ??= string.Empty;
@@ -108,7 +116,7 @@ namespace EmberCrpg.Domain.Quest
             {
                 Act = 2;
                 line = $"The inscription is whole ({InscriptionsFound}/{RequiredInscriptions}). " +
-                       "The capital's sage must read it.";
+                       "Somebody who reads old script must see it.";
             }
             else
             {
@@ -117,8 +125,8 @@ namespace EmberCrpg.Domain.Quest
             return true;
         }
 
-        /// <summary>ACT 2: the sage reads the gathered inscription.</summary>
-        public bool TryConsultSage(out string line)
+        /// <summary>ACT 2: the sage reads the gathered inscription. Where nobody is left who could, the player makes it out alone.</summary>
+        public bool TryConsultSage(out string line, bool alone = false)
         {
             EnsureInvariants();
             if (Act != 2)
@@ -127,7 +135,8 @@ namespace EmberCrpg.Domain.Quest
                 return false;
             }
             Act = 3;
-            line = "The sage traces the joined glyphs: the warden under the old stones keeps " +
+            line = (alone ? "You lay the pieces side by side until the light fails. By morning you can read them: the warden under the old stones keeps "
+                       : "The sage traces the joined glyphs: the warden under the old stones keeps ") +
                    "the ember's name. Fell it, and the road to the ember opens.";
             return true;
         }

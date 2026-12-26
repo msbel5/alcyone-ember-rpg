@@ -14,7 +14,8 @@ namespace EmberCrpg.Simulation.Overland
         private static IReadOnlyList<OverlandSettlement> ProjectSettlements(
             IReadOnlyList<SettlementRecord> settlements,
             WorldGeography geography,
-            bool shortAdventure)
+            bool shortAdventure,
+            bool ownDelves)
         {
             if (settlements == null) throw new ArgumentNullException(nameof(settlements));
             if (geography == null) throw new ArgumentNullException(nameof(geography));
@@ -36,10 +37,11 @@ namespace EmberCrpg.Simulation.Overland
                 var kind = shortAdventure
                     ? (record.Size == SettlementSize.Town ? SettlementKind.Town : SettlementKind.Dungeon)
                     : ClassifySettlementKind(record.Size, biome, StableKindRoll(record.Id));
+                if (ownDelves && kind == SettlementKind.Dungeon) kind = SettlementKind.Hamlet; // people live there
                 placements.Add(new OverlandSettlement(record.Id, kind, new GridPosition(record.TileX, record.TileY), record.Name, TemplatePackTag(kind)));
             }
 
-            EnsureMinimumDungeons(placements);
+            if (!ownDelves) EnsureMinimumDungeons(placements);
             return placements;
         }
 

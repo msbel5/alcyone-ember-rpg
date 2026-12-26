@@ -13,10 +13,10 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             if (_world?.IsShortAdventure == true)
                 return new[] { MissingChapter() };
             var chapters = new List<JournalChapterRow>();
-            var errands = ErrandChapter();
-            if (errands.Entries.Count > 0) chapters.Add(errands);
             if (_world?.MainQuest != null && _world.MainQuest.FinalDelveId != 0UL)
                 chapters.Add(EmberChapter(chapters.Count));
+            var errands = ErrandChapter(chapters.Count);
+            if (errands.Entries.Count > 0) chapters.Add(errands);
             return chapters;
         }
 
@@ -36,13 +36,11 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private JournalChapterRow EmberChapter(int index)
         {
             var quest = _world.MainQuest;
-            var reader = quest.Act == 2 ? InscriptionReader() : null;
-            string next = quest.Act == 1
-                    ? $"Next: search the first rooms of the delves for inscription pieces ({quest.InscriptionsFound} of {quest.RequiredInscriptions})."
-                : quest.Act == 2 ? $"Next: bring the inscription to {reader?.Name ?? "the sage"} in {(reader != null && _world.Overland.TryGetSettlement(reader.Home, out var town) ? town.Name : CapitalSettlementName())}."
-                : quest.Act == 3 ? $"Next: defeat the Warden in {FinalDelveName()}."
-                : "The Warden has fallen.";
-            return StoryChapter(index, "The Ember", new JournalEntryRow("ember", "The Name of the Ember", LastStoryDate(), next,
+            var next = MainGuidance(); // what the tracker says, also between two places
+            string body = quest.IsComplete ? "The Warden has fallen. The name of the ember is yours."
+                : (quest.Act == 1 ? $"The name of the ember was cut into copper and broken into {quest.RequiredInscriptions} pieces. You have {quest.InscriptionsFound}.\n"
+                    : quest.Act == 2 ? "The copper is whole. It waits to be read.\n" : "The copper names a Warden who keeps the ember's name.\n") + $"Next: {next.Line}";
+            return StoryChapter(index, "The Ember", new JournalEntryRow("ember", "The Name of the Ember", LastStoryDate(), body,
                 "Main", quest.IsComplete ? JournalEntryStatus.Completed : JournalEntryStatus.Active, EndingPicture));
         }
 
@@ -63,10 +61,10 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 : "Last news " + FormatJournalDate(new EmberCrpg.Domain.Core.GameTime(story[story.Count - 1].Minutes));
         }
 
-        private JournalChapterRow ErrandChapter()
+        private JournalChapterRow ErrandChapter(int index)
         {
             if (_world?.Quests == null || _world.Quests.Count == 0)
-                return new JournalChapterRow(0, string.Empty, null);
+                return new JournalChapterRow(index, string.Empty, null);
 
             var entries = new List<EntryProjection>();
             var settlement = ResolveStartingSettlementName();
@@ -84,7 +82,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                         definition.DisplayName,
                         FormatJournalDate(state.StartTick),
                         BuildJournalBody(pair.Key, definition.DisplayName, settlement, state),
-                        "Main",
+                        index == 0 ? "Main" : "Side",
                         ResolveStatus(state))));
             }
 
@@ -92,7 +90,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var rows = new JournalEntryRow[entries.Count];
             for (int i = 0; i < entries.Count; i++)
                 rows[i] = entries[i].Row;
-            return new JournalChapterRow(0, BuildChapterTitle(settlement), rows);
+            return new JournalChapterRow(index, BuildChapterTitle(settlement), rows);
         }
 
         public int GetCurrentChapter() => 0;

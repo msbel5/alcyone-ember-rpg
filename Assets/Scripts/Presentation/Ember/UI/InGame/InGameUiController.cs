@@ -360,25 +360,25 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                         d.CompassLine = BuildCompassLine(row);
                 }
 
-                // F9: the delve pointer is ALWAYS on — quest progress no longer hides the dungeon.
-                // Skip only when the quest row already points at the same delve (post-forge fallback).
-                var delve = guidance.ReadDelveGuidance();
-                if (delve.HasTarget && !(row.HasTarget && row.TargetName == delve.TargetName))
-                    d.DelveLine = BuildDelveLine(delve);
+                // What stands beside the story never takes its place, and says nothing the first line has said.
+                var side = guidance.ReadSideGuidance();
+                if (side.HasTarget && !(row.HasTarget && row.TargetName == side.TargetName))
+                    d.SideLine = "SIDE · " + WhereTo(side, "here");
             }
 
             _hud.Refresh(in d);
         }
 
-        private static string BuildCompassLine(QuestGuidanceRow row) => "QUEST " + WhereTo(row, "nearby");
+        private static string BuildCompassLine(QuestGuidanceRow row) => "MAIN · " + (row.Step.Length == 0 ? string.Empty : row.Step + " · ") + WhereTo(row, "nearby");
 
-        // One overland tile is one day on the road; inside a settlement the distance is in metres.
+        // Metres within a town, days on the road to any other, as the map counts them.
         private static string WhereTo(QuestGuidanceRow row, string arrived)
         {
-            if (row.DistanceTiles <= 0) return row.TargetName + " · " + arrived;
+            if (row.DistanceTiles < 0) return row.TargetName + " · no way there";
+            if (row.DistanceTiles == 0) return row.TargetName + " · " + arrived;
             string far = row.Unit == "m" ? row.DistanceTiles + " m"
                 : row.DistanceTiles == 1 ? "1 day" : row.DistanceTiles + " days";
-            return row.TargetName + " · " + far + " · " + row.Direction;
+            return row.TargetName + " · " + far + " · " + row.Direction + (row.Place == 0UL ? string.Empty : " · " + EmberKeys.Name("worldmap") + " to travel");
         }
 
         // F15 ölüm+respawn: the adapter pays the toll (20% gold, +8h, vitals refill, actor to plaza);
@@ -409,12 +409,6 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             }
             _deathScreenShown = false;
             CloseScreen();
-        }
-
-        private static string BuildDelveLine(QuestGuidanceRow row)
-        {
-            string line = "DELVE " + WhereTo(row, "here");
-            return row.DistanceTiles <= 0 || row.Unit == "m" ? line : line + " · " + EmberKeys.Name("worldmap") + " to travel";
         }
 
         // Every in-game screen, opened by id. One modal at a time: CloseScreen() drops any open IgModal overlay
@@ -960,8 +954,8 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         // The road is walked behind a page, step by step, and the reload runs the proven EmberWorldHost.Awake path on the
         // carried world: whether the party arrived or halted, the place it is in is built fresh with no stale reference.
         // Returns why the journey did not start, or null when it did.
-        private string FastTravelAction(ulong settlementId, bool byLand) => SetOut(adapter =>
-            adapter.TryBeginTravel(settlementId, out _, out var message, byLand) ? null : message);
+        private string FastTravelAction(ulong settlementId, bool byLand, bool working) => SetOut(adapter =>
+            adapter.TryBeginTravel(settlementId, out _, out var message, byLand, working) ? null : message);
 
         // The button that was pressed names what more people will cost, so pressing it is the yes to that.
         private string ResumeJourneyAction() => SetOut(adapter =>

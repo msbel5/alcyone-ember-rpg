@@ -70,7 +70,7 @@ namespace EmberCrpg.Presentation.Ember.Bootstrap
         IReadOnlyList<JournalChapterRow> IJournalSource.GetChapters() => (_adapter as IJournalSource)?.GetChapters() ?? System.Array.Empty<JournalChapterRow>();
         int IJournalSource.GetCurrentChapter() => (_adapter as IJournalSource)?.GetCurrentChapter() ?? 0;
         QuestGuidanceRow IQuestGuidanceSource.ReadQuestGuidance() => (_adapter as IQuestGuidanceSource)?.ReadQuestGuidance() ?? QuestGuidanceRow.None;
-        QuestGuidanceRow IQuestGuidanceSource.ReadDelveGuidance() => (_adapter as IQuestGuidanceSource)?.ReadDelveGuidance() ?? QuestGuidanceRow.None;
+        QuestGuidanceRow IQuestGuidanceSource.ReadSideGuidance() => (_adapter as IQuestGuidanceSource)?.ReadSideGuidance() ?? QuestGuidanceRow.None;
         TradeLedgerState ITradeSource.ReadTradeState() => (_adapter as ITradeSource)?.ReadTradeState() ?? new TradeLedgerState("Nobody to trade with", null, 0, 0, null, null);
         void ITradeSource.ChooseTrader(ulong actorId) => (_adapter as ITradeSource)?.ChooseTrader(actorId);
         TradeActionResult ITradeCommandSink.ExecuteTrade(TradeActionRequest request) => (_adapter as ITradeCommandSink)?.ExecuteTrade(request) ?? new TradeActionResult(false, "Trade commands are unavailable.");

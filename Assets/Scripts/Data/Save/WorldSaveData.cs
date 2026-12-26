@@ -151,6 +151,10 @@ public DungeonRoomSaveData[] dungeonRooms;
         public ulong[] mainQuestWatchPassages; // v3: replaces the world-wide guardDoorAccessGranted
         public string mainQuestReason; // absent in older saves: told anew when somebody is asked
         public int mainQuestNightsOwed;
+        // v6: the ruins of the world, and the boats to those of an older one. Absent in older saves, whose delves follow from
+        // the seed alone.
+        public PlaceSaveData[] mainQuestDelves;
+        public FerrySaveData[] mainQuestFerries;
         // v3: used chests, keys, seals and plates per delve. Null in older saves, see WorldSaveMapper.
         public DelveSiteSaveData[] delveSites;
         // v4: where the party stands between two places, and the journey underway. Absent in older saves, whose player
@@ -220,6 +224,21 @@ public DungeonRoomSaveData[] dungeonRooms;
         public ulong comingWho, waitingWho;
         public long haltedAt, sailsAt;
         public int travellers;
+    }
+
+    /// <summary>A place that is not in the world's own list of settlements: one of the ruins of the main story.</summary>
+    [Serializable]
+    public sealed class PlaceSaveData
+    {
+        public ulong id;
+        public int x, y;
+        public string name;
+    }
+
+    [Serializable]
+    public sealed class FerrySaveData
+    {
+        public int fromX, fromY, toX, toY;
     }
 
     [Serializable]

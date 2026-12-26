@@ -1,3 +1,4 @@
+using System.Linq;
 using EmberCrpg.Data.Quests;
 using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Core;
@@ -5,6 +6,7 @@ using EmberCrpg.Domain.Quest;
 using EmberCrpg.Domain.Worldgen;
 using EmberCrpg.Presentation.Ember.UI;
 using EmberCrpg.Simulation.Living;
+using EmberCrpg.Simulation.Overland;
 using EmberCrpg.Simulation.Quest;
 
 namespace EmberCrpg.Presentation.Ember.Adapters
@@ -34,46 +36,111 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
         public QuestGuidanceRow ReadQuestGuidance()
         {
-            if (_world?.Actors == null || _world.Quests == null)
-                return QuestGuidanceRow.None;
+            if (_world?.Actors == null || _world.Quests == null) return QuestGuidanceRow.None;
+            if (_world.OpenLand != null && _world.Journey != null) return RoadGuidance();
+            if (_world.IsShortAdventure) return _world.OpenLand != null ? RoadGuidance() : PersonalStoryGuidance();
+            return _world.MainQuest.FinalDelveId == 0UL ? ErrandGuidance() : MainGuidance(); // a world without a story has only its errands
+        }
 
-            if (_world.OpenLand != null) return RoadGuidance();
-            if (_world.IsShortAdventure) return PersonalStoryGuidance();
+        public QuestGuidanceRow ReadSideGuidance()
+        {
+            if (_world?.Actors == null || _world.Quests == null || _world.OpenLand != null) return QuestGuidanceRow.None;
+            return _world.IsShortAdventure ? NearestDungeonRow() : _world.MainQuest.FinalDelveId == 0UL ? QuestGuidanceRow.None : ErrandGuidance();
+        }
 
-            var state = _world.Quests.TryGet(QuestCatalog.ForgeIronIngotId, out var forgeState)
-                ? forgeState
-                : null;
-            if (state != null && state.IsComplete)
-                return NearestDungeonRow(); // F5: the errand is done — guide the explorer to the dark
-            if (!TryFindForgeQuestGiver(out var actor, out var npc))
-                return NearestDungeonRow();
-
-            // Cross-settlement quests speak OVERLAND (tiles between home settlements). Domain site placement
-            // is compact — every town's local grid overlaps — so raw grid distance toward a giver who lives
-            // 11 tiles away read "80m east" and pointed at empty ground. Local metres only when the giver
-            // actually lives where the player stands.
-            int distance;
-            string direction;
-            string unit;
-            var here = CurrentSettlementOrStart;
-            if (npc != null && !npc.Home.Equals(here)
-                && TryGetSettlementTile(npc.Home, out int gtx, out int gty)
-                && TryGetSettlementTile(here, out int htx, out int hty))
+        // The story of the large world: what comes next, and where that is. No more than the player has been told.
+        private QuestGuidanceRow MainGuidance()
+        {
+            const string title = "The Name of the Ember";
+            var quest = _world.MainQuest;
+            string map = $"Travel with the map ({Inputs.EmberKeys.Name("worldmap")}).";
+            if (quest.IsComplete) return QuestGuidanceRow.None;
+            if (quest.Act == 2)
             {
-                distance = new GridPosition(gtx, gty).ChebyshevDistanceTo(new GridPosition(htx, hty));
-                direction = OverlandDirection(gtx - htx, gty - hty);
-                unit = "tiles";
+                const string read = "Read the inscription";
+                var reader = InscriptionReader();
+                if (reader == null) return new QuestGuidanceRow(true, title, "Nobody you can reach reads the old copper. Sleep over the pieces, and try it yourself.", "the copper", 0, string.Empty, step: read);
+                return RowOf(reader, _world.Actors.Get(ActorIdOf(reader.Id)), title, read, where => $"Bring the copper to {reader.Name} {where}.");
             }
-            else
-            {
-                distance = DistanceFromPlayer(actor);
-                direction = DirectionFromPlayer(actor);
-                unit = "m";
-            }
+            var asked = (Near(), _world.Time.TotalMinutes, CurrentSettlementKey, quest.Act, quest.InscriptionsFound, DelveDoorOpen);
+            if (!asked.Equals(_mainFor)) (_mainFor, _main) = (asked, ToTheNextDelve(title, map)); // the page asks with every picture
+            return _main;
+        }
 
-            var title = state == null ? "Quest Lead" : "Quest Marker";
-            var line = BuildForgeGuidanceLine(state, actor.Name, distance, direction, unit);
-            return new QuestGuidanceRow(true, title, line, actor.Name, distance, direction, unit);
+        private (System.Collections.Generic.Dictionary<ulong, int>, long, ulong, int, int, bool) _mainFor;
+        private QuestGuidanceRow _main;
+
+        private QuestGuidanceRow ToTheNextDelve(string title, string map)
+        {
+            var quest = _world.MainQuest;
+            var goal = StoryWays.Ahead(_world, Near()).FirstOrDefault();
+            if (goal == null) return QuestGuidanceRow.None;
+            bool pieces = quest.Act == 1;
+            string step = pieces ? $"Recover inscription {quest.InscriptionsFound + 1}/{quest.RequiredInscriptions}" : "Face the Warden";
+            if (goal.Id.Equals(CurrentSettlementOrStart))
+                return new QuestGuidanceRow(true, title, pieces ? "Search the chest in the first room for the copper." : DelveDoorOpen ? "The seal is open. Face the Warden."
+                    : "A key from a side room opens the sealed door. The Warden waits behind it.", goal.Name, 0, string.Empty, "tiles", step: step);
+            int minutes = MinutesTo(goal.Id.Value);
+            string what = pieces ? $"A piece of the copper lies in {goal.Name}" : $"The Warden waits in {goal.Name}";
+            return new QuestGuidanceRow(true, title, minutes < 0 ? $"{what}. {PlanJourney(goal.Id.Value).Refusal}" : $"{what}, {DaysAway(RoadNetwork.DaysOf(minutes), DirectionTo(goal.Id.Value))}. {map}",
+                goal.Name, minutes < 0 ? -1 : RoadNetwork.DaysOf(minutes), DirectionTo(goal.Id.Value), "tiles", goal.Id.Value, step);
+        }
+
+        private (ulong Town, long Hour, bool Taken) _smithFor;
+        private ActorId _smith;
+
+        // A smith who has work: the one who gave it, or else the nearest, first of all in this town.
+        private QuestGuidanceRow ErrandGuidance()
+        {
+            var state = _world.Quests.TryGet(QuestCatalog.ForgeIronIngotId, out var forge) ? forge : null;
+            if (state is { IsComplete: true }) return _world.MainQuest.FinalDelveId == 0UL ? NearestDungeonRow() : QuestGuidanceRow.None;
+            var asked = (CurrentSettlementKey, _world.Time.TotalMinutes / 60L, state != null);
+            if (!asked.Equals(_smithFor) || !_world.Actors.TryGet(_smith, out var body) || !body.IsAlive) (_smithFor, _smith) = (asked, FindSmith());
+            if (!_world.Actors.TryGet(_smith, out var smith)) return _world.MainQuest.FinalDelveId == 0UL ? NearestDungeonRow() : QuestGuidanceRow.None;
+            return RowOf(ResolveNpcForActor(smith), smith, state == null ? "Quest Lead" : "Quest Marker", null, where =>
+                state == null ? $"{smith.Name} keeps the forge and has work for willing hands ({where}). Stand close and press {Inputs.EmberKeys.Name("interact")} to speak."
+                : state.IsTaskTriggered(0) ? $"Return the iron ingot to {smith.Name} ({where})."
+                : $"Craft one iron ingot, then return to {smith.Name} ({where}).");
+        }
+
+        private ActorId FindSmith()
+        {
+            var giver = QuestInteractionService.GiverOf(_world);
+            if (!giver.IsEmpty) return giver;
+            var near = Near();
+            ActorId best = default;
+            var least = (int.MaxValue, 0, 0UL);
+            foreach (var smith in _world.Actors.Records)
+            {
+                if (smith == null || smith.Role == ActorRole.Player || !smith.IsAlive) continue;
+                var npc = ResolveNpcForActor(smith);
+                if (!QuestInteractionService.IsForgeQuestGiver(_world, smith.Id, npc)) continue;
+                int minutes = 0;
+                if (!LivesHere(npc) && !near.TryGetValue(npc.Home.Value, out minutes)) continue; // across the water, and no ship goes there
+                var far = (minutes, LivesHere(npc) ? DistanceFromPlayer(smith) : 0, smith.Id.Value);
+                if (far.CompareTo(least) < 0) (best, least) = (smith.Id, far);
+            }
+            return best;
+        }
+
+        // An authored person without a home, and everybody in a world without a map, is simply here.
+        private bool LivesHere(NpcSeedRecord npc) => npc == null || npc.Home.Equals(CurrentSettlementOrStart)
+            || _world.Overland == null || !_world.Overland.TryGetSettlement(npc.Home, out _);
+
+        // Metres in this town, days by road to another. The words say in which one.
+        private QuestGuidanceRow RowOf(NpcSeedRecord npc, ActorRecord body, string title, string step, System.Func<string, string> line)
+        {
+            if (LivesHere(npc))
+            {
+                int metres = DistanceFromPlayer(body);
+                string way = DirectionFromPlayer(body);
+                return new QuestGuidanceRow(true, title, line(metres <= 0 ? "nearby" : $"{metres} m {way}"), body.Name, metres, way, "m", step: step);
+            }
+            _world.Overland.TryGetSettlement(npc.Home, out var town);
+            int minutes = MinutesTo(town.Id.Value);
+            string direction = DirectionTo(town.Id.Value);
+            return new QuestGuidanceRow(true, title, line(minutes < 0 ? $"in {town.Name}, but no way leads there now" : $"in {town.Name}, {DaysAway(RoadNetwork.DaysOf(minutes), direction)}"),
+                $"{body.Name}, {town.Name}", minutes < 0 ? -1 : RoadNetwork.DaysOf(minutes), direction, "tiles", town.Id.Value, step);
         }
 
         // Between two places only the way matters.
@@ -98,57 +165,20 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             return names[(UnityEngine.Mathf.RoundToInt(bearing / 45f) % 8 + 8) % 8];
         }
 
-        // F9: the delve row is its own HUD line now — quest state no longer gates dungeon discovery.
-        public QuestGuidanceRow ReadDelveGuidance() => NearestDungeonRow();
-
-        // F5/dungeon discovery ("dungeon bulamadım"): when the forge errand is complete or has no giver,
-        // the compass row guides the EXPLORER — nearest Dungeon-kind settlement by overland tiles.
+        // The nearest delve one can come to, whatever quest is open.
         private QuestGuidanceRow NearestDungeonRow()
         {
-            var map = _world?.Overland;
-            if (map == null) return QuestGuidanceRow.None;
-            if (_world.OpenLand != null) return QuestGuidanceRow.None;
-            if (!TryGetSettlementTile(CurrentSettlementOrStart, out int htx, out int hty))
-                return QuestGuidanceRow.None;
-
-            string bestName = null;
-            int bestDist = int.MaxValue, bdx = 0, bdy = 0;
-            for (int i = 0; i < map.Settlements.Count; i++)
-            {
-                var s = map.Settlements[i];
-                if (s.Kind != EmberCrpg.Domain.Overland.SettlementKind.Dungeon) continue;
-                int dx = s.TilePosition.X - htx, dy = s.TilePosition.Y - hty;
-                int d = s.TilePosition.ChebyshevDistanceTo(new GridPosition(htx, hty));
-                if (d < bestDist) { bestDist = d; bestName = s.Name; bdx = dx; bdy = dy; }
-            }
-            if (bestName == null) return QuestGuidanceRow.None;
-
-            string direction = OverlandDirection(bdx, bdy);
-            string line = bestDist == 0
-                ? $"You are in {bestName}. {(DelveDoorOpen ? "Its sealed door is open." : "A key from a side room opens its sealed door.")} The ladder in the first room leads out."
-                : $"Nearest delve: {bestName}, {DaysAway(bestDist, direction)}. Travel with the map ({Inputs.EmberKeys.Name("worldmap")}).";
-            return new QuestGuidanceRow(true, "Delve Lead", line, bestName, bestDist, direction, "tiles");
-        }
-
-        private bool TryFindForgeQuestGiver(out ActorRecord actor, out NpcSeedRecord npc)
-        {
-            foreach (var candidate in _world.Actors.Records)
-            {
-                if (candidate.Role == ActorRole.Player)
-                    continue;
-
-                var candidateNpc = ResolveNpcForActor(candidate);
-                if (!QuestInteractionService.IsForgeQuestGiver(_world, candidate.Id, candidateNpc))
-                    continue;
-
-                actor = candidate;
-                npc = candidateNpc;
-                return true;
-            }
-
-            actor = null;
-            npc = null;
-            return false;
+            if (_world?.Overland == null || _world.OpenLand != null) return QuestGuidanceRow.None;
+            var near = Near();
+            var delve = _world.Overland.Settlements.Where(place => place.Kind == EmberCrpg.Domain.Overland.SettlementKind.Dungeon && near.ContainsKey(place.Id.Value))
+                .OrderBy(place => near[place.Id.Value]).ThenBy(place => place.Id.Value).FirstOrDefault();
+            if (delve == null) return QuestGuidanceRow.None;
+            bool here = delve.Id.Equals(CurrentSettlementOrStart);
+            int days = here ? 0 : RoadNetwork.DaysOf(MinutesTo(delve.Id.Value));
+            string direction = DirectionTo(delve.Id.Value);
+            return new QuestGuidanceRow(true, "Delve Lead", here
+                ? $"You are in {delve.Name}. {(DelveDoorOpen ? "Its sealed door is open." : "A key from a side room opens its sealed door.")} The ladder in the first room leads out."
+                : $"Nearest delve: {delve.Name}, {DaysAway(days, direction)}. Travel with the map ({Inputs.EmberKeys.Name("worldmap")}).", delve.Name, days, direction, "tiles", here ? 0UL : delve.Id.Value);
         }
 
         private NpcSeedRecord ResolveNpcForActor(ActorRecord actor)
@@ -239,16 +269,6 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private GridPosition PlayerCombatPosition(ActorRecord player)
         {
             return TryGetGuidancePlayerPosition(out var live) ? live : player.Position;
-        }
-
-        private static string BuildForgeGuidanceLine(QuestState state, string actorName, int distance, string direction, string unit)
-        {
-            var range = distance <= 0 ? "nearby" : unit == "m" ? $"{distance} m {direction}" : DaysAway(distance, direction);
-            if (state == null)
-                return actorName + " keeps the forge and has work for willing hands (" + range + "). Stand close and press " + Inputs.EmberKeys.Name("interact") + " to speak.";
-            if (state.IsTaskTriggered(0))
-                return "Return the iron ingot to " + actorName + " (" + range + ").";
-            return "Craft one iron ingot, then return to " + actorName + " (" + range + ").";
         }
     }
 }

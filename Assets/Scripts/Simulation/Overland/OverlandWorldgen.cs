@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using EmberCrpg.Domain.Overland;
 using EmberCrpg.Domain.Worldgen;
 using EmberCrpg.Simulation.Rng;
@@ -26,7 +27,17 @@ namespace EmberCrpg.Simulation.Overland
         }
 
         /// <param name="rules">See OverlandMap.Rules. By the newer ones no two settlements share a tile, and each has its facts.</param>
-        public static OverlandMap Generate(GeneratedWorld world, OverlandParameters parameters, int rules = OverlandMap.OldRules)
+        /// <param name="delves">The ruins of this world as <see cref="DelveSites"/> chose them. Null in a short adventure, and in a
+        /// game from before, whose delves are small places that were turned into them.</param>
+        public static OverlandMap Generate(GeneratedWorld world, OverlandParameters parameters, int rules = OverlandMap.OldRules, IReadOnlyList<OverlandSettlement> delves = null)
+        {
+            var map = Lay(world, parameters, rules, delves);
+            if (rules >= OverlandMap.GrownTowns) map.Remember(TownFactsBuilder.Of(world, map));
+            return map;
+        }
+
+        /// <summary>The map alone, without a look at how its towns are built.</summary>
+        public static OverlandMap Lay(GeneratedWorld world, OverlandParameters parameters, int rules, IReadOnlyList<OverlandSettlement> delves)
         {
             if (world == null)
                 throw new ArgumentNullException(nameof(world));
@@ -39,15 +50,15 @@ namespace EmberCrpg.Simulation.Overland
 
             var regionIds = geography.CopyRegionIds();
             var biomes = geography.CopyOverlandBiomes();
-            var settlements = ProjectSettlements(world.Settlements, geography, world.IsShortAdventure);
+            var settlements = ProjectSettlements(world.Settlements, geography, world.IsShortAdventure, ownDelves: delves != null);
             if (rules >= OverlandMap.GrownTowns) settlements = OnTilesOfTheirOwn(settlements, geography);
+            if (delves != null) settlements = new List<OverlandSettlement>(settlements.Concat(delves));
             var tileSeeds = RollTileSeeds(normalizedSeed, geography.TileCount);
             var tiles = BuildTiles(geography.Width, geography.Height, regionIds, biomes, tileSeeds, settlements);
             var map = new OverlandMap(geography.Width, geography.Height, tiles, settlements);
             OverlandMapGeographyStore.Register(map, geography);
             OverlandMapRoadStore.Register(map, world.History);
             OverlandMapPlanetStore.Register(map, world.PlanetData); // rich planet sidecar (no-op on the legacy path)
-            if (rules >= OverlandMap.GrownTowns) map.Remember(TownFactsBuilder.Of(world, map));
             return map;
         }
 

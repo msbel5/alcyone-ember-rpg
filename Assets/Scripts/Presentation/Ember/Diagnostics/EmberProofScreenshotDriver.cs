@@ -1598,7 +1598,7 @@ namespace EmberCrpg.Presentation.Ember.Diagnostics
             // haunters guarding the chest, the red hit flash, and the corpse pose after the kill.
             if (nightAdapter != null)
             {
-                var delveRow = nightAdapter.ReadDelveGuidance();
+                var delveRow = nightAdapter.ReadQuestGuidance();
                 if (delveRow.HasTarget
                     && nightAdapter.TryTravelToSettlement(delveRow.TargetName, out _))
                 {
@@ -1882,7 +1882,7 @@ namespace EmberCrpg.Presentation.Ember.Diagnostics
                 // each — the realize log line carries "archetype=" per visit. A world may roll fewer
                 // than three dungeons (the invariant guarantees only ONE); the archetype-mapping
                 // EditMode test proves all three palettes exist, this leg shows what THIS world has.
-                var firstDelve = nightAdapter.ReadDelveGuidance().TargetName;
+                var firstDelve = nightAdapter.ReadQuestGuidance().TargetName;
                 var delveNames = nightAdapter.ProofListDelveNames();
                 Debug.Log($"[Proof] F19 delve census: {delveNames.Count} dungeon(s) in this world.");
                 int variants = 0;

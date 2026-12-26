@@ -96,6 +96,14 @@ namespace EmberCrpg.Domain.Overland
             foreach (var town in facts) _facts[town.Town] = town;
             Rules = _facts.Count > 0 ? GrownTowns : OldRules;
         }
+
+        /// <summary>The boats the main story of this game needs, see <see cref="Ferry"/>. None in a world that was laid out for it.</summary>
+        public IReadOnlyList<Ferry> Ferries { get; private set; } = Array.Empty<Ferry>();
+        public void Launch(IReadOnlyCollection<Ferry> ferries)
+        {
+            if (Ferries.Count + ferries.Count > 0) Ferries = new List<Ferry>(ferries); // a new list tells the roads to look again
+        }
+
         public IReadOnlyList<RegionTile> Tiles { get; }
         public IReadOnlyList<OverlandSettlement> Settlements { get; }
 

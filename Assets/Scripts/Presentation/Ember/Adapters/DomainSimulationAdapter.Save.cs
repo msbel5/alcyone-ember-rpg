@@ -50,7 +50,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             // retain a map belonging to the precise saved world and mode.
             var liveOverland = _world.IsShortAdventure == restored.IsShortAdventure
                 && object.Equals(_world.WorldProfile, restored.WorldProfile)
-                && (_world.TownFacts.Count > 0) == (restored.TownFacts.Count > 0) ? _world.Overland : null;
+                && (_world.TownFacts.Count > 0) == (restored.TownFacts.Count > 0)
+                && _world.MainQuest.Delves.Count == restored.MainQuest.Delves.Count ? _world.Overland : null;
             _world.CopyFrom(restored);
             // Words of the world that was left behind must not land in this one.
             EndConversation();
@@ -85,14 +86,14 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 var generated = EmberCrpg.Presentation.Ember.Worldgen.PlanetWorldService.GetOrGenerate(profile.Seed, parameters);
                 GeneratedWorld = generated;
                 StartingRegion = SelectStartingRegion(generated, profile.StartLocationKeyword);
-                StartingSettlement = SelectStartingSettlement(generated,
-                    ParsePreferredSettlementSize(profile.StartLocationKeyword), profile.StartLocationKeyword);
+                StartingSettlement = generated.StartFor(ParsePreferredSettlementSize(profile.StartLocationKeyword), profile.StartLocationKeyword);
                 StartingFaction = SelectStartingFaction(generated, profile.PlayerCallingKeyword);
                 var geo = generated.Geography;
                 _world.Overland = EmberCrpg.Simulation.Overland.OverlandWorldgen.Generate(
                     generated,
                     new EmberCrpg.Domain.Overland.OverlandParameters(geo.Width, geo.Height),
-                    _world.TownFacts.Count > 0 ? EmberCrpg.Domain.Overland.OverlandMap.GrownTowns : EmberCrpg.Domain.Overland.OverlandMap.OldRules);
+                    _world.TownFacts.Count > 0 ? EmberCrpg.Domain.Overland.OverlandMap.GrownTowns : EmberCrpg.Domain.Overland.OverlandMap.OldRules,
+                    _world.MainQuest.Delves.Count > 0 ? _world.MainQuest.Delves : null);
                 if (_world.TownFacts.Count > 0) _world.Overland.Remember(_world.TownFacts); // its towns stay as they were laid out, whatever this version would make of its past
                 UnityEngine.Debug.Log("[Load] B02 overland rebuilt from profile seed=" + profile.Seed
                     + " settlements=" + (_world.Overland?.Settlements.Count ?? 0));
@@ -111,6 +112,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             }
             EmberCrpg.Simulation.Living.TownWorkplaces.KeepOldPlans(_world);
             if (!EmberCrpg.Simulation.Overland.JourneyRules.IsSound(_world.Journey, _world.Overland)) _world.Journey = null; // the party stays where it was last seen
+            MendTheStory();
             OpenTown();
 
             // DET-01: re-derive the composer's hourly/daily tick accumulators from the restored

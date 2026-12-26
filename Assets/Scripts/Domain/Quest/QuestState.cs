@@ -27,6 +27,9 @@ namespace EmberCrpg.Domain.Quest
         /// <summary>Deterministic world tick when the quest runtime started.</summary>
         public GameTime StartTick { get; }
 
+        /// <summary>The body of whoever gave it and waits for its end. 0 where nobody does, and in saves from before.</summary>
+        public ulong Giver { get; set; }
+
         /// <summary>Returns true when the task index has already fired.</summary>
         public bool IsTaskTriggered(int taskIndex)
         {

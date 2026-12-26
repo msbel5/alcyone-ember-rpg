@@ -21,7 +21,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         private readonly VisualElement _overlay;
         private readonly OverlandMap _map;
         private readonly DomainSimulationAdapter _traveller;
-        private readonly Func<ulong, bool, string> _travel;
+        private readonly Func<ulong, bool, bool, string> _travel;
         private readonly Func<string> _resume;
         private readonly VisualElement _way;
         private RoutePlan _plan;
@@ -32,9 +32,9 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         private MapLocationData _selected;
         private float _zoom;
 
-        /// <param name="travel">Starts the journey to a place, by land only or not. Returns why it did not start, or null when it did.</param>
+        /// <param name="travel">Starts the journey to a place, by land only or not, paying with gold or with work. Returns why it did not start, or null when it did.</param>
         /// <param name="resume">Goes on with an interrupted journey, in the same way.</param>
-        public WorldMapView(VisualElement stageCanvas, Action onClose, DomainSimulationAdapter traveller = null, Func<ulong, bool, string> travel = null, Func<string> resume = null)
+        public WorldMapView(VisualElement stageCanvas, Action onClose, DomainSimulationAdapter traveller = null, Func<ulong, bool, bool, string> travel = null, Func<string> resume = null)
         {
             _traveller = traveller;
             _travel = travel;
@@ -52,7 +52,9 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
 
             _locations = BuildLocations(_map, traveller);
             _here = Array.Find(_locations, place => place.IsCurrent) ?? BetweenPlaces(_map, traveller);
-            _selected = traveller?.Journey is { } journey ? Array.Find(_locations, place => place.Id == journey.To) ?? _here : _here;
+            // The way one is on, or else the way the story leads.
+            ulong goal = traveller?.Journey?.To ?? traveller?.ReadQuestGuidance().Place ?? 0UL;
+            _selected = Array.Find(_locations, place => place.Id == goal) ?? _here;
             _zoom = FirstZoom(_locations);
 
             _area = new VisualElement();
@@ -162,7 +164,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                 }
                 else _detail.Add(Go("CONTINUE · " + Days(_traveller.Journey.MinutesLeft).ToUpperInvariant() + (_traveller.MoreForThePassage is var more && more > 0 ? $" · {more} GOLD MORE FOR THE SEATS" : string.Empty), Gold, () => _resume?.Invoke()));
                 var harbour = _traveller.NextHarbour;
-                if (harbour != null && harbour.Id.Value == _selected.Id) return; // the ship goes there anyway
+                if (harbour == null ? _traveller.Journey.OnBoard : harbour.Id.Value == _selected.Id) return; // the ship goes there anyway
                 _detail.Add(Go(harbour != null ? "LEAVE THE SHIP AT " + harbour.Name.ToUpperInvariant() : "GIVE UP THIS JOURNEY", Alpha(Gold, 0.25f), () =>
                 {
                     _traveller.AbandonJourney();
@@ -176,7 +178,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             if (_plan.Found && _plan.Boardings == 0) return;
             // Whoever wants no ship is shown the way round, if there is one.
             var land = _plan.Boardings > 0 ? _traveller.PlanJourney(_selected.Id, byLand: true) : null;
-            if (land != null && land.Found) _detail.Add(Go("BY LAND INSTEAD · " + Days(land.Minutes).ToUpperInvariant(), Alpha(Gold, 0.25f), () => _travel?.Invoke(_selected.Id, true)));
+            if (land != null && land.Found) _detail.Add(Go("BY LAND INSTEAD · " + Days(land.Minutes).ToUpperInvariant(), Alpha(Gold, 0.25f), () => _travel?.Invoke(_selected.Id, true, false)));
         }
 
         private bool Interrupted(MapLocationData place) => _traveller?.Journey is { } journey && journey.To == place.Id;
@@ -198,7 +200,13 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             if (plan.Fare > 0) _detail.Add(Line($"Passage: {plan.Fare} gold for the party", Parch));
             string provisions = _traveller.ProvisionsFor(plan.Minutes);
             if (provisions != null) _detail.Add(Line(provisions, ParchDim));
-            if (_travel != null) _detail.Add(Go("TRAVEL · " + Days(plan.Minutes).ToUpperInvariant(), Gold, () => _travel(_selected.Id, byLand)));
+            if (_travel == null) return;
+            if (plan.Fare <= _traveller.World.PlayerGold) _detail.Add(Go("TRAVEL · " + Days(plan.Minutes).ToUpperInvariant(), Gold, () => _travel(_selected.Id, byLand, false)));
+            else
+            {
+                _detail.Add(Line($"You have {_traveller.World.PlayerGold} gold.", EmberGlow));
+                _detail.Add(Go("WORK FOR THE PASSAGE · " + Days(plan.ForWork().Minutes).ToUpperInvariant(), Gold, () => _travel(_selected.Id, byLand, true)));
+            }
         }
 
         // One journey for a double click. What it answers is why nothing happened, null when it did.
@@ -262,12 +270,12 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
 
         private static string Days(int minutes)
         {
-            int days = Math.Max(1, (minutes + RoadNetwork.DayMinutes - 1) / RoadNetwork.DayMinutes);
+            int days = Math.Max(1, RoadNetwork.DaysOf(minutes));
             return days + (days == 1 ? " day" : " days");
         }
 
-        private string DirectionTo(MapLocationData place) => DomainSimulationAdapter.OverlandDirection(
-            place.Tile.X - _here.Tile.X, place.Tile.Y - _here.Tile.Y);
+        private string DirectionTo(MapLocationData place) => _traveller?.DirectionTo(place.Id)
+            ?? DomainSimulationAdapter.OverlandDirection(place.Tile.X - _here.Tile.X, place.Tile.Y - _here.Tile.Y);
 
         private VisualElement BuildRow(MapLocationData place)
         {

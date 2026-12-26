@@ -49,7 +49,8 @@ namespace EmberCrpg.Tests.EditMode.Presentation
 
             Assert.That(chapters, Is.Not.Empty);
             Assert.That(chapters[0].Entries, Is.Not.Empty);
-            StringAssert.Contains(adapter.StartingSettlementName, chapters[0].Entries[0].Body);
+            Assert.That(chapters[0].Title, Is.EqualTo("The Ember"), "the story comes first, whatever else was taken on");
+            StringAssert.Contains(adapter.StartingSettlementName, chapters[1].Entries[0].Body);
         }
 
         // FRP-15: the journal keeps what was learned in order. The narrator's last sentence must not replace it.
