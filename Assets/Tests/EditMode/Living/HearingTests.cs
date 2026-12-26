@@ -106,6 +106,21 @@ namespace EmberCrpg.Tests.EditMode.Living
             Assert.That(adapter.SayAloud($"Has anybody seen {below.Name.Split(' ')[0]}?", Loudness.Whisper).Addressed, Is.EqualTo(street), "who is not in earshot is not meant");
         }
 
+        /// <summary>Three steps off, in the rain and in the middle of people, one still understands who speaks to one.</summary>
+        [Test]
+        public void RainAndACrowd_DoNotMakeSomebodyDeaf()
+        {
+            var adapter = Begin(out var world);
+            Stage(adapter, world);
+            var town = adapter.Town;
+            var here = town.Centre.Plus(town.Plan.Free(new GridPosition(-3, -3)));
+            var people = world.Actors.Records.Where(actor => actor.Role != ActorRole.Player && actor.IsAlive).Take(8).ToList();
+            foreach (var person in people) Put(person, here.Translate(3, 0));
+            Assert.That(Hearing.Around(world, town, here, Loudness.Speak, null, rains: true).Select(row => row.Level), Is.All.EqualTo(Heard.EveryWord));
+            foreach (var person in people) Put(person, here.Translate(6, 0));
+            Assert.That(Hearing.Around(world, town, here, Loudness.Speak, null, rains: true).Select(row => row.Level), Is.All.EqualTo(Heard.SomeWords), "and farther off the rain takes a part");
+        }
+
         [Test]
         public void TwentyPeopleRound_AndOneSentence()
         {

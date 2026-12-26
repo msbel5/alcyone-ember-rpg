@@ -45,8 +45,8 @@ namespace EmberCrpg.Simulation.Living
             var heard = new List<Listener>();
             foreach (var actor in near)
             {
-                var level = Of(world, town, from, loud, actor, (rains && town?.HouseOf(actor.Position) < 0 ? Rain : 0)
-                    + (near.Count(other => other != actor && other.Position.ChebyshevDistanceTo(actor.Position) <= 3) >= ManyPeople ? Crowd : 0));
+                var level = Of(world, town, from, loud, actor, Math.Max(rains && town?.HouseOf(actor.Position) < 0 ? Rain : 0, // the louder noise covers the other
+                    near.Count(other => other != actor && other.Position.ChebyshevDistanceTo(actor.Position) <= 3) >= ManyPeople ? Crowd : 0));
                 if (level == Heard.Nothing) continue;
                 bool sees = PlayerCrimeRules.Sees(world, actor, from);
                 bool knows = sees || level >= Heard.SomeWords && Household.KnowsVisitor(world, actor.Id) && actor.Position.On(0).ChebyshevDistanceTo(from.On(0)) <= KnownVoice;
