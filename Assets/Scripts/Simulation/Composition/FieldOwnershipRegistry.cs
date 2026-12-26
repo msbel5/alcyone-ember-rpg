@@ -150,7 +150,7 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Simulation/Living/Actions/ActionAdvancer.cs", 99, "FoodOperations.FindPile(world, row.SiteId)?.Add(row.ItemTag, 1);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/ActionAdvancer.cs", 141, "pile.Add(itemTag, state.CarriedUnits);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/ActionLifecycleSystem.cs", 358, "pile.Add(input.ItemTag, input.Quantity);"),
-            Callsite("Assets/Scripts/Simulation/Living/Actions/FarmOperations.cs", 153, "world.Stockpiles.Add(pile);"),
+            Callsite("Assets/Scripts/Simulation/Living/Actions/FarmOperations.cs", 167, "world.Stockpiles.Add(pile);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/HaulCropAdvancer.cs", 76, "pile.Add(cropTag, state.CarriedUnits);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/PlantSeedAdvancer.cs", 77, "FarmOperations.PlantIdFor(soil.Id), () => pile.Remove(seedTag, 1) == 1,"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/TakeFoodAdvancer.cs", 42, "pile.Remove(row.ItemTag, 1); // unit is physically in hand now (all-or-nothing)"),

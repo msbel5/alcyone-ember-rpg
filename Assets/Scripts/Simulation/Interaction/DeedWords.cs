@@ -36,12 +36,17 @@ namespace EmberCrpg.Simulation.Interaction
     public static class DeedWords
     {
         private const string Door = @"\b(?:door|doorway)\b", Window = @"\b(?:windows?|shutters?|panes?|glass|casement)\b", Chest = @"\b(?:chest|crate|trunk|coffer|strongbox)\b",
-            Seat = @"\b(?:bench|seat|chair|stool)\b", Bed = @"\b(?:bed|cot|mattress)\b", Well = @"\b(?:from|at|of|by) the (?:\w+ )?well\b", Table = @"\b(?:table|counter)\b";
+            Seat = @"\b(?:bench|seat|chair|stool)\b", Bed = @"\b(?:bed|cot|mattress)\b", Well = @"\b(?:from|at|of|by) the (?:\w+ )?well\b", Table = @"\b(?:table|counter)\b",
+            Crop = @"\b(?:wheat|grain|corn|crops?|fields?|sheaf|sheaves|stalks?)\b";
 
         // In this order: "take a seat" is no theft, and "break down the door" breaks no window.
         private static readonly (string Verb, Deed Deed, FixtureKind Thing, string Needs)[] Rows =
         {
             (@"(?:pet|stroke|pat|scratch|caress|cuddle)\b", Deed.Pet, FixtureKind.Animal, @"\b(?:cat|kitty|kitten|goat|deer|rat|animal|beast)\b"),
+            (@"(?:reap|harvest|mow|scythe|cut|gather|bring in)\b", Deed.Reap, FixtureKind.Crop, Crop),
+            (@"(?:(?:reap|harvest)|(?:help|bring|gather)\b.*\bharvest)$", Deed.Reap, FixtureKind.Crop, null),
+            (@"(?:pick(?! up)|pluck|pull up|tear out)\b", Deed.Take, FixtureKind.Crop, Crop),
+            (@"(?:look|examine|inspect|check|study)\b", Deed.Look, FixtureKind.Crop, Crop),
             (@"(?:ask|beg)\b.*\b(?:come in|let me in|enter|go in|come inside)\b", Deed.AskIn, FixtureKind.Door, null),
             (@"(?:knock|rap|tap|bang|pound|hammer)\b(?!.*\bdown\b)", Deed.Knock, FixtureKind.Door, Door),
             (@"(?:knock)(?: once| twice| again| softly| loudly)?$", Deed.Knock, FixtureKind.Door, null),

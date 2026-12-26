@@ -33,7 +33,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         public DeedScene Hands => Town != null && _bodyMetres is { } body && TryGetPlayer(out var player)
             ? new DeedScene(_world, Town, player, body.X, body.Z, IsInThisPlace, _bodyFloor) : null;
 
-        public bool Reaches(FixtureId id) => Hands is { } at && TownThings.TryFind(at.Town, id, out var thing) && at.Reaches(thing);
+        public bool Reaches(FixtureId id) => Hands is { } at && (id.Kind == FixtureKind.Crop ? CropRules.IsInReach(at, id) : TownThings.TryFind(at.Town, id, out var thing) && at.Reaches(thing));
 
         /// <summary>What the interact key does with this thing, and why it does nothing when it does not.</summary>
         public (Deed Verb, string Prompt, string Obstacle, bool HasMore) OfferOf(FixtureId id)
@@ -46,9 +46,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 var may = DeedRules.Judge(at, new DeedCommand(Deed.Pet, id));
                 return (Deed.Pet, DeedNames.Phrase(Deed.Pet, "the " + animal.Kind), may.Refusal, false);
             }
-            if (at == null || !TownThings.TryFind(at.Town, id, out var thing)) return default;
-            var deeds = DeedRules.DeedsFor(at, thing);
-            string name = DeedNames.Of(at, thing);
+            if (at == null || DeedRules.DeedsFor(at, id) is not { Count: > 0 } deeds) return default;
+            string name = DeedNames.Of(at, id);
             var verdict = deeds[0] == Deed.Put ? DeedVerdict.Fine : DeedRules.Judge(at, new DeedCommand(deeds[0], id)); // what is put there is chosen on the page
             return (deeds[0], DeedNames.Phrase(deeds[0], name), verdict.Refusal == null ? null : char.ToUpperInvariant(name[0]) + name.Substring(1) + ". " + verdict.Refusal, deeds.Count > 1);
         }
@@ -73,6 +72,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var at = Hands;
             var result = at == null ? new DeedResult(false, "nowhere", "There is nothing like that out here.") : DeedRules.Do(at, wish);
             if (result.Done && wish.Target.Kind == FixtureKind.Door) DoorIsHeard(at, wish);
+            if (result.Done && wish.Target.Kind == FixtureKind.Crop) PublishFieldMirror(); // the bed is bare now, and not with the next minute
             if (result.Done && wish.Verb == Deed.Sleep) result = new DeedResult(true, "ok", TrySleepAtTavern());
             DeedLog.Info($"action={wish.Verb} actor={at?.Actor.Id.Value ?? 0} target={wish.Target} item={wish.Item.Value} quantity={wish.Quantity} "
                 + $"result={(result.Done ? "done" : "denied")} reason={result.Reason} crime={result.Crime} tick={_world.Time.TotalMinutes}");
@@ -110,9 +110,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
         private string OfferDeed(DeedScene at, DeedCommand command, bool warned)
         {
-            string name = command.Target.Kind == FixtureKind.Animal ? "the " + AnimalRules.Find(at, command.Target)?.Kind : TownThings.TryFind(at.Town, command.Target, out var thing) ? DeedNames.Of(at, thing) : "it";
+            string name = DeedNames.Of(at, command.Target);
             string phrase = "I " + char.ToLowerInvariant(DeedNames.Phrase(command.Verb, name)[0]) + DeedNames.Phrase(command.Verb, name).Substring(1);
-            if (command.Verb == Deed.Take) phrase = "I take the " + NameOfGoods(at, command);
+            if (command.Verb == Deed.Take && command.Target.Kind != FixtureKind.Crop) phrase = "I take the " + NameOfGoods(at, command);
             if (warned)
             {
                 phrase += " " + DeedWords.Anyway;
@@ -133,12 +133,12 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         public ThingPage ReadThing(FixtureId id)
         {
             var at = Hands;
-            if (at == null || !TownThings.TryFind(at.Town, id, out var thing)) return null;
-            string name = DeedNames.Of(at, thing);
-            var state = at.StateOf(thing);
+            if (at == null || DeedRules.DeedsFor(at, id) is not { Count: > 0 } known) return null;
+            string name = DeedNames.Of(at, id);
+            var state = _world.Fixtures.Find(id);
             bool isOpenChest = id.Kind == FixtureKind.Chest && state?.Open == true;
             var deeds = new System.Collections.Generic.List<ThingDeed>();
-            foreach (var verb in DeedRules.DeedsFor(at, thing))
+            foreach (var verb in known)
             {
                 if (verb == Deed.Put || verb == Deed.Look && isOpenChest) continue; // the lists below do that
                 var wish = new DeedCommand(verb, id);

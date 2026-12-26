@@ -18,6 +18,11 @@ namespace EmberCrpg.Simulation.Interaction
             }
         }
 
+        /// <summary>The same by its address.</summary>
+        public static string Of(DeedScene at, FixtureId id)
+            => id.Kind == FixtureKind.Animal ? "the " + AnimalRules.Find(at, id)?.Kind : id.Kind == FixtureKind.Crop ? CropRules.NameOf(at, id)
+                : TownThings.TryFind(at.Town, id, out var thing) ? Of(at, thing) : "it";
+
         public static string Phrase(Deed verb, string thing)
         {
             switch (verb)
@@ -35,6 +40,7 @@ namespace EmberCrpg.Simulation.Interaction
                 case Deed.Sleep: return "Lie down in " + thing;
                 case Deed.Drink: return "Drink from " + thing;
                 case Deed.Pet: return "Pet " + thing;
+                case Deed.Reap: return "Reap " + thing + " for the town";
                 default: return verb + " " + thing;
             }
         }

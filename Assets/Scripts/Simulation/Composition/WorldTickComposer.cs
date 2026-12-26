@@ -107,6 +107,8 @@ namespace EmberCrpg.Simulation.Composition
         // id ("wheat") seeded by DomainSimulationAdapter so worldgen-seeded crops actually grow. Stage
         // chain seed -> sprout -> ripe; each non-terminal stage advances after one game-day. Grows in
         // every season (Season.None rule) and is not snow-blocked so growth is visible from day 1.
+        public static readonly IReadOnlyList<PlantSpeciesDef> PlantSpecies = BuildDefaultPlantSpecies();
+
         private static IReadOnlyList<PlantSpeciesDef> BuildDefaultPlantSpecies()
         {
             var wheat = new PlantSpeciesDef(
@@ -196,7 +198,7 @@ namespace EmberCrpg.Simulation.Composition
                 factionDecay ?? throw new ArgumentNullException(nameof(factionDecay)),
                 factionDecayConfig,
                 BuildDefaultCalendar(),
-                BuildDefaultPlantSpecies());
+                PlantSpecies);
         }
 
         // Codex audit (seventh pass review on PR #198): single-arg constructor

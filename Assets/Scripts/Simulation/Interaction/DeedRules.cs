@@ -22,6 +22,7 @@ namespace EmberCrpg.Simulation.Interaction
             if (wish.Target.IsEmpty) return LooseItemRules.Judge(at, wish);
             DeedVerdict verdict;
             if (wish.Target.Kind == FixtureKind.Animal) verdict = AnimalRules.Judge(at, wish);
+            else if (wish.Target.Kind == FixtureKind.Crop) verdict = CropRules.Judge(at, wish);
             else
             {
                 if (!TownThings.TryFind(at.Town, wish.Target, out var thing)) return DeedVerdict.Refuse("elsewhere", "That is not here.");
@@ -62,7 +63,8 @@ namespace EmberCrpg.Simulation.Interaction
                 check = $"  [{verdict.Skill} · {verdict.Attribute} · d100 {roll} vs {verdict.Chance} · {(success ? "success" : "failure")}]";
             }
             string situation = Situation(at, wish); // as it was before
-            var result = wish.Target.Kind == FixtureKind.Animal ? AnimalRules.Do(at, wish, success) : DoThing(at, thing, wish, success);
+            var result = wish.Target.Kind == FixtureKind.Animal ? AnimalRules.Do(at, wish, success)
+                : wish.Target.Kind == FixtureKind.Crop ? CropRules.Do(at, wish) : DoThing(at, thing, wish, success);
             if (verdict.Chance > 0) Ledger(at).MarkDialogueSeen(situation + "=" + result.Text);
             return new DeedResult(result.Done, success ? result.Reason : "failed", result.Text + check, result.Crime);
         }
@@ -120,6 +122,10 @@ namespace EmberCrpg.Simulation.Interaction
         internal static CrimeOutcome Commit(DeedScene at, TownThing thing, PropertyCrime kind, string deed, int fine, string sound = null, int earshot = 0)
             => PropertyCrimeRules.Commit(at.World, kind, at.Town.KeyOf(thing.House), Household.KeeperOf(at.World, at.Town, thing.House), deed, fine,
                 at.Cell, at.World.Time, at.Present, sound, earshot);
+
+        /// <summary>The same by its address. Empty for what is not here.</summary>
+        public static IReadOnlyList<Deed> DeedsFor(DeedScene at, FixtureId id)
+            => id.Kind == FixtureKind.Crop ? CropRules.Deeds(at, id) : TownThings.TryFind(at.Town, id, out var thing) ? DeedsFor(at, thing) : Array.Empty<Deed>();
 
         /// <summary>What to offer for the thing at hand: the plain deed first, then every other one it knows.</summary>
         public static IReadOnlyList<Deed> DeedsFor(DeedScene at, TownThing thing)

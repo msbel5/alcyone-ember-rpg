@@ -30,6 +30,14 @@ namespace EmberCrpg.Simulation.Interaction
                 else command = new DeedCommand(wish.Verb, AnimalRules.IdOf(at.Town, animal), agreed: wish.Agreed);
                 return true;
             }
+            if (wish.Thing == FixtureKind.Crop)
+            {
+                var crop = CropRules.Near(at, ripe: wish.Verb != Deed.Look);
+                if (crop.IsEmpty) crop = CropRules.Near(at, ripe: false); // and that says when it will be ripe
+                if (crop.IsEmpty) answer = "Nothing grows within reach.";
+                else command = new DeedCommand(wish.Verb, crop, agreed: wish.Agreed);
+                return true;
+            }
             var item = default(InventoryItem);
             if (wish.Verb == Deed.Put || wish.Verb == Deed.Drop)
             {
@@ -92,9 +100,11 @@ namespace EmberCrpg.Simulation.Interaction
                 if (at.StateOf(chest) is { Open: true, Contents: { } contents })
                     foreach (var item in contents.Items)
                         if (DeedWords.Mentions(wish.Words, item.DisplayName)) choices.Add((new DeedCommand(Deed.Take, chest.Id, item.Id, Count(wish, item), wish.Agreed), item.DisplayName));
+            if (CropRules.Near(at, ripe: true) is { IsEmpty: false } crop && (wish.Thing == FixtureKind.Crop || DeedWords.Mentions(wish.Words, CropRules.NameOf(at, crop))))
+                choices.Add((new DeedCommand(Deed.Take, crop, agreed: wish.Agreed), CropRules.NameOf(at, crop)));
             if (choices.Count == 0)
             {
-                if (!HouseStores.KnowsOf(wish.Words)) return false; // "I take my leave"
+                if (wish.Thing != FixtureKind.Crop && !HouseStores.KnowsOf(wish.Words)) return false; // "I take my leave"
                 answer = chests.Exists(chest => at.StateOf(chest)?.Open != true) ? "You see nothing like that. The chest is shut." : "You see nothing like that within reach.";
                 return true;
             }

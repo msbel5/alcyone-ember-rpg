@@ -32,6 +32,20 @@ namespace EmberCrpg.Simulation.Living.Actions
         public static int YieldOf(SoilComponent soil)
             => HarvestCropAdvancer.HarvestYieldUnits + System.Math.Max(0, soil.Fertility - KeptFertility) * 3 / 4;
 
+        /// <summary>Cuts what stands in this bed and leaves the soil bare: the one way a crop comes off a field, for whoever does
+        /// it. What it yields is in their hands from now on.</summary>
+        public static int Reap(WorldState world, PlantComponent plant, SoilComponent soil, ActorId by, GameTime stamp)
+        {
+            int yield = YieldOf(soil);
+            world.Plants.Remove(plant.Id);
+            world.Soils.Replace(soil.Id, soil.WithoutPlant());
+            // Event grammar VERBATIM from the retired HarvestStep, now authored by real hands.
+            world.Events?.Append(new WorldEvent(
+                stamp, WorldEventKind.PlantHarvested, by, plant.SiteId,
+                $"harvested species:{plant.SpeciesId} qty:{yield} by:{by.Value}"));
+            return yield;
+        }
+
         public static bool IsFarmer(ActorRecord actor)
         {
             foreach (var preference in actor.JobPreferences)

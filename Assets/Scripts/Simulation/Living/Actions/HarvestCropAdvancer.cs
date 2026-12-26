@@ -67,13 +67,7 @@ namespace EmberCrpg.Simulation.Living.Actions
 
             // ATOMIC COMMIT — nothing was minted before this line, so every earlier failure
             // path is release-only (matter conservation is free, W33-02 §6.3).
-            int yield = FarmOperations.YieldOf(soil);
-            world.Plants.Remove(plant.Id);
-            world.Soils.Replace(soil.Id, soil.WithoutPlant());
-            // Event grammar VERBATIM from the retired HarvestStep, now authored by real hands.
-            world.Events?.Append(new WorldEvent(
-                stamp, WorldEventKind.PlantHarvested, actor.Id, plant.SiteId,
-                $"harvested species:{plant.SpeciesId} qty:{yield} by:{actor.Id.Value}"));
+            int yield = FarmOperations.Reap(world, plant, soil, actor.Id, stamp);
             // Row swap (W33-01 §6 step 4): release FIRST (one-row-per-actor rule), then the
             // carry row — both inside this step, so no system can observe the gap.
             world.Reservations.Release(row.Id);

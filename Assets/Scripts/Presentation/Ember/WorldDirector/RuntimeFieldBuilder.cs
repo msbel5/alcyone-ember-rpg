@@ -1,3 +1,7 @@
+using EmberCrpg.Domain.Core;
+using EmberCrpg.Domain.World;
+using EmberCrpg.Presentation.Ember.Adapters;
+using EmberCrpg.Simulation.Interaction;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.WorldDirector
@@ -58,7 +62,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         }
     }
 
-    /// <summary>Per-stalk view: rescales + recolours itself to the mirrored growth stage every few seconds.</summary>
+    /// <summary>What stands in one bed: rescales + recolours itself to the mirrored growth stage every few seconds.</summary>
     public sealed class CropStalkView : MonoBehaviour
     {
         private static readonly Color[] StageColors =
@@ -93,6 +97,42 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 Reach(Mathf.MoveTowards(transform.localScale.y, _targetHeight, Time.deltaTime * 0.18f));
         }
 
+        private const int Rows = 6, Columns = 9;
+        private static Mesh s_ears;
+
+        /// <summary>A bed full of ears, a metre high. It grows by being stretched.</summary>
+        private static Mesh Ears()
+        {
+            if (s_ears != null) return s_ears;
+            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var parts = new CombineInstance[Rows * Columns * 2];
+            var dice = new System.Random(5);
+            float Some(float most) => ((float)dice.NextDouble() * 2f - 1f) * most;
+            for (int i = 0; i < Rows * Columns; i++)
+            {
+                var foot = new Vector3((i % Columns + 0.5f) / Columns * 2.2f - 1.1f + Some(0.08f), 0f, (i / Columns + 0.5f) / Rows * 1.6f - 0.8f + Some(0.08f));
+                var lean = Quaternion.Euler(Some(7f), Some(180f), Some(7f));
+                float high = 0.88f + Some(0.08f);
+                parts[i * 2] = new CombineInstance { mesh = box.GetComponent<MeshFilter>().sharedMesh, transform = Matrix4x4.TRS(foot + lean * Vector3.up * (high / 2f), lean, new Vector3(0.014f, high, 0.014f)) };
+                parts[i * 2 + 1] = new CombineInstance { mesh = parts[i * 2].mesh, transform = Matrix4x4.TRS(foot + lean * Vector3.up * high, lean, new Vector3(0.036f, 0.17f, 0.036f)) };
+            }
+            s_ears = new Mesh { name = "Ears" };
+            s_ears.CombineMeshes(parts);
+            Destroy(box);
+            return s_ears;
+        }
+
+        public static CropStalkView Grow(Transform plot, int stage)
+        {
+            var bed = new GameObject("CropStalk");
+            bed.transform.SetParent(plot, worldPositionStays: false);
+            bed.AddComponent<MeshFilter>().sharedMesh = Ears();
+            bed.AddComponent<MeshRenderer>();
+            var stalk = bed.AddComponent<CropStalkView>();
+            stalk.Appear(stage);
+            return stalk;
+        }
+
         /// <summary>There from the first picture on as what it is. Left to the next Update, a player shows the engine's bare
         /// cube until then: a metre wide and in its error magenta, which glows at night.</summary>
         public void Appear(int stage)
@@ -112,58 +152,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         private void Reach(float height)
         {
-            transform.localScale = new Vector3(0.22f, height, 0.22f);
-            var pos = transform.localPosition;
-            transform.localPosition = new Vector3(pos.x, height / 2f, pos.z);
-        }
-    }
-
-    /// <summary>
-    /// Realizes the settlement's FARM BELT: plot count derives from population (F7, DF ratios — one farmer
-    /// works ~10 plots and feeds 3-7 people; the belt is the symbolic visual of that rural district).
-    /// Plots fan out along an arc at the town edge.
-    /// </summary>
-    public static class RuntimeFieldBuilder
-    {
-        public static GameObject BuildBelt(Transform parent, float distance, float angleDeg, int plots)
-        {
-            var belt = new GameObject("FarmBelt");
-            belt.transform.SetParent(parent, worldPositionStays: false);
-            const float arcStepDeg = 9f; // ~12m apart at the default radius
-            float start = angleDeg - (arcStepDeg * (plots - 1) / 2f);
-            for (int i = 0; i < plots; i++)
-                Build(belt.transform, distance, start + (i * arcStepDeg));
-            return belt;
-        }
-
-        public static GameObject Build(Transform parent, float distance, float angleDeg)
-        {
-            var root = new GameObject("FarmPlot");
-            root.transform.SetParent(parent, worldPositionStays: false);
-            float rad = angleDeg * Mathf.Deg2Rad;
-            root.transform.localPosition = new Vector3(Mathf.Cos(rad) * distance, 0f, Mathf.Sin(rad) * distance);
-
-            var soil = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            soil.name = "Soil";
-            soil.transform.SetParent(root.transform, worldPositionStays: false);
-            soil.transform.localPosition = new Vector3(0f, 0.04f, 0f);
-            soil.transform.localScale = new Vector3(9f, 0.08f, 6.5f);
-            soil.GetComponent<MeshRenderer>().sharedMaterial =
-                RuntimeMaterialPalette.Solid(new Color(0.30f, 0.21f, 0.13f));
-
-            for (int row = 0; row < 3; row++)
-            {
-                for (int col = 0; col < 5; col++)
-                {
-                    var stalk = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    stalk.name = "CropStalk";
-                    Object.Destroy(stalk.GetComponent<Collider>()); // walk-through crops
-                    stalk.transform.SetParent(root.transform, worldPositionStays: false);
-                    stalk.transform.localPosition = new Vector3(-3.2f + (col * 1.6f), 0.1f, -2.0f + (row * 2.0f));
-                    stalk.AddComponent<CropStalkView>();
-                }
-            }
-            return root;
+            transform.localScale = new Vector3(1f, height, 1f);
         }
     }
 
@@ -188,13 +177,9 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             = new System.Collections.Generic.HashSet<ulong>();
         private int _seenSoilsStamp = -1;
         private int _seenPlantsStamp = -1;
-        private float _nextPoll;
 
         private void Update()
         {
-            if (Time.time < _nextPoll) return;
-            _nextPoll = Time.time + 1.5f;
-
             bool soilsChanged = RuntimeFieldMirror.SoilsStamp != _seenSoilsStamp;
             bool plantsChanged = RuntimeFieldMirror.PlantsStamp != _seenPlantsStamp;
             if (!soilsChanged && !plantsChanged) return;
@@ -256,6 +241,14 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             soil.transform.localScale = new Vector3(2.4f, 0.08f, 1.8f);
             soil.GetComponent<MeshRenderer>().sharedMaterial =
                 RuntimeMaterialPalette.Solid(new Color(0.30f, 0.21f, 0.13f));
+            if (EmberDomainAdapterLocator.Current is DomainSimulationAdapter { Town: { } town })
+            {
+                var body = plot.AddComponent<BoxCollider>(); // to the knee, so that one looks over it at whoever works there
+                body.isTrigger = true;
+                body.center = new Vector3(0f, 0.3f, 0f);
+                body.size = new Vector3(2.4f, 0.6f, 1.8f);
+                RuntimeThing.Attach(plot, CropRules.IdOf(town.Town.Value, new WorldComponentId(cell.Id)));
+            }
             return plot;
         }
 
@@ -270,13 +263,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 { Id = cell.SoilId, LocalX = cell.LocalX, LocalZ = cell.LocalZ });
                 _plots[cell.SoilId] = plot;
             }
-            var stalkGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            stalkGo.name = "CropStalk";
-            Object.Destroy(stalkGo.GetComponent<Collider>());
-            stalkGo.transform.SetParent(plot.transform, worldPositionStays: false);
-            var stalk = stalkGo.AddComponent<CropStalkView>();
-            stalk.Appear(cell.Stage);
-            return stalk;
+            return CropStalkView.Grow(plot.transform, cell.Stage);
         }
     }
 }
