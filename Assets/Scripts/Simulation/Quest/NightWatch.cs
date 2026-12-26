@@ -43,8 +43,8 @@ namespace EmberCrpg.Simulation.Quest
         public static ActorRecord KeeperOf(WorldState world, SettlementId town, long night)
         {
             var guards = new List<ActorRecord>();
-            foreach (var seed in world.NpcSeeds)
-                if (seed != null && seed.Role == NpcRole.Guard && seed.Home.Equals(town) && world.Actors.TryGet(Residents.BodyOf(seed.Id), out var guard)
+            foreach (var seed in Residents.GuardsOf(world, town))
+                if (world.Actors.TryGet(Residents.BodyOf(seed.Id), out var guard)
                     && guard.IsAlive && guard.Role == ActorRole.Guard && !CompanionService.IsCompanion(world, guard.Id)) guards.Add(guard);
             guards.Sort((a, b) => a.Id.Value.CompareTo(b.Id.Value));
             return guards.Count == 0 ? null : guards[(int)(Math.Max(0L, night) % guards.Count)];
