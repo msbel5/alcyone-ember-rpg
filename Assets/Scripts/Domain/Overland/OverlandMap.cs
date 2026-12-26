@@ -73,10 +73,10 @@ namespace EmberCrpg.Domain.Overland
         public int Width { get; }
         public int Height { get; }
 
-        /// <summary>By which rules its towns are laid out. 1 knows only the kind of a place, 2 builds from <see cref="FactsOf"/>.
-        /// A game keeps the rules it began with.</summary>
+        /// <summary>By which rules its towns are laid out. 1 knows only the kind of a place, 2 builds from <see cref="FactsOf"/>, and
+        /// by 3 no town is founded on a lake or a river. A game keeps the rules it began with.</summary>
         public int Rules { get; private set; } = OldRules;
-        public const int OldRules = 1, GrownTowns = 2;
+        public const int OldRules = 1, GrownTowns = 2, DryTowns = 3;
 
         private readonly Dictionary<SettlementId, TownFacts> _facts = new Dictionary<SettlementId, TownFacts>();
 
@@ -94,7 +94,14 @@ namespace EmberCrpg.Domain.Overland
         {
             _facts.Clear();
             foreach (var town in facts) _facts[town.Town] = town;
-            Rules = _facts.Count > 0 ? GrownTowns : OldRules;
+            Rules = _facts.Count > 0 ? Math.Max(GrownTowns, Rules) : OldRules;
+        }
+
+        /// <summary>For whoever has just drawn it.</summary>
+        public OverlandMap DrawnBy(int rules)
+        {
+            Rules = rules;
+            return this;
         }
 
         /// <summary>The boats the main story of this game needs, see <see cref="Ferry"/>. None in a world that was laid out for it.</summary>

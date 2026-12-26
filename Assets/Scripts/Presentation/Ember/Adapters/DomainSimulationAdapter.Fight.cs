@@ -1,7 +1,9 @@
 using System;
+using System.Linq;
 using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Combat;
 using EmberCrpg.Domain.Core;
+using EmberCrpg.Domain.Inventory;
 using EmberCrpg.Domain.Worldgen;
 using EmberCrpg.Presentation.Ember.WorldDirector;
 using EmberCrpg.Simulation.Combat;
@@ -218,12 +220,31 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             WorldCombatFeedbackFeed.RaiseMyBlow(!blow.Hit ? Blow.Miss : blow.Damage > 0 ? Blow.Hit : Blow.Blocked, blow.Damage, target.Id.Value);
             string where = BodyWord(blow.Part, material);
             LogCombat(!blow.Hit ? $"You miss {target.Name}."
-                : blow.Damage == 0 ? $"Your blow glances off {target.Name}."
+                : blow.Damage == 0 ? $"You hit {target.Name}, and the armour takes the whole blow." + WhatElse(target, weapon)
                 : where == null ? $"You strike {target.Name} for {blow.Damage}."
                 : $"You strike {target.Name} in the {where} for {blow.Damage}.");
             if (!target.IsAlive) FoeFell(target);
             JudgeBlow(target); // after the blow, because a dead victim tells nobody
             return blow.Hit;
+        }
+
+        private (ActorId Who, string What) _armourTold;
+
+        // Only what is really open to the player now, and not again until something else is. How good the armour is, nobody can see.
+        private string WhatElse(ActorRecord target, InventoryItem weapon)
+        {
+            string way = WayOut(target, weapon);
+            if (_armourTold.Equals((target.Id, way))) return string.Empty;
+            _armourTold = (target.Id, way);
+            return way;
+        }
+
+        private string WayOut(ActorRecord target, InventoryItem weapon)
+        {
+            var better = _world.PlayerInventory?.Items.Where(item => item.EquipmentSlot == EquipmentSlot.Weapon && item.DamageBonus > (weapon?.DamageBonus ?? 0)).OrderByDescending(item => item.DamageBonus).FirstOrDefault();
+            if (better != null) return $" The {better.DisplayName.ToLowerInvariant()} in your pack hits harder.";
+            if (WantsFine(target) && _world.PlayerGold >= _world.PlayerBountyGold) return $" Talk to them: {_world.PlayerBountyGold} gold would still end this.";
+            return " You can still get clear of them.";
         }
 
         /// <summary>Hurting an enemy starts the fight with it, unless one is already on. The HUD shows whom the

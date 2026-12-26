@@ -77,7 +77,8 @@ namespace EmberCrpg.Simulation.Living
         {
             var memory = world.NpcMemory.GetOrCreate(witness.Id);
             if (memory.Events.Any(e => e.EventType == Seen && e.ItemTemplateId == incident)) return false;
-            bool knowsFace = witness == victim || witness.Position.ChebyshevDistanceTo(stands) <= NightFaceCells || (now.Hour >= 6 && now.Hour < 20);
+            bool knowsFace = witness == victim || witness.Position.ChebyshevDistanceTo(stands) <= NightFaceCells || (now.Hour >= 6 && now.Hour < 20)
+                || Inventory.LanternRules.Burns(world); // whoever carries a light is seen by it
             var place = victim?.Position ?? stands;
             memory.RecordEvent(new InteractionEvent(now, Seen, knowsFace ? culprit : default, subject, incident, fine, place));
             if (world.OpenLand == null) // out there it is no talk of any town yet

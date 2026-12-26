@@ -1,118 +1,83 @@
+using System.Collections.Generic;
 using EmberCrpg.Domain.Overland;
 using EmberCrpg.Simulation.WorldDirector;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace EmberCrpg.Presentation.Ember.WorldDirector
 {
     /// <summary>
-    /// F5/vegetation (DFU recipe): deterministic tree scatter per terrain tile. Cross-quad trees with a
-    /// procedurally painted canopy texture (no asset files); spawn chance follows the DFU numbers — high on
-    /// grass, low on dirt, near-zero on rock — gated by slope ≤50° and a clearance ring around the
-    /// settlement so the town plaza stays open.
+    /// Plants the trees of one tile of land as <see cref="Woods"/> knows them. All of them are one mesh, and each trunk is one
+    /// body: nobody walks through it, and nobody is held up by a branch. Solid geometry, because the build strips the shader
+    /// that would cut leaves out of a picture.
     /// </summary>
     public static class RuntimeVegetation
     {
-        private const float CellSize = 10f;           // one spawn roll per 10m cell
-        private const float GrassChance = 0.19f;      // DFU grass 0.9 is per-2m-tile; rescaled to our 10m cells
-        private const float DirtChance = 0.04f;
-        private const float MaxSlopeDeg = 50f;        // DFU steepness rejection
-        private const float SettlementClearance = 70f; // keep the town readable (DFU natureClearance analogue)
-        private const float RoadClearance = 6f;
+        private static Material[] _materials; // the trunk and two greens
 
-        private static Material _trunkMat, _canopyMat;
+        // A stylized pine: its trunk, then three shrinking tiers, each turned against the last. Middle and size in metres.
+        private static readonly (float Y, float Wide, float High, float Turn)[] Tiers = { (1.3f, Woods.TrunkHalf * 2f, 2.6f, 0f), (2.9f, 2.6f, 1.5f, 45f), (3.9f, 1.9f, 1.3f, 0f), (4.8f, 1.1f, 1.2f, 45f) };
 
-        public static int Scatter(Transform tileTransform, Terrain terrain, float tileSize, BiomeKind biome, WorldGround ground, WorldSpot corner)
+        public static int Plant(Transform tile, Terrain terrain, IReadOnlyList<Woods.Tree> trees, WorldSpot corner)
         {
-            if (terrain == null || biome == BiomeKind.Desert || biome == BiomeKind.Ash) return 0; // bare biomes (DFU desert ×0.25 → v1: none)
-            float biomeBoost = biome == BiomeKind.Forest ? 2.2f : 1f; // forests read as forests
-
-            EnsureMaterials();
+            if (terrain == null || trees == null || trees.Count == 0) return 0;
+            if (_materials == null || _materials[0] == null)
+                _materials = new[] { RuntimeMaterialPalette.Solid(new Color(0.30f, 0.21f, 0.12f)), RuntimeMaterialPalette.Solid(new Color(0.13f, 0.36f, 0.14f)), RuntimeMaterialPalette.Solid(new Color(0.18f, 0.44f, 0.16f)) };
             var root = new GameObject("Vegetation");
-            root.transform.SetParent(tileTransform, worldPositionStays: false);
+            root.transform.SetParent(tile, worldPositionStays: false);
 
-            int planted = 0;
-            int cells = Mathf.FloorToInt(tileSize / CellSize);
-            for (int cz = 0; cz < cells; cz++)
+            var corners = new List<Vector3>(trees.Count * 80);
+            var normals = new List<Vector3>(trees.Count * 80);
+            var faces = new[] { new List<int>(), new List<int>(), new List<int>() };
+            foreach (var tree in trees)
             {
-                for (int cx = 0; cx < cells; cx++)
+                var foot = new Vector3((float)(tree.Spot.East - corner.East), 0f, (float)(tree.Spot.North - corner.North));
+                foot.y = terrain.SampleHeight(tile.position + foot);
+                float yaw = tree.Seed % 360u;
+                for (int i = 0; i < Tiers.Length; i++)
                 {
-                    float lx = (cx + 0.5f) * CellSize, lz = (cz + 0.5f) * CellSize;
-                    var spot = corner.Moved(lx, lz, ground.Map);
-                    uint h = TreeHash(spot.Cell.X, spot.Cell.Y); // the same tree, from wherever one comes to it
-                    float roll = (h & 0xFFFF) / 65536f;
-                    bool dirtPatch = ((h >> 16) & 1) == 1; // crude alignment with the dirt-noise band
-                    float chance = (dirtPatch ? DirtChance : GrassChance) * biomeBoost;
-                    if (roll > chance) continue;
-
-                    // jitter inside the cell, then ground-snap + slope gate via the live terrain
-                    float jx = lx + (((h >> 17) & 0x7F) / 127f - 0.5f) * CellSize;
-                    float jz = lz + (((h >> 24) & 0x7F) / 127f - 0.5f) * CellSize;
-                    if (ground.MetresToTown(spot) < SettlementClearance || ground.MetresToRoad(corner.Moved(jx, jz, ground.Map)) < RoadClearance) continue;
-                    var world = tileTransform.position + new Vector3(jx, 0f, jz);
-                    float groundY = terrain.SampleHeight(world) + tileTransform.position.y;
-                    float steep = terrain.terrainData.GetSteepness(jx / tileSize, jz / tileSize);
-                    if (steep > MaxSlopeDeg) continue;
-                    if (RuntimeWaterIndex.TryGetAt(new Vector3(world.x, 0f, world.z), out float waterY) && groundY < waterY + 0.5f)
-                        continue; // no trees in the surf
-
-                    PlantTree(root.transform, new Vector3(jx, groundY - tileTransform.position.y, jz), h);
-                    planted++;
+                    var (y, wide, high, turn) = Tiers[i];
+                    Box(corners, normals, faces[i == 0 ? 0 : 1 + (int)((tree.Seed >> 14) & 1)], foot + Vector3.up * y * tree.Scale, new Vector3(wide, high, wide) * (tree.Scale / 2f), Quaternion.Euler(0f, yaw + turn, 0f));
                 }
+                var trunk = root.AddComponent<CapsuleCollider>();
+                trunk.radius = tree.TrunkRadius;
+                trunk.height = 2.6f * tree.Scale + 1f; // it goes on under the ground, so that nobody slips over its foot
+                trunk.center = foot + Vector3.up * (trunk.height / 2f - 1f);
             }
-            return planted;
+            var mesh = new Mesh { name = "Trees", hideFlags = HideFlags.DontSave, indexFormat = corners.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16, subMeshCount = 3 };
+            mesh.SetVertices(corners);
+            mesh.SetNormals(normals);
+            for (int i = 0; i < 3; i++) mesh.SetTriangles(faces[i], i);
+            mesh.RecalculateBounds();
+            root.AddComponent<MeshFilter>().sharedMesh = mesh;
+            root.AddComponent<MeshRenderer>().sharedMaterials = _materials;
+            root.AddComponent<MeshLitter>().Mine = mesh;
+            return trees.Count;
         }
 
-        // GEOMETRY trees (lookaround27+28 finding): runtime alpha-cutout quads rendered as black boxes —
-        // the build STRIPS the URP Lit alpha-test variant no asset references. Solid-material geometry is
-        // the proven bulletproof path (same as buildings) and fits the blocky art style.
-        private static void PlantTree(Transform parent, Vector3 localPos, uint seed)
+        /// <summary>A mesh made for one tile goes when the tile does.</summary>
+        private sealed class MeshLitter : MonoBehaviour
         {
-            EnsureMaterials();
-            float scale = 0.8f + ((seed >> 8) & 0x3F) / 63f * 0.9f; // 0.8..1.7
-            var tree = new GameObject("Tree");
-            tree.transform.SetParent(parent, worldPositionStays: false);
-            tree.transform.localPosition = localPos;
-            tree.transform.localRotation = Quaternion.Euler(0f, (seed % 360u), 0f);
-            tree.transform.localScale = Vector3.one * scale;
-
-            Box(tree.transform, new Vector3(0f, 1.3f, 0f), new Vector3(0.32f, 2.6f, 0.32f), 0f, _trunkMat);
-            var canopy = ((seed >> 14) & 1) == 0 ? _canopyMat : _canopyMat2; // two greens break uniformity
-            // Conifer silhouette: three shrinking, alternately-rotated tiers read as a stylized
-            // pine from every angle — the two fat cubes read as floating crates.
-            Box(tree.transform, new Vector3(0f, 2.9f, 0f), new Vector3(2.6f, 1.5f, 2.6f), 45f, canopy);
-            Box(tree.transform, new Vector3(0f, 3.9f, 0f), new Vector3(1.9f, 1.3f, 1.9f), 0f, canopy);
-            Box(tree.transform, new Vector3(0f, 4.8f, 0f), new Vector3(1.1f, 1.2f, 1.1f), 45f, canopy);
+            public Mesh Mine;
+            private void OnDestroy() => Destroy(Mine);
         }
 
-        private static void Box(Transform parent, Vector3 pos, Vector3 size, float yaw, Material mat)
-        {
-            var b = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            b.name = "TreePart";
-            var col = b.GetComponent<Collider>();
-            if (col != null) Object.Destroy(col); // walk-through canopy; trunk thin enough to ignore
-            b.transform.SetParent(parent, worldPositionStays: false);
-            b.transform.localPosition = pos;
-            b.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            b.transform.localScale = size;
-            b.GetComponent<MeshRenderer>().sharedMaterial = mat;
-        }
+        private static readonly Vector3[] Sides = { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back };
 
-        private static Material _canopyMat2;
-        private static void EnsureMaterials()
+        private static void Box(List<Vector3> corners, List<Vector3> normals, List<int> triangles, Vector3 middle, Vector3 half, Quaternion turn)
         {
-            if (_canopyMat != null) return;
-            _trunkMat = RuntimeMaterialPalette.Solid(new Color(0.30f, 0.21f, 0.12f));
-            _canopyMat = RuntimeMaterialPalette.Solid(new Color(0.13f, 0.36f, 0.14f));
-            _canopyMat2 = RuntimeMaterialPalette.Solid(new Color(0.18f, 0.44f, 0.16f));
-        }
-
-        private static uint TreeHash(int east, int north)
-        {
-            unchecked
+            foreach (var face in Sides)
             {
-                uint h = ((uint)east * 374761393u) ^ ((uint)north * 668265263u);
-                h = (h ^ (h >> 15)) * 2654435761u;
-                return h ^ (h >> 13);
+                var up = Mathf.Abs(face.y) > 0.5f ? Vector3.forward : Vector3.up;
+                var right = Vector3.Cross(face, up);
+                int first = corners.Count;
+                foreach (var (r, u) in new[] { (-1f, -1f), (-1f, 1f), (1f, 1f), (1f, -1f) })
+                {
+                    corners.Add(middle + turn * Vector3.Scale(face + right * r + up * u, half));
+                    normals.Add(turn * face);
+                }
+                triangles.Add(first); triangles.Add(first + 1); triangles.Add(first + 2);
+                triangles.Add(first); triangles.Add(first + 2); triangles.Add(first + 3);
             }
         }
     }

@@ -97,18 +97,29 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         /// <summary>The light of the house with its lamp. RuntimeHouseLights puts it out.</summary>
         public static void AddHearth(Transform root, BuildingPlacement house)
         {
+            // It hangs on a chain from the ceiling, over everybody's head.
+            float high = Mathf.Max(2.2f, Mathf.Min(house.Height - 0.5f, house.Height * 0.7f));
             var go = new GameObject(HearthName);
             go.transform.SetParent(root, worldPositionStays: false);
-            go.transform.localPosition = new Vector3(0f, house.Height * 0.55f, 0f);
+            go.transform.localPosition = new Vector3(0f, high, 0f);
             var light = go.AddComponent<Light>();
             light.type = LightType.Point;
             light.color = new Color(1f, 0.78f, 0.55f);
-            light.intensity = 1.3f;
+            light.intensity = 1.5f;
             light.range = Mathf.Max(house.SizeX, house.SizeZ) * 1.2f;
             light.shadows = LightShadows.None; // many small rooms: keep them cheap
             var lamp = new RuntimeBoxBatch();
-            lamp.Add("Lamp", new Vector3(0f, 0.16f, 0f), new Vector3(0.16f, 0.2f, 0.16f), RuntimeMaterialPalette.Glow(new Color(1f, 0.82f, 0.48f)), solid: false);
+            lamp.Add("Lamp", Vector3.zero, new Vector3(0.13f, 0.17f, 0.13f), RuntimeMaterialPalette.Glow(new Color(1f, 0.82f, 0.48f)), solid: false);
             lamp.Build(go.transform);
+            // What is left when the flame goes out: the first child is the flame alone.
+            var iron = RuntimeMaterialPalette.Solid(new Color(0.17f, 0.16f, 0.16f));
+            var frame = new RuntimeBoxBatch();
+            float chain = house.Height - high - 0.12f;
+            frame.Add("LampChain", new Vector3(0f, 0.12f + chain / 2f, 0f), new Vector3(0.022f, chain, 0.022f), iron, solid: false);
+            frame.Add("LampHook", new Vector3(0f, house.Height - high - 0.02f, 0f), new Vector3(0.14f, 0.04f, 0.14f), iron, solid: false);
+            for (int end = -1; end <= 1; end += 2) frame.Add("LampFrame", new Vector3(0f, 0.105f * end, 0f), new Vector3(0.19f, 0.03f, 0.19f), iron, solid: false);
+            for (int corner = 0; corner < 4; corner++) frame.Add("LampFrame", new Vector3((corner & 1) == 0 ? -0.08f : 0.08f, 0f, corner < 2 ? -0.08f : 0.08f), new Vector3(0.018f, 0.2f, 0.018f), iron, solid: false);
+            frame.Build(go.transform);
         }
 
         // People walk round these, so the plan decides where they stand.

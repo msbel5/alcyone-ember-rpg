@@ -139,6 +139,13 @@ namespace EmberCrpg.Simulation.WorldDirector
             return tile.Settled ? Off(tile, spot.East, spot.North) : double.PositiveInfinity;
         }
 
+        /// <summary>Between the houses of a town or just outside them, where no wood begins.</summary>
+        public bool IsAtTown(WorldSpot spot)
+        {
+            var tile = TileOf(spot);
+            return tile.Settled && Off(tile, spot.East, spot.North) < Math.Max(70d, tile.LastHouse + 8d);
+        }
+
         public BiomeKind BiomeAt(WorldSpot spot) => !_geography.IsLand(spot.X, spot.Y) ? BiomeKind.Coast
             : _map.TryGetTile(spot.X, spot.Y, out var tile) ? tile.Biome : BiomeKind.Plains;
 

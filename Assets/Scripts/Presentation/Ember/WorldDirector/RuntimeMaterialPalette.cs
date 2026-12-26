@@ -63,10 +63,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             return material;
         }
 
-        private static Material _paneDark, _paneLit, _beasts;
-
-        /// <summary>Animals are drawn unlit like people, but they are out all night. RuntimeHouseLights darkens them with the sky.</summary>
-        public static Material Beasts => _beasts != null ? _beasts : _beasts = new Material(Shader.Find("Sprites/Default")) { name = "Beasts" };
+        private static Material _paneDark, _paneLit;
 
         /// <summary>Panes are drawn unlit, so whoever knows the light in the house and in the sky colours these two
         /// (see RuntimeHouseLights). One is for houses with a light burning, one for the others.</summary>

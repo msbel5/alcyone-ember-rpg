@@ -179,6 +179,7 @@ public DungeonRoomSaveData[] dungeonRooms;
         public ulong litItemId; // v6: the lantern that burns
         // v5 too: a save without them is of a world whose towns are laid out by their kind alone.
         public TownFactsSaveData[] townFacts;
+        public int overlandRules; // v6: 0 in older saves
         /// <summary>What happened before the game began, a line for each: thousands of them, so not an object each.</summary>
         public string[] chronicle;
         public string[] playerKnownSpellIds;

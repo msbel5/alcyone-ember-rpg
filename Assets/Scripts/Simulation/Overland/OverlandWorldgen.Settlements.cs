@@ -47,7 +47,7 @@ namespace EmberCrpg.Simulation.Overland
 
         /// <summary>Of two places on one tile the later one moves to the nearest free land, first in its own region. Roads, past and
         /// people know it by its id, so all of them come along.</summary>
-        private static IReadOnlyList<OverlandSettlement> OnTilesOfTheirOwn(IReadOnlyList<OverlandSettlement> settlements, WorldGeography geography)
+        private static IReadOnlyList<OverlandSettlement> OnTilesOfTheirOwn(IReadOnlyList<OverlandSettlement> settlements, WorldGeography geography, Func<int, int, bool> isWet)
         {
             var regions = geography.CopyRegionIds();
             var taken = new HashSet<GridPosition>();
@@ -55,14 +55,14 @@ namespace EmberCrpg.Simulation.Overland
             foreach (var place in settlements)
             {
                 var tile = place.TilePosition;
-                if (taken.Contains(tile)) tile = NearestFree(tile, geography, regions, taken);
+                if (taken.Contains(tile) || isWet(tile.X, tile.Y)) tile = NearestFree(tile, geography, regions, taken, isWet);
                 taken.Add(tile);
                 placed.Add(tile.Equals(place.TilePosition) ? place : new OverlandSettlement(place.Id, place.Kind, tile, place.Name, place.TemplatePackTag));
             }
             return placed;
         }
 
-        private static GridPosition NearestFree(GridPosition from, WorldGeography geography, RegionId[] regions, HashSet<GridPosition> taken)
+        private static GridPosition NearestFree(GridPosition from, WorldGeography geography, RegionId[] regions, HashSet<GridPosition> taken, Func<int, int, bool> isWet)
         {
             var home = regions[from.Y * geography.Width + from.X];
             foreach (bool abroad in new[] { false, true })
@@ -72,7 +72,7 @@ namespace EmberCrpg.Simulation.Overland
                         {
                             int x = ((from.X + dx) % geography.Width + geography.Width) % geography.Width, y = from.Y + dy;
                             if (y < 0 || y >= geography.Height || !geography.IsLandAt(x, y) || taken.Contains(new GridPosition(x, y))) continue;
-                            if (abroad || regions[y * geography.Width + x].Equals(home)) return new GridPosition(x, y);
+                            if ((abroad || regions[y * geography.Width + x].Equals(home)) && !isWet(x, y)) return new GridPosition(x, y);
                             if (ring > 6) break; // the own region is not that far any more
                         }
             throw new InvalidOperationException("There is no free land left for a settlement.");

@@ -46,11 +46,10 @@ namespace EmberCrpg.Simulation.WorldDirector
         /// there its weight has run out. (The blend below changes its members where the nearest tile changes, which leaves
         /// a cliff of up to 80 m on that line. A place still takes the height of its own ground from it, as ever.)
         /// A lake fills the middle of its tile, below everything round it, so its shore is where the bed comes up.
+        /// shortcut: a river is a line on the map and nothing in the land. Give it a bed and a level of its own there when a
+        /// journey has to cross one.
         /// </summary>
-        /// <param name="rivers">How much of a river's bed is cut here, 0 for none.
-        /// shortcut: a river fills its whole tile of the planet, 28 km, so it is only drawn near towns. Give it a course
-        /// of its own before it is drawn in open land.</param>
-        public void SampleLand(double lat, double lon, double rivers, out double elevation, out double waterLevel)
+        public void SampleLand(double lat, double lon, out double elevation, out double waterLevel)
         {
             double cosLat = Math.Cos(lat);
             double x = cosLat * Math.Cos(lon), y = Math.Sin(lat), z = cosLat * Math.Sin(lon);
@@ -74,11 +73,6 @@ namespace EmberCrpg.Simulation.WorldDirector
                 double level = lowest - (1d / 600d);
                 waterLevel = Math.Max(waterLevel, level);
                 elevation += (Math.Min(elevation, level - (6d / 600d)) - elevation) * inside;
-            }
-            else if (data.IsRiver && rivers > 0d)
-            {
-                waterLevel = Math.Max(waterLevel, data.Elevation);
-                elevation += (Math.Min(elevation, waterLevel - (3d / 600d)) - elevation) * inside * rivers; // 3 m below the waterline
             }
 
             void Weigh(double away, double height)
@@ -123,17 +117,6 @@ namespace EmberCrpg.Simulation.WorldDirector
             var nearestData = _field.TileAt(nearest);
             if (nearestData.IsLake && !double.IsNaN(lakeLevel))
                 waterLevel = Math.Max(waterLevel, lakeLevel);
-            // Rivers v2 — a CHANNEL, not a flooded plain: the river tile's surface is the water level, and
-            // the ground under it is pressed a couple of metres BELOW that line, so the water sheet reads as
-            // a river bed cut into the terrain with dry banks where neighbouring land tiles take over the
-            // blend. (True meander carving from per-tile Flow vectors stays future work.)
-            if (nearestData.IsRiver)
-            {
-                waterLevel = Math.Max(waterLevel, nearestData.Elevation);
-                double channelBed = waterLevel - (3.0d / 600.0d); // ~3m below the waterline in planet units
-                if (elevation > channelBed)
-                    elevation = channelBed;
-            }
         }
 
         private void BlendTile(int tileId, double x, double y, double z, ref double wSum, ref double eSum, ref double lakeLevel)

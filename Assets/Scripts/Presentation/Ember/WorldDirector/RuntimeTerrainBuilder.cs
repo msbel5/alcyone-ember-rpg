@@ -66,6 +66,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             public float[,] Heights;
             public float[,,] Alpha;
             public float WaterY, Base;
+            public System.Collections.Generic.List<Woods.Tree> Trees;
         }
 
         /// <param name="corner">The spot of the world in the south-west corner of the tile.</param>
@@ -84,6 +85,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                     if (s.IsWater && !(water <= pre.WaterY)) pre.WaterY = water;
                     lowest = System.Math.Min(lowest, s.Height - zero);
                 }
+            pre.Trees = Woods.In(ground, corner, tileSize);
             pre.Base = Mathf.Floor((float)lowest / GeoStep) * GeoStep;
             for (int y = 0; y < HeightmapRes; y++)
                 for (int x = 0; x < HeightmapRes; x++)
@@ -158,8 +160,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 RuntimeWaterIndex.Register(key.x, key.y, pre.WaterY); // F3/swim: SwimView probes this
             }
 
-            // F5/vegetation: deterministic tree scatter (grass-weighted, slope-gated, town-cleared).
-            int trees = RuntimeVegetation.Scatter(go.transform, go.GetComponent<Terrain>(), tileSize, biome, ground, corner);
+            int trees = RuntimeVegetation.Plant(go.transform, go.GetComponent<Terrain>(), pre.Trees, corner);
             if (trees > 0)
                 Debug.Log($"[Terrain] vegetation: {trees} trees on '{go.name}'.");
             return go;

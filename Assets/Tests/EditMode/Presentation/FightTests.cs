@@ -57,6 +57,48 @@ namespace EmberCrpg.Tests.EditMode.Presentation
             Assert.That(world.PlayerBountyGold, Is.GreaterThan(0));
         }
 
+        // LAND-03: a miss, a blow the armour takes and a wound are three things to read, and the numbers are those of the world.
+        [Test]
+        public void ArmourThatTakesABlow_IsToldApartFromAMiss_AndLeavesAWayOut()
+        {
+            var adapter = Begin(out var world, classId: "diplomat");
+            Walk(adapter, (0f, 6f));
+            var guard = Resident(adapter, world, NpcRole.Guard);
+            var bare = Resident(adapter, world, NpcRole.Merchant);
+            world.PlayerGold = 500;
+            int misses = 0, absorbed = 0, wounds = 0, offers = 0;
+            foreach (var target in new[] { guard, bare })
+                for (int swing = 0; swing < 60; swing++)
+                {
+                    target.MoveTo(Body(adapter, world).Translate(1, 0));
+                    Hurt(target, target.Vitals.Health.Max);
+                    adapter.StrikeAimed(target.Id, 6);
+                    string line = adapter.CombatHud.LastEventLine;
+                    int lost = target.Vitals.Health.Max - target.Vitals.Health.Current;
+                    if (WorldCombatFeedbackFeed.MyBlow == Blow.Blocked && target.IsAlive && lost == 0)
+                    {
+                        absorbed++;
+                        Assert.That((target, WorldCombatFeedbackFeed.MyBlowDamage), Is.EqualTo((guard, 0)), "only armour does that");
+                        if (line.Contains("gold would still end this")) offers++;
+                    }
+                    else if (WorldCombatFeedbackFeed.MyBlow == Blow.Miss) { misses++; Assert.That(lost, Is.Zero); }
+                    else if (WorldCombatFeedbackFeed.MyBlow == Blow.Hit) { wounds++; Assert.That(lost, Is.EqualTo(WorldCombatFeedbackFeed.MyBlowDamage).And.GreaterThan(0)); }
+                }
+            TestContext.WriteLine($"misses {misses}, taken by the armour {absorbed}, wounds {wounds}, offers {offers}");
+            Assert.That(misses > 0 && absorbed > 5 && wounds > 5, Is.True, "all three happen");
+            Assert.That(offers, Is.InRange(1, 3), "said when it is new, and not with every blow");
+            Assert.That(guard.Armor, Is.EqualTo(12), "the armour of the watch stays what it is");
+
+            // What was offered is open: the fine ends it, once.
+            int fine = world.PlayerBountyGold, gold = world.PlayerGold;
+            Assert.That(fine, Is.GreaterThan(0));
+            var talk = adapter.GetDialogSource(guard.Id);
+            string pay = talk.GetTopics().First(id => talk.GetTopicLabel(id).StartsWith("Here is your fine"));
+            talk.SelectTopic(pay);
+            talk.SelectTopic(pay);
+            Assert.That((world.PlayerBountyGold, world.PlayerGold), Is.EqualTo((0, gold - fine)));
+        }
+
         [Test]
         public void AFoe_LandsOneBlowPerBeat_AndNoneOnAPlayerWhoSteppedBack()
         {

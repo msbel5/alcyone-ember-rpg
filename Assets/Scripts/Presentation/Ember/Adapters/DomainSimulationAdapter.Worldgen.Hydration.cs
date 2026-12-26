@@ -45,10 +45,12 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         /// shortcut: every other town is walked as open ground until the player is there, give each its own
         /// blocked cells when somebody can watch one from afar.
         /// </summary>
+        private const int WoodsReach = 2400; // farther than anybody walks before the land is centred on them anew
         private void OpenTown()
         {
             _world.Blocked ??= new BlockedCellSet();
             _world.Blocked.Clear();
+            if (Ground is { } land) _world.Blocked.Plant(cell => EmberCrpg.Simulation.WorldDirector.Woods.IsTrunk(land, cell), BillboardOrigin(), WoodsReach);
             _town = null;
             _wokenAt = null;
             int forgotten = EmberCrpg.Simulation.Living.TownFolk.Forget(_world, CurrentSettlementOrStart);

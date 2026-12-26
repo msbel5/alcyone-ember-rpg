@@ -18,7 +18,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             public Light Fire;
             public GameObject Lamp;
             public MeshRenderer[] Panes;
-            public bool Lit;
+            public bool Lit, Glows;
         }
 
         private readonly Dictionary<int, House> _houses = new Dictionary<int, House>();
@@ -33,20 +33,27 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 Fire = hearth == null ? null : hearth.GetComponent<Light>(),
                 Lamp = hearth == null ? null : hearth.GetChild(0).gameObject,
                 Panes = part.GetComponentsInChildren<MeshRenderer>(includeInactive: true).Where(pane => pane.name == RuntimeHouseFittings.PaneName).ToArray(),
-                Lit = true, // as the builder leaves them
+                Lit = true, Glows = true, // as the builder leaves them
             };
-            if (_known != null) Show(house, _known.Contains(index));
+            if (_known != null) Show(house, _known.Contains(index), index == _inside);
         }
 
         private HashSet<int> _known;
+        private int _inside = -1;
 
-        private static void Show(House house, bool lit)
+        // A lit window glows into the street. Whoever is in that room sees the night through it.
+        private static void Show(House house, bool lit, bool fromInside)
         {
-            if (house.Lit == lit) return;
-            house.Lit = lit;
-            if (house.Fire != null) house.Fire.enabled = lit;
-            if (house.Lamp != null) house.Lamp.SetActive(lit);
-            foreach (var pane in house.Panes) if (pane != null) pane.sharedMaterial = RuntimeMaterialPalette.Glass(lit);
+            if (house.Lit != lit)
+            {
+                house.Lit = lit;
+                if (house.Fire != null) house.Fire.enabled = lit;
+                if (house.Lamp != null) house.Lamp.SetActive(lit);
+            }
+            bool glows = lit && !fromInside;
+            if (house.Glows == glows) return;
+            house.Glows = glows;
+            foreach (var pane in house.Panes) if (pane != null) pane.sharedMaterial = RuntimeMaterialPalette.Glass(glows);
         }
 
         private void Update()
@@ -55,14 +62,14 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             _next = Time.time + Pause;
             ColourPanes();
             _known = game.LitHouses();
-            foreach (var house in _houses) Show(house.Value, _known.Contains(house.Key));
+            _inside = game.Hands?.House ?? -1;
+            foreach (var house in _houses) Show(house.Value, _known.Contains(house.Key), house.Key == _inside);
         }
 
         // The panes know no light of their own. By day all of them are clear.
         private static void ColourPanes()
         {
             float day = Mathf.Clamp01(RenderSettings.ambientLight.grayscale / 0.5f);
-            RuntimeMaterialPalette.Beasts.color = Color.Lerp(new Color(0.24f, 0.27f, 0.36f), Color.white, day);
             RuntimeMaterialPalette.Glass(lit: false).color = Color.Lerp(new Color(0.03f, 0.05f, 0.10f, 0.55f), new Color(0.72f, 0.82f, 0.92f, 0.16f), day);
             RuntimeMaterialPalette.Glass(lit: true).color = Color.Lerp(new Color(1f, 0.70f, 0.32f, 0.45f), new Color(0.80f, 0.84f, 0.88f, 0.16f), day);
         }

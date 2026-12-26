@@ -51,14 +51,15 @@ namespace EmberCrpg.Simulation.Overland
             var regionIds = geography.CopyRegionIds();
             var biomes = geography.CopyOverlandBiomes();
             var settlements = ProjectSettlements(world.Settlements, geography, world.IsShortAdventure, ownDelves: delves != null);
-            if (rules >= OverlandMap.GrownTowns) settlements = OnTilesOfTheirOwn(settlements, geography);
+            if (rules >= OverlandMap.GrownTowns)
+                settlements = OnTilesOfTheirOwn(settlements, geography, (x, y) => rules >= OverlandMap.DryTowns && PlanetAtlas.IsFreshWater(world.PlanetData, geography.Width, geography.Height, x, y));
             if (delves != null) settlements = new List<OverlandSettlement>(settlements.Concat(delves));
             var tileSeeds = RollTileSeeds(normalizedSeed, geography.TileCount);
             var tiles = BuildTiles(geography.Width, geography.Height, regionIds, biomes, tileSeeds, settlements);
-            var map = new OverlandMap(geography.Width, geography.Height, tiles, settlements);
+            var map = new OverlandMap(geography.Width, geography.Height, tiles, settlements).DrawnBy(rules);
             OverlandMapGeographyStore.Register(map, geography);
             OverlandMapRoadStore.Register(map, world.History);
-            OverlandMapPlanetStore.Register(map, world.PlanetData); // rich planet sidecar (no-op on the legacy path)
+            OverlandMapPlanetStore.Register(map, PlanetAtlas.DryUnderTowns(world.PlanetData, map)); // rich planet sidecar (no-op on the legacy path)
             return map;
         }
 

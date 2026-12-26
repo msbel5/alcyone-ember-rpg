@@ -81,6 +81,8 @@ namespace EmberCrpg.Simulation.Worldgen.Planet
                 }
             });
 
+            DrawRivers(field, rgba, width, height);
+
             // Overlay emergent settlements as type-coloured markers so the colony seed is visible on the map.
             // The ATLAS path passes stampSettlements:false — baked dots are a SECOND marker layer that can
             // never align with the UI pins (the exact sin the old PlanetMapTextureFactory was deleted for).
@@ -101,6 +103,51 @@ namespace EmberCrpg.Simulation.Worldgen.Planet
             }
 
             return new PlanetImage(width, height, rgba);
+        }
+
+        // A river is a line and no country of its own: from the middle of each of its tiles to the next one it runs to.
+        private static void DrawRivers(PlanetField field, byte[] rgba, int width, int height)
+        {
+            double half = Math.Max(0.5d, width / 2048d);
+            (double X, double Y) At(int tileId)
+            {
+                var p = field.Grid.TileAt(tileId).Position;
+                return ((Math.Atan2(p.Z, p.X) + Math.PI) / (2d * Math.PI) * width, (Math.PI / 2d - Math.Asin(Clamp(p.Y, -1d, 1d))) / Math.PI * height);
+            }
+            for (int tileId = 0; tileId < field.TileCount; tileId++)
+            {
+                if (!field.TileAt(tileId).IsRiver || Downstream(field, tileId) is var next && next < 0) continue;
+                var (x, y) = At(tileId);
+                var (toX, toY) = At(next);
+                double right = toX - x, down = toY - y;
+                if (Math.Abs(right) > width / 2d) right -= Math.Sign(right) * width; // over the edge of the map
+                int steps = 1 + (int)(Math.Max(Math.Abs(right), Math.Abs(down)) * 2d);
+                for (int i = 0; i <= steps; i++)
+                {
+                    double atX = x + right * i / steps, atY = y + down * i / steps;
+                    for (int py = (int)Math.Floor(atY - half); py <= atY + half; py++)
+                        for (int px = (int)Math.Floor(atX - half); px <= atX + half; px++)
+                        {
+                            if (py < 0 || py >= height) continue;
+                            int idx = ((py * width) + ((px % width) + width) % width) * 4;
+                            rgba[idx] = 70; rgba[idx + 1] = 120; rgba[idx + 2] = 205;
+                        }
+                }
+            }
+        }
+
+        /// <summary>Where a river goes from here: into the stream that carries more, else into a lake or the sea. -1 where it ends.</summary>
+        internal static int Downstream(PlanetField field, int tileId)
+        {
+            int stream = -1, water = -1;
+            double most = field.TileAt(tileId).Flow, lowest = double.MaxValue;
+            foreach (int next in field.Grid.TileAt(tileId).Neighbors)
+            {
+                var tile = field.TileAt(next);
+                if (tile.IsRiver && tile.Flow > most) (stream, most) = (next, tile.Flow);
+                if ((tile.IsLake || !tile.IsLand) && tile.Elevation < lowest) (water, lowest) = (next, tile.Elevation);
+            }
+            return stream >= 0 ? stream : water;
         }
 
         private static void SettlementColor(PlanetSettlementType type, out byte r, out byte g, out byte b)
@@ -141,7 +188,7 @@ namespace EmberCrpg.Simulation.Worldgen.Planet
             return band;
         }
 
-        // Ocean by depth; rivers as bright water; land tinted by biome with a little elevation relief shading.
+        // Ocean by depth; land tinted by biome with a little elevation relief shading.
         private static void Color(PlanetTileField tile, double seaLevel, out byte r, out byte g, out byte b)
         {
             if (!tile.IsLand)
@@ -151,7 +198,6 @@ namespace EmberCrpg.Simulation.Worldgen.Planet
                 return;
             }
 
-            if (tile.IsRiver) { r = 70; g = 120; b = 205; return; }
             if (tile.IsLake) { r = 40; g = 90; b = 165; return; }
 
             BiomeColor(tile.Biome, out int br, out int bg, out int bb);

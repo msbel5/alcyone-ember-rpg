@@ -26,7 +26,7 @@ namespace EmberCrpg.Tests.EditMode.Overland
         private static readonly WorldGenre[] Genres = (WorldGenre[])Enum.GetValues(typeof(WorldGenre));
 
         // 0 is the world its owner could not finish, 1 to 100 are the samples of worlds-04.csv, and nobody has looked at the rest.
-        private static (GeneratedWorld World, WorldStyle Style) World(int sample)
+        internal static (GeneratedWorld World, WorldStyle Style) World(int sample)
         {
             uint seed = sample == 0 ? 703503887u : sample <= 100 ? unchecked((uint)sample * 2654435761u) : unchecked((uint)sample * 805306457u);
             var style = sample == 0 ? WorldStyle.HighFantasy : Styles[sample % Styles.Length];
@@ -35,7 +35,7 @@ namespace EmberCrpg.Tests.EditMode.Overland
             return (PlanetToWorldMapper.Map(planet, parameters), style);
         }
 
-        private static OverlandParameters Size(GeneratedWorld world) => new OverlandParameters(world.Geography.Width, world.Geography.Height);
+        internal static OverlandParameters Size(GeneratedWorld world) => new OverlandParameters(world.Geography.Width, world.Geography.Height);
         private static WorldSpot At(OverlandSettlement place) => new WorldSpot(place.TilePosition.X, place.TilePosition.Y);
 
         private static OverlandSettlement Place(OverlandMap map, SettlementId id) => map.TryGetSettlement(id, out var place) ? place : throw new AssertionException("no place " + id);
@@ -79,7 +79,7 @@ namespace EmberCrpg.Tests.EditMode.Overland
                     var clock = System.Diagnostics.Stopwatch.StartNew();
                     var (delves, ferries) = DelveSites.Choose(world, size, start, style);
                     long took = clock.ElapsedMilliseconds;
-                    var map = OverlandWorldgen.Lay(world, size, OverlandMap.GrownTowns, delves);
+                    var map = OverlandWorldgen.Lay(world, size, OverlandMap.DryTowns, delves);
                     map.Launch(ferries);
                     void Check(bool holds, string what) { if (!holds) problems.Add($"{sample}, from {start}: {what}"); }
                     Check(delves.Count == DelveSites.Pieces, delves.Count + " ruins");

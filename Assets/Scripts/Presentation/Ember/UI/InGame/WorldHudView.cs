@@ -274,7 +274,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             var mine = WorldCombatFeedbackFeed.MyBlow;
             SetLine(_myBlow, d.ScreenOpen || now > _myBlowUntil ? null
                 : mine == Blow.Hit ? "HIT  " + WorldCombatFeedbackFeed.MyBlowDamage
-                : mine == Blow.Miss ? "MISS" : mine == Blow.OutOfReach ? "OUT OF REACH" : mine == Blow.Fizzled ? "IT FIZZLES" : "NO HARM");
+                : mine == Blow.Miss ? "MISS" : mine == Blow.OutOfReach ? "OUT OF REACH" : mine == Blow.Fizzled ? "IT FIZZLES" : "HIT · THE ARMOUR TAKES IT");
             _myBlow.style.color = mine == Blow.Hit ? Gold : ParchDim;
 
             var foe = WorldCombatFeedbackFeed.FoeBlow;

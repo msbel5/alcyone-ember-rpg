@@ -146,7 +146,7 @@ namespace EmberCrpg.Domain.World
         /// Returns the canonical open view when the derived blocker set is empty; otherwise this
         /// WorldState remains the authoritative blocker probe. Both views feed MovementService.</summary>
         public EmberCrpg.Domain.Core.IWorldNavigability NavView
-            => Blocked == null || Blocked.Count == 0
+            => Blocked == null || Blocked.Count == 0 && !Blocked.HasTrees
                 ? EmberCrpg.Domain.Core.MovementService.OpenNav
                 : this;
 
@@ -306,6 +306,9 @@ namespace EmberCrpg.Domain.World
 
         /// <summary>What the towns of this world are laid out from. Empty in a world of the older rules, see OverlandMap.Rules.</summary>
         public List<EmberCrpg.Domain.Overland.TownFacts> TownFacts = new List<EmberCrpg.Domain.Overland.TownFacts>();
+        /// <summary>OverlandMap.Rules of the map this game began with, as a save tells it before the map is drawn again. 0 in games
+        /// from before it was kept: then the facts say it.</summary>
+        public int OverlandRules;
         /// <summary>What happened before the game began, by years. The log of events holds only what happened since.</summary>
         public List<EmberCrpg.Domain.Worldgen.WorldHistoryEvent> Chronicle = new List<EmberCrpg.Domain.Worldgen.WorldHistoryEvent>();
         /// <summary>What was put down somewhere and lies there.</summary>
@@ -404,6 +407,7 @@ namespace EmberCrpg.Domain.World
             LitItemId = other.LitItemId;
             Wayfarers = other.Wayfarers;
             TownFacts = other.TownFacts;
+            OverlandRules = other.OverlandRules;
             Chronicle = other.Chronicle;
             PlayerSpellCooldowns = other.PlayerSpellCooldowns;
             PlayerShieldBuffs = other.PlayerShieldBuffs;

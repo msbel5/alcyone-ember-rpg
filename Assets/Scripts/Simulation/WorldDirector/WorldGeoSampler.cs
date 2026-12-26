@@ -123,7 +123,7 @@ namespace EmberCrpg.Simulation.WorldDirector
 
             if (_surface != null)
             {
-                LandAt(home.X + 0.5d, home.Y + 0.5d, 0d, out double land, out _);
+                LandAt(home.X + 0.5d, home.Y + 0.5d, out double land, out _);
                 _homeElev = land;
                 double homeWater = 0d;
                 if (settled)
@@ -213,7 +213,7 @@ namespace EmberCrpg.Simulation.WorldDirector
             double meters, waterY;
             if (_surface != null)
             {
-                LandAt(tx, ty, own, out double elev, out double water);
+                LandAt(tx, ty, out double elev, out double water);
                 elev += _shift * own;
                 meters = (elev - _homeElev) * HeightScaleMeters;
                 waterY = (water - _homeElev) * HeightScaleMeters;
@@ -298,10 +298,10 @@ namespace EmberCrpg.Simulation.WorldDirector
             _surface.Sample(lat, lon, out elevation, out waterLevel);
         }
 
-        private void LandAt(double tileFracX, double tileFracY, double rivers, out double elevation, out double waterLevel)
+        private void LandAt(double tileFracX, double tileFracY, out double elevation, out double waterLevel)
         {
             var (lat, lon) = OnTheGlobe(tileFracX, tileFracY);
-            _surface.SampleLand(lat, lon, rivers, out elevation, out waterLevel);
+            _surface.SampleLand(lat, lon, out elevation, out waterLevel);
         }
 
         private (double Lat, double Lon) OnTheGlobe(double tileFracX, double tileFracY)

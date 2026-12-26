@@ -5,6 +5,7 @@ using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.World;
 using EmberCrpg.Domain.Worldgen;
 using EmberCrpg.Presentation.Ember.Interaction;
+using EmberCrpg.Presentation.Ember.Views;
 using EmberCrpg.Presentation.Ember.WorldDirector;
 using EmberCrpg.Simulation.Interaction;
 using EmberCrpg.Simulation.Inventory;
@@ -131,6 +132,62 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Tap(Keys.escapeKey);
             yield return Until(() => Free, "the talk to end");
             Assert.That(Game.LatestStory, Does.Contain("You kept two nights yourself"));
+        }
+
+        private static float Bright(Component figure) => figure.GetComponentInChildren<RuntimeFigureLight>().Shade.grayscale;
+
+        /// <summary>NIGHT-01: the lamp of a house hangs on something, the night is outside its windows, and a person or an animal is as
+        /// dark as the place they stand in, until somebody comes with a light. Nobody turns into thin air for it.</summary>
+        [UnityTest]
+        public IEnumerator TheNight_LiesOnEverybody_AndLiftsWithALight()
+        {
+            yield return HomeByTheOath();
+            Game.WaitFor((12 - World.Time.Hour + 24) % 24 * 60);
+            yield return Frames(60);
+            var animal = Object.FindObjectsByType<RuntimeAnimal>(FindObjectsSortMode.None).Where(beast => beast.Kind != "rat" && Plan.HouseAt(beast.transform.position.x, beast.transform.position.z) < 0)
+                .OrderBy(beast => Apart(beast.transform.position, Rig.position)).First();
+            Assert.That(Bright(animal), Is.GreaterThan(0.85f), "noon");
+
+            Game.WaitFor(11 * 60);
+            yield return Frames(90);
+            var keeper = ActorView.Shown.First(view => view.HasDomainActorId && view.DomainActorId.Equals(Keeper.Id));
+            Assert.That(keeper.GetComponentInChildren<RuntimeLantern>()?.Burns, Is.True, "who has the watch has a light");
+            Assert.That(Bright(keeper), Is.GreaterThan(0.45f));
+            yield return WalkTo(Beside(animal.transform.position, 3f), 0.4f);
+            yield return Frames(60);
+            float dark = Bright(animal);
+            PlayerRoutes.Picture("night-animal-dark");
+            yield return Tap(Keys.lKey);
+            yield return Frames(60);
+            float lit = Bright(animal);
+            PlayerRoutes.Picture("night-animal-lit");
+            Note($"an animal {animal.Kind}, {Apart(animal.transform.position, Rig.position):0.0} m away: {dark:0.00} in the dark, {lit:0.00} by the lantern");
+            Assert.That(lit, Is.GreaterThan(dark + 0.15f));
+            yield return Tap(Keys.lKey);
+            yield return Frames(60);
+            Assert.That(Bright(animal), Is.LessThan(lit - 0.1f), "and it is dark again");
+            Assert.That(Object.FindObjectsByType<RuntimeFigureLight>(FindObjectsSortMode.None).Where(figure => figure.Shade != Color.clear).All(figure => figure.Shade.a == 1f), Is.True);
+
+            // In the inn, whose keeper is up late. Nine in the evening of the next day.
+            Game.WaitFor((21 - World.Time.Hour + 24) % 24 * 60);
+            var inn = Plan.Buildings[Plan.Tavern];
+            var middle = new Vector3(inn.OriginX, 0f, inn.OriginZ);
+            yield return Frames(60);
+            var lamp = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(light => light.name == "HearthLight").OrderBy(light => Apart(light.transform.position, middle)).First();
+            var parts = lamp.GetComponentsInChildren<MeshRenderer>(true);
+            float top = parts.Max(part => part.bounds.max.y), foot = parts.Min(part => part.bounds.min.y);
+            float roof = Physics.Raycast(lamp.transform.position, Vector3.up, out var over, 6f) ? over.point.y : -1f;
+            Assert.That(top, Is.EqualTo(roof).Within(0.05f), "it hangs from the ceiling");
+            Assert.That(foot, Is.GreaterThan(1.95f), "over everybody's head");
+            var pane = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(part => part.name == "WindowPane").OrderBy(part => Apart(part.bounds.center, middle)).First();
+            yield return Frames(30);
+            Assert.That(pane.sharedMaterial, Is.EqualTo(RuntimeMaterialPalette.Glass(lit: true)), "it glows into the street");
+            yield return WalkTo(Plan.Room(Plan.Tavern).Select(Spot).Where(spot => Touching(spot + Vector3.up * 0.1f) == "nothing").OrderBy(spot => Apart(spot, middle)).First(), 0.5f);
+            yield return Frames(60);
+            Assert.That(pane.sharedMaterial, Is.EqualTo(RuntimeMaterialPalette.Glass(lit: false)), "from inside one sees the night");
+            yield return Face(pane.bounds.center);
+            yield return Frames(10);
+            PlayerRoutes.Picture("night-inn");
         }
 
         // Set down it burns on the ground, and the light is where the lantern is.

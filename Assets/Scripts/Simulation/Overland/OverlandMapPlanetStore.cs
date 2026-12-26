@@ -89,13 +89,36 @@ namespace EmberCrpg.Simulation.Overland
 
         /// <summary>Whether a lake or a river covers the middle of that tile, as the map paints it. Nobody builds there.</summary>
         public static bool IsUnderFreshWater(OverlandMap map, int tileX, int tileY)
-            => OverlandMapPlanetStore.TryGet(map, out var field) && field.TileAt(Under(field, map, tileX, tileY, out _, out _, out _)) is var under && (under.IsLake || under.IsRiver);
+            => OverlandMapPlanetStore.TryGet(map, out var field) && IsFreshWater(field, map.Width, map.Height, tileX, tileY);
+
+        /// <summary>The same on the globe as it was made, whoever has settled on it since.</summary>
+        public static bool IsFreshWater(PlanetField field, int width, int height, int tileX, int tileY)
+            => field != null && field.TileAt(Under(field, width, height, tileX, tileY, out _, out _, out _)) is var under && (under.IsLake || under.IsRiver);
+
+        /// <summary>The globe as this map and its ground know it: a lake or a river ends where a town stands. The towns of older
+        /// games are where they were, and their lake has drawn back from them, on the map as under one's feet.</summary>
+        internal static PlanetField DryUnderTowns(PlanetField field, OverlandMap map)
+        {
+            if (field == null) return null;
+            PlanetTileField[] tiles = null;
+            foreach (var place in map.Settlements)
+            {
+                int under = Under(field, map.Width, map.Height, place.TilePosition.X, place.TilePosition.Y, out _, out _, out _);
+                var tile = field.TileAt(under);
+                if (tile.IsLake || tile.IsRiver) (tiles ??= field.CopyTiles())[under] = tile.CopyWith(isRiver: false, isLake: false);
+            }
+            return tiles == null ? field : new PlanetField(field.Seed, field.Parameters, field.Grid, field.Plates, field.Boundaries, tiles,
+                System.Linq.Enumerable.ToArray(field.Settlements), System.Linq.Enumerable.ToArray(field.ResourceImpacts));
+        }
+
+        private static int Under(PlanetField field, OverlandMap map, int tileX, int tileY, out double dx, out double dy, out double dz)
+            => Under(field, map.Width, map.Height, tileX, tileY, out dx, out dy, out dz);
 
         // The tile of the globe under the middle of a tile of the map, and the direction from the globe's middle to it.
-        private static int Under(PlanetField field, OverlandMap map, int tileX, int tileY, out double dx, out double dy, out double dz)
+        private static int Under(PlanetField field, int width, int height, int tileX, int tileY, out double dx, out double dy, out double dz)
         {
-            double lat = (System.Math.PI / 2d) - (((tileY + 0.5d) / map.Height) * System.Math.PI);
-            double lon = (((tileX + 0.5d) / map.Width) * 2d * System.Math.PI) - System.Math.PI;
+            double lat = (System.Math.PI / 2d) - (((tileY + 0.5d) / height) * System.Math.PI);
+            double lon = (((tileX + 0.5d) / width) * 2d * System.Math.PI) - System.Math.PI;
             double cosLat = System.Math.Cos(lat);
             (dx, dy, dz) = (cosLat * System.Math.Cos(lon), System.Math.Sin(lat), cosLat * System.Math.Sin(lon));
             int best = 0;

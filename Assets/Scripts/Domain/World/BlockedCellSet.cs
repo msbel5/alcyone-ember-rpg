@@ -28,11 +28,22 @@ namespace EmberCrpg.Domain.World
         /// <summary>The ways through these cells where a town is too big to search it at every step, else null.</summary>
         public WayFields Ways { get; set; }
 
+        private System.Func<GridPosition, bool> _isTrunk; // null where nobody knows of any trees
+        private GridPosition _wood;
+        private int _woodReach;
+
+        /// <summary>The trees of the land round the player: one walks round a trunk and looks past it. Farther off nobody asks.</summary>
+        public void Plant(System.Func<GridPosition, bool> isTrunk, GridPosition middle, int reach) => (_isTrunk, _wood, _woodReach) = (isTrunk, middle, reach);
+
+        public bool HasTrees => _isTrunk != null;
+
+        private bool IsTrunk(GridPosition cell) => _isTrunk != null && System.Math.Abs(cell.X - _wood.X) <= _woodReach && System.Math.Abs(cell.Y - _wood.Y) <= _woodReach && _isTrunk(cell);
+
         public int Count => _cells.Count;
 
-        public bool Contains(GridPosition cell) => _cells.Contains(Pack(cell.X, cell.Y));
+        public bool Contains(GridPosition cell) => _cells.Contains(Pack(cell.X, cell.Y)) || IsTrunk(cell);
 
-        public bool IsWall(GridPosition cell) => Contains(cell) && !_low.Contains(Pack(cell.X, cell.Y));
+        public bool IsWall(GridPosition cell) => _cells.Contains(Pack(cell.X, cell.Y)) && !_low.Contains(Pack(cell.X, cell.Y));
 
         /// <summary>The door that hangs in this cell. Empty where none does.</summary>
         public FixtureId DoorAt(GridPosition cell) => _doorways.TryGetValue(Pack(cell.X, cell.Y), out var door) ? door : default;
@@ -59,14 +70,17 @@ namespace EmberCrpg.Domain.World
 
         /// <summary>True when the box between two cells lies clear of every blocked one.</summary>
         public bool IsClearBetween(GridPosition a, GridPosition b)
-            => _cells.Count == 0
-                || System.Math.Max(a.X, b.X) < _minX || System.Math.Min(a.X, b.X) > _maxX
-                || System.Math.Max(a.Y, b.Y) < _minY || System.Math.Min(a.Y, b.Y) > _maxY;
+            => (_isTrunk == null || IsBeside(a, b, _wood.X - _woodReach, _wood.X + _woodReach, _wood.Y - _woodReach, _wood.Y + _woodReach))
+                && (_cells.Count == 0 || IsBeside(a, b, _minX, _maxX, _minY, _maxY));
+
+        private static bool IsBeside(GridPosition a, GridPosition b, int minX, int maxX, int minY, int maxY)
+            => System.Math.Max(a.X, b.X) < minX || System.Math.Min(a.X, b.X) > maxX || System.Math.Max(a.Y, b.Y) < minY || System.Math.Min(a.Y, b.Y) > maxY;
 
         public void Clear()
         {
             _doorways.Clear();
             Ways = null;
+            _isTrunk = null;
             if (_cells.Count == 0) return;
             _cells.Clear();
             _low.Clear();

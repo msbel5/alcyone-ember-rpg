@@ -216,6 +216,7 @@ inventory = ToInventoryData(world.PlayerInventory),
                 lastItemId = world.LastItemId,
                 litItemId = world.LitItemId,
                 townFacts = ToTownFactsData(world.TownFacts),
+                overlandRules = world.Overland?.Rules ?? world.OverlandRules,
                 chronicle = ToPastData(world.Chronicle),
                 playerKnownSpellIds = (world.PlayerKnownSpellIds ?? new List<string>()).ToArray(),
                 playerKnownSpellIdsAuthored = world.PlayerKnownSpellIds != null, // B20
@@ -465,6 +466,7 @@ world.Items = ToItemStore(data.itemRecords);
             world.LooseItems = ToLooseItems(data.looseItems);
             world.Shops = ToShops(data.shops);
             world.TownFacts = ToTownFacts(data.townFacts);
+            world.OverlandRules = data.overlandRules;
             world.Chronicle = ToPast(data.chronicle);
             world.Camp = data.inCamp ? new GridPosition(data.campX, data.campY) : (GridPosition?)null;
             world.OpenLand = data.inOpenLand ? new GridPosition(data.openLandX, data.openLandY) : (GridPosition?)null;

@@ -79,7 +79,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 if (_world.MainQuest.Delves.Count < EmberCrpg.Simulation.Overland.DelveSites.Pieces)
                     throw new System.InvalidOperationException("This world has no room for its story round the first town. Begin with another seed.");
             }
-            _world.Overland = EmberCrpg.Simulation.Overland.OverlandWorldgen.Generate(generated, size, EmberCrpg.Domain.Overland.OverlandMap.GrownTowns, _world.IsShortAdventure ? null : _world.MainQuest.Delves);
+            _world.Overland = EmberCrpg.Simulation.Overland.OverlandWorldgen.Generate(generated, size, EmberCrpg.Domain.Overland.OverlandMap.DryTowns, _world.IsShortAdventure ? null : _world.MainQuest.Delves);
             _world.Overland.Launch(_world.MainQuest.Ferries);
             _world.TownFacts = new System.Collections.Generic.List<EmberCrpg.Domain.Overland.TownFacts>(_world.Overland.Facts);
             HydrateGeneratedWorld(generated); // after the map: a town is laid out by the tile it stands on

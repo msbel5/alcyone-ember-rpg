@@ -26,7 +26,7 @@ namespace EmberCrpg.Simulation.Overland
         /// <returns>The ruins in the order in which the story leads to them, and the boat it takes where no ship calls.</returns>
         public static (List<OverlandSettlement> Delves, List<Ferry> Ferries) Choose(GeneratedWorld world, OverlandParameters parameters, SettlementId start, WorldStyle style)
         {
-            var map = OverlandWorldgen.Lay(world, parameters, OverlandMap.GrownTowns, Array.Empty<OverlandSettlement>());
+            var map = OverlandWorldgen.Lay(world, parameters, OverlandMap.DryTowns, Array.Empty<OverlandSettlement>());
             var ferries = new List<Ferry>();
             if (!map.TryGetSettlement(start, out var town)) return (new List<OverlandSettlement>(), ferries);
             var from = new WorldSpot(town.TilePosition.X, town.TilePosition.Y);

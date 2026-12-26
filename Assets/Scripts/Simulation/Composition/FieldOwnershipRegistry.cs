@@ -30,9 +30,9 @@ namespace EmberCrpg.Simulation.Composition
             // FRP-16: a dweller of an older save moves to where its room is now.
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Haunters.cs", 152, "known.MoveTo(grid);"),
             // FRP-17: the live fight steps faster than the clock of the world.
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 98, "if (!next.Equals(hostile.Position)) hostile.MoveTo(next);"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 260, "if (step.Moved) friend.MoveTo(step.Position);"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 312, "dweller.MoveTo(dweller.Home);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 100, "if (!next.Equals(hostile.Position)) hostile.MoveTo(next);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 281, "if (step.Moved) friend.MoveTo(step.Position);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 333, "dweller.MoveTo(dweller.Home);"),
             // FRP-36: whoever the party meets is taken to the roadside, runs if struck, and is home when the way has taken its time.
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Road.cs", 167, "who.MoveTo(who.Position.Translate(dx == 0 && dy == 0 ? 1 : Math.Sign(dx), Math.Sign(dy)));"),
             Callsite("Assets/Scripts/Simulation/Overland/Wayfarers.cs", 50, "who.MoveTo(cell);"),
@@ -56,6 +56,7 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Simulation/Living/Actions/HaulCropAdvancer.cs", 64, "actor.MoveTo(movement.Position);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/FollowPlayerAdvancer.cs", 48, "actor.MoveTo(movement.Position);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/HuntAdvancer.cs", 61, "actor.MoveTo(movement.Position);"),
+            Callsite("Assets/Scripts/Simulation/Living/Actions/MoveToBedAdvancer.cs", 45, "if (last.Moved) actor.MoveTo(last.Position);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/MoveToBedAdvancer.cs", 56, "actor.MoveTo(movement.Position);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/MoveToFoodAdvancer.cs", 46, "actor.MoveTo(movement.Position);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/MoveToPlotAdvancer.cs", 79, "actor.MoveTo(movement.Position);"),
@@ -143,9 +144,9 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Domain/World/WorldState.cs", 53, "public List<StockpileComponent> Stockpiles = new List<StockpileComponent>();"),
             Callsite("Assets/Scripts/Domain/World/WorldState.cs", 92, "Stockpiles ??= new List<StockpileComponent>();"),
             Callsite("Assets/Scripts/Domain/World/WorldState.cs", 359, "Stockpiles = other.Stockpiles;"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 186, "larder.Add(\"wheat\", 150 * (facts?.Provision ?? 100) / 100);"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 187, "if (facts != null && EmberCrpg.Simulation.World.TownTrade.GoodsOf(facts) is var own && own != \"wheat\") larder.Add(own, 40);"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 188, "_world.Stockpiles.Add(larder);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 188, "larder.Add(\"wheat\", 150 * (facts?.Provision ?? 100) / 100);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 189, "if (facts != null && EmberCrpg.Simulation.World.TownTrade.GoodsOf(facts) is var own && own != \"wheat\") larder.Add(own, 40);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 190, "_world.Stockpiles.Add(larder);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/ActionAdvancer.cs", 99, "FoodOperations.FindPile(world, row.SiteId)?.Add(row.ItemTag, 1);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/ActionAdvancer.cs", 141, "pile.Add(itemTag, state.CarriedUnits);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/ActionLifecycleSystem.cs", 358, "pile.Add(input.ItemTag, input.Quantity);"),

@@ -297,7 +297,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
                 var delves = world.IsShortAdventure ? null
                     : EmberCrpg.Simulation.Overland.DelveSites.Choose(world, size, world.StartFor(WorldGenesisMapper.ToPreferredSettlementSize(start), start), parameters.Style).Delves;
                 if (delves != null && delves.Count < EmberCrpg.Simulation.Overland.DelveSites.Pieces && tries < 8) continue;
-                return (world, EmberCrpg.Simulation.Overland.OverlandWorldgen.Generate(world, size, EmberCrpg.Domain.Overland.OverlandMap.GrownTowns, delves), seed);
+                return (world, EmberCrpg.Simulation.Overland.OverlandWorldgen.Generate(world, size, EmberCrpg.Domain.Overland.OverlandMap.DryTowns, delves), seed);
             }
         }
 

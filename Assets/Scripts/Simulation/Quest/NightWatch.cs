@@ -60,6 +60,10 @@ namespace EmberCrpg.Simulation.Quest
             return Residents.SeedOf(world, actor.Id) is { } seed && KeeperOf(world, seed.Home, night) == actor;
         }
 
+        /// <summary>Whoever goes their rounds after dusk has a light with them.</summary>
+        public static bool HasLantern(WorldState world, ActorRecord guard, GameTime now)
+            => IsOnDuty(world, guard, now) || Homecoming.IsWatchHour(now) && ScheduleSystem.IsWorkHour(now) && guard.Role == ActorRole.Guard && guard.ActionState.CurrentAction == ActorActionType.OnWatch;
+
         /// <summary>The two ends of a town, as numbers of its houses. The light has to have been in front of both.</summary>
         public static int[] Ends(TownPlan plan)
         {
