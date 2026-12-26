@@ -18,7 +18,7 @@ Durumlar: **PASS** geçti, **FAIL** düştü, **BLOCKED** dış koşul bekliyor,
 | FRP-35 yerleşimler | CITY-01–05 ve CITY-07 PASS | CITY-06 sahibin gözünü bekliyor |
 | FRP-36 yolda karşılaşma | MEET-01–05 PASS | Deniz hatlarında araba yok |
 | FRP-37 kanıt ve bellek | 37A, 37B ve PROOF-01–07 PASS | Yok |
-| Gerçek fare ve klavye | 27 rota PASS, 2 rota FAIL | Tıklamadan önce tekerlek (aşağıda) |
+| Gerçek fare ve klavye | 27 rota PASS, 2 rota FAIL | İkisi de test elinden ve ölçütten, oyunda hata yok (aşağıda) |
 
 ## Son koşular, hepsi aynı oyun kaynağından
 
@@ -149,10 +149,10 @@ Derleme 311 `c765d49c`'den yapıldı. Sonraki `4d9fc2fc` yalnız model çalışt
 
 | Geçmeyen | Ne oldu | Karar |
 |---|---|---|
-| Limandaki tanıdık | 4 koşunun 3'ünde haritadaki uzun liste tekerlekle kaymadı, birinde rota baştan sona geçti | **FAIL**, aşağıda |
+| Limandaki tanıdık | 4 koşunun 3'ünde haritadaki uzun liste tekerlekle kaymadı, birinde rota baştan sona geçti | **FAIL**, neden test eli, aşağıda |
 | Bir basış bir vuruş | 30 tıklama 30 vuruş, duvar ve hasar doğru. Test ayrıca hedefin yürürken vurulmasını istiyor, gerçek zamanda bu ana denk gelmedi | **FAIL**, oyun davranışı doğru, ölçüt gerçek elle tutmuyor |
 
-**Tıklamadan önce tekerlek.** Harita açılınca imleç listenin üstüne götürülüp hiçbir yere tıklanmadan tekerlek çevrilirse liste kaymıyor. Windows imleci listede gösteriyor (1342, 537), oyun hâlâ ekranın ortasında sanıyor (800, 450). İlk tıklamadan sonra konum düzeliyor. Hareketi `SendInput` ile gönderdim. Aynı şeyin elle oynatılan farede olup olmadığını ölçemedim, sahibe soruldu. Sınayan test `LiveInputTests.TheWheel_TurnsTheListUnderTheCursor_WithoutAClickBefore`: sanal farede geçiyor, gerçek elde düşüyor.
+**Tıklamadan önce tekerlek.** Test eli imleci `SetCursorPos` ve `SendInput` ile götürüyor. Windows imleci listede gösteriyor (1342, 537), oyun ilk tıklamaya kadar ekranın ortasında sanıyor (800, 450), bu yüzden liste kaymıyor. **Sahip 26 Aralık'ta kendi faresiyle denedi: liste kayıyor.** Hata oyunda değil, test elinde. Sınayan test `LiveInputTests.TheWheel_TurnsTheListUnderTheCursor_WithoutAClickBefore`, `WindowsHands.PointAt` düzeltilince gerçek elle yeniden koşulmalı.
 
 ## Son turda bulduğum kendi hatalarım
 
@@ -185,8 +185,8 @@ Yeni paket yok, indirme yok, ücretli çağrı yok. Modele giden istek azaldı.
 - `HouseShapeTests` beş dünyayı ev ev kurduğu için 80 s sürüyor.
 - Bu bilgisayarda görülen çökmeler, tekrar üretilemedi: 24 Aralık 05:12'de Windows erişilebilirlik okuyucusunun Unity'yi çağırdığı anda (c0000005), 18:21'de resim belleği dolunca (TUR-02), editörde kart belleği dolunca üç kez, bir kez de bellek bozulmasıyla (c0000374).
 
-Tekrar komutu:
+Tekrar komutu. Sahip 26 Aralık'tan beri `Builds/Claude3` ile oynuyor ve kaydı onun klasöründe, bu yüzden testler `Builds/Claude4` ile koşar:
 
 ```powershell
-& "Builds\Claude3\alcyone-ember-rpg.exe" -screen-fullscreen 0 -screen-width 1600 -screen-height 900 --ember-play "ThingsTests*;MeetingTests*" --ember-play-out "$PWD\Reports\living-frp\B\tekrar" --ember-forge-off --ember-text-off --ember-play-virtual
+& "Builds\Claude4\alcyone-ember-rpg.exe" -screen-fullscreen 0 -screen-width 1600 -screen-height 900 --ember-play "ThingsTests*;MeetingTests*" --ember-play-out "$PWD\Reports\living-frp\B\tekrar" --ember-forge-off --ember-text-off --ember-play-virtual
 ```
