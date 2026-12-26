@@ -192,6 +192,39 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return TheLastPage("HOME AGAIN", "laid down its watch");
             Assert.That((World.MainQuest.ReturnedHome, World.MainQuest.NightsOwed), Is.EqualTo((true, Homecoming.Nights)));
             Note($"diplomat, by the oath, {how}: {road}; then {way}. {Shape()}");
+            if (how != "typed") yield break;
+
+            // WATCH-05: the lantern of the last page is in the hand, the nights are paid in words, and the main menu brings all of it back.
+            Assert.That(World.PlayerInventory.Items.Count(LanternRules.IsLantern), Is.EqualTo(1), "the lantern one was handed is a thing");
+            yield return Tap(Keys.lKey);
+            yield return Frames(5);
+            Assert.That((LanternRules.Burns(World), Rig.GetComponentInChildren<RuntimeLantern>()?.Burns), Is.EqualTo((true, (bool?)true)));
+            PlayerRoutes.Picture("oath-lantern");
+            yield return WaitForDaylight();
+            int purse = World.PlayerGold;
+            yield return TalkTo(NightWatch.KeeperOf(World, new SettlementId(home), NightWatch.NextNight(World)).Id);
+            yield return Write("pay for 3 night watch");
+            yield return Click("ASK");
+            yield return Until(() => Shows("for three nights."), "the price of three nights");
+            Assert.That(World.PlayerGold, Is.EqualTo(purse), "naming it is not paying it");
+            yield return Click("for three nights.");
+            yield return Until(() => World.MainQuest.NightsOwed == 0, "the gold to change hands");
+            int paid = World.MainQuest.WatchGold;
+            Assert.That((World.PlayerGold, World.MainQuest.NightsPaid), Is.EqualTo((purse - paid, 3)));
+            yield return Tap(Keys.escapeKey);
+            yield return Until(() => Free, "the talk to end");
+            yield return Tap(Keys.f5Key);
+            yield return Until(() => Shows("Saved"), "the save");
+            yield return Tap(Keys.escapeKey);
+            yield return Click("Main Menu");
+            yield return Until(() => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "MainMenu" && Shows("Resume"), "the main menu", 1800);
+            yield return Click("Resume");
+            yield return Until(() => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != "MainMenu", "the way back", 1800);
+            yield return TheWorldStands();
+            yield return Frames(30);
+            Assert.That((World.MainQuest.NightsOwed, World.MainQuest.NightsPaid, World.MainQuest.WatchGold, World.PlayerGold), Is.EqualTo((0, 3, paid, purse - paid)));
+            Assert.That((World.PlayerInventory.Items.Count(LanternRules.IsLantern), LanternRules.Burns(World), Rig.GetComponentInChildren<RuntimeLantern>()?.Burns), Is.EqualTo((1, true, (bool?)true)), "one lantern, and it still burns in the hand");
+            Note($"three nights paid with {paid} gold, and the main menu brought it back. {Shape()}");
         }
     }
 }

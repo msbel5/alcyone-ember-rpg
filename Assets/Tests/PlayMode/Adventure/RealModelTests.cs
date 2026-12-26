@@ -98,6 +98,46 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Leave();
         }
 
+        /// <summary>WATCH-04 with the text model of this computer switched on: the owner's own sentences at the table, and after each
+        /// of them what is told is what is so. No model has a word in it.</summary>
+        [UnityTest]
+        public IEnumerator WhatIsToldOfTheWatch_IsWhatIsSo()
+        {
+            ForgeRuntimeHelpers.EnsureForgeBootstrap();
+            yield return Until(() => ForgeLocator.AssetForge != null, "the owner of the models");
+            yield return NewAdventure();
+            (World.MainQuest.Act, World.MainQuest.HeardWitness, World.MainQuest.OfferedPact, World.MainQuest.KeptPact) = (4, true, true, true);
+            Game.FinishHomecoming();
+            yield return Until(() => Shows("HOME AGAIN"), "the closing page");
+            yield return Click("CONTINUE");
+            yield return Until(() => Free, "the story to let go");
+            Note($"text {(DomainSimulationAdapter.ModelCanAnswer ? "on" : "off")}");
+            bool Burns() => EmberCrpg.Simulation.Inventory.LanternRules.Burns(World);
+            (int, int, int) Kept() => (World.MainQuest.NightsOwed, World.PlayerGold, World.PlayerInventory.Items.Count(EmberCrpg.Simulation.Inventory.LanternRules.IsLantern));
+            var before = Kept();
+            foreach (var (words, burns) in new[]
+            {
+                ("where is the lantern?", false), ("how do I pay my debt?", false), ("pay for 3 night watch", false), ("I am here for my night watch.", false), ("how do I keep my night watch?", false),
+                ("wait three days", false), ("lighting the lantern", true), ("where is the lantern?", true), ("I light the lantern", true), ("put out the lantern", false), ("I take the lantern", false), ("Did I pay?", false),
+            })
+            {
+                yield return Tap(Keys.rKey);
+                yield return Until(() => Shows("AT THE TABLE"), "the table");
+                var known = Screen2D.Query<TextElement>().ToList().Where(Drawn).Select(text => text.text).ToHashSet();
+                long minute = World.Time.TotalMinutes;
+                yield return Write(words);
+                yield return Click("SEND");
+                yield return Until(() => !Shows("The DM considers your words"), "the answer", 1800);
+                yield return Frames(10);
+                string told = string.Join(" / ", Screen2D.Query<TextElement>().ToList().Where(Drawn).Select(text => text.text).Where(text => !string.IsNullOrWhiteSpace(text) && !known.Contains(text) && text != words && text.Length > 12).Distinct());
+                Note($"“{words}” → {told} [burns {Burns()}, owes {World.MainQuest.NightsOwed}, {World.PlayerGold} gold, {World.Time.TotalMinutes - minute} minutes]");
+                Assert.That((Kept(), Burns()), Is.EqualTo((before, burns)), words);
+                Assert.That(World.Time.TotalMinutes - minute, Is.LessThan(5), words + ": nothing is waited for before a yes");
+                Assert.That(told, Is.Not.Empty.And.Not.Contain("carefully").And.Not.Contain("flicker"), "and no story is told about it");
+                while (!Free) { yield return Tap(Keys.escapeKey); yield return Frames(4); }
+            }
+        }
+
         [UnityTest]
         public IEnumerator PeopleSpeak_AndArePainted_WhileTheGameGoesOn()
         {

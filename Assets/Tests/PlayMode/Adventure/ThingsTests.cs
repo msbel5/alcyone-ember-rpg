@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Core;
@@ -70,6 +71,79 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Assert.That(PieceOf(heap.Id), Is.Null, "sold out is gone from the board");
             Assert.That(World.PlayerInventory.Items.Where(item => item.TemplateId == heap.TemplateId).Sum(item => item.Quantity), Is.GreaterThanOrEqualTo(had));
             PlayerRoutes.Picture("shelf-after");
+        }
+
+        /// <summary>ITEM-04: two candles, bought one after the other and put down apart, are two things for the key and for the word.</summary>
+        [UnityTest]
+        public IEnumerator TwoCandles_LieApart_AndEachIsTakenOnce()
+        {
+            yield return NewAdventure();
+            Game.WaitHours(3);
+            yield return Into(Plan.Shop);
+            var keeper = Game.HostOf(Plan.Shop, out var refusal);
+            Assert.That(keeper, Is.Not.Null, refusal);
+            int Carried() => World.PlayerInventory.Items.Where(item => item.TemplateId == "candle").Sum(item => item.Quantity);
+            List<RuntimeLooseItem> Lying() => Object.FindObjectsByType<RuntimeLooseItem>(FindObjectsSortMode.None).ToList();
+            var spots = Plan.Room(Plan.Shop).Select(Spot).Where(spot => Touching(spot + Vector3.up * 0.1f) == "nothing").ToList();
+            var (first, second) = spots.SelectMany(one => spots.Select(other => (one, other))).OrderByDescending(pair => Apart(pair.one, pair.other)).First();
+            foreach (var spot in new[] { first, second })
+            {
+                Game.ChooseTrader(keeper.Id.Value);
+                yield return WalkTo(Beside(ActorView.Of(keeper.Id.Value).position, 2.4f), 0.4f);
+                var row = Game.ReadTradeState().MerchantItems.First(item => item.TemplateId == "candle");
+                var bought = Game.ExecuteTrade(new Presentation.Ember.UI.TradeActionRequest(Presentation.Ember.UI.TradeActionKind.Buy, row.TemplateId, row.ItemId, 1, row.UnitPrice));
+                Assert.That((bought.Success, Carried()), Is.EqualTo((true, 1)), bought.Message);
+                yield return WalkTo(spot, 0.3f);
+                yield return Tap(Keys.iKey);
+                yield return Until(() => Shows("Candle"), "the pack");
+                yield return Click(Texts("Candle").First(text => text.text == "Candle")); // its card
+                yield return Click("Put down");
+                yield return Tap(Keys.escapeKey);
+                yield return Until(() => Free, "the pack to close");
+                yield return Frames(20);
+                Assert.That(Carried(), Is.Zero);
+            }
+            int gold = World.PlayerGold;
+            var numbers = World.LooseItems.Select(loose => loose.Item.Id.Value).ToList();
+            Assert.That((numbers.Count, numbers.Distinct().Count(), Lying().Count), Is.EqualTo((2, 2, 2)), "two in the book, two numbers, two on the boards");
+            PlayerRoutes.Picture("two-candles");
+
+            IEnumerator SayIt(string words)
+            {
+                yield return Tap(Keys.rKey);
+                yield return Until(() => !Free, "the table");
+                yield return Write(words);
+                yield return Click("SEND");
+                yield return Until(() => !Shows("The DM considers your words"), "the answer", 1800);
+                while (!Free) { yield return Tap(Keys.escapeKey); yield return Frames(4); }
+            }
+
+            // The second with the key, pressed twice.
+            var near = Lying().OrderBy(piece => Apart(piece.transform.position, second)).First();
+            foreach (var stand in spots.Where(spot => Apart(spot, near.transform.position) is > 0.6f and < 1.9f).OrderBy(spot => Apart(spot, Rig.position)).Take(8)) // somebody may stand before it
+            {
+                yield return WalkTo(stand, 0.25f);
+                yield return LookAt(near.transform.position + Vector3.up * 0.06f);
+                if (EmberPlayerInteractRaycaster.Prompt.ToLowerInvariant().Contains("candle")) break;
+            }
+            Assert.That(EmberPlayerInteractRaycaster.Prompt.ToLowerInvariant(), Does.Contain("candle"));
+            yield return Tap(Keys.eKey);
+            yield return Tap(Keys.eKey);
+            yield return Frames(10);
+            while (!Free) { yield return Tap(Keys.escapeKey); yield return Frames(4); }
+            Assert.That((Carried(), World.LooseItems.Count, Lying().Count), Is.EqualTo((1, 1, 1)), "one and not both");
+
+            // The first with words, from too far off and then from beside it.
+            var left = Lying().Single();
+            if (Apart(Rig.position, left.transform.position) > 2.6f)
+            {
+                yield return SayIt("I take the candle");
+                Assert.That((Carried(), World.LooseItems.Count), Is.EqualTo((1, 1)), "nobody reaches so far");
+            }
+            yield return WalkTo(spots.Where(spot => Apart(spot, left.transform.position) < 1.9f).OrderBy(spot => Apart(spot, Rig.position)).First(), 0.3f);
+            yield return SayIt("I take the candle");
+            yield return Frames(10);
+            Assert.That((Carried(), World.LooseItems.Count, Lying().Count, World.PlayerGold), Is.EqualTo((2, 0, 0, gold)), Everything);
         }
 
         [UnityTest]

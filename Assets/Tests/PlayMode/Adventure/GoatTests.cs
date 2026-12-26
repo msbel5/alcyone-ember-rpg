@@ -1,8 +1,11 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.World;
+using EmberCrpg.Presentation.Ember.Forge;
+using EmberCrpg.Presentation.Ember.Runtime;
 using EmberCrpg.Presentation.Ember.UI.Options;
 using EmberCrpg.Presentation.Ember.Views;
 using EmberCrpg.Presentation.Ember.WorldDirector;
@@ -220,6 +223,80 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             var wolf = Put("wolf", far, 2);
             yield return Until(() => wolf.Figure.sprite != null, "the wolf", 600);
             Object.Destroy(wolf.Root);
+        }
+
+        /// <summary>GOAT-04: a herd that walks before the eye, as figures and as bodies in turn, three times, as fast as the computer goes.</summary>
+        [UnityTest]
+        [UnityPlatform(exclude = new[] { RuntimePlatform.WindowsEditor })]
+        public IEnumerator AHerd_CostsLittle([Values(1, 10, 30)] int count)
+        {
+            yield return NewAdventure();
+            (int sync, int limit) = (QualitySettings.vSyncCount, Application.targetFrameRate);
+            (QualitySettings.vSyncCount, Application.targetFrameRate) = (0, -1);
+            Vector3 ahead = Rig.forward, right = Rig.right;
+            var spots = Enumerable.Range(0, count).Select(i => Floor(Rig.position + ahead * (3f + i / 6 * 1.4f) + right * ((i % 6 - 2.5f) * 1.1f))).ToList();
+            var herd = spots.Select((spot, i) => Put("goat", spot, i)).ToList();
+            var gain = new List<float>();
+            for (int round = 0; round < 3; round++)
+            {
+                float figures = 0f;
+                foreach (bool bodies in new[] { false, true })
+                {
+                    RuntimePlayerSettings.AnimalsInTheRound = bodies;
+                    yield return Until(() => herd.All(goat => bodies ? goat.Body.IsShown : goat.Figure.enabled && goat.Figure.sprite != null), "the herd", 3000);
+                    var times = new List<float>();
+                    float last = Time.realtimeSinceStartup;
+                    for (int frame = -60; frame < 600; frame++)
+                    {
+                        for (int i = 0; i < count; i++) herd[i].Root.transform.position = spots[i] + right * (Mathf.PingPong(Time.time * 0.8f + i, 1.6f) - 0.8f);
+                        yield return null;
+                        if (frame >= 0) times.Add((Time.realtimeSinceStartup - last) * 1000f);
+                        last = Time.realtimeSinceStartup;
+                    }
+                    times.Sort();
+                    float p95 = times[(int)(times.Count * 0.95f)];
+                    Note($"{count} goats {(bodies ? "in the round" : "as figures")}, turn {round + 1}: half within {times[times.Count / 2]:0.00} ms, 95 of 100 within {p95:0.00} ms, {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / 1048576} MB");
+                    if (bodies) gain.Add(p95 - figures); else figures = p95;
+                    if (round == 0) PlayerRoutes.Picture($"herd-{count}-{(bodies ? "round" : "figures")}");
+                }
+            }
+            RuntimePlayerSettings.AnimalsInTheRound = false;
+            (QualitySettings.vSyncCount, Application.targetFrameRate) = (sync, limit);
+            foreach (var goat in herd) Object.Destroy(goat.Root);
+            gain.Sort();
+            Assert.That(gain[1], Is.LessThan(3f), "in the round it may cost three milliseconds more, not more than that");
+        }
+
+        /// <summary>GOAT-03 with the picture model of this computer. In a second start of the game nothing is painted again.</summary>
+        [UnityTest]
+        public IEnumerator ACoat_PaintedByTheModel_IsPaintedOnce()
+        {
+            ForgeRuntimeHelpers.EnsureForgeBootstrap();
+            yield return Until(() => ForgeLocator.AssetForge != null, "the owner of the models");
+            if (!ForgeLocator.AssetForge.IsAvailable()) Assert.Ignore("no picture model here");
+            yield return NewAdventure();
+            int Kept() => Directory.GetFiles(Application.persistentDataPath, "*skin_goat*", SearchOption.AllDirectories).Length;
+            int before = Kept();
+            RuntimePlayerSettings.AnimalsInTheRound = true;
+            var herd = new[] { 1, 2, 2, 4 }.Select((coat, i) => Put("goat", Floor(Rig.position + Rig.forward * 3f + Rig.right * ((i - 1.5f) * 1.1f)), coat)).ToList();
+            yield return Until(() => herd.All(goat => goat.Body.IsShown), "their bodies", 3000);
+            Texture Cloth(Goat goat) => goat.Root.GetComponentInChildren<SkinnedMeshRenderer>().sharedMaterial.mainTexture;
+            var plain = herd.Select(Cloth).ToList();
+            PlayerRoutes.Picture("pelt-plain");
+            yield return Frames(3);
+            yield return Tap(Keys.iKey); // it paints while the game rests
+            float since = Time.realtimeSinceStartup;
+            while (herd.Select(Cloth).Zip(plain, (now, then) => now != then).Any(changed => !changed) && Time.realtimeSinceStartup - since < 400f) yield return null;
+            Note($"three coats {(before > 0 ? "from the disk" : "painted")} after {Time.realtimeSinceStartup - since:0.0} s by {ForgeLocator.PictureSource}, {before} files before and {Kept()} after");
+            yield return Tap(Keys.escapeKey);
+            yield return Frames(20);
+            PlayerRoutes.Picture("pelt-painted");
+            yield return Frames(3);
+            Assert.That(herd.Select(Cloth).Zip(plain, (now, then) => now != then), Has.All.True, "each wears what was painted");
+            Assert.That(Cloth(herd[1]), Is.SameAs(Cloth(herd[2])), "two with the same coat share it");
+            if (before > 0) Assert.That((Kept(), Time.realtimeSinceStartup - since < 20f), Is.EqualTo((before, true)), "nothing is painted a second time");
+            RuntimePlayerSettings.AnimalsInTheRound = false;
+            foreach (var goat in herd) Object.Destroy(goat.Root);
         }
 
         /// <summary>GOAT-05: the animals of a town are the same ones, whichever way they are shown.</summary>
