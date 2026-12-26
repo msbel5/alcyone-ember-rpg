@@ -39,7 +39,7 @@ namespace EmberCrpg.Tests.EditMode.World
         {
             while (!world.PlayerInventory.IsFull)
             {
-                var id = world.PlayerInventory.NextItemId();
+                var id = world.MintItem();
                 world.PlayerInventory.TryAdd(new InventoryItem(id, "stone_" + id.Value, "Stone", 1));
             }
         }

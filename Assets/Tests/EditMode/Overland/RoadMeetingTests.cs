@@ -37,7 +37,7 @@ namespace EmberCrpg.Tests.EditMode.Overland
             adapter.AdvanceTick(0);
             world = made;
             world.PlayerGold = 2000;
-            world.PlayerInventory.TryAdd(new InventoryItem(world.PlayerInventory.NextItemId(), "rye_bread", "Rye Bread", 9));
+            world.PlayerInventory.TryAdd(new InventoryItem(world.MintItem(), "rye_bread", "Rye Bread", 9));
             var known = Residents.BodyOf(made.NpcSeeds.First(seed => seed.Role == NpcRole.Sage).Id);
             world.NpcMemory.GetOrCreate(known).RecordEvent(new InteractionEvent(world.Time, "met_player", Player(world).Id, "somebody", string.Empty, 0, default));
             string road;

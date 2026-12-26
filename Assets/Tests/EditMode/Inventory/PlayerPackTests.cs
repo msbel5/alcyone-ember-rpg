@@ -75,9 +75,9 @@ namespace EmberCrpg.Tests.EditMode.Inventory
         public void OfTwoAlike_TheSecondIsWorn_WhileTheFirstIsSold()
         {
             var adapter = Begin(out var world);
-            var first = WorldItemCatalog.CreateForgedIronSword(world.PlayerInventory.NextItemId());
+            var first = WorldItemCatalog.CreateForgedIronSword(world.MintItem());
             world.PlayerInventory.TryAdd(first);
-            var second = WorldItemCatalog.CreateForgedIronSword(world.PlayerInventory.NextItemId());
+            var second = WorldItemCatalog.CreateForgedIronSword(world.MintItem());
             world.PlayerInventory.TryAdd(second);
             Assert.That(adapter.ReadPack().Items.Count(i => i.Name == first.DisplayName), Is.EqualTo(2), "two swords are two things");
             adapter.ApplyPackAction(adapter.ReadPack().Items.Single(i => i.Id == second.Id.Value));
@@ -95,7 +95,7 @@ namespace EmberCrpg.Tests.EditMode.Inventory
             var adapter = Begin(out var world);
             ulong home = adapter.CurrentSettlementKey;
             for (int i = 0; !world.PlayerInventory.IsFull; i++)
-                world.PlayerInventory.TryAdd(new InventoryItem(world.PlayerInventory.NextItemId(), i == 0 ? "rye_bread" : "stone_" + i, "Thing " + i, i == 0 ? 2 : 1)); // one loaf is eaten on the way
+                world.PlayerInventory.TryAdd(new InventoryItem(world.MintItem(), i == 0 ? "rye_bread" : "stone_" + i, "Thing " + i, i == 0 ? 2 : 1)); // one loaf is eaten on the way
             EnterTheDelve(adapter, world);
             Assert.That(adapter.LootDungeonChest(), Does.Contain("full"));
             Assert.That(adapter.ReadDelveChest().Sword, Is.True);
@@ -149,12 +149,13 @@ namespace EmberCrpg.Tests.EditMode.Inventory
         [Test]
         public void ChestAndKeyAvoidIdsAlreadyUsedByTrade()
         {
-            var pack = new InventoryState(4);
+            var world = new WorldFactory().Create(99);
+            var pack = world.PlayerInventory;
             var blade = WorldItemCatalog.CreateForgedIronSword(new ItemId(3002));
             pack.TryAdd(blade);
-            var loot = WorldItemCatalog.CreateWornIronSword(pack);
+            var loot = WorldItemCatalog.CreateWornIronSword(world.MintItem());
             pack.TryAdd(loot);
-            var key = WorldItemCatalog.CreateTarnishedKey(pack);
+            var key = WorldItemCatalog.CreateTarnishedKey(world.MintItem());
             Assert.That(loot.Id, Is.Not.EqualTo(blade.Id));
             Assert.That(pack.FindById(key.Id), Is.Null);
             Assert.That(pack.FindById(loot.Id).DamageBonus, Is.EqualTo(5));

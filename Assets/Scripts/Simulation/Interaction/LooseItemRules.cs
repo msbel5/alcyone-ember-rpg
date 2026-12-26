@@ -58,7 +58,7 @@ namespace EmberCrpg.Simulation.Interaction
             if (wish.Verb == Deed.Drop) return LetGo(at, wish, at.X, 0f, at.Z, "You put {0} down.");
             var loose = Find(at, wish.Item);
             if (wish.Verb == Deed.Look) return new DeedResult(true, "ok", $"{loose.Item.DisplayName}, {loose.Item.Quantity}.");
-            var piece = Goods.Piece(at.World, loose.Item, wish.Quantity, Goods.InHands(loose.Item, at.Actor.Id), at.World.PlayerInventory);
+            var piece = Goods.Piece(at.World, loose.Item, wish.Quantity, Goods.InHands(loose.Item, at.Actor.Id));
             var owner = at.World.Actors.TryGet(loose.Item.Owner, out var known) && known != at.Actor ? known : null;
             string text = $"You take {Goods.Amount(loose.Item, wish.Quantity)}.";
             loose.Item.RemoveQuantity(wish.Quantity);

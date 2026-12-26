@@ -205,7 +205,7 @@ namespace EmberCrpg.Tests.EditMode.Combat
             var player = Fighter(1, 0, 0, 30 + s.End / 2, ClassCombatProfileService.DeriveAccuracy(s), ClassCombatProfileService.DeriveDodge(s),
                 ClassCombatProfileService.DeriveArmor(s), ClassCombatProfileService.DeriveBaseDamage(s), s, ActorRole.Player);
             var warden = Fighter(2, 1, 0, DelveSiteRules.WardenHealth, apex.Accuracy + 8, apex.Dodge, apex.Armor + 2, apex.BaseDamage * 3 / 2);
-            var sword = WorldItemCatalog.CreateWornIronSword(); // it lies in the first room
+            var sword = WorldItemCatalog.CreateWornIronSword(new ItemId(3002UL)); // it lies in the first room
             var rng = new XorShiftRng(seed);
             var log = new WorldEventLog();
             var body = new BodyPartHierarchy();

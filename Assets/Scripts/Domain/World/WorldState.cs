@@ -292,6 +292,16 @@ namespace EmberCrpg.Domain.World
         public List<Shop> Shops = new List<Shop>();
         /// <summary>Who is out on the road and not at home.</summary>
         public List<EmberCrpg.Domain.Overland.Wayfarer> Wayfarers = new List<EmberCrpg.Domain.Overland.Wayfarer>();
+        /// <summary>The highest number any thing of this world ever had, 0 before the first was handed out. See <see cref="ItemNumbers"/>.</summary>
+        public ulong LastItemId;
+
+        /// <summary>A number nothing in this world has or ever had. Everything that comes into being takes its number here.</summary>
+        public ItemId MintItem()
+        {
+            if (LastItemId == 0UL) LastItemId = ItemNumbers.Highest(this);
+            return new ItemId(++LastItemId);
+        }
+
         /// <summary>What the towns of this world are laid out from. Empty in a world of the older rules, see OverlandMap.Rules.</summary>
         public List<EmberCrpg.Domain.Overland.TownFacts> TownFacts = new List<EmberCrpg.Domain.Overland.TownFacts>();
         /// <summary>What happened before the game began, by years. The log of events holds only what happened since.</summary>
@@ -388,6 +398,7 @@ namespace EmberCrpg.Domain.World
             HousePermits = other.HousePermits;
             LooseItems = other.LooseItems;
             Shops = other.Shops;
+            LastItemId = other.LastItemId;
             Wayfarers = other.Wayfarers;
             TownFacts = other.TownFacts;
             Chronicle = other.Chronicle;

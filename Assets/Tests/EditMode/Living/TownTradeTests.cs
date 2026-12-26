@@ -85,8 +85,8 @@ namespace EmberCrpg.Tests.EditMode.Living
             Assert.That(recipe.AvailabilityLabel, Does.Contain("Iron Ore"));
             Assert.That(adapter.ReadCraftingState().Recipes.First(r => r.RecipeId == "1002").AvailabilityLabel, Is.EqualTo("There is no bakery here"));
 
-            world.PlayerInventory.TryAdd(new InventoryItem(world.PlayerInventory.NextItemId(), "iron_ore", "Iron Ore", 4));
-            world.PlayerInventory.TryAdd(new InventoryItem(world.PlayerInventory.NextItemId(), "fuel", "Fuel", 2));
+            world.PlayerInventory.TryAdd(new InventoryItem(world.MintItem(), "iron_ore", "Iron Ore", 4));
+            world.PlayerInventory.TryAdd(new InventoryItem(world.MintItem(), "fuel", "Fuel", 2));
             for (int i = 0; i < 2; i++) Assert.That(adapter.ExecuteCraft("1001").Success, Is.True);
             Assert.That(adapter.ExecuteCraft("1001").Success, Is.False, "the materials are gone");
 

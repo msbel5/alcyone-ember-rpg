@@ -59,6 +59,32 @@ namespace EmberCrpg.Tests.EditMode.Save
             Assert.That(loadedMeta.envelopeVersion, Is.EqualTo(3));
         }
 
+        // FRP-39, ITEM-03: a newer version may put a game in order. The file as the older one left it stays, until the slot itself is deleted.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ANewerVersion_KeepsTheLastFileOfTheOlderOne(bool withSidecar)
+        {
+            var repo = new FileSaveRepository(_root);
+            void Write(string scene, int schema)
+            {
+                var meta = Meta(scene, "Auto");
+                meta.schemaVersion = schema;
+                repo.Save(SaveSlotId.Auto, PayloadJson(scene, schema, 20), meta);
+            }
+            string kept = repo.SlotPath(SaveSlotId.Auto) + ".v5";
+            Write("first", 5);
+            Write("second", 5);
+            Assert.That(File.Exists(kept), Is.False);
+            if (!withSidecar) File.Delete(repo.MetadataPath(SaveSlotId.Auto));
+            Write("third", 6);
+            Write("fourth", 6);
+            Assert.That(File.ReadAllText(kept), Is.EqualTo(PayloadJson("second", 5, 20)));
+            Assert.That(repo.TryLoadPayload(SaveSlotId.Auto, _ => true, out var now) ? now : null, Is.EqualTo(PayloadJson("fourth", 6, 20)));
+            Assert.That(repo.ListAll(4).Count, Is.EqualTo(1), "the list shows one game");
+            repo.Delete(SaveSlotId.Auto);
+            Assert.That(Directory.GetFiles(Path.GetDirectoryName(kept)), Is.Empty);
+        }
+
         [Test]
         public void ListAll_DeterministicOrder_QuickAutoManualAscending()
         {

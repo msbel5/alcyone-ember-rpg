@@ -52,13 +52,12 @@ namespace EmberCrpg.Simulation.World
                 refusal = "The chest is empty. You already took its sword.";
                 return false;
             }
-            sword = WorldItemCatalog.CreateWornIronSword(world.PlayerInventory);
-            if (!world.PlayerInventory.TryAdd(sword))
+            if (world.PlayerInventory.IsFull)
             {
-                sword = null;
                 refusal = "Your pack is full. The sword stays in the chest.";
                 return false;
             }
+            world.PlayerInventory.TryAdd(sword = WorldItemCatalog.CreateWornIronSword(world.MintItem()));
             Touch(world, site).SwordTaken = true;
             refusal = null;
             return true;
@@ -80,11 +79,12 @@ namespace EmberCrpg.Simulation.World
                 line = "You already carry a tarnished key.";
                 return false;
             }
-            if (!pack.TryAdd(WorldItemCatalog.CreateTarnishedKey(pack)))
+            if (pack.IsFull)
             {
                 line = "Your pack is full. The key stays on its pedestal.";
                 return false;
             }
+            pack.TryAdd(WorldItemCatalog.CreateTarnishedKey(world.MintItem()));
             Touch(world, site).KeyTaken = true;
             line = "You take the Tarnished Key. Somewhere below, a lock waits.";
             return true;

@@ -15,14 +15,15 @@ namespace EmberCrpg.Simulation.Inventory
         public const string GateWritTemplateId = "gate_writ";
         public const string AshTrainingBladeTemplateId = "ash_training_blade";
 
-        public static InventoryItem CreateEmberShard()
+        // A world is made with one of each under these numbers. Whatever comes later takes one from WorldState.MintItem.
+        public static InventoryItem CreateEmberShard(ItemId id = default)
         {
-            return new InventoryItem(new ItemId(1001), EmberShardTemplateId, "Ember Shard", 1);
+            return new InventoryItem(id.IsEmpty ? new ItemId(1001) : id, EmberShardTemplateId, "Ember Shard", 1);
         }
 
-        public static InventoryItem CreateGateWrit()
+        public static InventoryItem CreateGateWrit(ItemId id = default)
         {
-            return new InventoryItem(new ItemId(2001), GateWritTemplateId, "Gate Writ", 1);
+            return new InventoryItem(id.IsEmpty ? new ItemId(2001) : id, GateWritTemplateId, "Gate Writ", 1);
         }
 
         public static InventoryItem CreateAshTrainingBlade()
@@ -33,15 +34,15 @@ namespace EmberCrpg.Simulation.Inventory
         public const string WornIronSwordTemplateId = "worn_iron_sword";
 
         /// <summary>F16: the dungeon chest's tier-up reward — one tier above the starting blade.</summary>
-        public static InventoryItem CreateWornIronSword(InventoryState pack = null)
+        public static InventoryItem CreateWornIronSword(ItemId id)
         {
-            return new InventoryItem(FreeId(pack, 3002), WornIronSwordTemplateId, "Worn Iron Sword", 1, EquipmentSlot.Weapon, 8, 5);
+            return new InventoryItem(id, WornIronSwordTemplateId, "Worn Iron Sword", 1, EquipmentSlot.Weapon, 8, 5);
         }
 
         public const string ForgedIronSwordTemplateId = "forged_iron_sword";
 
         /// <summary>W31 smith commission: two ingots + coin become a blade one tier above the
-        /// chest sword. Caller mints the id (max+1) so repeat commissions never collide.</summary>
+        /// chest sword.</summary>
         public static InventoryItem CreateForgedIronSword(ItemId id)
         {
             return new InventoryItem(id, ForgedIronSwordTemplateId, "Forged Iron Sword", 1, EquipmentSlot.Weapon, 10, 7);
@@ -50,17 +51,10 @@ namespace EmberCrpg.Simulation.Inventory
         public const string TarnishedKeyTemplateId = "tarnished_delve_key";
 
         /// <summary>F20: the delve key — found in a middle room, CONSUMED by the boss door's lock.
-        /// One in the pack at a time; the id is reusable because the lock removes the item.</summary>
-        public static InventoryItem CreateTarnishedKey(InventoryState pack = null)
+        /// One in the pack at a time.</summary>
+        public static InventoryItem CreateTarnishedKey(ItemId id)
         {
-            return new InventoryItem(FreeId(pack, 3003), TarnishedKeyTemplateId, "Tarnished Key", 1);
-        }
-
-        // A trade or smith commission may have minted the usual quest item id already.
-        private static ItemId FreeId(InventoryState pack, ulong preferred)
-        {
-            var id = new ItemId(preferred);
-            return pack?.FindById(id) == null ? id : pack.NextItemId();
+            return new InventoryItem(id, TarnishedKeyTemplateId, "Tarnished Key", 1);
         }
     }
 }

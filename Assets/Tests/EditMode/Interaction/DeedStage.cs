@@ -63,8 +63,7 @@ namespace EmberCrpg.Tests.EditMode.Interaction
 
         public static InventoryItem Give(WorldState world, string id, string name, int quantity = 1, ActorId owner = default)
         {
-            ulong number = world.PlayerInventory.NextItemId().Value + 50_000UL;
-            Assert.That(world.PlayerInventory.TryAdd(new InventoryItem(new ItemId(number), id, name, quantity, EquipmentSlot.None, 0, 0, owner)), Is.True);
+            Assert.That(world.PlayerInventory.TryAdd(new InventoryItem(world.MintItem(), id, name, quantity, EquipmentSlot.None, 0, 0, owner)), Is.True);
             return world.PlayerInventory.Items.First(item => item.TemplateId == id && item.Owner.Equals(owner));
         }
 

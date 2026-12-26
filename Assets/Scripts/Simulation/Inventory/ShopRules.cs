@@ -45,7 +45,7 @@ namespace EmberCrpg.Simulation.Inventory
             var keeper = Residents.BodyOf(heir.Id);
             var shop = Find(world, town, keeper);
             if (shop == null) world.Shops.Add(shop = new Shop(town, keeper, null, 0));
-            foreach (var item in world.MerchantInventory.Items) shop.Stock.TryAdd(shop.Stock.FindById(item.Id) == null ? item : item.Part(FreeId(world), item.Quantity, item.Owner));
+            foreach (var item in world.MerchantInventory.Items) shop.Stock.TryAdd(item);
             shop.Gold += world.MerchantGold;
             shop.UsualGold = Math.Max(shop.UsualGold, shop.Gold);
             // A shelf that was filled before has had its first supply, and orders again what is on it.
@@ -79,7 +79,7 @@ namespace EmberCrpg.Simulation.Inventory
                 int most = trade == NpcRole.Merchant ? row.Quantity : (row.Quantity + 1) / 2;
                 int quantity = Math.Max(1, most * (60 + (int)(dice >> 16) % 41) / 100);
                 shop.Usual.Add(new ShopOrder(row.TemplateId, row.DisplayName, quantity));
-                if (!shop.Stock.Contains(row.TemplateId)) shop.Stock.TryAdd(new InventoryItem(FreeId(world), row.TemplateId, row.DisplayName, quantity));
+                if (!shop.Stock.Contains(row.TemplateId)) shop.Stock.TryAdd(new InventoryItem(world.MintItem(), row.TemplateId, row.DisplayName, quantity));
             }
             int purse = trade == NpcRole.Merchant ? 400 : trade == NpcRole.Blacksmith ? 250 : trade == NpcRole.Innkeeper ? 200 : 60;
             shop.UsualGold = Math.Max(shop.UsualGold, purse + (int)(dice >> 8) % (purse / 4));
@@ -124,7 +124,7 @@ namespace EmberCrpg.Simulation.Inventory
             {
                 int lacks = row.Quantity - shop.Stock.Items.Where(item => item.TemplateId == row.TemplateId && item.Owner.IsEmpty).Sum(item => item.Quantity);
                 int part = (lacks + 1) / 2;
-                if (part > 0 && shop.Stock.TryAdd(new InventoryItem(FreeId(world), row.TemplateId, row.Name, part))) brought += part;
+                if (part > 0 && shop.Stock.TryAdd(new InventoryItem(world.MintItem(), row.TemplateId, row.Name, part))) brought += part;
             }
             if (shop.Gold < shop.UsualGold) shop.Gold += (shop.UsualGold - shop.Gold + 1) / 2;
             shop.SuppliedAt = now.TotalMinutes;
@@ -133,7 +133,5 @@ namespace EmberCrpg.Simulation.Inventory
 
         private static void Tell(WorldState world, GameTime now, Shop shop, string source, int units)
             => world.Events?.Append(new WorldEvent(now, WorldEventKind.ShopSupplied, shop.Keeper, Residents.SiteOf(new SettlementId(shop.Town)), $"shop_supplied source:{source} units:{units} gold:{shop.Gold}"));
-
-        private static ItemId FreeId(WorldState world) => Interaction.Goods.FreshId(world);
     }
 }

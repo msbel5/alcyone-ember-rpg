@@ -113,7 +113,7 @@ namespace EmberCrpg.Simulation.Interaction
             var shop = ShopShelves.CounterOf(at.World, at.Town, shelf);
             if (wish.Verb == Deed.Look) return new DeedResult(true, "ok", shop == null || shop.Stock.Items.Count == 0 ? "The shelves are empty." : "The wares of the house.");
             var heap = shop.Stock.FindById(wish.Item);
-            var piece = Goods.Piece(at.World, heap, wish.Quantity, shop.Keeper, at.World.PlayerInventory);
+            var piece = Goods.Piece(at.World, heap, wish.Quantity, shop.Keeper);
             shop.Stock.TryRemove(wish.Item, wish.Quantity);
             at.World.PlayerInventory.TryAdd(piece);
             var state = DeedRules.Change(at, shelf);

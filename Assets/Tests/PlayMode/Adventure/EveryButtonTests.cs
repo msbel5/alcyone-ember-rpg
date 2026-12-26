@@ -44,8 +44,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             _wrong.Clear();
             var pack = World.PlayerInventory;
             foreach (var (template, name, count) in new[] { ("healing_potion", "Healing Potion", 2), ("iron_ore", "Iron Ore", 4), ("fuel", "Fuel", 2) })
-                pack.TryAdd(new InventoryItem(pack.NextItemId(), template, name, count));
-            pack.TryAdd(WorldItemCatalog.CreateWornIronSword(pack));
+                pack.TryAdd(new InventoryItem(World.MintItem(), template, name, count));
+            pack.TryAdd(WorldItemCatalog.CreateWornIronSword(World.MintItem()));
             Hero.ApplyVitals(Hero.Vitals.WithHealth(new VitalStat(Hero.Vitals.Health.Max - 9, Hero.Vitals.Health.Max)));
 
             if (Application.isBatchMode) yield return Sweep("the street", () => Frames(1)); // in a window the mouse turns the head there and points at nothing

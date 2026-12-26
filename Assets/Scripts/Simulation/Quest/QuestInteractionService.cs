@@ -143,14 +143,14 @@ namespace EmberCrpg.Simulation.Quest
                 return true;
             }
             world.PlayerGold -= CommissionGold;
-            var sword = WorldItemCatalog.CreateForgedIronSword(NextItemId(inventory));
-            if (!inventory.TryAdd(sword))
+            if (inventory.IsFull)
             {
                 world.PlayerGold += CommissionGold;
-                EnsureInventoryContains(inventory, IronIngot, "Iron Ingot", IngotsForSword);
+                EnsureInventoryContains(world, inventory, IronIngot, "Iron Ingot", IngotsForSword);
                 line = $"{name} shrugs. \"No room for a blade, no blade. Clear your pack.\"";
                 return true;
             }
+            inventory.TryAdd(WorldItemCatalog.CreateForgedIronSword(world.MintItem()));
             AppendQuestEvent(world, WorldEventKind.RecipeCompleted, actorId, "smith_commission:forged_iron_sword");
             line = $"{name} quenches the blade and offers the grip. \"Forged iron. Treat it better than your pack.\"";
             return true;
@@ -165,15 +165,6 @@ namespace EmberCrpg.Simulation.Quest
             return count;
         }
 
-        // Floor 4001 spaces quest-commission ids past ordinary pickup/crafted mints; delegates
-        // the scan to InventoryState.NextItemId — ONE arithmetic home for the scan itself.
-        private const ulong CommissionIdFloor = 4001UL;
-        private static ItemId NextItemId(InventoryState inventory)
-        {
-            ulong next = inventory.NextItemId().Value;
-            return new ItemId(next < CommissionIdFloor ? CommissionIdFloor : next);
-        }
-
         private static bool TryStartForgeQuest(WorldState world, ActorId actorId, NpcSeedRecord npc, out string line)
         {
             var inventory = world.PlayerInventory ?? (world.PlayerInventory = new InventoryState(10));
@@ -183,8 +174,8 @@ namespace EmberCrpg.Simulation.Quest
                 return true;
             }
 
-            EnsureInventoryContains(inventory, IronOre, "Iron Ore", 2);
-            EnsureInventoryContains(inventory, Fuel, "Fuel", 1);
+            EnsureInventoryContains(world, inventory, IronOre, "Iron Ore", 2);
+            EnsureInventoryContains(world, inventory, Fuel, "Fuel", 1);
 
             var quest = QuestCatalog.ForgeIronIngot();
             world.Quests.Add(quest.Id, new QuestState(quest.Tasks.Count, world.Time) { Giver = actorId.Value });
@@ -230,6 +221,7 @@ namespace EmberCrpg.Simulation.Quest
         }
 
         private static void EnsureInventoryContains(
+            WorldState world,
             InventoryState inventory,
             string templateId,
             string displayName,
@@ -243,7 +235,7 @@ namespace EmberCrpg.Simulation.Quest
             }
 
             if (existingQuantity < requiredQuantity)
-                inventory.TryAdd(new InventoryItem(inventory.NextItemId(), templateId, displayName, requiredQuantity - existingQuantity));
+                inventory.TryAdd(new InventoryItem(world.MintItem(), templateId, displayName, requiredQuantity - existingQuantity));
         }
 
         private static void AppendQuestEvent(WorldState world, WorldEventKind kind, ActorId actorId, string reason)

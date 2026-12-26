@@ -100,7 +100,7 @@ namespace EmberCrpg.Simulation.Interaction
                 {
                     var state = DeedRules.Change(at, chest);
                     var item = at.World.PlayerInventory.FindById(wish.Item);
-                    var piece = Goods.Piece(at.World, item, wish.Quantity, Goods.Outside(item, at.Actor.Id), state.Contents);
+                    var piece = Goods.Piece(at.World, item, wish.Quantity, Goods.Outside(item, at.Actor.Id));
                     at.World.PlayerInventory.TryRemove(wish.Item, wish.Quantity);
                     state.Contents.TryAdd(piece);
                     if (state.Missing == piece.DisplayName && keeper != null && piece.Owner.Equals(keeper.Id)) state.Missing = null; // brought back before anybody noticed
@@ -127,7 +127,7 @@ namespace EmberCrpg.Simulation.Interaction
             var state = at.StateOf(chest);
             var heap = state.Contents.FindById(wish.Item);
             bool free = IsFree(at, chest, heap, wish.Quantity), gift = free && !heap.Owner.IsEmpty && !heap.Owner.Equals(at.Actor.Id);
-            var piece = Goods.Piece(at.World, heap, wish.Quantity, gift ? default : Goods.InHands(heap, at.Actor.Id), at.World.PlayerInventory);
+            var piece = Goods.Piece(at.World, heap, wish.Quantity, gift ? default : Goods.InHands(heap, at.Actor.Id));
             string text = $"You take {Goods.Amount(heap, wish.Quantity)}.";
             var owner = at.World.Actors.TryGet(heap.Owner, out var known) ? known : null;
             state.Contents.TryRemove(wish.Item, wish.Quantity);

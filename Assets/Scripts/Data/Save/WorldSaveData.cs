@@ -170,6 +170,7 @@ public DungeonRoomSaveData[] dungeonRooms;
         public HousePermitSaveData[] housePermits;
         public LooseItemSaveData[] looseItems;
         public ShopSaveData[] shops;
+        public ulong lastItemId; // v6: 0 in older saves, see ItemNumbers
         // v5 too: a save without them is of a world whose towns are laid out by their kind alone.
         public TownFactsSaveData[] townFacts;
         /// <summary>What happened before the game began, a line for each: thousands of them, so not an object each.</summary>

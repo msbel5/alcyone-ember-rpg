@@ -118,7 +118,7 @@ namespace EmberCrpg.Simulation.World
             var line = world.FindTradeRoute(wagon.RouteId);
             var wares = ShopRules.Find(world, Road, driver.Id);
             if (wares == null) world.Shops.Add(wares = new Shop(Road, driver.Id, null, 0));
-            if (wagon.PayloadRemaining > 0) wares.Stock.TryAdd(new InventoryItem(Goods.FreshId(world), line.ItemTag, SettlementTradeService.NameFor(world, line.ItemTag), wagon.PayloadRemaining));
+            if (wagon.PayloadRemaining > 0) wares.Stock.TryAdd(new InventoryItem(world.MintItem(), line.ItemTag, SettlementTradeService.NameFor(world, line.ItemTag), wagon.PayloadRemaining));
             world.Caravans.Remove(wagon);
             JourneyRules.Note(world, $"wagon_lost id:{wagon.Id.Value} item:{line.ItemTag} load:{wagon.PayloadRemaining}");
         }
@@ -137,7 +137,7 @@ namespace EmberCrpg.Simulation.World
                 int quantity = heap.Quantity;
                 while (quantity > 0 && !world.PlayerInventory.HasRoomFor(heap.Part(heap.Id, quantity, driver))) quantity--;
                 if (quantity == 0) continue;
-                var piece = Goods.Piece(world, heap, quantity, driver, world.PlayerInventory);
+                var piece = Goods.Piece(world, heap, quantity, driver);
                 wares.Stock.TryRemove(heap.Id, quantity);
                 world.PlayerInventory.TryAdd(piece);
                 pieces += quantity;

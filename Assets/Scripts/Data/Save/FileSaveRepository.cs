@@ -51,13 +51,18 @@ namespace EmberCrpg.Data.Save
         public void Save(SaveSlotId id, string payloadJson, SaveSlotMetadata meta, Func<string, bool> isGood = null)
         {
             Directory.CreateDirectory(_savesDir);
-            WriteAtomically(SlotPath(id), payloadJson ?? string.Empty, isGood);
+            WriteAtomically(SlotPath(id), payloadJson ?? string.Empty, isGood, OlderVersionPath(id, meta));
 
             if (meta == null) return;
             var normalized = NormalizeMetadata(id, meta);
             try { WriteAtomically(MetadataPath(id), SerializeMetadata(normalized)); }
             catch { /* sidecar is reconstructible from payload; never fail the payload commit */ }
         }
+
+        // The last file of an older version stays beside the first one a newer version writes over it.
+        private string OlderVersionPath(SaveSlotId id, SaveSlotMetadata meta)
+            => meta != null && SlotExists(id) && (TryLoadMetadata(id, out var before) || TryReconstructMetadata(id, out before))
+                && before.schemaVersion > 0 && before.schemaVersion < meta.schemaVersion ? SlotPath(id) + ".v" + before.schemaVersion : null;
 
         public bool SlotExists(int slot) => File.Exists(SlotPath(slot));
 
@@ -90,7 +95,7 @@ namespace EmberCrpg.Data.Save
             return true;
         }
 
-        /// <summary>Delete payload+sidecar+corrupt siblings for a named slot. Best-effort and
+        /// <summary>Delete payload+sidecar+siblings (corrupt, older version) for a named slot. Best-effort and
         /// non-throwing; returns whether the payload existed before delete.</summary>
         public bool Delete(SaveSlotId id)
         {
@@ -100,7 +105,7 @@ namespace EmberCrpg.Data.Save
 
             TryDelete(payloadPath);
             TryDelete(sidecarPath);
-            TryDeleteCorruptSiblings(payloadPath);
+            TryDeleteSiblings(payloadPath);
             return existed;
         }
 
@@ -178,7 +183,8 @@ namespace EmberCrpg.Data.Save
             return true;
         }
 
-        private static void WriteAtomically(string path, string content, Func<string, bool> isGood = null)
+        /// <param name="keepAs">Where the file that is replaced goes, or null to let it go.</param>
+        private static void WriteAtomically(string path, string content, Func<string, bool> isGood = null, string keepAs = null)
         {
             var tmp = path + ".tmp";
             File.WriteAllText(tmp, content ?? string.Empty);
@@ -195,7 +201,7 @@ namespace EmberCrpg.Data.Save
             // DET-07: atomic publish. File.Replace swaps tmp into place in a single operation (atomic
             // on NTFS), so a crash can't leave the slot deleted-but-not-yet-moved (the old
             // Delete-then-Move had exactly that window). Move only when there is no existing slot.
-            if (File.Exists(path)) File.Replace(tmp, path, null);
+            if (File.Exists(path)) File.Replace(tmp, path, keepAs);
             else File.Move(tmp, path);
         }
 
@@ -208,12 +214,12 @@ namespace EmberCrpg.Data.Save
             catch { /* best-effort */ }
         }
 
-        private void TryDeleteCorruptSiblings(string payloadPath)
+        private void TryDeleteSiblings(string payloadPath)
         {
             try
             {
                 if (!Directory.Exists(_savesDir)) return;
-                var prefix = Path.GetFileName(payloadPath) + ".corrupt";
+                var prefix = Path.GetFileName(payloadPath) + ".";
                 foreach (var file in Directory.GetFiles(_savesDir))
                 {
                     if (!Path.GetFileName(file).StartsWith(prefix, StringComparison.Ordinal)) continue;

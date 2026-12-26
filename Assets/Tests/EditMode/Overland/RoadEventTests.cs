@@ -132,7 +132,7 @@ namespace EmberCrpg.Tests.EditMode.Overland
             world = made;
             world.PlayerGold = 200;
             var player = Player(world);
-            for (int i = 0; i < 4; i++) world.PlayerInventory.TryAdd(new Domain.Inventory.InventoryItem(world.PlayerInventory.NextItemId(), "rye_bread", "Rye Bread", 1));
+            for (int i = 0; i < 4; i++) world.PlayerInventory.TryAdd(new Domain.Inventory.InventoryItem(world.MintItem(), "rye_bread", "Rye Bread", 1));
             var met = Residents.BodyOf(world.NpcSeeds.First(seed => seed.Role == NpcRole.Sage).Id);
             world.NpcMemory.GetOrCreate(met).RecordEvent(new InteractionEvent(world.Time, "met_player", player.Id, "somebody", string.Empty, 0, default));
             Assert.That(adapter.TryBeginTravel(Far(adapter, 25), out _, out var road, byLand: true), Is.True, road);

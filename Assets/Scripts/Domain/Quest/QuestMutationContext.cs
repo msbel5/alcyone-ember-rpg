@@ -11,15 +11,12 @@ namespace EmberCrpg.Domain.Quest
     /// <summary>Constrained mutable quest context exposing only deterministic quest-safe world/state mutations.</summary>
     public sealed class QuestMutationContext
     {
-        private ulong _nextGrantedItemId;
-
         public QuestMutationContext(WorldState world, QuestState state, ActorId eventActorId = default, SiteId eventSiteId = default)
         {
             World = world ?? throw new ArgumentNullException(nameof(world));
             State = state ?? throw new ArgumentNullException(nameof(state));
             EventActorId = eventActorId;
             EventSiteId = eventSiteId;
-            _nextGrantedItemId = FindNextItemIdSeed(world);
         }
 
         /// <summary>Mutable deterministic world owned by the caller.</summary>
@@ -43,7 +40,7 @@ namespace EmberCrpg.Domain.Quest
             World.Events.Append(new WorldEvent(World.Time, kind, EventActorId, EventSiteId, reason));
         }
 
-        /// <summary>Grants a stackable inventory item with a deterministic synthetic id and exact requested quantity.</summary>
+        /// <summary>Grants a stackable inventory item under a number of its own and in the exact requested quantity.</summary>
         public void GrantItem(string itemTag, int quantity)
         {
             if (string.IsNullOrWhiteSpace(itemTag))
@@ -53,21 +50,9 @@ namespace EmberCrpg.Domain.Quest
             if (World.PlayerInventory == null)
                 throw new InvalidOperationException("Quest item grants require a player inventory.");
 
-            var item = new InventoryItem(new ItemId(_nextGrantedItemId++), itemTag.Trim(), itemTag.Trim(), quantity);
+            var item = new InventoryItem(World.MintItem(), itemTag.Trim(), itemTag.Trim(), quantity);
             if (!World.PlayerInventory.TryAdd(item))
                 throw new InvalidOperationException($"Quest item grant '{itemTag}' x{quantity} could not fit in the player inventory.");
-        }
-
-        private static ulong FindNextItemIdSeed(WorldState world)
-        {
-            // ONE inventory scan lives on InventoryState.NextItemId; world.Items extends it further
-            // because grants collide with BOTH stores. Floor 1 keeps ItemId(0) reserved as Empty.
-            ulong max = world.PlayerInventory != null ? world.PlayerInventory.NextItemId().Value : 1UL;
-            if (world.Items != null)
-                foreach (var item in world.Items.Records)
-                    if (item.Id.Value >= max)
-                        max = item.Id.Value + 1UL;
-            return max;
         }
     }
 }

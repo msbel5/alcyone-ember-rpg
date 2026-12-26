@@ -207,6 +207,7 @@ inventory = ToInventoryData(world.PlayerInventory),
                 housePermits = ToPermitData(world.HousePermits),
                 looseItems = ToLooseItemData(world.LooseItems),
                 shops = ToShopData(world.Shops),
+                lastItemId = world.LastItemId,
                 townFacts = ToTownFactsData(world.TownFacts),
                 chronicle = ToPastData(world.Chronicle),
                 playerKnownSpellIds = (world.PlayerKnownSpellIds ?? new List<string>()).ToArray(),
@@ -473,6 +474,8 @@ world.Items = ToItemStore(data.itemRecords);
             world.GuardWarningCount = data.guardWarningCount;
             world.EncounterActive = data.encounterActive;
             world.LastNarrative = data.lastNarrative;
+            world.LastItemId = data.lastItemId;
+            ItemNumbers.Settle(world);
             return world;
         }
     }

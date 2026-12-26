@@ -56,16 +56,15 @@ namespace EmberCrpg.Simulation.Interaction
             var store = new InventoryState(FixtureState.Room);
             var dice = new XorShiftRng(Fnv1a.Fold32(at.Town.Plan.Seed, chest.Id.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             var goods = GoodsOf(at.Town.Plan.UseOf(chest.House));
-            ulong next = Goods.FreshId(at.World).Value;
             var owner = keeper?.Id ?? default;
             int kinds = keeper == null ? dice.NextInt(2) : 2 + dice.NextInt(3); // not much is left where nobody lives
             for (int i = 0; i < kinds; i++)
             {
                 var (id, name, most) = goods[dice.NextInt(goods.Length)];
-                if (!store.Contains(id)) store.TryAdd(new InventoryItem(new ItemId(next++), id, name, 1 + dice.NextInt(most), EquipmentSlot.None, 0, 0, owner));
+                if (!store.Contains(id)) store.TryAdd(new InventoryItem(at.World.MintItem(), id, name, 1 + dice.NextInt(most), EquipmentSlot.None, 0, 0, owner));
             }
             if (keeper != null && !at.Town.Plan.IsPublic(chest.House) && dice.NextInt(3) == 0)
-                store.TryAdd(new InventoryItem(new ItemId(next), DoorRules.KeyTo(at.Town.KeyOf(chest.House)), "House Key", 1, EquipmentSlot.None, 0, 0, owner));
+                store.TryAdd(new InventoryItem(at.World.MintItem(), DoorRules.KeyTo(at.Town.KeyOf(chest.House)), "House Key", 1, EquipmentSlot.None, 0, 0, owner));
             return store;
         }
     }

@@ -34,17 +34,17 @@ namespace EmberCrpg.Simulation.Inventory
                 return "The trade slips; your Ember Shard never leaves your hand.";
             if (!world.MerchantInventory.TryRemove(WorldItemCatalog.GateWritTemplateId, 1))
             {
-                world.PlayerInventory.TryAdd(WorldItemCatalog.CreateEmberShard());
+                world.PlayerInventory.TryAdd(WorldItemCatalog.CreateEmberShard(world.MintItem()));
                 return "Quartermaster Ivo reaches for a writ that is no longer there.";
             }
-            if (!world.PlayerInventory.TryAdd(WorldItemCatalog.CreateGateWrit()))
+            if (!world.PlayerInventory.TryAdd(WorldItemCatalog.CreateGateWrit(world.MintItem())))
             {
-                world.PlayerInventory.TryAdd(WorldItemCatalog.CreateEmberShard());
-                world.MerchantInventory.TryAdd(WorldItemCatalog.CreateGateWrit());
+                world.PlayerInventory.TryAdd(WorldItemCatalog.CreateEmberShard(world.MintItem()));
+                world.MerchantInventory.TryAdd(WorldItemCatalog.CreateGateWrit(world.MintItem()));
                 return "Your inventory is too full to carry a sealed gate writ.";
             }
 
-            world.MerchantInventory.TryAdd(WorldItemCatalog.CreateEmberShard());
+            world.MerchantInventory.TryAdd(WorldItemCatalog.CreateEmberShard(world.MintItem()));
             var memory = world.NpcMemory.GetOrCreate(world.Actors.FirstByRole(ActorRole.Merchant).Id);
             memory.RecordEvent(new InteractionEvent(
                 world.Time,

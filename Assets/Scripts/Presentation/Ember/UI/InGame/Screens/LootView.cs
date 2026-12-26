@@ -77,7 +77,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                 if (items.Inscription) rows.Add(Text("A strip of copper with writing on it", Sans, 15, Parch));
                 if (items.Sword)
                 {
-                    var sword = WorldItemCatalog.CreateWornIronSword();
+                    var sword = WorldItemCatalog.CreateWornIronSword(default);
                     rows.Add(Text($"{sword.DisplayName}    +{sword.AccuracyBonus} accuracy    +{sword.DamageBonus} damage", Sans, 15, Parch));
                 }
                 bool empty = !items.Sword && !items.Inscription;

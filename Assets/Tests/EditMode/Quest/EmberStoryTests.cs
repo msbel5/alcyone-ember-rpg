@@ -79,6 +79,8 @@ namespace EmberCrpg.Tests.EditMode.Quest
                 adapter = Reload(adapter, out world);
             }
 
+            Assert.That(world.PlayerInventory.Items.Where(item => item.TemplateId == EmberCrpg.Simulation.Inventory.WorldItemCatalog.WornIronSwordTemplateId)
+                .Select(item => item.Id).Distinct().Count(), Is.EqualTo(3), "three ruins, three swords, three numbers (ITEM-02)");
             Assert.That(world.MainQuest.Act, Is.EqualTo(2));
             var way = adapter.ReadQuestGuidance();
             Assert.That(way.Step, Is.EqualTo("Read the inscription"));

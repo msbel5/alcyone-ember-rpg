@@ -77,7 +77,6 @@ namespace EmberCrpg.Simulation.Inventory
             if (world == null || world.MerchantStoreSeeded || world.MerchantInventory == null || seedItems == null)
                 return;
 
-            ulong nextId = InventoryState.NextItemIdAcross(world.PlayerInventory, world.MerchantInventory).Value;
             for (int i = 0; i < seedItems.Count; i++)
             {
                 var seed = seedItems[i];
@@ -85,7 +84,7 @@ namespace EmberCrpg.Simulation.Inventory
                     continue;
                 if (world.MerchantInventory.Contains(seed.TemplateId))
                     continue;
-                if (!world.MerchantInventory.TryAdd(new InventoryItem(new ItemId(nextId++), seed.TemplateId, seed.DisplayName, seed.Quantity)))
+                if (!world.MerchantInventory.TryAdd(new InventoryItem(world.MintItem(), seed.TemplateId, seed.DisplayName, seed.Quantity)))
                     break;
             }
 
@@ -126,14 +125,13 @@ namespace EmberCrpg.Simulation.Inventory
                 return new TradeOperationResult(false, "You do not have enough gold.");
 
             var name = item?.DisplayName ?? NameFor(world, templateId);
-            var id = InventoryState.NextItemIdAcross(world.PlayerInventory, shelf);
-            var bought = item == null
-                ? new InventoryItem(id, templateId, name, quantity)
-                : item.Part(id, quantity, item.Owner); // stolen goods stay stolen in every hand
-            if (!world.PlayerInventory.HasRoomFor(bought))
+            var wanted = item ?? new InventoryItem(default, templateId, name, quantity); // the town store knows goods and no things
+            if (!world.PlayerInventory.HasRoomFor(wanted))
                 return new TradeOperationResult(false, "Your pack has no room for that purchase.");
 
-            // Everything was checked above, so from here on nothing can fail half way.
+            // Everything was checked above, so from here on nothing can fail half way. A whole heap stays the heap it was, and
+            // stolen goods stay stolen in every hand.
+            var bought = wanted.Part(item != null && fromTown == 0 && quantity == item.Quantity ? item.Id : world.MintItem(), quantity, wanted.Owner);
             if (fromShelf > 0) shelf.TryRemove(item.Id, fromShelf);
             if (fromTown > 0) stockpile.Remove(templateId, fromTown);
             world.PlayerInventory.TryAdd(bought);
@@ -167,10 +165,10 @@ namespace EmberCrpg.Simulation.Inventory
             var shelf = shop?.Stock ?? world.MerchantInventory;
             // The town store keeps no names, so what was stolen is not mixed into it.
             var stockpile = item.Owner.IsEmpty ? TownStore(world, town, templateId) : null;
-            var sold = item.Part(InventoryState.NextItemIdAcross(world.PlayerInventory, shelf), quantity, item.Owner);
-            if (stockpile == null && !shelf.HasRoomFor(sold))
+            if (stockpile == null && !shelf.HasRoomFor(item))
                 return new TradeOperationResult(false, "The merchant has no room for more stock.");
 
+            var sold = stockpile != null ? item : Interaction.Goods.Piece(world, item, quantity, item.Owner);
             world.PlayerInventory.TryRemove(item.Id, quantity);
             if (stockpile != null) stockpile.Add(templateId, quantity);
             else shelf.TryAdd(sold);

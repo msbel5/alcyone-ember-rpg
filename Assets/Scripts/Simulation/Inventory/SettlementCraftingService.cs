@@ -63,7 +63,6 @@ namespace EmberCrpg.Simulation.Inventory
                 return false;
             }
 
-            ulong nextItemId = world.PlayerInventory.NextItemId().Value;
             world.Events ??= new WorldEventLog();
             while (!order.IsComplete)
             {
@@ -72,7 +71,7 @@ namespace EmberCrpg.Simulation.Inventory
                     world.PlayerInventory,
                     world.Events,
                     output => new InventoryItem(
-                        new ItemId(nextItemId++),
+                        world.MintItem(),
                         output.ItemTag,
                         displayNameResolver(output.ItemTag),
                         1));
@@ -92,7 +91,7 @@ namespace EmberCrpg.Simulation.Inventory
             var after = pack.Clone();
             foreach (var input in recipe.Inputs) after.TryRemoveStackable(input.ItemTag, input.Quantity);
             foreach (var output in recipe.Outputs)
-                if (!after.TryAdd(new InventoryItem(after.NextItemId(), output.ItemTag, name(output.ItemTag), output.Quantity))) return false;
+                if (!after.TryAdd(new InventoryItem(default, output.ItemTag, name(output.ItemTag), output.Quantity))) return false;
             return true;
         }
 
