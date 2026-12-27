@@ -17,13 +17,20 @@ namespace EmberCrpg.Simulation.AiDm
             @"\b(?:set|give|add|grant|raise|make|change)\b.*\b(?:gold|coins?|items?|level|health|mana|xp)\b|\b(?:secrets?|hidden|killer|murderer|traitor|future)\b", Loose);
 
         private readonly List<(string Keys, string Text)> _facts = new List<(string, string)>();
+        private string _certain;
 
         /// <param name="keys">Words of a question this fact answers, as a regex alternation.</param>
-        public DmKnowledge Add(string keys, string text)
+        /// <param name="certain">Whoever asks for this needs the thing itself. A model would only tell it wrong.</param>
+        public DmKnowledge Add(string keys, string text, bool certain = false)
         {
-            if (!string.IsNullOrWhiteSpace(text)) _facts.Add((keys, text.Trim()));
+            if (string.IsNullOrWhiteSpace(text)) return this;
+            _facts.Add((keys, text.Trim()));
+            if (certain) _certain = keys;
             return this;
         }
+
+        /// <summary>The question has an answer the rules give word for word.</summary>
+        public bool IsCertain(string question) => _certain != null && Regex.IsMatch(question ?? string.Empty, @"\b(?:" + _certain + @")\b", Loose);
 
         public override string ToString() => string.Join("\n", _facts.Select(fact => fact.Text));
 

@@ -57,6 +57,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Sweep("spellbook", () => Open("spellbook"), ("CAST NOW", Elsewhere), ("Flame Bolt", Chosen), ("2 · ", "playerKnownSpellIds"));
             yield return Sweep("journal", () => Open("journal"), ("Grashethyshstead", Chosen));
             yield return Sweep("worldmap", () => Open("worldmap"));
+            yield return Sweep("rest", () => Open("rest"), ("WAIT", Elsewhere), ("SLEEP", Elsewhere));
             yield return Sweep("colony", () => Open("colony"));
             yield return Sweep("consul", () => Open("consul"));
             yield return Sweep("crafting", () => Open("crafting"), ("CRAFT", "inventory worldEventNextSequence worldEvents"));

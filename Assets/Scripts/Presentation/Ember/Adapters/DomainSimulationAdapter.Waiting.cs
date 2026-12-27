@@ -5,16 +5,36 @@ using EmberCrpg.Simulation.World;
 
 namespace EmberCrpg.Presentation.Ember.Adapters
 {
-    /// <summary>Waiting, by the key or in words. Both let the same minutes pass, one hour at a time, and both break off when
+    /// <summary>What the page for waiting and resting says.</summary>
+    /// <param name="Refusal">Why neither can be had now, or null.</param>
+    /// <param name="Sleep">What a night here is good for.</param>
+    public sealed record WaitPage(GameTime Now, string Place, string Refusal, int MostHours, int SleepMinutes, string Sleep);
+
+    /// <summary>Waiting, on its page or in words. Both let the same minutes pass, one hour at a time, and both break off when
     /// somebody comes for the player.</summary>
     public sealed partial class DomainSimulationAdapter
     {
-        internal const string WaitScreen = "wait";
+        /// <summary>The page on which one chooses, and the hours that pass then.</summary>
+        internal const string RestPage = "rest", WaitScreen = "wait";
         private (int Minutes, string Words)? _offeredWait; // told what it means and not yet agreed to
         private int _waitMinutes, _waitLeft, _waitHealth, _waitBounty;
 
+        /// <summary>Reading it changes nothing.</summary>
+        public WaitPage ReadWaiting()
+        {
+            int hours = RestHoursUntilDawn();
+            string sleep = null;
+            if (_world.OpenLand != null) sleep = $"You make camp here. Meals in the pack: {EmberCrpg.Simulation.Overland.JourneyRules.Meals(_world)}, for {Travellers}.";
+            else if (TryGetPlayer(out var player))
+            {
+                var health = PlayerRestService.RestedVitals(player.Vitals, hours).Health;
+                sleep = health.Current > player.Vitals.Health.Current ? $"Health {player.Vitals.Health.Current} → {health.Current} of {health.Max}, and all your mana." : "You are not hurt. It brings back all your mana.";
+            }
+            return new WaitPage(_world.Time, ResolveStartingSettlementName() ?? "Open land", IsPursued(out var pursuit) ? pursuit : null, _world.OpenLand != null ? 1 : 24, hours * 60, sleep);
+        }
+
         /// <summary>The screen lets the time pass, so that the player sees it and the world lives through it.</summary>
-        private void BeginToWait(int minutes)
+        public void BeginToWait(int minutes)
         {
             _waitMinutes = minutes;
             ScreenRequestSignal.Request(WaitScreen);
@@ -58,6 +78,11 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var offered = _offeredWait;
             _offeredWait = null;
             string said = (text ?? string.Empty).Trim().TrimEnd('.', '!').ToLowerInvariant();
+            if (WaitWords.IsRest(said))
+            {
+                ScreenRequestSignal.Request(RestPage);
+                return "Say how long, on the page that opens.";
+            }
             if (offered is { } agreed && (said == "yes" || said == Yes(agreed.Words).TrimEnd('.').ToLowerInvariant()))
             {
                 if (WhyNotWait(agreed.Minutes) is { } changed) return changed;

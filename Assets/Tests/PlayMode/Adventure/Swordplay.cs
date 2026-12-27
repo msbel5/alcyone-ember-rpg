@@ -237,6 +237,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         {
             long before = World.Time.TotalMinutes;
             yield return Tap(Keys.hKey);
+            yield return Until(() => Shows("SLEEP UNTIL DAWN"), "the page to rest");
+            yield return Tap(Keys.hKey);
             yield return Until(() => World.Time.TotalMinutes > before + 30, "the night to begin");
             yield return Until(() => !Shows("You sleep") && !Shows("Day breaks"), "the night to end", 3000);
         }
@@ -266,6 +268,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             {
                 long before = World.Time.TotalMinutes;
                 yield return Tap(Keys.tKey);
+                yield return Until(() => Shows("WAIT 1 HOUR"), "the page to wait");
+                yield return Tap(Keys.enterKey);
                 yield return Until(() => World.Time.TotalMinutes >= before + 60 && !Shows("An hour passes"), "the hour to pass");
             }
             yield return Frames(90); // for everybody to walk where the hour has them

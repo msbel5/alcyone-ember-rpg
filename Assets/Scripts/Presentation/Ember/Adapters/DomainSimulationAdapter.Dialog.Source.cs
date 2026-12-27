@@ -285,7 +285,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 _topicsStale = true;
                 _currentDialogLine = told;
                 _offer = ConsumePendingFateFollowups()?.FirstOrDefault();
-                if (_waitMinutes > 0) BrokenOffBecause = told;
+                if (WorldDirector.ScreenRequestSignal.Pending != null) BrokenOffBecause = told; // it goes on in the world, or on a page of its own
                 return;
             }
             _nightPrice = 0; // whatever else is said puts the price off the table
@@ -310,6 +310,13 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             bool claim = NpcLocalVoice.Classify(text) == PlayerSpeech.Claim;
             Remember(claim ? "player_told" : "player_asked", claim ? text : "free_text:" + text);
             _currentDialogLine = line;
+            // A slip of the pen or of the microphone is asked back: "oak", where an oath was the subject.
+            if (!known && !claim && NpcLocalVoice.Meant(TopicsNow(), text) is { } meant)
+            {
+                _offer = Sentence(meant);
+                _currentDialogLine = $"Do you mean this? “{_offer}”";
+                return;
+            }
             // What the rules know is whole. A small model that adds to it says it twice, or the opposite.
             if (!known) GenerateAnswer("free_text:" + text, text, null, claim);
         }

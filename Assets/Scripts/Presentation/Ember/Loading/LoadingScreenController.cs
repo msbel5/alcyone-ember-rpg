@@ -20,7 +20,7 @@ namespace EmberCrpg.Presentation.Ember.Loading
         {
             EmberKeys.Name("interact") + " talks to people, opens chests and works doors.",
             "Pick a question or write your own. People remember what you told them.",
-            "Sleep until dawn with " + EmberKeys.Name("rest") + ". It mends wounds and brings mana back.",
+            "Wait or sleep until dawn with " + EmberKeys.Name("wait") + ". Sleep mends wounds and brings mana back.",
             "Your journal (" + EmberKeys.Name("journal") + ") keeps what you have learned so far.",
             "The map (" + EmberKeys.Name("worldmap") + ") tells you how long a road takes before you set out.",
             "Arriving somewhere writes the auto save. Your own slots change only when you save.",

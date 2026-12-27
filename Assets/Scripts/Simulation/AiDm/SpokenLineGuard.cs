@@ -22,13 +22,18 @@ namespace EmberCrpg.Simulation.AiDm
             @"\b(?:north|south|east|west)(?:east|west)?(?:ern|wards?)?\b" +
             @"|\b(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|dozen|few|several|many|hundreds?|thousands?)(?: of)? (?:hours?|days?|weeks?|months?|years?|miles?|leagues?|nights?)\b", Loose);
 
+        // The machine and not the person: it speaks of the talk itself, or of its duty to help.
+        private static readonly Regex Machine = new Regex(
+            @"\bas an? (?:ai|assistant|language model)\b|\blanguage model\b|\b(?:current|this|our|previous) (?:context|conversation|prompt|response|message)\b|\blast thing you said\b|\b(?:plan|give|provide|formulate) (?:an? )?(?:response|answer)\b" +
+            @"|\bwaiting for you to (?:ask|say|speak|respond)\b|\bi apologi[sz]e\b|\b(?:how|what) (?:can|may|could) i (?:assist|help|do for)\b|\bassist (?:you|with)\b|\bi (?:am|'m) (?:unable|not able|here) to\b|\b(?:the )?(?:player|user|npc)\b", Loose);
+
         private static readonly Regex Label = new Regex(@"^[\p{L} ]{2,30}:\s", RegexOptions.CultureInvariant); // it speaks for somebody else
 
         /// <param name="told">Everything the model was told. What stands there may be said again.</param>
         /// <param name="question">The player's own words. A name in them may be repeated, a number may not.</param>
         public static bool Holds(string line, string told, string question)
         {
-            if (string.IsNullOrWhiteSpace(line) || Label.IsMatch(line) || Binding.IsMatch(line)) return false;
+            if (string.IsNullOrWhiteSpace(line) || Label.IsMatch(line) || Binding.IsMatch(line) || Machine.IsMatch(line)) return false;
             foreach (Match measure in Measure.Matches(line))
                 if ((told ?? string.Empty).IndexOf(measure.Value, System.StringComparison.OrdinalIgnoreCase) < 0) return false;
             return new DmKnowledge().Add(string.Empty, told).Supports(line, question);

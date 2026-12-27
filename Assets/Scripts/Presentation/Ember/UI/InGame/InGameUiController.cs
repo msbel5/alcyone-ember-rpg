@@ -44,6 +44,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         private SaveLoadView _activeSaveLoad;
         private CombatView _activeCombat;
         private DeathView _activeDeath;
+        private WaitView _activeWait;
         private string _activeScreenId;              // the id OpenScreen was called with; its own key closes it again
         private bool _backToPause;                   // opened from the pause menu, so Esc and ✕ return there
         private bool _oraclePending;
@@ -148,7 +149,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                     string.Join(" · ",
                         "Move " + EmberKeys.Name("forward") + EmberKeys.Name("left") + EmberKeys.Name("back") + EmberKeys.Name("right"),
                         "Talk and use " + EmberKeys.Name("interact"), "Map " + EmberKeys.Name("worldmap"),
-                        "Wait " + EmberKeys.Name("wait"), "Sleep " + EmberKeys.Name("rest"), "Say aloud " + EmberKeys.Name("say"), "Ask the DM " + EmberKeys.Name("consul")), "BEGIN");
+                        "Wait or rest " + EmberKeys.Name("wait"), "Say aloud " + EmberKeys.Name("say"), "Ask the DM " + EmberKeys.Name("consul")), "BEGIN");
             }
 
             if (_hud == null) return;
@@ -236,8 +237,8 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                     if (EmberDomainAdapterLocator.Current is EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter fateAdapter)
                         _activeOracle.AbsorbSuggestions(fateAdapter.ConsumePendingFateFollowups());
                     _oraclePending = false;
-                    if (EmberCrpg.Presentation.Ember.WorldDirector.ScreenRequestSignal.Pending == EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter.WaitScreen)
-                        CloseScreen(); // what was agreed to at the table happens in the world
+                    if (EmberCrpg.Presentation.Ember.WorldDirector.ScreenRequestSignal.Pending != null)
+                        CloseScreen(); // what was agreed to at the table happens in the world, or on a page of its own
                 }
             }
 
@@ -456,6 +457,10 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 case "colony":
                     new ColonyView(c, StepBack, (EmberDomainAdapterLocator.Current as DomainSimulationAdapter)?.ReadTown());
                     break;
+                case DomainSimulationAdapter.RestPage:
+                    if (EmberDomainAdapterLocator.Current is DomainSimulationAdapter stays)
+                        _activeWait = new WaitView(c, StepBack, stays.ReadWaiting(), minutes => { CloseScreen(); stays.BeginToWait(minutes); }, () => LieDown(stays));
+                    break;
                 case "say":
                     EmberCrpg.Presentation.Ember.Audio.VoiceInput.Hint = () => (EmberDomainAdapterLocator.Current as DomainSimulationAdapter)?.LikelyWords();
                     _say = new SayView(c, CloseScreen, SayIt);
@@ -532,7 +537,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             EmberCrpg.Presentation.Ember.Audio.SpeechDirector.StopConversationSpeech(); // 'cikinca konusmaya devam ediyor'
             _activeCharacter = null;
             _activeOracle = null; _oraclePending = false; _activeTrade = null; _activeCrafting = null; _activeSaveLoad = null; _activeCombat = null;
-            _activeDeath = null; _activeScreenId = null; _backToPause = false;
+            _activeDeath = null; _activeWait = null; _activeScreenId = null; _backToPause = false;
             if (_activeScreen != null) { _activeScreen.RemoveFromHierarchy(); _activeScreen = null; }
             // Safety net for IgModal-based views in case the tracked element ever desyncs.
             for (var open = _stage.Canvas.Q("IgModalOverlay"); open != null; open = _stage.Canvas.Q("IgModalOverlay"))
@@ -1272,6 +1277,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             dayLabel.style.fontSize = IgDesign.Px(18);
             dayLabel.style.color = new Color(0.78f, 0.75f, 0.70f);
             dayLabel.style.marginTop = 10;
+            dayLabel.style.unityTextAlign = TextAnchor.UpperCenter;
             overlay.Add(dayLabel);
 
             _stage.Canvas.Add(overlay); // travel: the scene reload tears it down; wait/rest removes it itself
@@ -1314,26 +1320,18 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             _hurtFlash.style.opacity = Mathf.Clamp01(remain / 0.35f) * 0.85f;
         }
 
-        // PLAYTEST ("wait tusu da rest tusu da olmali"): T waits an hour, H sleeps until dawn.
-        // Same hour-stepped sim advance as fast travel, so the world (schedules, needs, weather,
-        // cadences) truly lives through the skipped time - nothing is teleported.
-        private void BeginTimeSkip(bool rest)
+        // Chosen on the page of WaitView. The world lives through the hours one by one (schedules, needs, weather),
+        // nothing is teleported.
+        private void LieDown(DomainSimulationAdapter adapter)
         {
-            if (_timeSkipRunning || _activeDialog != null) return;
-            var adapter = EmberDomainAdapterLocator.Current as DomainSimulationAdapter;
-            if (adapter == null) return;
-            if (adapter.IsPursued(out var pursuit))
-            {
-                adapter.LogCombat(pursuit);
-                return;
-            }
+            CloseScreen();
             string camp = null;
-            if (rest && adapter.World.OpenLand != null && !adapter.MakeCamp(out camp))
+            if (adapter.World.OpenLand != null && !adapter.MakeCamp(out camp))
             {
                 HudNotice.Show(camp);
                 return;
             }
-            StartCoroutine(TimeSkipRoutine(adapter, rest ? TimeSkip.Rest : TimeSkip.Wait, camp));
+            StartCoroutine(TimeSkipRoutine(adapter, TimeSkip.Rest, camp));
         }
 
         private enum TimeSkip { Wait, Rest, Watch }
@@ -1354,13 +1352,14 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             }
             for (int h = 1; h <= hours && stopped == null; h++)
             {
-                label.text = kind == TimeSkip.Rest ? $"You sleep - hour {h} of {hours}"
-                    : kind == TimeSkip.Watch ? $"You stand the watch. Hour {h} of {hours}" : hours == 1 ? "An hour passes..." : $"You wait - hour {h} of {hours}";
                 int step = Mathf.Min(60, minutes - passed);
                 adapter.WaitFor(step);
                 passed += step;
+                var now = adapter.World.Time;
+                label.text = (kind == TimeSkip.Rest ? $"You sleep - hour {h} of {hours}"
+                    : kind == TimeSkip.Watch ? $"You stand the watch. Hour {h} of {hours}" : hours == 1 ? "An hour passes..." : $"You wait - hour {h} of {hours}") + $"\nDay {now.DayOfYear}, {now.Hour:00}:{now.Minute:00}";
                 stopped = adapter.WhatStopsTheWait(kind == TimeSkip.Wait ? minutes - passed : 0);
-                yield return null;
+                yield return new WaitForSecondsRealtime(Mathf.Min(0.08f, 2f / hours)); // one sees the clock go round
             }
             if (stopped != null)
             {
@@ -1463,6 +1462,9 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 _activeDialog.ChooseTopic(EmberInput.NumberKeyDown());
                 return;
             }
+            if (_activeWait != null && EmberInput.KeyDown(KeyCode.LeftArrow)) _activeWait.Step(-1);
+            else if (_activeWait != null && EmberInput.KeyDown(KeyCode.RightArrow)) _activeWait.Step(1);
+            else if (_activeWait != null && EmberInput.KeyDown(KeyCode.Return)) { _activeWait.Wait(); return; }
             if (_activeDialog != null && EmberInput.KeyDown(KeyCode.DownArrow)) _activeDialog.MarkTopic(1);
             else if (_activeDialog != null && EmberInput.KeyDown(KeyCode.UpArrow)) _activeDialog.MarkTopic(-1);
             else if (_activeDialog != null && EmberInput.KeyDown(KeyCode.Return)) _activeDialog.TakeMarkedTopic();
@@ -1480,7 +1482,9 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                         return;
                     case "screens": ToggleBrowser(); return;
                     case "wait": case "rest":
-                        if (!IsAnyOpen()) BeginTimeSkip(rest: row.Id == "rest");
+                        if (_activeWait == null) { if (!IsAnyOpen()) OpenScreen(DomainSimulationAdapter.RestPage); }
+                        else if (row.Id == "rest") _activeWait.Sleep();
+                        else CloseScreen();
                         return;
                     case "lantern":
                         if (!IsAnyOpen()) (EmberDomainAdapterLocator.Current as DomainSimulationAdapter)?.SwitchLantern();
@@ -1578,7 +1582,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         private static readonly (string id, string label)[] AllScreens =
         {
             ("inventory", "Inventory"), ("character", "Character"), ("spellbook", "Spellbook"),
-            ("journal", "Journal"), ("worldmap", "World Map"), ("colony", "Settlement"), ("consul", "Ask the DM"),
+            ("journal", "Journal"), ("worldmap", "World Map"), (DomainSimulationAdapter.RestPage, "Wait or Rest"), ("colony", "Settlement"), ("consul", "Ask the DM"),
             ("crafting", "Crafting"), ("savegame", "Save / Load"), ("pause", "Pause"),
         };
 
@@ -1586,7 +1590,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         // level-up and death open from the world, so they are not listed.
         private void BuildScreenBrowser(VisualElement canvas)
         {
-            var wrap = new VisualElement();
+            var wrap = new VisualElement { pickingMode = PickingMode.Ignore }; // the clock and its button lie beside the pill
             // Full-width row, children centred — robustly keeps the pill + dropdown centred under the ☰ (the old
             // left:50% + translate slid the opened dropdown off to the right).
             wrap.style.position = Position.Absolute; wrap.style.top = 8; wrap.style.left = 0; wrap.style.right = 0;

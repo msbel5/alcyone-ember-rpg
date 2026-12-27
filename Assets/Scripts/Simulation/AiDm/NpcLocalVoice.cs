@@ -155,6 +155,37 @@ namespace EmberCrpg.Simulation.AiDm
                 "No one has told me anything about that.");
         }
 
+        /// <summary>The subject whose word is nearly the one that was said: it begins alike and differs by two letters at the most. Null when
+        /// a word fits as it is, or none does.</summary>
+        public static AskAboutTopic Meant(IReadOnlyList<AskAboutTopic> topics, string text)
+        {
+            AskAboutTopic best = null;
+            int least = 3;
+            foreach (Match said in Regex.Matches((text ?? string.Empty).ToLowerInvariant(), @"[\p{L}]{3,}"))
+                foreach (var topic in topics)
+                    foreach (Match word in Regex.Matches((topic.Id + " " + topic.Label).ToLowerInvariant(), @"[\p{L}]{4,}"))
+                    {
+                        if (Vague.Contains(word.Value) || Vague.Contains(said.Value) || word.Value[0] != said.Value[0] || word.Value[1] != said.Value[1]) continue;
+                        int apart = Apart(said.Value, word.Value);
+                        if (apart >= least) continue;
+                        (best, least) = (topic, apart);
+                    }
+            return best;
+        }
+
+        private static int Apart(string a, string b)
+        {
+            var row = new int[b.Length + 1];
+            for (int j = 0; j <= b.Length; j++) row[j] = j;
+            for (int i = 1; i <= a.Length; i++)
+            {
+                int before = row[0]++;
+                for (int j = 1; j <= b.Length; j++)
+                    (before, row[j]) = (row[j], Math.Min(Math.Min(row[j], row[j - 1]) + 1, before + (a[i - 1] == b[j - 1] ? 0 : 1)));
+            }
+            return row[b.Length];
+        }
+
         private static bool Mentions(string text, AskAboutTopic topic)
         {
             foreach (var word in (topic.Id + " " + topic.Label).Split(' ', '_', '-'))
@@ -164,7 +195,11 @@ namespace EmberCrpg.Simulation.AiDm
         }
 
         private static readonly HashSet<string> Vague = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { "their", "about", "matters", "recent", "local", "work", "life", "land", "working", "goods", "hereabouts" };
+            { "their", "about", "matters", "recent", "local", "work", "life", "land", "working", "goods", "hereabouts",
+              // and what stands in any sentence at all
+              "the", "this", "that", "these", "those", "there", "then", "than", "them", "they", "you", "your", "what", "when", "where", "which", "who", "whom", "why", "how", "with", "will", "would",
+              "want", "were", "was", "for", "from", "have", "has", "had", "here", "her", "his", "him", "can", "could", "should", "shall", "take", "tell", "talk", "speak", "say", "ask", "and", "are",
+              "not", "now", "any", "all", "some", "more", "very", "know", "need", "like", "come", "back", "people", "place", "happened", "brought", "read", "give", "make", "does", "did" };
 
         private static string Pick(ulong key, params string[] lines) => lines[(int)(key % (ulong)lines.Length)];
 

@@ -46,7 +46,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             RuntimePlayerSettings.TextScale = textScale; // the smallest and the largest choice in the options
             yield return NewAdventure();
             yield return Check("the street");
-            foreach (string screen in new[] { "inventory", "character", "spellbook", "journal", "worldmap", "colony", "consul", "crafting", "pause", "savegame", "trade" })
+            foreach (string screen in new[] { "inventory", "character", "spellbook", "journal", "worldmap", "rest", "colony", "consul", "crafting", "pause", "savegame", "trade" })
                 yield return Look(screen);
             Ui.ProofToggleBrowser();
             yield return Settled();

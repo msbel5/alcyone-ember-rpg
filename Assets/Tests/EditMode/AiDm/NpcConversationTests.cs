@@ -333,7 +333,7 @@ namespace EmberCrpg.Tests.EditMode.AiDm
                 }
                 adapter.EndConversation();
             }
-            foreach (var question in new[] { "What do I know so far?", "Who is close by?", "Tell me everything.", new string('q', 500) })
+            foreach (var question in new[] { "What was my childhood like?", "Who is close by?", "Tell me everything.", new string('q', 500) })
             {
                 adapter.ConsultFate(question);
                 Pump(adapter, () => adapter.TryConsumeResolvedFate() != null, question);

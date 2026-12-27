@@ -13,6 +13,15 @@ namespace EmberCrpg.Simulation.World
         private const string Myself = @"^(?:(?:i(?:'ll| will| shall)?|we(?:'ll| will)?|let (?:me|us)|let's|please|now|then|just|yes,?|ok(?:ay)?,?) )*(?:would like to |want to )?wait(?:ing)?\b";
         private static readonly string[] Numbers = { "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve" };
 
+        /// <summary>"I rest", "I sleep until dawn" or "we make camp", without a bed or a bench in it. How long is asked on its page.</summary>
+        public static bool IsRest(string input)
+        {
+            string text = Regex.Replace((input ?? string.Empty).Replace('’', '\'').ToLowerInvariant(), @"\s+", " ").Trim().TrimEnd('.', '!');
+            return Regex.IsMatch(text, @"^(?:(?:i(?:'ll| will| shall|'d like to| would like to| am going to)?|we(?:'ll| will)?|let (?:me|us)|let's|please|now|then|just|want to|need to|have to|try to|go(?: and)?) )*"
+                + @"(?:rest|sleep|nap|camp|lie down|go to (?:sleep|bed)|(?:take|have) a (?:rest|nap|break)|get some (?:rest|sleep)|(?:make|set up|pitch) (?:a |the |my |our )?camp|spend the night)"
+                + @"(?: (?:here|now|a while|a bit|a little|awhile|tonight|for a (?:while|bit|moment)|for the night|(?:until|till) (?:the )?(?:dawn|morning|sunrise|tomorrow)))*$");
+        }
+
         /// <param name="words">The time as it is said back: "three days", "until dusk".</param>
         public static bool TryRead(string input, GameTime now, out int minutes, out string words)
         {

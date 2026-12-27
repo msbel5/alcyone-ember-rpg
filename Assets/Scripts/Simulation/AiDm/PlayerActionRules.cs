@@ -28,8 +28,8 @@ namespace EmberCrpg.Simulation.AiDm
             if (Regex.IsMatch(verb, @"^(?:persuade|convince|invite|recruit|persuasion|ask)\b") &&
                 Regex.IsMatch(verb, @"\b(join|recruit|company|party|travel with|come with|follow me|accompany)\b"))
                 return PlayerAttempt.Recruit;
-            if (Regex.IsMatch(verb, @"^(?:bandage|dress|treat|bind|apply first aid|tend to)\b") &&
-                Regex.IsMatch(verb, @"\b(wounds?|injuries|injury|myself|you|first aid)\b"))
+            if (Regex.IsMatch(verb, @"^(?:bandage|dress|treat|bind|heal|mend|patch|clean|apply first aid|tend)\b") &&
+                Regex.IsMatch(verb, @"\b(wounds?|injuries|injury|myself|my ?self|yourself|you|me|first aid)\b"))
                 return PlayerAttempt.FirstAid;
             if (Regex.IsMatch(verb, @"^(?:pay|hire|offer|bribe|give)\b") &&
                 Regex.IsMatch(verb, @"\b(distract|distraction|brawl|commotion|fight|diversion)\b"))
@@ -85,7 +85,7 @@ namespace EmberCrpg.Simulation.AiDm
                 Math.Max(5, Math.Min(95, attribute + standing + (trained ? 10 : 0))));
         }
 
-        public static bool TreatSelf(string input) => Regex.IsMatch(input, @"\b(my|myself)\b", RegexOptions.IgnoreCase);
+        public static bool TreatSelf(string input) => Regex.IsMatch(input, @"\b(my|myself|me)\b", RegexOptions.IgnoreCase);
 
         public static bool PaysExactCost(string input)
             => Regex.IsMatch(input, @"\b5\s*(?:g|gold|coins)\b", RegexOptions.IgnoreCase)

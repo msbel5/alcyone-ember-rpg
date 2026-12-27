@@ -82,6 +82,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Assert.That(Rig.position.y, Is.EqualTo(Ground(Rig.position)).Within(0.4f));
             int meals = JourneyRules.Meals(World), spent = Game.Journey.Spent;
             yield return Tap(Keys.hKey);
+            yield return Until(() => Shows("SLEEP UNTIL DAWN"), "the page to rest");
+            yield return Tap(Keys.hKey);
             yield return Until(() => Shows("You make camp."), "the camp");
             PlayerRoutes.Picture("camp-page");
             yield return Until(() => Free && World.Time.Hour >= 6 && World.Time.Hour < 12, "the dawn", 3000);

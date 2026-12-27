@@ -64,6 +64,11 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             _location = Text("", Sans, 14, PA(0.85f));
             _location.style.letterSpacing = 1f;
             top.Add(_location);
+            var rest = Chip(Inputs.EmberKeys.Name("wait") + " · REST", () => OnOpenScreen?.Invoke("rest"), 12); // beside the clock it moves
+            rest.style.height = 28;
+            rest.style.marginLeft = 16;
+            rest.style.flexShrink = 0;
+            top.Add(rest);
             var topRight = Row(); topRight.style.marginLeft = StyleKeyword.Auto;
             topRight.style.alignItems = Align.Center;
             _gold = Text("", Sans, 14, Amber, FontStyle.Bold);
@@ -223,20 +228,27 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             // What the town hears, and what only the one at the table hears.
             foreach (var (text, click) in new (string, Action)[] { (Inputs.EmberKeys.Name("say") + " · SAY", () => OnOpenScreen?.Invoke("say")), (Inputs.EmberKeys.Name("consul") + " · DM", () => OnConsulDm?.Invoke()) })
             {
-                var words = new Button(click) { text = text };
-                ResetButton(words);
-                words.style.height = 34; Radius(words, 7);
+                var words = Chip(text, click, 13);
+                words.style.height = 34;
                 words.style.marginLeft = buttons.childCount > 5 ? 6 : 0;
-                words.style.paddingLeft = 10; words.style.paddingRight = 10;
-                words.style.backgroundColor = C(10, 9, 8, 0.72f); Border(words, Amber, 1);
-                words.style.fontSize = Px(13); words.style.color = Gold; ApplyFont(words, Sans);
-                words.style.unityFontStyleAndWeight = FontStyle.Bold; words.style.letterSpacing = 1f;
                 buttons.Add(words);
             }
             bottom.Add(buttons);
 
             canvas.Add(bottom);
             canvas.Add(eventWrap);
+        }
+
+        private static Button Chip(string text, Action click, int size)
+        {
+            var chip = new Button(click) { text = text };
+            ResetButton(chip);
+            Radius(chip, 7);
+            chip.style.paddingLeft = 10; chip.style.paddingRight = 10;
+            chip.style.backgroundColor = C(10, 9, 8, 0.72f); Border(chip, Amber, 1);
+            chip.style.fontSize = Px(size); chip.style.color = Gold; ApplyFont(chip, Sans);
+            chip.style.unityFontStyleAndWeight = FontStyle.Bold; chip.style.letterSpacing = 1f;
+            return chip;
         }
 
         // A centred line on a dark backing. The label's parent is the full-width row that places it.

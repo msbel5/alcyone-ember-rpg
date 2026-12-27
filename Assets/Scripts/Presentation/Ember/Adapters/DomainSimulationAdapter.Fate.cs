@@ -79,11 +79,12 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 return ResolveConsult("Please keep your question under 500 characters.");
             // The watch, the lantern and the clock are told by the rules alone. A model that added to it could say that something was
             // paid, handed over or lit which was not.
-            if ((HearOfTheWatch(text, null) ?? HearOfWaiting(text)) is { } told) return ResolveConsult(told);
+            if ((HearOfTheWatch(text, null) ?? HearOfWaiting(text) ?? HearOfTravel(text)) is { } told) return ResolveConsult(told);
             if (TryPlayerAction(text, default, out string result))
                 return ResolveConsult(result);
 
             var known = KnownSituation();
+            if (known.IsCertain(text)) return ResolveConsult(known.Answer(text));
             string facts = known.ToString();
             bool propose = text.StartsWith("I ", StringComparison.OrdinalIgnoreCase)
                 && !text.Contains("?") && text.IndexOf(" not ", StringComparison.OrdinalIgnoreCase) < 0;
@@ -117,7 +118,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         }
 
         private const string ClarifyAction =
-            "What do you want to achieve? You can recruit a companion, tend wounds, pay for a distraction, bluff or sneak past the watch. " +
+            "What do you want to achieve? You can travel, rest or wait, tend wounds, recruit a companion, pay for a distraction, bluff or sneak past the watch. " +
             "You can also open, knock at, pick or force a door, look into a chest, take or put down a thing, sit, sleep, drink at the well and pet an animal.";
 
         // Never add a secret, an unseen trap or another person's private thought here: the DM repeats this list.
@@ -126,8 +127,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var known = new DmKnowledge();
             var next = ReadQuestGuidance();
             if (next.HasTarget)
-                known.Add("next|go|where|should i|to do|what now|quest|goal|task|know|far|map", next.Line.TrimEnd('.') + "." +
-                    (next.DistanceTiles > 0 && next.Unit == "m" ? $" {next.TargetName} is {next.DistanceTiles} metres {next.Direction}." : ""));
+                known.Add("next|go|where|should i|to do|what now|quest|goal|task|know so far|map", next.Line.TrimEnd('.') + "." +
+                    (next.DistanceTiles > 0 && next.Unit == "m" ? $" {next.TargetName} is {next.DistanceTiles} metres {next.Direction}." : ""), certain: true);
             string story = _world.LastNarrative ?? string.Empty;
             int end = story.Length <= 420 ? story.Length : story.LastIndexOf('.', 420) + 1;
             known.Add("happen(?:ed|s|ing)?|last|story|know|far|situation|recap", story.Substring(0, end > 0 ? end : 420));
@@ -166,18 +167,19 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         }
 
         /// <summary>The scene the DM screen opens on, with questions that cost nothing and attempts that fit it.</summary>
-        internal (string Scene, List<string> Questions, List<string> Attempts) ReadTable()
+        public (string Scene, List<string> Questions, List<string> Attempts) ReadTable()
         {
-            var questions = new List<string> { "What do I know so far?", "Who is close by?" };
+            var questions = new List<string> { "What should I do now?", "What do I know so far?" };
             var attempts = new List<string>();
             if (!TryGetPlayer(out var player)) return (string.Empty, questions, attempts);
             var body = PlayerCombatPosition(player);
             var near = PeopleNear(body, CompanionService.RecruitReachCells).ToList();
             var guard = near.FirstOrDefault(a => a.Role == ActorRole.Guard);
             var civilian = near.FirstOrDefault(a => a.Role != ActorRole.Guard);
-            bool passage = _world.MainQuest.WatchPassages.Contains(CurrentSettlementKey);
+            bool passage = _world.MainQuest.WatchPassages.Contains(CurrentSettlementKey) || !_world.Actors.Records.Any(a => a.Role == ActorRole.Guard && IsPersonHere(a)); // no watch, no question
+            if (near.Count > 0) questions.Add("Who is close by?");
             if (!passage) questions.Add("How can I get past the watch?");
-            if (_world.CompanionIds.Count < CompanionService.MaxCompanions)
+            if (near.Count > 0 && _world.CompanionIds.Count < CompanionService.MaxCompanions)
             {
                 questions.Add("Can I recruit a companion?");
                 var stranger = near.FirstOrDefault(a => !CompanionService.IsCompanion(_world, a.Id));

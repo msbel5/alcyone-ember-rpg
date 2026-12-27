@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Overland;
 using EmberCrpg.Domain.Worldgen;
@@ -542,6 +543,43 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             while (AdvanceTravelStep() || PassBy()) { }
             ArriveAtDestination();
             return _world.Journey == null;
+        }
+
+        private ulong _mapPointsTo;
+
+        /// <summary>The place the map opens at because it was spoken of. Asked once.</summary>
+        public ulong TakeMapPoint()
+        {
+            ulong place = _mapPointsTo;
+            _mapPointsTo = 0UL;
+            return place;
+        }
+
+        /// <summary>A sentence about travelling opens the map at that place. The way, its price and the yes are the map's.</summary>
+        private string HearOfTravel(string text)
+        {
+            if (!TravelWords.TryRead(text, out string where, out bool surely) || _world.Overland == null) return null;
+            var place = PlaceMeant(where);
+            if (place == null && !(surely && where.Length == 0)) return surely ? $"You know of no place called that. The map ({KeyOf("worldmap")}) shows every one you know." : null;
+            if (place != null && _world.OpenLand == null && place.Id.Value == CurrentSettlementKey) return $"You are in {place.Name} already.";
+            _mapPointsTo = place?.Id.Value ?? 0UL;
+            WorldDirector.ScreenRequestSignal.Request("worldmap");
+            return place == null ? "The map is open. Choose where to go." : $"The map is open at {place.Name}.";
+        }
+
+        // By its name, or as one speaks of the only one there is: the town one calls home, the ruin the story leads to.
+        private OverlandSettlement PlaceMeant(string where)
+        {
+            foreach (var place in _world.Overland.Settlements)
+                if (where.Length > 0 && place.Name.ToLowerInvariant().Split(' ').Any(word => word.Length > 3 && System.Text.RegularExpressions.Regex.IsMatch(where, @"\b" + System.Text.RegularExpressions.Regex.Escape(word) + @"\b"))) return place;
+            bool ruin = System.Text.RegularExpressions.Regex.IsMatch(where, @"\b(?:dungeons?|ruins?|tombs?|crypt|delve|cave|tunnels?|quest)\b");
+            if (!ruin && !System.Text.RegularExpressions.Regex.IsMatch(where, @"^(?:back|home|(?:nearest |next )?(?:town|village|city|hamlet)|place|here)\b")) return null;
+            var guide = ReadQuestGuidance();
+            var wanted = _world.Overland.Settlements.Where(place => place.Kind == SettlementKind.Dungeon == ruin && (ruin || place.Kind != SettlementKind.Shrine)).ToList();
+            var minutes = MinutesToPlaces();
+            return wanted.FirstOrDefault(place => place.Id.Value == guide.Place && guide.Place != 0UL)
+                ?? wanted.Where(place => place.Id.Value != CurrentSettlementKey || _world.OpenLand != null).OrderBy(place => minutes.TryGetValue(place.Id.Value, out int far) && far >= 0 ? far : int.MaxValue).FirstOrDefault()
+                ?? wanted.FirstOrDefault();
         }
 
         private SettlementId NearestSettlementToPlayer()

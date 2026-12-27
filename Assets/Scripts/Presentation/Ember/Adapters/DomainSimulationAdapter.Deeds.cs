@@ -133,6 +133,12 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         public ThingPage ReadThing(FixtureId id)
         {
             var at = Hands;
+            if (at != null && id.Kind == FixtureKind.Animal && AnimalRules.Find(at, id) is { } animal)
+            {
+                var pet = new DeedCommand(Deed.Pet, id);
+                var may = DeedRules.Judge(at, pet);
+                return new ThingPage("The " + animal.Kind, new[] { new ThingDeed(pet, DeedNames.Phrase(Deed.Pet, "the " + animal.Kind), may.Refusal ?? may.Stakes, may.Possible) }, null, null);
+            }
             if (at == null || DeedRules.DeedsFor(at, id) is not { Count: > 0 } known) return null;
             string name = DeedNames.Of(at, id);
             var state = _world.Fixtures.Find(id);

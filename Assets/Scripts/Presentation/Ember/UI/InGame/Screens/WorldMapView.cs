@@ -52,8 +52,9 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
 
             _locations = BuildLocations(_map, traveller);
             _here = Array.Find(_locations, place => place.IsCurrent) ?? BetweenPlaces(_map, traveller);
-            // The way one is on, or else the way the story leads.
-            ulong goal = traveller?.Journey?.To ?? traveller?.ReadQuestGuidance().Place ?? 0UL;
+            // The place that was just spoken of, the way one is on, or else the way the story leads.
+            ulong goal = traveller?.TakeMapPoint() ?? 0UL;
+            if (goal == 0UL) goal = traveller?.Journey?.To ?? traveller?.ReadQuestGuidance().Place ?? 0UL;
             _selected = Array.Find(_locations, place => place.Id == goal) ?? _here;
             _zoom = FirstZoom(_locations);
 
