@@ -28,16 +28,22 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             .Where(b => Drawn(b) && b.enabledInHierarchy && b.Query<TextElement>().ToList().Any(t => t.text != null && t.text.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0))
             .ElementAtOrDefault(which);
 
-        /// <summary>CHAR-01 the way a player goes: the menu, eleven steps with one step back, the world, C, a save and a load.</summary>
+        /// <summary>CHAR-01 the way a player goes: the menu, back to it from the first step, eleven steps with one step back, the
+        /// world, C, a save and a load.</summary>
         [UnityTest]
         public IEnumerator FromTheMenu_ThroughElevenSteps_TheSameCharacterArrives()
         {
             yield return ToTheMenu();
             yield return Click("New Game  ·  The Missing");
+            yield return Until(() => Shows("STEP 1 / 11"), "the first step", 3600);
+            yield return Click(Choice("← main menu"));
+            yield return Until(() => InTheMenu && Shows("Resume"), "the main menu again");
+            Assert.That(Screen2D.Q("CharCreationRedesign"), Is.Null, "and nothing of the wizard over it");
+            yield return Click("New Game  ·  The Missing");
             var picks = new[]
             {
                 new string[0], new[] { "grim" }, new[] { "survival" }, new[] { "crossroads" }, new string[0], new[] { "The Kiln" }, new string[0],
-                new[] { "Diplomat", "Neutral Good", "Athletics", "Deception", "History" }, new string[0], new string[0], new string[0],
+                new[] { "Diplomat", "Neutral Good", "History", "Athletics" }, new string[0], new string[0], new string[0],
             };
             for (int step = 1; step <= 11; step++)
             {
@@ -71,10 +77,16 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                     yield return Frames(9);
                 }
                 if (step == 5) continue;
+                if (step == 8) Assert.That(Choice("→"), Is.Null, "nobody goes on without a class");
+                if (step == 10) Assert.That(Choice("→"), Is.Not.Null, "nobody has to wait for the history of the world");
                 foreach (string pick in picks[step - 1])
                 {
                     yield return Click(Choice(pick));
                     yield return Frames(3);
+                    if (step != 8) continue;
+                    bool five = pick != "History"; // the class has it already, so this takes it away
+                    Assert.That((Shows(five ? "5 / 5" : "4 / 5"), Choice("→") != null), Is.EqualTo((true, five)), "after " + pick);
+                    if (!five) PlayerRoutes.Picture("four-skills");
                 }
                 string next = step == 11 ? "BEGIN YOUR STORY" : "→"; // KEEP THIS ROLL, ACCEPT PORTRAIT ...
                 yield return Until(() => Choice(next) != null, $"step {step} to be done", 3600);

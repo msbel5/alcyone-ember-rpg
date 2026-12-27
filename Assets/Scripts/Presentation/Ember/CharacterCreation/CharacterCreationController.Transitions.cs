@@ -36,8 +36,9 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
                     StartPlanetReveal();
                     _historyRevealStartTime = Time.realtimeSinceStartup;
                     _historySkipped = false;
+                    if (_reveal != null) StopCoroutine(_reveal);
                     if (Application.isPlaying)
-                        StartCoroutine(StreamHistoryReveal());
+                        _reveal = StartCoroutine(StreamHistoryReveal());
                     break;
             }
         }
@@ -55,26 +56,31 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
         // without this per-frame pump it never visibly streams (the player just saw a stuck "[history
         // streaming...]"). Redraw each frame until the reveal unlocks (HistoryUnlockSeconds) or the player
         // skips/leaves the step; the per-frame redraw also re-asserts the continent image if the async portrait
-        // forge tries to borrow the slot mid-reveal.
+        // forge tries to borrow the slot mid-reveal. Whoever does not wait for it leaves the world to take shape behind the
+        // next page.
         private IEnumerator StreamHistoryReveal()
         {
-            while (_step == CreationStep.WorldHistoryReveal && !_historySkipped && !IsHistoryAdvanceUnlocked())
+            bool shown;
+            do
             {
                 DrainPlanetReveal();
-                Render();
+                shown = _step == CreationStep.WorldHistoryReveal;
+                if (shown) Render();
                 yield return null;
             }
-            if (_step == CreationStep.WorldHistoryReveal)
-            {
-                DrainPlanetReveal();
-                Render();
-            }
+            while (!_planetRevealBuilt || shown && !IsHistoryAdvanceUnlocked());
+            if (_step == CreationStep.WorldHistoryReveal) Render();
         }
+
+        private Coroutine _reveal;
 
         public void BeginYourStory()
         {
             if (_step != CreationStep.DossierLaunch && _step != CreationStep.Complete) return;
             _storyLaunched = true;
+            // Faster than the world: only the finished one says which seed it has.
+            if (!_planetRevealBuilt && _planetGenTask != null) System.Threading.Tasks.Task.WaitAny(_planetGenTask);
+            DrainPlanetReveal();
             AddLog("[launch] You arrive at Ashford with nothing but your wits and a name that means nothing - yet.");
             // Genesis stages 2-4 author the world via WorldMood/PlayerCalling/FateBegins.
             // Those values flow into EmberWorldGenIntent.Mood/Calling/Start, then EmberWorldGenUI
@@ -135,12 +141,9 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
                 case CreationStep.StatRolling:
                     return _rollKept;
                 case CreationStep.BuildSelection:
-                    // 10/10 playability fix: allow 1-5 skills (auto-fill puts 5 on class select;
-                    // user toggle previously trapped at 4). Class+alignment still required.
                     return !string.IsNullOrWhiteSpace(_selectedClassId)
                         && !string.IsNullOrWhiteSpace(_selectedAlignmentId)
-                        && _selectedSkills.Count >= 1
-                        && _selectedSkills.Count <= 5;
+                        && _selectedSkills.Count == CharacterCreationCatalog.SkillsOfACharacter;
                 case CreationStep.Portrait:
                     return true; // portrait is optional-confirm; reroll is available but not required
                 case CreationStep.DossierLaunch:

@@ -7,20 +7,23 @@ namespace EmberCrpg.Domain.CharacterCreation
 {
     public static class CharacterCreationCatalog
     {
+        /// <summary>As many skills as every character has. Each class brings its own five, and the player may swap them.</summary>
+        public const int SkillsOfACharacter = 5;
+
         public static IReadOnlyList<CharacterClass> Classes { get; } = new ReadOnlyCollection<CharacterClass>(new[]
         {
             new CharacterClass("warrior", "Warrior", new EmberStatBlock(70, 45, 65, 30, 40, 45),
-                new[] { "athletics", "intimidation", "survival" }, new[] { "iron_sword", "round_shield", "mail_shirt" }),
+                new[] { "athletics", "intimidation", "survival", "perception", "medicine" }, new[] { "iron_sword", "round_shield", "mail_shirt" }),
             new CharacterClass("mage", "Mage", new EmberStatBlock(25, 40, 35, 75, 65, 45),
-                new[] { "arcana", "history", "investigation" }, new[] { "apprentice_staff", "ember_ward_scroll", "ink_and_chalk" }),
+                new[] { "arcana", "history", "investigation", "insight", "religion" }, new[] { "apprentice_staff", "ember_ward_scroll", "ink_and_chalk" }),
             new CharacterClass("rogue", "Rogue", new EmberStatBlock(35, 75, 40, 45, 65, 55),
-                new[] { "stealth", "sleight_of_hand", "deception", "investigation" }, new[] { "dagger", "lockpicks", "hooded_cloak" }),
+                new[] { "stealth", "sleight_of_hand", "deception", "investigation", "perception" }, new[] { "dagger", "lockpicks", "hooded_cloak" }),
             new CharacterClass("scholar", "Scholar", new EmberStatBlock(25, 35, 40, 70, 75, 50),
-                new[] { "history", "medicine", "insight", "religion" }, new[] { "field_journal", "lens", "healer_kit" }),
+                new[] { "history", "medicine", "insight", "religion", "investigation" }, new[] { "field_journal", "lens", "healer_kit" }),
             new CharacterClass("diplomat", "Diplomat", new EmberStatBlock(35, 45, 45, 55, 60, 75),
-                new[] { "persuasion", "insight", "deception", "history" }, new[] { "court_letter", "fine_cloak", "signet" }),
+                new[] { "persuasion", "insight", "deception", "history", "intimidation" }, new[] { "court_letter", "fine_cloak", "signet" }),
             new CharacterClass("wanderer", "Wanderer", new EmberStatBlock(50, 60, 55, 40, 65, 40),
-                new[] { "survival", "perception", "athletics", "medicine" }, new[] { "travel_bow", "bedroll", "flint" }),
+                new[] { "survival", "perception", "athletics", "medicine", "stealth" }, new[] { "travel_bow", "bedroll", "flint" }),
         });
 
         public static IReadOnlyList<string> SkillIds { get; } = Classes.SelectMany(c => c.MinorSkills)

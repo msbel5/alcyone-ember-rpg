@@ -463,8 +463,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                     break;
                 case "say":
                     EmberCrpg.Presentation.Ember.Audio.VoiceInput.Hint = () => (EmberDomainAdapterLocator.Current as DomainSimulationAdapter)?.LikelyWords();
-                    _say = new SayView(c, CloseScreen, SayIt);
-                    _say.Focus();
+                    new SayView(c, CloseScreen, SayIt).Focus();
                     break;
                 case "consul":
                     EmberCrpg.Presentation.Ember.Audio.VoiceInput.Hint = () => (EmberDomainAdapterLocator.Current as DomainSimulationAdapter)?.LikelyWords();
@@ -584,7 +583,6 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         }
 
         private string _activeDialogTopicsSig;
-        private SayView _say;
 
         // The list as it stands now. An id is never shown: an option without words is none.
         private List<DialogTopicOption> BuildDialogTopics(IDialogSource src, out string signature)
@@ -615,19 +613,23 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             if (said is { OpensATalk: true } && eyes != null) eyes.TalkTo(said.Addressed.Id, words);
         }
 
-        private bool _speakHeld;
+        private const float HeldNotTapped = 0.4f; // Windows begins to repeat a letter no sooner than this
+        private float _speakSince;
 
-        // The key to speak is held in the world, or let go again.
+        // The key to speak. In the world it opens the line and listens at once. On a page one can write on it is held a
+        // moment first, because there it is a letter too.
         private void HoldToSpeak()
         {
-            if (_speakHeld && !EmberInput.Held("speak"))
+            if (!EmberInput.Held("speak")) MicButton.Shown?.LetGoOfKey();
+            else if (_timeSkipRunning || _deathScreenShown || !EmberCrpg.Presentation.Ember.Audio.VoiceInput.IsOffered) return;
+            else if (EmberInput.Pressed("speak"))
             {
-                _speakHeld = false;
-                EmberCrpg.Presentation.Ember.Audio.VoiceInput.End();
+                _speakSince = Time.unscaledTime;
+                if (IsAnyOpen()) return;
+                OpenScreen("say");
+                MicButton.Shown?.HoldKey();
             }
-            if (_speakHeld || !EmberInput.Pressed("speak") || IsAnyOpen() || _timeSkipRunning || _deathScreenShown || !EmberCrpg.Presentation.Ember.Audio.VoiceInput.IsOffered) return;
-            OpenScreen("say");
-            _speakHeld = _say.Listen();
+            else if (Time.unscaledTime - _speakSince > HeldNotTapped) MicButton.Shown?.HoldKey();
         }
 
         private void ConsulDm() => OpenScreen("consul");

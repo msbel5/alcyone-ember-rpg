@@ -14,7 +14,6 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         private static Loudness _loud = Loudness.Speak; // as it was chosen last
 
         private readonly TextField _field = new TextField { name = "SayField", maxLength = 240 };
-        private readonly MicButton _mic;
         private readonly Label _note;
 
         public SayView(VisualElement stage, Action onClose, Action<string, Loudness> onSay)
@@ -89,7 +88,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                 Send();
             }, TrickleDown.TrickleDown);
             row.Add(_field);
-            row.Add(_mic = new MicButton(_field, 40f));
+            row.Add(new MicButton(_field, 40f));
             Button Plain(string text, Action click, Color back, Color ink)
             {
                 var button = new Button(click) { text = text };
@@ -117,8 +116,5 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         }
 
         public void Focus() => _field.schedule.Execute(() => _field.Focus());
-
-        /// <summary>The key to speak is held down in the world: the line opens listening.</summary>
-        public bool Listen() => VoiceInput.Begin(_mic.Take);
     }
 }

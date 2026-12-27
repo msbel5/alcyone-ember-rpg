@@ -210,18 +210,9 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             {
                 if (!string.Equals(klass.Id, classId, StringComparison.OrdinalIgnoreCase)) continue;
                 _selectedClassId = klass.Id;
-                if (_selectedSkills.Count == 0)
-                {
-                    foreach (var skill in klass.MinorSkills)
-                    {
-                        _selectedSkills.Add(skill);
-                        if (_selectedSkills.Count >= 5) break;
-                    }
-                }
-                // Playability: picking a class auto-fills skills but NOT alignment, so the
-                // Step 4 gate (class+alignment+skill) stayed locked and the player got stuck
-                // after only selecting a class. Default alignment to true_neutral here so one
-                // class tap satisfies the gate; the player can still pick a different alignment.
+                _selectedSkills.Clear(); // not those of the class that was looked at before
+                _selectedSkills.UnionWith(klass.MinorSkills);
+                // One tap on a class is a whole character: its five skills and an alignment, and both can be changed.
                 if (string.IsNullOrWhiteSpace(_selectedAlignmentId))
                     _selectedAlignmentId = "true_neutral";
                 AddLog("[build] Class selected: " + klass.Name + ". Alignment defaulted to " + AlignmentName(_selectedAlignmentId) + " (changeable).");
@@ -252,7 +243,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             {
                 _selectedSkills.Remove(skillId);
             }
-            else if (_selectedSkills.Count < 5)
+            else if (_selectedSkills.Count < CharacterCreationCatalog.SkillsOfACharacter)
             {
                 _selectedSkills.Add(skillId);
             }

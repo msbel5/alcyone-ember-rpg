@@ -186,6 +186,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
         private void OnDestroy()
         {
             StopPortraitUpgrade(cancelForge: !_storyLaunched);
+            _redesignView?.Remove(); // the surface outlives the scene
             if (_panel == null) return;
             UiSurfaceLocator.Current?.Unmount(_panel);
             _panel = null;
@@ -193,12 +194,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
 
         public void Continue()
         {
-            if (_step == CreationStep.WorldHistoryReveal && !IsHistoryAdvanceUnlocked())
-            {
-                SkipHistoryReveal();
-                return;
-            }
-
+            if (_step == CreationStep.WorldHistoryReveal) _historySkipped = true; // whoever goes on has seen enough
             if (!CanAdvance) return;
 
             // Final stage launches the story; everything else advances linearly through the
@@ -225,7 +221,11 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
                 return;
             }
 
-            if (_step == CreationStep.CommanderIdentity) return;
+            if (_step == CreationStep.CommanderIdentity)
+            {
+                if (Application.isPlaying) UnityEngine.SceneManagement.SceneManager.LoadScene(EmberScenes.MainMenu);
+                return;
+            }
 
             _step = (CreationStep)((int)_step - 1);
             ClampQuestionIndex(); // ten answers leave the index past the end, which rendered a blank page

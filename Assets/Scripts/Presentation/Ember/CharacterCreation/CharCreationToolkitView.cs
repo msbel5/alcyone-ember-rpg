@@ -183,6 +183,12 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
         public void SetVisible(bool visible) =>
             _backdrop.style.display = _container.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
 
+        public void Remove()
+        {
+            _backdrop.RemoveFromHierarchy();
+            _container.RemoveFromHierarchy();
+        }
+
         // ── shared chrome / footer update ─────────────────────────────────────────────────────────────────────
         private VisualElement BeginScreen(int step, string title, string nextLabel, bool canBack, bool nextEnabled,
                                           Action primary = null, bool showFooter = true)
@@ -197,6 +203,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             {
                 _primaryAction = primary ?? OnNext;
                 _nextBtn.text = (nextLabel ?? "Continue").ToUpperInvariant() + "  →";
+                _backBtn.text = step == 0 ? "← main menu" : "← back";
                 _backBtn.style.visibility = canBack ? Visibility.Visible : Visibility.Hidden;
                 SetCtaEnabled(nextEnabled);
             }
@@ -206,10 +213,10 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
         }
 
         // ── SCREEN 1 — NAME ───────────────────────────────────────────────────────────────────────────────────
-        public void RenderName(int step, string currentName, Action<string> onChanged, bool canBack)
+        public void RenderName(int step, string currentName, Action<string> onChanged)
         {
             bool valid = !string.IsNullOrWhiteSpace(currentName) && currentName.Trim().Length >= 2;
-            var body = BeginScreen(step, "Name", "Continue", canBack, valid);
+            var body = BeginScreen(step, "Name", "Continue", true, valid);
             var host = Host(24, 12, Align.Center, Justify.Center);
             var col = Column(620);
 
@@ -478,7 +485,10 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             outer.style.flexGrow = 1; outer.style.flexDirection = FlexDirection.Column;
             outer.style.paddingTop = 16; outer.style.paddingLeft = 68; outer.style.paddingRight = 68;
 
-            outer.Add(Flavor("Choose a class, an alignment, and 1–5 skills. Continue unlocks when all three are set.",
+            int open = 5 - selSkills.Count;
+            outer.Add(Flavor(selClass < 0 ? "Choose a class. It brings an alignment and five skills, and you can change both."
+                    : open > 0 ? $"Choose {open} more skill{(open == 1 ? "" : "s")}. Everybody has five."
+                    : "One class, one alignment, five skills. To swap a skill, take one away first.",
                 PA(0.50f), 18));
 
             var cols = Row(); cols.style.flexGrow = 1;
@@ -621,9 +631,9 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
 
         // ── SCREEN 10 — The World Awakens (fixed 2:1 map box) ─────────────────────────────────────────────────
         public void RenderWorldReveal(int step, bool ready, Texture2D map, string narrative,
-                                      bool canContinue, string nextLabel)
+                                      string nextLabel)
         {
-            var body = BeginScreen(step, "The World Awakens", nextLabel ?? "Enter the World", true, canContinue);
+            var body = BeginScreen(step, "The World Awakens", nextLabel, true, true);
             var host = Host(20, 10, Align.Center, Justify.FlexStart);
             var col = Column(640);
             col.style.alignItems = Align.Center;

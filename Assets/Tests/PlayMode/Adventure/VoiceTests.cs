@@ -76,6 +76,18 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Line.SendEvent(key);
         }
 
+        // What Windows sends while a letter is held: first the key, then the letter, over and over.
+        private static IEnumerator Types(TextField field, char letter, int times)
+        {
+            for (int i = 0; i < times; i++)
+            {
+                using var key = KeyDownEvent.GetPooled(letter, KeyCode.None, EventModifiers.None);
+                key.target = field.Q<TextElement>();
+                field.SendEvent(key);
+                yield return null;
+            }
+        }
+
         private IEnumerator SomebodyInFront(NpcRole trade, Action<ActorRecord> who)
         {
             var person = World.Actors.Get(Residents.BodyOf(World.NpcSeeds.First(n => n.Role == trade && n.Home.Value == Game.CurrentSettlementKey).Id));
@@ -130,8 +142,11 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Until(() => Shows("LISTENING"), "the sign that it listens");
             Assert.That(AudioListener.volume, Is.LessThan(0.002f), "what the game says does not come back into it");
             PlayerRoutes.Picture("say-listening");
-            yield return Frames(20);
+            yield return Types(Line, 'x', 12);
+            Assert.That(Line.value, Is.Empty, "the held key writes nothing (the owner's xxxx, 27 December)");
+            yield return Frames(8);
             Release(Keys.xKey);
+            yield return Types(Line, 'x', 1);
             yield return Until(() => IsOpen && Line.value.Length > 0, "the words");
             Note($"understood: {Line.value}");
             Assert.That(AudioListener.volume, Is.EqualTo(0.01f).Within(0.0001f));
@@ -157,6 +172,27 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Until(() => field.value.Length > 12, "the words in the talk");
             Assert.That(field.value, Does.StartWith("Tell me, "));
             Assert.That(World.SpokenAloud, Is.EqualTo(1L));
+
+            // The key does it too. Tapped it is a letter, held it speaks and takes its letter back.
+            yield return Until(() => VoiceInput.State == EarState.Quiet, "it to be done");
+            yield return Frames(4);
+            field.value = "Is the e";
+            field.Focus();
+            field.SelectRange(8, 8);
+            Press(Keys.xKey);
+            yield return Types(field, 'x', 1);
+            yield return null;
+            Release(Keys.xKey);
+            yield return Frames(4);
+            Assert.That((field.value, VoiceInput.State), Is.EqualTo(("Is the ex", EarState.Quiet)), "a tap writes");
+            Press(Keys.xKey);
+            yield return Types(field, 'x', 1);
+            yield return Until(() => Shows("LISTENING"), "the held key to listen");
+            yield return Types(field, 'x', 6);
+            Assert.That(field.value, Is.EqualTo("Is the ex"), "and its letters are gone");
+            Release(Keys.xKey);
+            yield return Until(() => field.value.Length > 12, "the words of the key");
+            Assert.That(field.value, Does.StartWith("Is the ex ").And.Not.Contain("xx"));
         }
 
         public enum Trouble { ThoughtBetter, LeftTheWindow, DeviceGone, NoDevice, OnlyTouched, Muted }

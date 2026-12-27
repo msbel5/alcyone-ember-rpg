@@ -50,8 +50,6 @@ namespace EmberCrpg.Tests.PlayMode.Playability
             controller.Continue();
             controller.SelectClass("mage");
             controller.SelectAlignment("neutral_good");
-            foreach (var skill in new[] { "insight", "religion" })
-                controller.ToggleSkill(skill);
             controller.ChooseBackground("smuggler");
             controller.Continue(); // portrait
             controller.Continue(); // world history

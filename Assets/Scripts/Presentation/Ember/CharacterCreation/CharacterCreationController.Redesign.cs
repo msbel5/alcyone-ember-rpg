@@ -19,7 +19,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             {
                 case CreationStep.CommanderIdentity:
                     _redesignView.RenderName(step, _commanderName,
-                        typed => _commanderName = typed ?? string.Empty, canBack: false);
+                        typed => _commanderName = typed ?? string.Empty);
                     break;
 
                 case CreationStep.WorldMood:
@@ -69,8 +69,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
 
                 case CreationStep.WorldHistoryReveal:
                     _redesignView.RenderWorldReveal(step, _revealMapTexture != null, _revealMapTexture,
-                        RevealNarrative(), IsHistoryAdvanceUnlocked(),
-                        IsHistoryAdvanceUnlocked() ? "Enter the World" : "Skip Reveal");
+                        RevealNarrative(), IsHistoryAdvanceUnlocked() ? "Enter the World" : "Skip Reveal");
                     break;
 
                 case CreationStep.DossierLaunch:
