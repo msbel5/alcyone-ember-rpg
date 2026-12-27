@@ -78,7 +78,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 if (_kind == "spider")
                 {
                     var sole = _body.Soles[leg];
-                    Reach(leg, Vector3.Lerp(sole, new Vector3(sole.x * 0.22f, 0.08f, 0.05f + sole.z * 0.22f), down) - _body.Joints[hip]);
+                    Reach(leg, Vector3.Lerp(sole, new Vector3(sole.x * 0.22f, 0.08f, 0.05f + sole.z * 0.22f), down) - _body.Joints[hip], Vector3.Slerp(Vector3.up, sole.normalized, down));
                     continue;
                 }
                 _bones[hip].localRotation = Quaternion.Euler((leg < 2 ? 16f : -14f) * down, 0f, (leg % 2 == 0 ? 4f : -7f) * down);
@@ -86,13 +86,13 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             }
         }
 
-        // A leg that goes out to the side: over the knee, which stays above the line from the hip to the foot.
-        private void Reach(int leg, Vector3 foot)
+        // A leg that goes out to the side: over the knee, which stands off that way from the line between hip and foot.
+        private void Reach(int leg, Vector3 foot, Vector3 bends)
         {
             int hip = BeastSculptor.FirstLeg + leg * 2;
             Vector3 thigh = _body.Joints[hip + 1] - _body.Joints[hip], shin = _body.Soles[leg] - _body.Joints[hip + 1];
             float upper = thigh.magnitude, lower = shin.magnitude, far = Mathf.Clamp(foot.magnitude, Mathf.Abs(upper - lower) + 0.005f, upper + lower - 0.001f);
-            Vector3 ahead = foot.normalized, over = Vector3.ProjectOnPlane(Vector3.up, ahead).normalized;
+            Vector3 ahead = foot.normalized, over = Vector3.ProjectOnPlane(bends, ahead).normalized;
             float cos = Mathf.Clamp((upper * upper + far * far - lower * lower) / (2f * upper * far), -1f, 1f);
             Vector3 up = ahead * cos + over * Mathf.Sqrt(1f - cos * cos), down = (ahead * far - up * upper) / lower;
             Quaternion rests = Quaternion.LookRotation(thigh, Vector3.Cross(thigh, shin)), goes = Quaternion.LookRotation(up, Vector3.Cross(up, down));

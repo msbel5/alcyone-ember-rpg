@@ -67,7 +67,9 @@ namespace EmberCrpg.Tests.PlayMode.Pictures
             ForgeLocator.Clear();
             UiSurfaceLocator.Clear();
             EmberWorldGenIntent.PlayerPortraitPng = null;
-            if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
+            for (int tries = 0; Directory.Exists(_folder); tries++) // the last picture may still be on its way to the disk
+                try { Directory.Delete(_folder, true); }
+                catch (IOException) when (tries < 40) { Thread.Sleep(50); }
         }
 
         private static AssetGenerationRequest Face(ulong person)

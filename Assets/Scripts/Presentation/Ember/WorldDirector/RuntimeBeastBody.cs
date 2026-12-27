@@ -233,7 +233,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 float ahead = t < Stands ? 0.5f - t / Stands : Mathf.SmoothStep(0f, 1f, swing) - 0.5f, up = t < Stands ? 0f : Lift * _leg * Mathf.Sin(Mathf.PI * swing) * _lift;
                 // The foot belongs to the ground, not to the back that sways above it.
                 var foot = _bones[BeastSculptor.Back].InverseTransformPoint(_stand.TransformPoint(_body.Soles[leg] + new Vector3(0f, up, ahead * reach))) - (joints[hip] - joints[BeastSculptor.Back]);
-                if (legs > 4) { Reach(leg, foot); continue; }
+                if (legs > 4) { Reach(leg, foot, Vector3.up); continue; }
                 var knee = joints[hip + 1] - joints[hip];
                 var sole = _body.Soles[leg] - joints[hip + 1];
                 float aside = foot.x - knee.x - sole.x; // the hip sways to the side, the foot does not
