@@ -102,7 +102,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             var (dots, wide, high) = work.Result;
             var picture = new Texture2D(wide, high, TextureFormat.RGBA32, mipChain: true) { name = $"{kind} {side}/{pose}/{coat}", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             picture.SetPixels32(dots);
-            var sprite = Sprite.Create(picture, new Rect(0f, 0f, wide, high), new Vector2(0.5f, 0.03f), BeastSculptor.PixelsPerMetre(kind)); // its outline is its shadow, and read before the dots are gone
+            var sprite = Sprite.Create(picture, new Rect(0f, 0f, wide, high), new Vector2(0.5f, BeastSculptor.FootOf(kind)), BeastSculptor.PixelsPerMetre(kind)); // its outline is its shadow, and read before the dots are gone
             picture.Apply(updateMipmaps: true, makeNoLongerReadable: true);
             sprite.hideFlags = HideFlags.DontSave;
             Made[key] = sprite;

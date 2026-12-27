@@ -37,7 +37,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         }
 
         // An animal for the camera alone. What the animals of the town do is not at issue here.
-        private static Goat Put(string kind, Vector3 spot, int coat)
+        private static Goat Put(string kind, Vector3 spot, int coat, bool foe = false)
         {
             var goat = new Goat { Root = new GameObject("Shown " + kind) };
             goat.Root.transform.position = spot;
@@ -47,7 +47,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             RuntimeFigureLight.On(goat.Figure, goat.Root.transform);
             picture.AddComponent<CameraFacingBillboard>();
             goat.Turn = BeastTurn.Attach(picture, kind, Vector3.right);
-            RuntimeBeastBody.On(goat.Root, goat.Figure, goat.Turn, kind, coat);
+            RuntimeBeastBody.On(goat.Root, goat.Figure, goat.Turn, kind, coat, foe: foe);
+            if (foe) goat.Root.AddComponent<ActorCombatFeedbackView>().Bind(987654321UL, goat.Figure, picture.GetComponent<CameraFacingBillboard>());
             goat.Body = goat.Root.GetComponent<RuntimeBeastBody>();
             return goat;
         }
@@ -144,6 +145,76 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Frames(3);
             Assert.That((goat.Body.IsShown, goat.Figure.enabled, goat.Turn.Coat), Is.EqualTo((false, true, 0)));
             Object.Destroy(goat.Root);
+        }
+
+        /// <summary>The owner's findings of the evening of 27 December: no animal is a card when one comes near, and neither is a wolf, a
+        /// spider or a ghost, alive or dead.</summary>
+        [UnityTest]
+        public IEnumerator EveryKind_IsABody_ThatWalks_AndAFoeLiesThereWhenItIsDead([Values("rat", "cat", "deer", "wolf", "spider", "ghost")] string kind)
+        {
+            yield return NewAdventure();
+            RuntimePlayerSettings.AnimalsInTheRound = true;
+            bool foe = kind == "wolf" || kind == "spider" || kind == "ghost";
+            float tall = BeastSculptor.TallOf(kind);
+            var eye = UnityEngine.Camera.main.transform;
+            var middle = Floor(Rig.position + Rig.forward * (kind == "rat" ? 0.9f : kind == "cat" ? 1.6f : 2.8f));
+            yield return LookAt(middle + Vector3.up * tall * 0.4f);
+            var one = Put(kind, middle, kind == "cat" ? 4 : 0, foe);
+            yield return Until(() => one.Body.IsShown, "the body", 1200);
+            Assert.That(one.Figure.enabled, Is.False);
+            for (int side = 0; side < 4; side++)
+            {
+                one.Turn.LookTo(Quaternion.Euler(0f, 30f + side * 90f, 0f) * Vector3.forward);
+                yield return Frames(3);
+                PlayerRoutes.Picture($"{kind}-side-{side}");
+                yield return Frames(3);
+            }
+            var across = Vector3.ProjectOnPlane(eye.right, Vector3.up).normalized;
+            float walked = 0f, slid = 0f, highest = 0f, wide = kind == "rat" ? 0.5f : 1.3f;
+            int legs = kind == "ghost" ? 0 : kind == "spider" ? 8 : 4;
+            var before = new Vector3[8];
+            one.Root.transform.position = Floor(middle - across * wide);
+            for (float gone = 0f, step = 0f; gone < wide * 2f; gone += step)
+            {
+                step = (kind == "rat" ? 0.12f : 0.9f) * Time.deltaTime;
+                one.Root.transform.position = Floor(one.Root.transform.position + across * step);
+                yield return null;
+                if (gone > wide * 0.9f && gone - step <= wide * 0.9f) PlayerRoutes.Picture($"{kind}-walks");
+                bool turned = Vector3.Angle(one.Turn.Heading, across) < 3f && gone > wide * 0.4f;
+                for (int leg = 0; leg < legs; leg++)
+                {
+                    var foot = one.Body.HoofAt(leg);
+                    float up = foot.y - one.Root.transform.position.y;
+                    highest = Mathf.Max(highest, up / tall);
+                    var moved = Vector3.ProjectOnPlane(foot - before[leg], Vector3.up).magnitude;
+                    if (turned && up < tall * 0.004f && moved < 0.2f) slid += moved / legs;
+                    before[leg] = foot;
+                }
+                if (turned) walked += step;
+            }
+            Note($"{kind}: {one.Body.Faces} faces, went {walked:0.00} m, a standing foot slid {slid:0.000} m, lifted {highest * 100f:0}% of its height");
+            if (legs > 0) Assert.That(slid, Is.LessThan(walked * 0.12f));
+            if (foe)
+            {
+                one.Root.transform.position = middle;
+                yield return new WaitForSeconds(2f); // it was set back, and takes that for a long leap
+                Assert.That(Vector3.Angle(one.Turn.Heading, Vector3.ProjectOnPlane(eye.position - middle, Vector3.up)), Is.LessThan(8f), "it keeps its eyes on whoever it fights");
+                PlayerRoutes.Picture($"{kind}-looks-back");
+                yield return Frames(3);
+                one.Root.GetComponent<ActorCombatFeedbackView>().Fall();
+                yield return Until(() => one.Body.Lies, "it to lie there", 200);
+                yield return Frames(3);
+                var lies = new Mesh();
+                one.Root.GetComponentInChildren<SkinnedMeshRenderer>().BakeMesh(lies, useScale: true);
+                var spots = lies.vertices.Select(spot => one.Root.GetComponentInChildren<SkinnedMeshRenderer>().transform.TransformPoint(spot).y - middle.y).ToList();
+                Note($"dead, it lies between {spots.Min():0.00} and {spots.Max():0.00} m over the ground");
+                Assert.That(one.Body.IsShown && !one.Figure.enabled, Is.True, "a body, and no picture on the floor");
+                Assert.That(spots.Min(), Is.InRange(-0.12f, 0.1f));
+                Assert.That(spots.Max(), Is.LessThan(kind == "spider" ? 0.8f : 0.55f));
+                PlayerRoutes.Picture($"{kind}-dead");
+                yield return Frames(3);
+            }
+            Object.Destroy(one.Root);
         }
 
         /// <summary>ALPHA-01: against black and against white an animal looks the same, except along its edge.</summary>

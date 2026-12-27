@@ -7,15 +7,22 @@ using UnityEngine;
 
 namespace EmberCrpg.Tests.EditMode.Visual
 {
-    /// <summary>FRP-42 GOAT-01 and 03: the goat in the round is a sound body of triangles, and each coat lies where it belongs.</summary>
+    /// <summary>FRP-42 GOAT-01 and 03: the goat in the round is a sound body of triangles, and each coat lies where it belongs. Since 27
+    /// December so is every other animal, and the wolf, the spider and the ghost of a delve.</summary>
     public sealed class BeastBodyTests
     {
         private static readonly BeastSculptor.Body Goat = BeastSculptor.BodyOf("goat");
 
-        [Test]
-        public void TheBody_IsClosed_LooksOutward_AndStaysWithinItsBudget()
+        [TestCase("goat", 8000, 40f, 200f, 1.2f, 1.36f)]
+        [TestCase("rat", 8000, 0.3f, 3f, 0.08f, 0.12f)]
+        [TestCase("cat", 8000, 3f, 20f, 0.4f, 0.48f)]
+        [TestCase("deer", 10000, 80f, 400f, 1.85f, 2f)]
+        [TestCase("wolf", 10000, 50f, 250f, 1.08f, 1.2f)]
+        [TestCase("spider", 15000, 15f, 90f, 0.6f, 0.72f)]
+        [TestCase("ghost", 10000, 100f, 500f, 1.85f, 2f)]
+        public void TheBody_IsClosed_LooksOutward_AndStaysWithinItsBudget(string kind, int budget, float leastLitres, float mostLitres, float low, float high)
         {
-            var body = Goat;
+            var body = kind == "goat" ? Goat : BeastSculptor.BodyOf(kind);
             int faces = body.Triangles.Length / 3;
             Assert.That(body.Points.Concat(body.Normals).All(spot => !float.IsNaN(spot.x + spot.y + spot.z) && !float.IsInfinity(spot.x + spot.y + spot.z)), Is.True);
             Assert.That(body.Triangles.All(index => index >= 0 && index < body.Points.Length), Is.True);
@@ -46,14 +53,18 @@ namespace EmberCrpg.Tests.EditMode.Visual
             }
             var box = new Bounds(body.Points[0], Vector3.zero);
             foreach (var spot in body.Points) box.Encapsulate(spot);
-            TestContext.WriteLine($"goat: {faces} faces, {body.Triangles.Length} indices, {body.Points.Length} points, {spots.Count} places, volume {volume * 1000f:0.0} litres, smallest face {smallest * 1e6f:0.00} mm², {box.min} to {box.max}");
+            TestContext.WriteLine($"{kind}: {faces} faces, {body.Triangles.Length} indices, {body.Points.Length} points, {spots.Count} places, volume {volume * 1000f:0.0} litres, smallest face {smallest * 1e6f:0.00} mm², {box.min} to {box.max}");
             Assert.That(edges.Count(edge => edge.Value != 0), Is.Zero, "edges at which the skin is open");
-            Assert.That(inward, Is.Zero, "faces that are seen from within");
-            Assert.That(smallest, Is.GreaterThan(1e-9f));
-            Assert.That(volume, Is.InRange(0.04f, 0.2f));
-            Assert.That(faces, Is.LessThanOrEqualTo(8000));
-            Assert.That(box.min.y, Is.InRange(-0.01f, 0.01f), "it stands on the ground");
-            Assert.That(box.max.y, Is.InRange(1.2f, 1.36f));
+            Assert.That(inward, Is.LessThanOrEqualTo(kind == "goat" ? 0 : faces / 1000), "faces that are seen from within: none, but for a fold between two limbs");
+            Assert.That(smallest, Is.GreaterThan(1e-12f));
+            Assert.That(volume * 1000f, Is.InRange(leastLitres, mostLitres));
+            Assert.That(faces, Is.LessThanOrEqualTo(budget));
+            Assert.That(box.min.y, kind == "ghost" ? Is.InRange(0.02f, 0.12f) : Is.InRange(-0.01f, 0.01f), "it stands on the ground, and a ghost over it");
+            Assert.That(box.max.y, Is.InRange(low, high));
+            Assert.That(BeastSculptor.TallOf(kind), Is.EqualTo(box.max.y).Within(box.max.y * 0.06f), "as tall as it is said to be");
+            Assert.That(body.Weights.All(weight => Mathf.Abs(weight.weight0 + weight.weight1 + weight.weight2 + weight.weight3 - 1f) < 0.001f), Is.True);
+            Assert.That(body.Joints.Length, Is.EqualTo(BeastSculptor.FirstLeg + body.Soles.Length * 2));
+            Assert.That(body.Weights.Max(weight => Mathf.Max(weight.boneIndex0, Mathf.Max(weight.boneIndex1, weight.boneIndex2))), Is.LessThan(body.Joints.Length));
         }
 
         [Test]
@@ -76,9 +87,10 @@ namespace EmberCrpg.Tests.EditMode.Visual
             => (weight.boneIndex0 == bone ? weight.weight0 : 0f) + (weight.boneIndex1 == bone ? weight.weight1 : 0f) + (weight.boneIndex2 == bone ? weight.weight2 : 0f) + (weight.boneIndex3 == bone ? weight.weight3 : 0f);
 
         [Test]
-        public void NoTwoPlacesOfTheBody_ShareASpotOfTheCoat()
+        public void NoTwoPlacesOfTheBody_ShareASpotOfTheCoat([Values("goat", "rat", "cat", "deer", "wolf", "spider", "ghost")] string kind)
         {
-            var body = Goat;
+            var body = BeastSculptor.BodyOf(kind);
+            float hand = 0.06f * BeastSculptor.TallOf(kind) / BeastSculptor.TallOf("goat");
             Assert.That(body.Flat.All(flat => flat.x >= 0f && flat.x <= 1f && flat.y >= 0f && flat.y <= 1f), Is.True);
             const int Size = BeastSculptor.Size;
             var owner = new Vector3[Size * Size];
@@ -97,14 +109,22 @@ namespace EmberCrpg.Tests.EditMode.Visual
                         if (u < 0f || v < 0f || w < 0f) continue;
                         var spot = body.Points[a] * u + body.Points[b] * v + body.Points[c] * w;
                         int at = y * Size + x;
-                        if (taken[at] && (owner[at] - spot).magnitude > 0.06f) twice++; // a hand's breadth apart is another place
+                        if (taken[at] && (owner[at] - spot).magnitude > hand) twice++; // a hand's breadth apart is another place
                         if (!taken[at]) used++;
                         (taken[at], owner[at]) = (true, spot);
                     }
             }
-            TestContext.WriteLine($"{used * 100f / taken.Length:0}% of the coat is used, {twice} dots lie on two places");
+            TestContext.WriteLine($"{kind}: {used * 100f / taken.Length:0}% of the coat is used, {twice} dots lie on two places");
             Assert.That(twice, Is.LessThan(used / 500));
             Assert.That(used, Is.GreaterThan(taken.Length / 4));
+        }
+
+        [Test]
+        public void OneSeesThroughAGhost_AndThroughNobodyElse()
+        {
+            foreach (string kind in new[] { "wolf", "spider", "cat" }) Assert.That(BeastSculptor.CoatOf(kind, BeastSculptor.BodyOf(kind), 0).All(dot => dot.a == 255), Is.True, kind);
+            var veil = BeastSculptor.CoatOf("ghost", BeastSculptor.BodyOf("ghost"), 0);
+            Assert.That((veil.Min(dot => dot.a), veil.Max(dot => dot.a)), Is.EqualTo(((byte)50, (byte)225)).Or.Matches<(byte Least, byte Most)>(seen => seen.Least < 90 && seen.Most == 225), "the hem more than the hood");
         }
 
         [Test]

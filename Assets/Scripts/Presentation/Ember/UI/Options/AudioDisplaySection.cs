@@ -70,7 +70,7 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
                 RuntimePlayerSettings.Save();
                 voices.text = VoicesText();
             });
-            Toggle(mount, "Goats in the round", -456f, RuntimePlayerSettings.AnimalsInTheRound,
+            Toggle(mount, "Animals in the round", -456f, RuntimePlayerSettings.AnimalsInTheRound,
                 v => { RuntimePlayerSettings.AnimalsInTheRound = v; RuntimePlayerSettings.Save(); });
             Toggle(mount, "People in the round", -500f, RuntimePlayerSettings.PeopleInTheRound,
                 v => { RuntimePlayerSettings.PeopleInTheRound = v; RuntimePlayerSettings.Save(); });

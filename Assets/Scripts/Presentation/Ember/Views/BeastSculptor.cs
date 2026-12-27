@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.Views
@@ -38,10 +39,18 @@ namespace EmberCrpg.Presentation.Ember.Views
             public Limb[] Limbs;
             public Color[] Colours; // back, belly, then whatever the limbs name
             public float Width, Height, Melt, Grain;
+            /// <summary>So much of its picture lies below the ground it stands on, for the feet that are nearer than its middle.</summary>
+            public float Foot = 0.03f;
             public int PixelsPerMetre;
-            /// <summary>What each limb is, for a kind that also has a body of triangles: Back, Neck and Leg melt into one skin,
-            /// what is written small is a tube of its own. Null for a kind that is only drawn.</summary>
+            /// <summary>What each limb is on the body of triangles: Back, Neck and Leg, with the Shin of a leg that has a knee, melt
+            /// into one skin. What is written small is a tube of its own, a tail or something on the head.</summary>
             public string Parts;
+            /// <summary>How fine the net of that skin is beside the goat's.</summary>
+            public float Fine = 1f;
+            /// <summary>The colour of its hooves, or none. And the last of its colours that a coat of its own changes.</summary>
+            public int Hoof = -1, Dyed = 1;
+            /// <summary>One sees through it a little, and through its hem more.</summary>
+            public bool Veil;
         }
 
         // Metres: x to the front, y up, z to its left. Each pair of legs swings against the other.
@@ -49,7 +58,7 @@ namespace EmberCrpg.Presentation.Ember.Views
         {
             ["rat"] = new Beast
             {
-                Width = 0.5f, Height = 0.16f, Melt = 0.012f, Grain = 90f, PixelsPerMetre = 330,
+                Width = 0.5f, Height = 0.16f, Melt = 0.012f, Grain = 90f, PixelsPerMetre = 330, Parts = "BNeeyyttLLLL", Fine = 0.17f,
                 Colours = new[] { Rgb(0x5B5048), Rgb(0x9A8A7A), Rgb(0xB88C82), Rgb(0x14100E) },
                 Limbs = new[]
                 {
@@ -63,27 +72,28 @@ namespace EmberCrpg.Presentation.Ember.Views
             },
             ["cat"] = new Beast
             {
-                Width = 0.84f, Height = 0.52f, Melt = 0.03f, Grain = 46f, PixelsPerMetre = 220,
-                Colours = new[] { Rgb(0x8C6A42), Rgb(0xD9C6A4), Rgb(0x5A4028), Rgb(0x2B3A1C), Rgb(0xC98C80) },
+                Width = 0.84f, Height = 0.52f, Melt = 0.03f, Grain = 46f, PixelsPerMetre = 220, Fine = 0.42f, Dyed = 2, Parts = "BBBNNNeeyymttLLLL",
+                Colours = new[] { Rgb(0x8C6A42), Rgb(0xD9C6A4), Rgb(0x5A4028), Rgb(0xA9B84C), Rgb(0xC98C80) },
                 Limbs = new[]
                 {
-                    new Limb(-0.17f, 0.215f, 0f, 0.13f, 0.225f, 0f, 0.075f, 0.07f, 0), new Limb(0.13f, 0.24f, 0f, 0.2f, 0.3f, 0f, 0.055f, 0.05f, 0),
-                    new Limb(0.225f, 0.325f, 0f, 0.245f, 0.32f, 0f, 0.062f, 0.055f, 0), new Limb(0.285f, 0.305f, 0f, 0.3f, 0.3f, 0f, 0.028f, 0.022f, 1),
-                    new Limb(0.205f, 0.37f, 0.035f, 0.2f, 0.415f, 0.045f, 0.024f, 0.006f, 2), new Limb(0.205f, 0.37f, -0.035f, 0.2f, 0.415f, -0.045f, 0.024f, 0.006f, 2),
-                    new Limb(0.283f, 0.335f, 0.026f, 0.285f, 0.335f, 0.027f, 0.011f, 0.011f, 3), new Limb(0.283f, 0.335f, -0.026f, 0.285f, 0.335f, -0.027f, 0.011f, 0.011f, 3),
-                    new Limb(0.322f, 0.305f, 0f, 0.324f, 0.305f, 0f, 0.007f, 0.007f, 4),
+                    new Limb(-0.17f, 0.215f, 0f, 0.13f, 0.225f, 0f, 0.072f, 0.066f, 0),
+                    new Limb(-0.155f, 0.2f, 0.03f, -0.125f, 0.135f, 0.045f, 0.056f, 0.034f, 0), new Limb(-0.155f, 0.2f, -0.03f, -0.125f, 0.135f, -0.045f, 0.056f, 0.034f, 0),
+                    new Limb(0.13f, 0.24f, 0f, 0.2f, 0.3f, 0f, 0.055f, 0.05f, 0), new Limb(0.225f, 0.325f, 0f, 0.245f, 0.32f, 0f, 0.062f, 0.055f, 0), new Limb(0.283f, 0.303f, 0f, 0.3f, 0.299f, 0f, 0.028f, 0.021f, 1),
+                    new Limb(0.205f, 0.37f, 0.036f, 0.199f, 0.418f, 0.047f, 0.024f, 0.006f, 2), new Limb(0.205f, 0.37f, -0.036f, 0.199f, 0.418f, -0.047f, 0.024f, 0.006f, 2),
+                    new Limb(0.286f, 0.337f, 0.029f, 0.288f, 0.337f, 0.03f, 0.0105f, 0.0105f, 3), new Limb(0.286f, 0.337f, -0.029f, 0.288f, 0.337f, -0.03f, 0.0105f, 0.0105f, 3),
+                    new Limb(0.322f, 0.305f, 0f, 0.324f, 0.305f, 0f, 0.008f, 0.008f, 4),
                     new Limb(-0.225f, 0.24f, 0f, -0.32f, 0.3f, 0.01f, 0.026f, 0.022f, 0), new Limb(-0.32f, 0.3f, 0.01f, -0.36f, 0.42f, 0.02f, 0.022f, 0.014f, 2),
-                    new Limb(-0.15f, 0.2f, 0.045f, -0.16f, 0.015f, 0.05f, 0.036f, 0.019f, 0, 0.055f), new Limb(-0.15f, 0.2f, -0.045f, -0.16f, 0.015f, -0.05f, 0.036f, 0.019f, 0, -0.055f),
-                    new Limb(0.11f, 0.2f, 0.04f, 0.115f, 0.015f, 0.042f, 0.03f, 0.018f, 0, -0.055f), new Limb(0.11f, 0.2f, -0.04f, 0.115f, 0.015f, -0.042f, 0.03f, 0.018f, 0, 0.055f),
+                    new Limb(-0.15f, 0.19f, 0.045f, -0.16f, 0.015f, 0.05f, 0.032f, 0.019f, 0, 0.055f), new Limb(-0.15f, 0.19f, -0.045f, -0.16f, 0.015f, -0.05f, 0.032f, 0.019f, 0, -0.055f),
+                    new Limb(0.11f, 0.19f, 0.04f, 0.115f, 0.015f, 0.042f, 0.027f, 0.018f, 0, -0.055f), new Limb(0.11f, 0.19f, -0.04f, 0.115f, 0.015f, -0.042f, 0.027f, 0.018f, 0, 0.055f),
                 },
             },
             ["goat"] = new Beast
             {
-                Width = 1.6f, Height = 1.42f, Melt = 0.07f, Grain = 24f, PixelsPerMetre = 120, Parts = "BBNNeehhhhyybtLLLL",
+                Width = 1.6f, Height = 1.42f, Melt = 0.07f, Grain = 24f, PixelsPerMetre = 120, Parts = "BBNNeehhhhyybtLLLL", Hoof = 4,
                 Colours = new[] { Rgb(0xCFC3AC), Rgb(0xEDE5D4), Rgb(0x6B5136), Rgb(0x1A1512), Rgb(0x8C7A5E) },
                 Limbs = new[]
                 {
-                    new Limb(-0.34f, 0.66f, 0f, 0.27f, 0.68f, 0f, 0.2f, 0.19f, 0), new Limb(-0.05f, 0.56f, 0f, 0.1f, 0.56f, 0f, 0.17f, 0.16f, 1),
+                    new Limb(-0.34f, 0.66f, 0f, 0.27f, 0.68f, 0f, 0.2f, 0.19f, 0), new Limb(-0.05f, 0.56f, 0f, 0.1f, 0.56f, 0f, 0.17f, 0.16f, 0),
                     new Limb(0.3f, 0.76f, 0f, 0.47f, 1.0f, 0f, 0.115f, 0.08f, 0), new Limb(0.49f, 1.03f, 0f, 0.67f, 0.95f, 0f, 0.088f, 0.05f, 0),
                     new Limb(0.46f, 1.06f, 0.08f, 0.4f, 1.02f, 0.19f, 0.03f, 0.018f, 2), new Limb(0.46f, 1.06f, -0.08f, 0.4f, 1.02f, -0.19f, 0.03f, 0.018f, 2),
                     new Limb(0.48f, 1.1f, 0.035f, 0.42f, 1.24f, 0.05f, 0.026f, 0.018f, 4), new Limb(0.42f, 1.24f, 0.05f, 0.3f, 1.28f, 0.07f, 0.018f, 0.007f, 4),
@@ -96,7 +106,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             },
             ["deer"] = new Beast
             {
-                Width = 2.1f, Height = 2.12f, Melt = 0.08f, Grain = 20f, PixelsPerMetre = 100,
+                Width = 2.1f, Height = 2.12f, Melt = 0.08f, Grain = 20f, PixelsPerMetre = 100, Parts = "BBNNeehhhhhhyymtLLLLBB", Fine = 1.05f, Hoof = 3,
                 Colours = new[] { Rgb(0x8A5E38), Rgb(0xD8C3A0), Rgb(0x5C3E26), Rgb(0x15100D), Rgb(0xA08A66) },
                 Limbs = new[]
                 {
@@ -109,30 +119,88 @@ namespace EmberCrpg.Presentation.Ember.Views
                     new Limb(-0.64f, 1.02f, 0f, -0.7f, 0.92f, 0f, 0.05f, 0.03f, 1),
                     new Limb(-0.43f, 0.82f, 0.1f, -0.46f, 0.03f, 0.11f, 0.09f, 0.028f, 0, 0.17f), new Limb(-0.43f, 0.82f, -0.1f, -0.46f, 0.03f, -0.11f, 0.09f, 0.028f, 0, -0.17f),
                     new Limb(0.35f, 0.82f, 0.09f, 0.36f, 0.03f, 0.1f, 0.07f, 0.026f, 0, -0.17f), new Limb(0.35f, 0.82f, -0.09f, 0.36f, 0.03f, -0.1f, 0.07f, 0.026f, 0, 0.17f),
+                    new Limb(-0.44f, 0.92f, 0.07f, -0.41f, 0.68f, 0.1f, 0.14f, 0.07f, 0), new Limb(-0.44f, 0.92f, -0.07f, -0.41f, 0.68f, -0.1f, 0.14f, 0.07f, 0),
                 },
             },
             ["wolf"] = new Beast
             {
-                Width = 2.0f, Height = 1.26f, Melt = 0.07f, Grain = 22f, PixelsPerMetre = 120,
-                Colours = new[] { Rgb(0x565A60), Rgb(0x9C9A94), Rgb(0x2C2E33), Rgb(0xE0A028), Rgb(0xE8E2D4) },
+                Width = 2.06f, Height = 1.26f, Melt = 0.07f, Grain = 22f, PixelsPerMetre = 120, Fine = 0.95f, Parts = "BBBBBBBNNNNiiiiiiimyyeettLLLL",
+                Colours = new[] { Rgb(0x565A60), Rgb(0x9C9A94), Rgb(0x2C2E33), Rgb(0xE0A028), Rgb(0xE8E2D4), Rgb(0x8C3A34) },
                 Limbs = new[]
                 {
-                    new Limb(-0.42f, 0.62f, 0f, 0.32f, 0.66f, 0f, 0.155f, 0.195f, 0), new Limb(-0.1f, 0.55f, 0f, 0.3f, 0.55f, 0f, 0.13f, 0.16f, 1),
-                    new Limb(-0.05f, 0.8f, 0f, 0.4f, 0.88f, 0f, 0.07f, 0.09f, 2), new Limb(0.36f, 0.72f, 0f, 0.56f, 0.86f, 0f, 0.15f, 0.12f, 0),
-                    new Limb(0.58f, 0.88f, 0f, 0.66f, 0.87f, 0f, 0.115f, 0.1f, 0), new Limb(0.7f, 0.85f, 0f, 0.88f, 0.8f, 0f, 0.06f, 0.042f, 0), new Limb(0.68f, 0.79f, 0f, 0.83f, 0.755f, 0f, 0.035f, 0.025f, 1),
-                    new Limb(0.76f, 0.8f, 0.035f, 0.76f, 0.772f, 0.036f, 0.008f, 0.004f, 4), new Limb(0.81f, 0.79f, 0.03f, 0.81f, 0.76f, 0.031f, 0.008f, 0.004f, 4),
-                    new Limb(0.76f, 0.8f, -0.035f, 0.76f, 0.772f, -0.036f, 0.008f, 0.004f, 4), new Limb(0.81f, 0.79f, -0.03f, 0.81f, 0.76f, -0.031f, 0.008f, 0.004f, 4),
-                    new Limb(0.92f, 0.815f, 0f, 0.925f, 0.815f, 0f, 0.022f, 0.022f, 2), new Limb(0.72f, 0.9f, 0.06f, 0.722f, 0.9f, 0.062f, 0.014f, 0.014f, 3), new Limb(0.72f, 0.9f, -0.06f, 0.722f, 0.9f, -0.062f, 0.014f, 0.014f, 3),
-                    new Limb(0.57f, 0.97f, 0.07f, 0.54f, 1.09f, 0.085f, 0.045f, 0.01f, 2), new Limb(0.57f, 0.97f, -0.07f, 0.54f, 1.09f, -0.085f, 0.045f, 0.01f, 2),
-                    new Limb(-0.55f, 0.64f, 0f, -0.88f, 0.42f, 0.02f, 0.06f, 0.05f, 0), new Limb(-0.88f, 0.42f, 0.02f, -0.94f, 0.34f, 0.02f, 0.045f, 0.015f, 2),
-                    new Limb(-0.4f, 0.55f, 0.1f, -0.44f, 0.03f, 0.11f, 0.095f, 0.036f, 0, 0.17f), new Limb(-0.4f, 0.55f, -0.1f, -0.44f, 0.03f, -0.11f, 0.095f, 0.036f, 0, -0.17f),
-                    new Limb(0.3f, 0.55f, 0.1f, 0.31f, 0.03f, 0.11f, 0.075f, 0.036f, 0, -0.17f), new Limb(0.3f, 0.55f, -0.1f, 0.31f, 0.03f, -0.11f, 0.075f, 0.036f, 0, 0.17f),
+                    new Limb(-0.42f, 0.62f, 0f, 0.32f, 0.66f, 0f, 0.15f, 0.19f, 0), new Limb(-0.1f, 0.55f, 0f, 0.3f, 0.55f, 0f, 0.12f, 0.15f, 1), new Limb(-0.25f, 0.76f, 0f, 0.4f, 0.87f, 0f, 0.06f, 0.095f, 2),
+                    new Limb(-0.41f, 0.6f, 0.07f, -0.35f, 0.42f, 0.1f, 0.12f, 0.075f, 0), new Limb(-0.41f, 0.6f, -0.07f, -0.35f, 0.42f, -0.1f, 0.12f, 0.075f, 0),
+                    new Limb(0.3f, 0.62f, 0.08f, 0.31f, 0.42f, 0.1f, 0.115f, 0.07f, 0), new Limb(0.3f, 0.62f, -0.08f, 0.31f, 0.42f, -0.1f, 0.115f, 0.07f, 0),
+                    new Limb(0.36f, 0.7f, 0f, 0.54f, 0.85f, 0f, 0.165f, 0.13f, 0), new Limb(0.58f, 0.88f, 0f, 0.66f, 0.875f, 0f, 0.112f, 0.096f, 0), new Limb(0.7f, 0.855f, 0f, 0.885f, 0.815f, 0f, 0.06f, 0.042f, 0), new Limb(0.67f, 0.775f, 0f, 0.83f, 0.722f, 0f, 0.036f, 0.026f, 1),
+                    new Limb(0.855f, 0.785f, 0.03f, 0.85f, 0.735f, 0.03f, 0.011f, 0.004f, 4), new Limb(0.855f, 0.785f, -0.03f, 0.85f, 0.735f, -0.03f, 0.011f, 0.004f, 4),
+                    new Limb(0.8f, 0.79f, 0.036f, 0.8f, 0.762f, 0.037f, 0.008f, 0.004f, 4), new Limb(0.8f, 0.79f, -0.036f, 0.8f, 0.762f, -0.037f, 0.008f, 0.004f, 4),
+                    new Limb(0.815f, 0.74f, 0.018f, 0.817f, 0.778f, 0.02f, 0.009f, 0.003f, 4), new Limb(0.815f, 0.74f, -0.018f, 0.817f, 0.778f, -0.02f, 0.009f, 0.003f, 4),
+                    new Limb(0.7f, 0.785f, 0f, 0.8f, 0.757f, 0f, 0.02f, 0.016f, 5), new Limb(0.922f, 0.828f, 0f, 0.927f, 0.828f, 0f, 0.022f, 0.022f, 2),
+                    new Limb(0.735f, 0.915f, 0.068f, 0.738f, 0.915f, 0.07f, 0.017f, 0.017f, 3), new Limb(0.735f, 0.915f, -0.068f, 0.738f, 0.915f, -0.07f, 0.017f, 0.017f, 3),
+                    new Limb(0.57f, 0.97f, 0.07f, 0.535f, 1.12f, 0.09f, 0.047f, 0.011f, 2), new Limb(0.57f, 0.97f, -0.07f, 0.535f, 1.12f, -0.09f, 0.047f, 0.011f, 2),
+                    new Limb(-0.55f, 0.64f, 0f, -0.8f, 0.46f, 0.01f, 0.055f, 0.072f, 0), new Limb(-0.8f, 0.46f, 0.01f, -0.96f, 0.33f, 0.02f, 0.07f, 0.018f, 2),
+                    new Limb(-0.4f, 0.5f, 0.1f, -0.44f, 0.035f, 0.11f, 0.072f, 0.038f, 0, 0.17f), new Limb(-0.4f, 0.5f, -0.1f, -0.44f, 0.035f, -0.11f, 0.072f, 0.038f, 0, -0.17f),
+                    new Limb(0.3f, 0.5f, 0.1f, 0.31f, 0.035f, 0.11f, 0.062f, 0.038f, 0, -0.17f), new Limb(0.3f, 0.5f, -0.1f, 0.31f, 0.035f, -0.11f, 0.062f, 0.038f, 0, 0.17f),
+                },
+            },
+            ["spider"] = new Beast
+            {
+                Width = 2f, Height = 0.98f, Foot = 0.16f, Melt = 0.05f, Grain = 34f, PixelsPerMetre = 130, Fine = 0.78f, Parts = "BBBBNNNNiippppyyyyyyyytLLLLLLLLSSSSSSSS",
+                Colours = new[] { Rgb(0x3B2E27), Rgb(0x55443A), Rgb(0x1E1714), Rgb(0xD8481E), Rgb(0x7A1F12), Rgb(0x8A4A24) },
+                Limbs = new[]
+                {
+                    new Limb(-0.5f, 0.43f, 0f, -0.42f, 0.44f, 0f, 0.1f, 0.16f, 0), new Limb(-0.4f, 0.45f, 0f, -0.24f, 0.42f, 0f, 0.2f, 0.17f, 0), new Limb(-0.42f, 0.62f, 0f, -0.3f, 0.6f, 0f, 0.05f, 0.05f, 5), new Limb(-0.12f, 0.35f, 0f, -0.06f, 0.35f, 0f, 0.05f, 0.06f, 2),
+                    new Limb(0f, 0.36f, 0f, 0.12f, 0.35f, 0f, 0.12f, 0.1f, 0), new Limb(0.18f, 0.36f, 0f, 0.22f, 0.345f, 0f, 0.072f, 0.055f, 0),
+                    new Limb(0.21f, 0.31f, 0.034f, 0.25f, 0.23f, 0.04f, 0.038f, 0.028f, 2), new Limb(0.21f, 0.31f, -0.034f, 0.25f, 0.23f, -0.04f, 0.038f, 0.028f, 2),
+                    new Limb(0.25f, 0.215f, 0.04f, 0.225f, 0.13f, 0.024f, 0.014f, 0.003f, 4), new Limb(0.25f, 0.215f, -0.04f, 0.225f, 0.13f, -0.024f, 0.014f, 0.003f, 4),
+                    new Limb(0.17f, 0.31f, 0.075f, 0.3f, 0.35f, 0.12f, 0.022f, 0.018f, 5), new Limb(0.17f, 0.31f, -0.075f, 0.3f, 0.35f, -0.12f, 0.022f, 0.018f, 5),
+                    new Limb(0.3f, 0.35f, 0.12f, 0.36f, 0.21f, 0.1f, 0.018f, 0.009f, 2), new Limb(0.3f, 0.35f, -0.12f, 0.36f, 0.21f, -0.1f, 0.018f, 0.009f, 2),
+                    new Limb(0.272f, 0.375f, 0.022f, 0.273f, 0.375f, 0.023f, 0.017f, 0.017f, 3), new Limb(0.272f, 0.375f, -0.022f, 0.273f, 0.375f, -0.023f, 0.017f, 0.017f, 3),
+                    new Limb(0.255f, 0.398f, 0.05f, 0.256f, 0.398f, 0.051f, 0.012f, 0.012f, 3), new Limb(0.255f, 0.398f, -0.05f, 0.256f, 0.398f, -0.051f, 0.012f, 0.012f, 3),
+                    new Limb(0.232f, 0.412f, 0.026f, 0.233f, 0.412f, 0.026f, 0.01f, 0.01f, 3), new Limb(0.232f, 0.412f, -0.026f, 0.233f, 0.412f, -0.026f, 0.01f, 0.01f, 3),
+                    new Limb(0.215f, 0.4f, 0.07f, 0.216f, 0.4f, 0.071f, 0.009f, 0.009f, 3), new Limb(0.215f, 0.4f, -0.07f, 0.216f, 0.4f, -0.071f, 0.009f, 0.009f, 3),
+                    new Limb(-0.6f, 0.42f, 0f, -0.64f, 0.4f, 0f, 0.03f, 0.012f, 2),
+                    new Limb(-0.018f, 0.33f, 0.047f, -0.335f, 0.56f, 0.216f, 0.042f, 0.03f, 0), new Limb(-0.018f, 0.33f, -0.047f, -0.335f, 0.56f, -0.216f, 0.042f, 0.03f, 0),
+                    new Limb(0.033f, 0.33f, 0.093f, -0.062f, 0.6f, 0.327f, 0.042f, 0.03f, 0), new Limb(0.033f, 0.33f, -0.093f, -0.062f, 0.6f, -0.327f, 0.042f, 0.03f, 0),
+                    new Limb(0.104f, 0.33f, 0.094f, 0.196f, 0.62f, 0.347f, 0.042f, 0.03f, 0), new Limb(0.104f, 0.33f, -0.094f, 0.196f, 0.62f, -0.347f, 0.042f, 0.03f, 0),
+                    new Limb(0.154f, 0.33f, 0.054f, 0.441f, 0.6f, 0.241f, 0.042f, 0.03f, 0), new Limb(0.154f, 0.33f, -0.054f, 0.441f, 0.6f, -0.241f, 0.042f, 0.03f, 0),
+                    new Limb(-0.335f, 0.56f, 0.216f, -0.721f, 0.015f, 0.421f, 0.033f, 0.017f, 2, 0.05f), new Limb(-0.335f, 0.56f, -0.216f, -0.721f, 0.015f, -0.421f, 0.033f, 0.017f, 2, -0.05f),
+                    new Limb(-0.062f, 0.6f, 0.327f, -0.188f, 0.015f, 0.638f, 0.033f, 0.017f, 2, -0.05f), new Limb(-0.062f, 0.6f, -0.327f, -0.188f, 0.015f, -0.638f, 0.033f, 0.017f, 2, 0.05f),
+                    new Limb(0.196f, 0.62f, 0.347f, 0.316f, 0.015f, 0.677f, 0.033f, 0.017f, 2, 0.05f), new Limb(0.196f, 0.62f, -0.347f, 0.316f, 0.015f, -0.677f, 0.033f, 0.017f, 2, -0.05f),
+                    new Limb(0.441f, 0.6f, 0.241f, 0.795f, 0.015f, 0.471f, 0.033f, 0.017f, 2, -0.05f), new Limb(0.441f, 0.6f, -0.241f, 0.795f, 0.015f, -0.471f, 0.033f, 0.017f, 2, 0.05f),
+                },
+            },
+            ["ghost"] = new Beast
+            {
+                Width = 1.7f, Height = 2.1f, Melt = 0.1f, Grain = 9f, PixelsPerMetre = 90, Fine = 1.25f, Veil = true, Parts = "BBBBBBBBBBNNNvyyaaaaaaaatLLLLLL",
+                Colours = new[] { Rgb(0xB9C6CC), Rgb(0x7F929C), Rgb(0x6E818C), Rgb(0x9FF2FF), Rgb(0x07090C), Rgb(0xD6D9CF) },
+                Limbs = new[]
+                {
+                    new Limb(0f, 1.46f, 0.15f, 0f, 1.46f, -0.15f, 0.13f, 0.13f, 0), new Limb(0f, 1.42f, 0f, -0.03f, 1.05f, 0f, 0.19f, 0.19f, 0), new Limb(-0.03f, 1.05f, 0f, -0.1f, 0.62f, 0f, 0.2f, 0.25f, 0), new Limb(-0.1f, 0.62f, 0f, -0.16f, 0.42f, 0f, 0.26f, 0.24f, 1),
+                    new Limb(0.03f, 1.44f, 0.22f, 0.17f, 1.2f, 0.3f, 0.09f, 0.08f, 0), new Limb(0.03f, 1.44f, -0.22f, 0.17f, 1.2f, -0.3f, 0.09f, 0.08f, 0),
+                    new Limb(0.17f, 1.2f, 0.3f, 0.4f, 1.24f, 0.22f, 0.08f, 0.095f, 0), new Limb(0.17f, 1.2f, -0.3f, 0.4f, 1.24f, -0.22f, 0.08f, 0.095f, 0),
+                    new Limb(0.38f, 1.2f, 0.23f, 0.36f, 1f, 0.25f, 0.085f, 0.025f, 2), new Limb(0.38f, 1.2f, -0.23f, 0.36f, 1f, -0.25f, 0.085f, 0.025f, 2),
+                    new Limb(-0.03f, 1.72f, 0f, 0.02f, 1.79f, 0f, 0.165f, 0.15f, 0), new Limb(-0.09f, 1.82f, 0f, -0.24f, 1.76f, 0f, 0.1f, 0.03f, 0), new Limb(0.02f, 1.6f, 0f, 0.03f, 1.55f, 0f, 0.14f, 0.13f, 2),
+                    new Limb(0.105f, 1.715f, 0f, 0.11f, 1.69f, 0f, 0.1f, 0.085f, 4),
+                    new Limb(0.2f, 1.735f, 0.042f, 0.201f, 1.735f, 0.043f, 0.017f, 0.017f, 3), new Limb(0.2f, 1.735f, -0.042f, 0.201f, 1.735f, -0.043f, 0.017f, 0.017f, 3),
+                    new Limb(0.42f, 1.24f, 0.215f, 0.52f, 1.255f, 0.19f, 0.036f, 0.03f, 5), new Limb(0.42f, 1.24f, -0.215f, 0.52f, 1.255f, -0.19f, 0.036f, 0.03f, 5),
+                    new Limb(0.52f, 1.27f, 0.2f, 0.65f, 1.24f, 0.185f, 0.012f, 0.005f, 5), new Limb(0.52f, 1.27f, -0.2f, 0.65f, 1.24f, -0.185f, 0.012f, 0.005f, 5),
+                    new Limb(0.52f, 1.255f, 0.185f, 0.66f, 1.22f, 0.16f, 0.012f, 0.005f, 5), new Limb(0.52f, 1.255f, -0.185f, 0.66f, 1.22f, -0.16f, 0.012f, 0.005f, 5),
+                    new Limb(0.51f, 1.24f, 0.165f, 0.62f, 1.195f, 0.14f, 0.011f, 0.005f, 5), new Limb(0.51f, 1.24f, -0.165f, 0.62f, 1.195f, -0.14f, 0.011f, 0.005f, 5),
+                    new Limb(-0.04f, 1.2f, 0f, -0.05f, 1.15f, 0f, 0.02f, 0.02f, 2), // within the shroud, where a tail would turn
+                    new Limb(-0.22f, 0.5f, 0.14f, -0.36f, 0.06f, 0.2f, 0.13f, 0.012f, 1), new Limb(-0.22f, 0.5f, -0.14f, -0.36f, 0.06f, -0.2f, 0.13f, 0.012f, 1),
+                    new Limb(0.04f, 0.5f, 0.13f, 0.1f, 0.08f, 0.18f, 0.125f, 0.012f, 1), new Limb(0.04f, 0.5f, -0.13f, 0.1f, 0.08f, -0.18f, 0.125f, 0.012f, 1),
+                    new Limb(-0.32f, 0.5f, 0f, -0.52f, 0.1f, 0.03f, 0.12f, 0.01f, 1), new Limb(0.1f, 0.52f, 0f, 0.16f, 0.14f, -0.02f, 0.12f, 0.012f, 1),
                 },
             },
         };
 
         public static bool Knows(string kind) => kind != null && Beasts.ContainsKey(kind);
         public static int PixelsPerMetre(string kind) => Beasts[kind].PixelsPerMetre;
+        /// <summary>How high its highest limb reaches, in metres.</summary>
+        public static float TallOf(string kind) => Beasts[kind].Limbs.Max(limb => Mathf.Max(limb.A.y + limb.Ra, limb.B.y + limb.Rb));
+        public static float FootOf(string kind) => Beasts[kind].Foot;
+        public static Color EyesOf(string kind) => Beasts[kind].Colours[3];
 
         /// <param name="side">Where one stands: 0 before its nose, 2 at its left flank, 4 behind it.</param>
         /// <param name="pose">0 and 1 are the two halves of a stride.</param>
@@ -156,7 +224,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             var up = Vector3.Cross(forward, right);
             var light = (up * 0.8f - right * 0.45f - forward * 0.55f).normalized;
             var picture = new Color32[width * height];
-            float pixel = 1f / beast.PixelsPerMetre, foot = beast.Height * 0.03f;
+            float pixel = 1f / beast.PixelsPerMetre, foot = beast.Height * beast.Foot;
             const float eyeOff = 3f;
             var near = new Limb[limbs.Length];
             var all = Color.clear;
@@ -203,6 +271,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             for (int i = 0; i < picture.Length; i++)
                 if (picture[i].a == 0) picture[i] = around;
                 else if (picture[i].a < 255 && !IsAtTheEdge(picture, width, height, i % width, i / width)) picture[i].a = 255; // a crack no wider than a dot
+            if (beast.Veil) for (int i = 0; i < picture.Length; i++) picture[i].a = (byte)(picture[i].a * 0.85f);
             return picture;
         }
 
@@ -229,7 +298,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             if (which == 3) return beast.Colours[3] * 1.15f;
             // Fur runs along the body, so its grain is long there and short across.
             float fur = Noise(spot.x * beast.Grain * 0.45f, spot.y * beast.Grain * 1.5f, spot.z * beast.Grain * 1.5f) * 0.6f + Noise(spot.x * beast.Grain * 1.1f, spot.y * beast.Grain * 3.4f, spot.z * beast.Grain * 3.4f) * 0.4f;
-            var colour = which > 1 ? beast.Colours[which] : coat != 0 ? Dye(which, spot, normal, coat)
+            var colour = which > (coat != 0 ? beast.Dyed : 1) ? beast.Colours[which] : coat != 0 ? Dye(which, spot, normal, coat)
                 : which == 0 ? Color.Lerp(beast.Colours[0], beast.Colours[1], Mathf.Clamp01(-normal.y * 1.4f)) : beast.Colours[1];
             return colour * (0.84f + 0.32f * fur);
         }

@@ -218,11 +218,16 @@ namespace EmberCrpg.Presentation.Ember.Views
             FitBillboardToPlayableHeight(billboard.transform, renderer, tall);
             var facing = billboard.AddComponent<CameraFacingBillboard>();
 
-            if (spriteRole == "monster_wolf") // a wolf has the body of one, from every side
+            // A wolf, a spider and a ghost have the body of one, from every side. The painted ones are people and stay pictures of people.
+            string beast = spriteRole.StartsWith("monster_", System.StringComparison.Ordinal) ? spriteRole.Substring("monster_".Length) : null;
+            BeastTurn turn = null;
+            float size = 1f;
+            if (BeastSculptor.Knows(beast))
             {
                 billboard.transform.localPosition = Vector3.zero;
-                billboard.transform.localScale = Vector3.one * (tall / 1.1f);
-                BeastTurn.Attach(billboard, "wolf", Vector3.forward);
+                billboard.transform.localScale = Vector3.one * (size = tall / BeastSculptor.TallOf(beast));
+                renderer.sprite = null; // until its own is drawn
+                turn = BeastTurn.Attach(billboard, beast, Vector3.forward);
             }
 
             // PAPER-DOLL v1: deterministic cloth tint per actor - same art, different cast.
@@ -230,8 +235,8 @@ namespace EmberCrpg.Presentation.Ember.Views
             var tint = EmberCrpg.Simulation.AiDm.NpcVariantTintService.TintFor((ulong)candidate.Seed);
             renderer.color = new Color(tint.R, tint.G, tint.B, renderer.color.a);
             EmberCrpg.Presentation.Ember.WorldDirector.RuntimeFigureLight.On(renderer, root.transform);
-            // shortcut: only what walks upright, until somebody finds the legs of the others in their pictures
-            if (spriteRole != "monster_wolf" && spriteRole != "monster_spider" && spriteRole != "monster_ghost") EmberCrpg.Presentation.Ember.WorldDirector.RuntimeFigureBody.On(root, renderer, figure, tall, hostileRole);
+            if (turn != null) EmberCrpg.Presentation.Ember.WorldDirector.RuntimeBeastBody.On(root, renderer, turn, beast, 0, size, foe: true);
+            else EmberCrpg.Presentation.Ember.WorldDirector.RuntimeFigureBody.On(root, renderer, figure, tall, hostileRole);
             if (spriteRole.IndexOf("guard", System.StringComparison.OrdinalIgnoreCase) >= 0) EmberCrpg.Presentation.Ember.WorldDirector.RuntimeWatchLantern.On(root, renderer, figure, new EmberCrpg.Domain.Core.ActorId(candidate.Id));
 
             // F10 hit feel: every spawned actor can flash on a landed strike and fall flat on death.

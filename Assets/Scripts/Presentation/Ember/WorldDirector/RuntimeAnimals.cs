@@ -127,7 +127,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             root.transform.position = view._goal;
             view._floor = view._goal.y;
             var turn = BeastTurn.Attach(picture, animal.Kind, new Vector3(Mathf.Sin(animal.Id * 1.7f), 0f, Mathf.Cos(animal.Id * 1.7f)));
-            RuntimeBeastBody.On(root, skin, turn, animal.Kind, CoatOf(game.World.WorldProfile?.Seed ?? 0u, animal.Id));
+            RuntimeBeastBody.On(root, skin, turn, animal.Kind, animal.Kind == "goat" || animal.Kind == "cat" ? CoatOf(game.World.WorldProfile?.Seed ?? 0u, animal.Id) : 0); // what lives wild looks like its kind
             return view;
         }
 

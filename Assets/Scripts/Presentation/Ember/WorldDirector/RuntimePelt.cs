@@ -24,6 +24,10 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private static readonly string[] Dyes = { "dark brown", "black", "cream white", "ash grey", "reddish brown", "pale beige" }; // as BeastSculptor.Dyes
         private static readonly Dictionary<string, Task<Color[]>> Known = new Dictionary<string, Task<Color[]>>();
 
+        /// <summary>The same six swatches do for everybody who has hair: the pattern is laid on, not the colour. Null for whoever has none.</summary>
+        public static Task<Color[]> For(string kind, int coat) => kind == "spider" || kind == "ghost" ? null
+            : Of("goat", coat != 0 ? coat : kind == "wolf" ? 3 : kind == "deer" ? 4 : 0);
+
         /// <summary>Null when there is none, now or in this session. Whoever asks later may be luckier.</summary>
         public static Task<Color[]> Of(string kind, int coat)
         {

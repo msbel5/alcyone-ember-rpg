@@ -11,10 +11,10 @@ namespace EmberCrpg.Tests.EditMode.Visual
     public sealed class BeastPictureTests
     {
         // How many dots of each kind could be seen before, in all sixteen pictures. No thin tail or ear may be lost.
-        private static readonly Dictionary<string, int> Before = new Dictionary<string, int> { ["rat"] = 26156, ["cat"] = 77963, ["goat"] = 131677, ["deer"] = 133056, ["wolf"] = 146019 };
+        private static readonly Dictionary<string, int> Before = new Dictionary<string, int> { ["rat"] = 26156, ["cat"] = 77963, ["goat"] = 131677, ["deer"] = 133056, ["wolf"] = 146019, ["spider"] = 0 };
 
         [Test]
-        public void AnAnimalIsSolid_FromEverySide([Values("rat", "cat", "goat", "deer", "wolf")] string kind)
+        public void AnAnimalIsSolid_FromEverySide([Values("rat", "cat", "goat", "deer", "wolf", "spider")] string kind)
         {
             int visible = 0, solid = 0, edge = 0;
             for (int side = 0; side < BeastSculptor.Sides; side++)
@@ -38,7 +38,7 @@ namespace EmberCrpg.Tests.EditMode.Visual
                             else holes++;
                         }
                     Assert.That(holes, Is.Zero, $"{kind} from side {side}, step {pose}: dots inside the body through which one sees");
-                    Assert.That(Enumerable.Range(0, height).All(y => Alpha(0, y) == 0 && Alpha(width - 1, y) == 0) && Enumerable.Range(0, width).All(x => Alpha(x, height - 1) == 0), Is.True, $"{kind} from side {side} is cut off");
+                    Assert.That(Enumerable.Range(0, height).All(y => Alpha(0, y) == 0 && Alpha(width - 1, y) == 0) && Enumerable.Range(0, width).All(x => Alpha(x, height - 1) == 0 && (kind != "spider" || Alpha(x, 0) == 0)), Is.True, $"{kind} from side {side} is cut off");
                     var empty = dots.First(dot => dot.a == 0);
                     Assert.That(empty.r + empty.g + empty.b, Is.GreaterThan(60), "what is mixed in along the edge is fur and not black");
                 }

@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.Views
@@ -23,7 +24,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             var dye = Dyes[coat % Dyes.Length];
             var own = new Vector3(coat % 97 * 1.7f, coat % 89 * 2.3f, coat % 83 * 3.1f); // where in the noise its patches lie
             float patch = Noise(spot.x * 3.1f + own.x, spot.y * 3.1f + own.y, spot.z * 3.1f + own.z) * 0.72f + Noise(spot.x * 9f + own.y, spot.y * 9f + own.z, spot.z * 9f + own.x) * 0.28f;
-            var colour = which == 1 ? dye.Belly : Color.Lerp(dye.Back, dye.Belly, Mathf.Clamp01(-normal.y * 1.4f));
+            var colour = which == 2 ? dye.Patch : which == 1 ? dye.Belly : Color.Lerp(dye.Back, dye.Belly, Mathf.Clamp01(-normal.y * 1.4f));
             return dye.Share <= 0f ? colour : Color.Lerp(colour, dye.Patch, Mathf.SmoothStep(0f, 1f, (patch - (0.72f - dye.Share * 0.6f)) / 0.05f + 0.5f));
         }
 
@@ -31,7 +32,9 @@ namespace EmberCrpg.Presentation.Ember.Views
         public static Color32[] CoatOf(string kind, Body body, int coat, Color[] fur = null)
         {
             var beast = Beasts[kind];
+            var skin = Of(beast, "BNLS");
             var dots = new Color32[Size * Size];
+            var veil = beast.Veil ? Enumerable.Repeat((byte)225, dots.Length).ToArray() : null;
             for (int i = 0; i < body.Triangles.Length; i += 3)
             {
                 int a = body.Triangles[i], b = body.Triangles[i + 1], c = body.Triangles[i + 2];
@@ -52,13 +55,34 @@ namespace EmberCrpg.Presentation.Ember.Views
                         var spot = In(body.Points[a] * u + body.Points[b] * v + body.Points[c] * w);
                         var normal = In(body.Normals[a] * u + body.Normals[b] * v + body.Normals[c] * w).normalized;
                         int stuff = body.Stuff[u >= v && u >= w ? a : v >= w ? b : c];
-                        var colour = Paint(beast, stuff, spot, normal, coat);
-                        if (stuff < 2 && fur != null) colour *= Sample(fur, spot, normal);
+                        var colour = stuff < 0 ? Skin(beast, skin, spot, normal, coat) : Paint(beast, stuff, spot, normal, coat);
+                        if (stuff < 0 && fur != null) colour *= Sample(fur, spot, normal);
+                        if (veil != null) veil[y * Size + x] = (byte)Mathf.Lerp(50f, 225f, spot.y / 0.75f);
                         dots[y * Size + x] = new Color(Mathf.Clamp01(colour.r), Mathf.Clamp01(colour.g), Mathf.Clamp01(colour.b), inside ? 1f : 0.5f);
                     }
             }
             Spread(dots);
+            if (veil != null) for (int i = 0; i < dots.Length; i++) dots[i].a = veil[i];
             return dots;
+        }
+
+        // The limbs that are melted together there share the colour of the spot, so a dark back grows out of a light flank.
+        private static Color Skin(Beast beast, Limb[] limbs, Vector3 spot, Vector3 normal, int coat)
+        {
+            const float Soft = 0.09f; // of a melt
+            var far = new float[limbs.Length];
+            float best = float.MaxValue, all = 0f;
+            for (int i = 0; i < limbs.Length; i++) best = Mathf.Min(best, far[i] = Off(limbs[i], spot));
+            var sum = Color.clear;
+            var plain = Paint(beast, 0, spot, normal, coat);
+            for (int i = 0; i < limbs.Length; i++)
+            {
+                float share = Mathf.Exp((best - far[i]) / (beast.Melt * Soft));
+                if (share < 0.01f) continue;
+                sum += (limbs[i].Colour > 0 ? Paint(beast, limbs[i].Colour, spot, normal, coat) : plain) * share;
+                all += share;
+            }
+            return sum / all;
         }
 
         // The colour goes on beyond the edge of each piece, so that no seam shows from further away. What is far from all is fur.
