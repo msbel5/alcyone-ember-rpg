@@ -138,17 +138,19 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                     .OrderBy(v => Apart(v.transform.position, Rig.position)).First();
                 yield return Face(someone.transform.position);
                 float nearest = 9f;
-                var from = Rig.position;
-                Press(Keys.wKey);
-                for (int frame = 0; frame < 600 && Apart(from, Rig.position) < Apart(from, someone.transform.position) + 0.8f; frame++)
+                for (int frame = 0; frame < 600 && nearest >= 0.7f; frame++) // straight at them, wherever they go meanwhile
                 {
+                    Steer(someone.transform.position);
                     yield return null;
                     nearest = Mathf.Min(nearest, Apart(someone.transform.position, Rig.position));
                 }
-                Release(Keys.wKey);
-                Assert.That(Apart(from, Rig.position), Is.GreaterThan(1.5f));
                 // The two bodies touch at 0.75 metres.
                 Assert.That(nearest, Is.LessThan(0.7f), $"day {day}: {someone.name} at {someone.transform.position} stopped the player at {Rig.position}, ahead {Ahead(someone.transform.position - Rig.position)}");
+                var met = Rig.position;
+                Hold(Keys.wKey, true);
+                yield return Frames(30);
+                Hold(Keys.wKey, false);
+                Assert.That(Apart(met, Rig.position), Is.GreaterThan(1f), $"day {day}: and past {someone.name}, ahead {Ahead(Rig.forward)}");
                 Game.WaitHours(24);
                 yield return Frames(60);
             }

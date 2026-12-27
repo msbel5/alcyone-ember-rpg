@@ -106,6 +106,21 @@ namespace EmberCrpg.Tests.EditMode.Living
             Assert.That(adapter.SayAloud($"Has anybody seen {below.Name.Split(' ')[0]}?", Loudness.Whisper).Addressed, Is.EqualTo(street), "who is not in earshot is not meant");
         }
 
+        /// <summary>The body of somebody who walks is some steps behind their cell. A guard on patrol was spoken to face to face and had only caught half of it.</summary>
+        [Test]
+        public void WhoeverStandsBeforeThePlayer_HearsEveryWord_HoweverFarTheirOwnWayHasGone()
+        {
+            var adapter = Begin(out var world);
+            var (street, _, _) = Stage(adapter, world);
+            Put(street, street.Position.Translate(8, 0));
+            Utterance Said(ActorId faced = default) => adapter.SayAloud("Is the watch still taking volunteers?", Loudness.Speak, faced);
+            Assert.That(Said().OpensATalk, Is.False, "nobody talks across the square");
+            var said = Said(street.Id);
+            Assert.That((said.Addressed, said.OpensATalk, said.Listeners.Count(row => row.Who == street)), Is.EqualTo((street, true, 1)));
+            street.ApplyActionState(ActorActionState.ForIntent(ActorIntent.Rest).Start(ActorActionType.Sleep, default, ItemId.Empty, default, world.Time.TotalMinutes, ActionInterruptPolicy.Interruptible));
+            Assert.That(Said(street.Id).OpensATalk, Is.False, "in their sleep they answer nobody");
+        }
+
         /// <summary>Three steps off, in the rain and in the middle of people, one still understands who speaks to one.</summary>
         [Test]
         public void RainAndACrowd_DoNotMakeSomebodyDeaf()

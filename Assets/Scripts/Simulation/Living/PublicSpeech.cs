@@ -56,13 +56,19 @@ namespace EmberCrpg.Simulation.Living
             (@"farmer", role => role == NpcRole.Farmer), (@"sage|scholar", role => role == NpcRole.Sage || role == NpcRole.Scholar),
         };
 
-        /// <param name="faced">The person the player looks at, or empty.</param>
+        /// <param name="faced">The person who stands before the player and is looked at, or empty.</param>
         /// <param name="present">Who is really there.</param>
         public static Utterance Say(WorldState world, TownScene town, GridPosition from, string words, Loudness loud, ActorId faced, Func<ActorRecord, bool> present, bool rains = false)
         {
             string text = (words ?? string.Empty).Trim();
             if (text.Length == 0) return null;
             var said = new Utterance { Number = ++world.SpokenAloud, Loud = loud, Listeners = Hearing.Around(world, town, from, loud, present, rains) };
+            // That one hears every word. Somebody who walks is some cells ahead of their own body already, and the player speaks to the body.
+            if (world.Actors.TryGet(faced, out var before) && before.IsAlive && before.ActionState.CurrentAction != ActorActionType.Sleep)
+            {
+                said.Listeners.RemoveAll(row => row.Who == before);
+                said.Listeners.Insert(0, new Listener(before, Heard.EveryWord, sees: true, knowsWho: true));
+            }
             said.About = AboutWhat(world, town, text);
             var awake = said.Listeners.Where(row => row.Who.ActionState.CurrentAction != ActorActionType.Sleep && row.Who.Role != ActorRole.Enemy).ToList();
             var named = awake.Where(row => row.Level >= Heard.SomeWords && IsNamed(world, row.Who, text)).ToList();
@@ -70,7 +76,7 @@ namespace EmberCrpg.Simulation.Living
             if (meant.Who != null)
             {
                 said.Addressed = meant.Who;
-                said.OpensATalk = meant.Level == Heard.EveryWord && meant.Sees && meant.Who.Position.ChebyshevDistanceTo(from) <= TalkCells;
+                said.OpensATalk = meant.Level == Heard.EveryWord && meant.Sees && (meant.Who.Id.Equals(faced) || meant.Who.Position.ChebyshevDistanceTo(from) <= TalkCells);
                 if (!said.OpensATalk) said.Answer = CallBack(meant);
             }
             var aside = awake.FirstOrDefault(row => row.Who != said.Addressed && row.Level == Heard.EveryWord && Residents.SeedOf(world, row.Who.Id)?.Role == NpcRole.Guard && said.About is "the watch" or "danger on the roads");
