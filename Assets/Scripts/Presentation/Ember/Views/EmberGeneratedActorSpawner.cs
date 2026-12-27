@@ -51,11 +51,6 @@ namespace EmberCrpg.Presentation.Ember.Views
         // pile of overlapping billboards.
         [SerializeField] private int _maxSpawnCount = 24;
 
-        // On-screen billboard height in world units. Mirrors EmberWorldspaceBuilder.SpawnActor's
-        // FitBillboardToPlayableHeight target (2.1) so spawned NPCs read at the SAME size as authored
-        // actors — never giant.
-        [SerializeField] private float _billboardTargetHeight = 2.1f;
-
         // World-unit spacing between spawned NPCs. Worldgen seeds most NPCs at the settlement origin
         // tile, so without an offset every billboard would stack on the same XZ (and on the player).
         // We fan them out on a ring/grid by spawn index using this spacing; ~1.5u clears 2.1u-tall
@@ -213,20 +208,20 @@ namespace EmberCrpg.Presentation.Ember.Views
             // SpriteRenderer sorting order as EmberWorldspaceBuilder.SpawnActor's authored billboard.
             var billboard = new GameObject("Billboard");
             billboard.transform.SetParent(root.transform, worldPositionStays: false);
-            billboard.transform.localPosition = new Vector3(0f, 0.9f, 0f);
+            string figure = FigureOf(spriteRole, candidate.Seed);
+            float tall = BestiaryBillboardSpriteFactory.TargetHeightFor(spriteRole, EmberCrpg.Simulation.Forge.FigureLooks.HeightOf(figure, candidate.Seed)); // F29: a wolf is hip-high, a ghost looms
+            billboard.transform.localPosition = new Vector3(0f, tall / 2f, 0f); // its soles are on the ground
 
             var renderer = billboard.AddComponent<SpriteRenderer>();
             renderer.sprite = ResolvePlaceholderSprite(candidate);
             renderer.sortingOrder = 10;
-            // F29: monsters keep their own stature — a wolf is hip-high, a wisp looms.
-            FitBillboardToPlayableHeight(billboard.transform, renderer,
-                BestiaryBillboardSpriteFactory.TargetHeightFor(spriteRole, _billboardTargetHeight));
+            FitBillboardToPlayableHeight(billboard.transform, renderer, tall);
             var facing = billboard.AddComponent<CameraFacingBillboard>();
 
             if (spriteRole == "monster_wolf") // a wolf has the body of one, from every side
             {
                 billboard.transform.localPosition = Vector3.zero;
-                billboard.transform.localScale = Vector3.one * (BestiaryBillboardSpriteFactory.TargetHeightFor(spriteRole, _billboardTargetHeight) / 1.1f);
+                billboard.transform.localScale = Vector3.one * (tall / 1.1f);
                 BeastTurn.Attach(billboard, "wolf", Vector3.forward);
             }
 
@@ -235,7 +230,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             var tint = EmberCrpg.Simulation.AiDm.NpcVariantTintService.TintFor((ulong)candidate.Seed);
             renderer.color = new Color(tint.R, tint.G, tint.B, renderer.color.a);
             EmberCrpg.Presentation.Ember.WorldDirector.RuntimeFigureLight.On(renderer, root.transform);
-            if (spriteRole.IndexOf("guard", System.StringComparison.OrdinalIgnoreCase) >= 0) EmberCrpg.Presentation.Ember.WorldDirector.RuntimeWatchLantern.On(root, renderer, FigureOf(spriteRole, candidate.Seed), new EmberCrpg.Domain.Core.ActorId(candidate.Id));
+            if (spriteRole.IndexOf("guard", System.StringComparison.OrdinalIgnoreCase) >= 0) EmberCrpg.Presentation.Ember.WorldDirector.RuntimeWatchLantern.On(root, renderer, figure, new EmberCrpg.Domain.Core.ActorId(candidate.Id));
 
             // F10 hit feel: every spawned actor can flash on a landed strike and fall flat on death.
             root.AddComponent<ActorCombatFeedbackView>().Bind(candidate.Id, renderer, facing);
@@ -467,7 +462,7 @@ namespace EmberCrpg.Presentation.Ember.Views
         // Last-resort sprite for the (rare) case where no registry sprite resolves, so a billboard is
         // never an invisible null. Deliberately built as a small, neutral-grey 1-world-unit quad: a 64px
         // texture at 64 PPU gives bounds.size.y == 1, so FitBillboardToPlayableHeight scales it to the
-        // SAME ~2.1u height as every other actor — NEVER the giant magenta the old 1x1 placeholder
+        // SAME height as every other actor — NEVER the giant magenta the old 1x1 placeholder
         // produced. Cached so we allocate it at most once per spawner.
         private Sprite GetOrCreateFallbackSprite()
         {
@@ -484,7 +479,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             tex.SetPixels32(pixels);
             tex.Apply();
             // pixelsPerUnit == size -> sprite bounds are exactly 1x1 world unit (same convention the
-            // height-fit math expects); the billboard is then scaled to _billboardTargetHeight.
+            // height-fit math expects); the billboard is then scaled to the height of a person.
             _fallbackSprite = Sprite.Create(
                 tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
             _fallbackSprite.name = "EmberGeneratedActorFallback";

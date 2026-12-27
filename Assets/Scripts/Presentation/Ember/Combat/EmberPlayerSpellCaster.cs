@@ -22,6 +22,7 @@ namespace EmberCrpg.Presentation.Ember.Combat
     {
         private static readonly CombatActionTimingProfile Timing = CombatActionTimingProfile.For(CombatActionKind.Cast);
         private const float SeesMetres = 40f; // someone too far away is told apart from nobody at all
+        private const float InHand = 0.16f, InFlight = 0.42f, OverOneself = 0.9f; // how wide the light is
 
         private Transform _eye;
         private Transform _bolt;
@@ -48,10 +49,9 @@ namespace EmberCrpg.Presentation.Ember.Combat
             var boltShader = Shader.Find("Sprites/Default")
                              ?? Shader.Find("Universal Render Pipeline/Particles/Unlit")
                              ?? Shader.Find("Universal Render Pipeline/Unlit");
-            _boltMaterial = new Material(boltShader);
+            _boltMaterial = new Material(boltShader) { mainTexture = RuntimeMaterialPalette.Round() };
             _boltMaterial.color = new Color(1f, 0.62f, 0.25f, 0.95f);
             bolt.GetComponent<MeshRenderer>().sharedMaterial = _boltMaterial;
-            bolt.transform.localScale = Vector3.one * 0.35f;
             bolt.AddComponent<EmberCrpg.Presentation.Ember.Views.CameraFacingBillboard>();
             _boltLight = bolt.AddComponent<Light>();
             _boltLight.type = LightType.Point;
@@ -59,6 +59,7 @@ namespace EmberCrpg.Presentation.Ember.Combat
             _boltLight.intensity = 2.4f;
             _boltLight.range = 6f;
             _boltLight.shadows = LightShadows.None;
+            _boltLight.cullingMask = ~(1 << RuntimeLantern.HandLayer); // so close it would drown one's own hand
             _bolt = bolt.transform;
             bolt.SetActive(false);
         }
@@ -111,6 +112,7 @@ namespace EmberCrpg.Presentation.Ember.Combat
             for (float t = 0f; t < windup && !calledOff; t += Time.deltaTime)
             {
                 _bolt.position = Hand();
+                _bolt.localScale = Vector3.one * (InHand * t / windup);
                 _boltLight.intensity = 1.2f * t / windup;
                 yield return null;
                 calledOff = !EmberInput.HasFocus || EmberWorldHost.IsModalOpen() || EmberInput.SecondaryClick;
@@ -179,6 +181,7 @@ namespace EmberCrpg.Presentation.Ember.Combat
             _boltMaterial.color = new Color(tint.r, tint.g, tint.b, 0.95f);
             _boltLight.color = tint;
             _bolt.position = Hand();
+            _bolt.localScale = Vector3.zero;
             _bolt.gameObject.SetActive(true);
         }
 
@@ -186,6 +189,7 @@ namespace EmberCrpg.Presentation.Ember.Combat
         {
             Show(tint);
             Vector3 from = Hand();
+            bool stays = (to - from).sqrMagnitude < 0.01f; // for oneself: it spreads and is gone
             const float duration = 0.28f;
             float elapsed = 0f;
             while (elapsed < duration)
@@ -193,8 +197,9 @@ namespace EmberCrpg.Presentation.Ember.Combat
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / duration);
                 _bolt.position = Vector3.Lerp(from, to, t);
+                _bolt.localScale = Vector3.one * Mathf.Lerp(InHand, stays ? OverOneself : InFlight, t);
                 _boltLight.intensity = 2.4f * (1f - t * 0.6f);
-                var c = _boltMaterial.color; c.a = 0.95f * (1f - t * 0.4f); _boltMaterial.color = c;
+                var c = _boltMaterial.color; c.a = stays ? 0.6f * (1f - t) : 0.95f * (1f - t * 0.4f); _boltMaterial.color = c;
                 yield return null;
             }
             _bolt.gameObject.SetActive(false);

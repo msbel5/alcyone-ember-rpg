@@ -17,36 +17,24 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     }
 
     /// <summary>
-    /// F28: rig-side consumer — keeps a warm light ORB alive while lantern_glow lasts, and snaps the
+    /// F28: rig-side consumer — keeps a warm light alive while lantern_glow lasts, and snaps the
     /// rig to the recorded player spawn when recall_gate fires (the actor already moved in-world).
     /// Attached next to the audio director on the player rig.
     /// </summary>
     public sealed class RuntimeSpellFxView : MonoBehaviour
     {
         private GameObject _orb;
-        private Light _orbLight;
 
         private void Update()
         {
             bool lightOn = RuntimeSpellFxMirror.LightIsOn;
             if (lightOn && _orb == null)
             {
-                _orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                _orb.name = "LanternGlowOrb";
-                Destroy(_orb.GetComponent<Collider>());
+                // A flame without a lamp goes along at the right hand, where one just sees it.
+                _orb = new GameObject("LanternGlowOrb");
                 _orb.transform.SetParent(transform, worldPositionStays: false);
-                // Held-lantern pose: below-right-front of the EYE (~1.6) so the orb itself reads in
-                // first person — at the old overhead spot only its light reached the frame.
-                _orb.transform.localPosition = new Vector3(0.35f, 1.45f, 0.85f);
-                _orb.transform.localScale = Vector3.one * 0.28f;
-                _orb.GetComponent<MeshRenderer>().sharedMaterial =
-                    RuntimeMaterialPalette.Solid(new Color(1f, 0.92f, 0.6f));
-                _orbLight = _orb.AddComponent<Light>();
-                _orbLight.type = LightType.Point;
-                _orbLight.color = new Color(1f, 0.88f, 0.55f);
-                _orbLight.range = 16f;
-                _orbLight.intensity = 2.6f;
-                _orbLight.shadows = LightShadows.None;
+                _orb.transform.localPosition = new Vector3(0.5f, 1.32f, 1f);
+                RuntimeLantern.On(_orb.transform);
                 Debug.Log("[Spell] lantern glow orb lit.");
             }
             else if (!lightOn && _orb != null)

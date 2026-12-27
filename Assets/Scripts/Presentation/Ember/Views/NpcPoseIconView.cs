@@ -21,7 +21,7 @@ namespace EmberCrpg.Presentation.Ember.Views
         {
             var go = new GameObject("PoseIcon");
             go.transform.SetParent(transform, worldPositionStays: false);
-            go.transform.localPosition = new Vector3(0f, 2.45f, 0f);
+            go.transform.localPosition = new Vector3(0f, 2.25f, 0f);
             go.transform.localScale = Vector3.one * 0.5f;
             _icon = go.AddComponent<SpriteRenderer>();
             go.AddComponent<CameraFacingBillboard>();

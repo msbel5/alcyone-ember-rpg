@@ -32,6 +32,19 @@ namespace EmberCrpg.Presentation.Ember.Sprites
             }
         }
 
+        /// <summary>The part of the paper the figure takes up.</summary>
+        public static RectInt Extent(Color32[] dots, int width, int height)
+        {
+            int left = width, right = -1, low = height, high = -1;
+            for (int i = 0; i < dots.Length; i++)
+            {
+                if (dots[i].a < 128) continue;
+                int x = i % width, y = i / width;
+                (left, right, low, high) = (Mathf.Min(left, x), Mathf.Max(right, x), Mathf.Min(low, y), Mathf.Max(high, y));
+            }
+            return right < 0 ? new RectInt(0, 0, width, height) : new RectInt(left, low, right - left + 1, high - low + 1);
+        }
+
         public static void Clean(Color32[] dots, int width, int height)
         {
             var ring = new byte[dots.Length]; // 0 for clear, else how many dots from the edge

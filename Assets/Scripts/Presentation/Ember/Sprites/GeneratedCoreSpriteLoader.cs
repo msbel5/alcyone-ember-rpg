@@ -95,15 +95,18 @@ namespace EmberCrpg.Presentation.Ember.Sprites
                 }
 
                 tex.name = key;
+                var body = new RectInt(0, 0, tex.width, tex.height);
                 if (cutOut)
                 {
                     var dots = tex.GetPixels32();
                     CutOutRim.Finish(Path.GetFileNameWithoutExtension(path), dots, tex.width, tex.height);
                     CutOutRim.Clean(dots, tex.width, tex.height);
+                    body = CutOutRim.Extent(dots, tex.width, tex.height);
                     tex.SetPixels32(dots);
                     tex.Apply(false);
                 }
-                var sprite = Sprite.Create(tex, new Rect(0f, 0f, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+                // Without the empty paper round it: its soles are the lower edge, and as tall as the picture is the figure. It stands where the middle of the paper was.
+                var sprite = Sprite.Create(tex, new Rect(body.x, body.y, body.width, body.height), new Vector2((tex.width / 2f - body.x) / body.width, 0.5f), 100f);
                 sprite.name = key;
                 return sprite;
             }

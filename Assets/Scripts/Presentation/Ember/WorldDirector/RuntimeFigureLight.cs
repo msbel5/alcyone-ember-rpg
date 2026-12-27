@@ -26,6 +26,16 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private Color _goal = Color.white, _shown = Color.clear;
         private float _next;
 
+        /// <summary>The sun, or the moon at night. Null under the earth.</summary>
+        internal static Light Sun
+        {
+            get
+            {
+                LookForLamps();
+                return _sun;
+            }
+        }
+
         /// <summary>What the picture is multiplied with now.</summary>
         public Color Shade => _shown;
 
@@ -35,6 +45,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var light = picture.gameObject.AddComponent<RuntimeFigureLight>();
             (light._picture, light._feet, light._block) = (picture, feet, new MaterialPropertyBlock());
             light._next = Time.time + Random.value * Pause; // not all of them in one picture
+            if (picture is SpriteRenderer figure) RuntimeFigureShadow.Of(figure, feet);
             return light;
         }
 
@@ -52,12 +63,19 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             _picture.SetPropertyBlock(_block);
         }
 
-        /// <summary>The light on that spot, from black to white. It is always opaque.</summary>
-        internal static Color At(Vector3 spot, Transform self = null)
+        /// <summary>What the sky and the sun give that spot, without any lamp.</summary>
+        public static Color Daylight(Vector3 spot)
         {
             LookForLamps();
             var light = RenderSettings.ambientLight * FromTheSky;
             if (_sun != null && !Physics.Raycast(spot, Vector3.up, 20f, ~(1 << 2), QueryTriggerInteraction.Ignore)) light += _sun.color * (_sun.intensity * FromTheSun);
+            return light;
+        }
+
+        /// <summary>The light on that spot, from black to white. It is always opaque.</summary>
+        internal static Color At(Vector3 spot, Transform self = null)
+        {
+            var light = Daylight(spot);
             foreach (var lamp in Lamps)
             {
                 if (lamp == null || !lamp.isActiveAndEnabled) continue;
@@ -92,11 +110,11 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     {
         private const float Pause = 1f, Ring = 0.262f, LightAt = 1.35f; // from the foot of a lantern to its ring, and how high a light has to be so as not to burn a hole into the ground
 
-        // Where the fist is in each picture of a guard, in parts of its height: aside from the middle, and up from the middle.
+        // Where the fist is in each picture of a guard, in parts of their height: aside from where they stand, and up from their middle.
         private static readonly Dictionary<string, Vector2> Fists = new Dictionary<string, Vector2>
         {
-            ["art_guard_watchman"] = new Vector2(0.168f, 0.34f), // round the staff
-            ["art_knight"] = new Vector2(0.157f, -0.045f),
+            ["art_guard_watchman"] = new Vector2(0.173f, 0.349f), // round the staff
+            ["art_knight"] = new Vector2(0.166f, -0.042f),
         };
 
         /// <summary>The name of the figure this guard wears.</summary>

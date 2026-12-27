@@ -7,7 +7,10 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     /// <summary>The flame of a lantern and the light that falls from it, wherever the lantern is.</summary>
     public sealed class RuntimeLantern : MonoBehaviour
     {
-        private const float Wick = 0.1f;
+        private const float Wick = 0.1f, Pause = 0.3f, UnderTheSun = 0.05f;
+        private Light _light;
+        private float _strength, _next;
+
         /// <summary>What is held before the eye is on the layer of the player's own body, and the light for the land leaves that layer out.</summary>
         internal const int HandLayer = 2;
 
@@ -21,8 +24,17 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var glow = new RuntimeBoxBatch();
             glow.Add("Flame", Vector3.zero, new Vector3(0.05f, 0.075f, 0.05f), RuntimeMaterialPalette.Glow(new Color(1f, 0.82f, 0.45f)), solid: false);
             glow.Build(flame.transform);
-            Shine(flame, "LanternLight", Vector3.up * raised, strength, 17f, ~(1 << HandLayer));
-            return flame.AddComponent<RuntimeLantern>();
+            var lamp = flame.AddComponent<RuntimeLantern>();
+            (lamp._light, lamp._strength) = (Shine(flame, "LanternLight", Vector3.up * raised, strength, 17f, ~(1 << HandLayer)), strength);
+            return lamp;
+        }
+
+        // By day a lamp adds next to nothing to the sun. At full strength it burnt a white hole into the ground at noon.
+        private void Update()
+        {
+            if (Time.time < _next) return;
+            _next = Time.time + Pause;
+            _light.intensity = _strength * Mathf.Lerp(1f, UnderTheSun, Mathf.InverseLerp(0.25f, 0.9f, RuntimeFigureLight.Daylight(transform.position).grayscale));
         }
 
         internal static Light Shine(GameObject from, string name, Vector3 at, float strength, float range, int layers)
@@ -53,6 +65,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     {
         private GameObject _hand;
         private RuntimeLantern _flame;
+
+        public bool IsHeld => _hand != null;
 
         private void Update()
         {

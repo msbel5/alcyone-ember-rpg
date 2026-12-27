@@ -55,6 +55,24 @@ namespace EmberCrpg.Simulation.Forge
             ["art_scholar_reader"] = ("pale young woman with long black braids", "a grey robe with rust-red trim"),
         };
 
+        // How far under the uppermost dot of the picture the eyes are, in hundredths of its height. Under a hat or a hood that is far.
+        private static readonly Dictionary<string, float> Eyes = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["art_bandit_fixed"] = 8f, ["art_goblin_fixed"] = 8f, ["art_beggar_fixed"] = 7.5f, ["art_thief"] = 7.5f, ["art_farmer_field"] = 5.2f, ["art_farmer_hand"] = 8f,
+            ["art_guard_watchman"] = 9.7f, ["art_healer_herbwife"] = 11f, ["art_innkeeper"] = 7.8f, ["art_innkeeper_cook"] = 12.3f, ["art_innkeeper_hostess"] = 9f, ["art_knight"] = 10f,
+            ["art_merchant_broker"] = 8.3f, ["art_merchant_pedlar"] = 8.5f, ["art_noble_elder"] = 7f, ["art_noble_lady"] = 12.7f, ["art_sage"] = 7f, ["art_scholar_clerk"] = 9f,
+            ["art_scholar_reader"] = 8.5f, ["art_spy"] = 11f, ["art_witch"] = 13f, ["npc_sage"] = 5.5f,
+        };
+        private const float BareHeaded = 6.4f, EyesUp = 1.64f, WomanLess = 0.08f, Differs = 0.06f;
+
+        /// <summary>How tall a figure stands, in metres from its soles to the top of its hat. Painters fill their paper, so the eyes and not
+        /// the pictures are what is brought to one height. The same person is always as tall.</summary>
+        public static float HeightOf(string figure, int seed)
+        {
+            float eyes = EyesUp - (Of(figure).Person.Contains("woman") ? WomanLess : 0f) + Differs * (EmberCrpg.Domain.Core.Fnv1a.Fold32(unchecked((uint)seed), "height") % 201u / 100f - 1f);
+            return eyes / (1f - (figure != null && Eyes.TryGetValue(figure, out float under) ? under : BareHeaded) / 100f);
+        }
+
         /// <summary>The words for one figure. A figure nobody has described yet gets the words of its trade.</summary>
         public static (string Person, string Clothes) Of(string figure)
         {

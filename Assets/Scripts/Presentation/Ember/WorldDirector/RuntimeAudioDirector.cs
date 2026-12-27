@@ -233,6 +233,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 playerRig.AddComponent<RuntimeSpellFxView>();
             if (playerRig.GetComponent<RuntimeLanternView>() == null)
                 playerRig.AddComponent<RuntimeLanternView>();
+            if (playerRig.GetComponent<RuntimeOwnShadow>() == null)
+                playerRig.AddComponent<RuntimeOwnShadow>();
             // F33: the post-FX rig (bloom + vignette + context grade).
             if (playerRig.GetComponent<RuntimePostFxView>() == null)
                 playerRig.AddComponent<RuntimePostFxView>();

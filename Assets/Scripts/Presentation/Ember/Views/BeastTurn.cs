@@ -63,13 +63,18 @@ namespace EmberCrpg.Presentation.Ember.Views
         private void Show()
         {
             var camera = UnityEngine.Camera.main;
-            var toEye = camera != null ? camera.transform.position - transform.position : Vector3.back;
-            toEye.y = 0f;
-            var left = -Vector3.Cross(Vector3.up, _heading);
-            float angle = Mathf.Atan2(Vector3.Dot(toEye, left), Vector3.Dot(toEye, _heading));
-            int side = (Mathf.RoundToInt(angle / (Mathf.PI * 2f) * BeastSculptor.Sides) + BeastSculptor.Sides) % BeastSculptor.Sides;
-            var sprite = Picture(_kind, side, (int)(_gone / StepMetres) % BeastSculptor.Poses, Coat);
+            var sprite = SeenFrom(camera != null ? camera.transform.position - transform.position : Vector3.back);
             if (sprite != null && _renderer.sprite != sprite) _renderer.sprite = sprite;
+        }
+
+        /// <summary>Its picture for whoever stands that way from it, the player or the sun. Null while it is being made.</summary>
+        internal Sprite SeenFrom(Vector3 way)
+        {
+            way.y = 0f;
+            var left = -Vector3.Cross(Vector3.up, _heading);
+            float angle = Mathf.Atan2(Vector3.Dot(way, left), Vector3.Dot(way, _heading));
+            int side = (Mathf.RoundToInt(angle / (Mathf.PI * 2f) * BeastSculptor.Sides) + BeastSculptor.Sides) % BeastSculptor.Sides;
+            return Picture(_kind, side, (int)(_gone / StepMetres) % BeastSculptor.Poses, Coat);
         }
 
         // Null while it is being made. Then whatever is there already stays.
@@ -97,8 +102,8 @@ namespace EmberCrpg.Presentation.Ember.Views
             var (dots, wide, high) = work.Result;
             var picture = new Texture2D(wide, high, TextureFormat.RGBA32, mipChain: true) { name = $"{kind} {side}/{pose}/{coat}", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             picture.SetPixels32(dots);
+            var sprite = Sprite.Create(picture, new Rect(0f, 0f, wide, high), new Vector2(0.5f, 0.03f), BeastSculptor.PixelsPerMetre(kind)); // its outline is its shadow, and read before the dots are gone
             picture.Apply(updateMipmaps: true, makeNoLongerReadable: true);
-            var sprite = Sprite.Create(picture, new Rect(0f, 0f, wide, high), new Vector2(0.5f, 0.03f), BeastSculptor.PixelsPerMetre(kind));
             sprite.hideFlags = HideFlags.DontSave;
             Made[key] = sprite;
         }

@@ -36,7 +36,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             _velocities = new Vector3[PoolSize];
             _dieAt = new float[PoolSize];
             var shader = Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Unlit");
-            var material = new Material(shader) { color = new Color(1f, 0.78f, 0.32f, 0.95f) };
+            var material = new Material(shader) { color = new Color(1f, 0.78f, 0.32f, 0.95f), mainTexture = RuntimeMaterialPalette.Round() };
             for (int i = 0; i < PoolSize; i++)
             {
                 var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);

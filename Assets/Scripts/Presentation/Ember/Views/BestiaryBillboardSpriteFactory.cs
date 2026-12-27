@@ -26,18 +26,16 @@ namespace EmberCrpg.Presentation.Ember.Views
             }
         }
 
-        /// <summary>Per-type billboard height: a wolf stands hip-high, a spider crouches, the
-        /// dead stand tall. Unknown roles keep the caller's default.</summary>
-        public static float TargetHeightFor(string spriteRole, float defaultHeight)
+        /// <summary>Per-type billboard height: a wolf stands hip-high, a spider crouches, a ghost looms. Whoever is or was a
+        /// person is as tall as one, see FigureLooks.HeightOf.</summary>
+        public static float TargetHeightFor(string spriteRole, float person)
         {
             switch (spriteRole)
             {
                 case "monster_wolf": return 1.2f;
-                case "monster_spider": return 0.9f;
-                case "monster_skeleton": return 2.0f;
-                case "monster_ghost": return 2.2f;
-                case "monster_bandit": return 2.0f;
-                default: return defaultHeight;
+                case "monster_spider": return 0.8f;
+                case "monster_ghost": return 2f;
+                default: return person;
             }
         }
 

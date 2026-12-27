@@ -86,6 +86,25 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             return material;
         }
 
+        private static Texture2D _round;
+
+        /// <summary>A light without an edge, for sparks and spells. A bare square of colour looks like one.</summary>
+        public static Texture2D Round()
+        {
+            if (_round != null) return _round;
+            const int size = 64;
+            var dots = new Color32[size * size];
+            for (int i = 0; i < dots.Length; i++)
+            {
+                float off = new Vector2(i % size + 0.5f - size / 2f, i / size + 0.5f - size / 2f).magnitude / (size / 2f);
+                dots[i] = new Color32(255, 255, 255, (byte)(255f * Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(0.15f, 1f, off))));
+            }
+            _round = new Texture2D(size, size, TextureFormat.RGBA32, mipChain: false) { name = "Round", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            _round.SetPixels32(dots);
+            _round.Apply(updateMipmaps: false, makeNoLongerReadable: true);
+            return _round;
+        }
+
         // Loads only provenance-fresh generated Core textures; stale cache entries fall through to tint.
         public static Texture2D LoadGeneratedTexture(string assetId)
         {

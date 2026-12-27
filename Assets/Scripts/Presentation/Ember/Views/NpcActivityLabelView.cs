@@ -12,7 +12,7 @@ namespace EmberCrpg.Presentation.Ember.Views
     /// </summary>
     public sealed class NpcActivityLabelView : MonoBehaviour
     {
-        private const float VisibleMeters = 22f;
+        private const float VisibleMeters = 22f, High = 2.6f;
         private TextMeshPro _label;
         private Renderer _renderer;
         private float _nextCullCheck;
@@ -24,7 +24,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             _label = go.AddComponent<TextMeshPro>();
             _label.rectTransform.pivot = new Vector2(0.5f, 0f);
             _label.rectTransform.sizeDelta = new Vector2(3f, 0.3f);
-            go.transform.localPosition = new Vector3(0f, 2.85f, 0f);
+            go.transform.localPosition = new Vector3(0f, High, 0f);
             _label.fontSize = 1.7f; // tenths of a metre
             _label.alignment = TextAlignmentOptions.Bottom;
             _label.color = new Color(0.95f, 0.90f, 0.75f, 0.85f);
@@ -57,8 +57,8 @@ namespace EmberCrpg.Presentation.Ember.Views
             if (_renderer == null || Time.unscaledTime < _nextCullCheck) return;
             _nextCullCheck = Time.unscaledTime + 0.6f;
             // Under a low ceiling the word hangs lower, or it would be in the boards.
-            float room = Physics.Raycast(transform.position + Vector3.up * 1.5f, Vector3.up, out var ceiling, 1.8f, ~(1 << 2), QueryTriggerInteraction.Ignore) ? 1.5f + ceiling.distance - 0.34f : 2.85f;
-            _label.transform.localPosition = new Vector3(0f, Mathf.Clamp(room, 2.1f, 2.85f), 0f);
+            float room = Physics.Raycast(transform.position + Vector3.up * 1.5f, Vector3.up, out var ceiling, 1.8f, ~(1 << 2), QueryTriggerInteraction.Ignore) ? 1.5f + ceiling.distance - 0.34f : High;
+            _label.transform.localPosition = new Vector3(0f, Mathf.Clamp(room, 2f, High), 0f);
             bool near = (cam.transform.position - transform.position).sqrMagnitude < VisibleMeters * VisibleMeters && InSight(transform);
             if (_renderer.enabled != near) _renderer.enabled = near;
         }
