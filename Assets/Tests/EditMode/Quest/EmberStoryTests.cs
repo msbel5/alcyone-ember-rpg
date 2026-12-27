@@ -98,6 +98,12 @@ namespace EmberCrpg.Tests.EditMode.Quest
             talk.SelectTopic(Option(talk, "Will you read this copper inscription?"));
             Assert.That(world.MainQuest.Act, Is.EqualTo(3), talk.GetCurrentLine());
             Assert.That(talk.GetCurrentLine(), Does.Contain("has risen again"), "why somebody who was struck down waits there once more");
+            foreach (string asked in new[] { "what embers", "Who is this warden?" }) // the owner asked, and nobody knew
+            {
+                talk.AskFreeText(asked);
+                Assert.That(talk.GetCurrentLine(), Does.Contain("the old fire under the world").And.Contain(NameOf(world, world.MainQuest.FinalDelveId)), asked);
+            }
+            Assert.That(Option(talk, "What did the copper say about the ember?"), Is.Not.Null);
             adapter.EndConversation();
 
             var last = adapter.ReadQuestGuidance();

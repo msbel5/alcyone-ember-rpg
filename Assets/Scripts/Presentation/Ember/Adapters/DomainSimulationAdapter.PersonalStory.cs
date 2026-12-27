@@ -137,8 +137,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             const string read = "Will you read this copper inscription?", unread = "It waits to be read.";
             if (!_world.IsShortAdventure)
             {
-                if (quest.Act == 2 && (InscriptionReaders.IsLearned(speaker.Role) || speaker.Equals(InscriptionReader())))
-                    topics.Add(new AskAboutTopic(CopperTopic, read, unread, TopicKind.Deed));
+                if ((quest.Act == 2 || quest.Act == 3) && (InscriptionReaders.IsLearned(speaker.Role) || speaker.Equals(InscriptionReader())))
+                    topics.Add(quest.Act == 2 ? new AskAboutTopic(CopperTopic, read, unread, TopicKind.Deed) : new AskAboutTopic(CopperTopic, "What did the copper say about the ember?", WhatTheCopperSays(), TopicKind.Fact));
                 return;
             }
             if (!TellsTheStory(speaker)) return;
@@ -182,6 +182,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 StoryWish.LearnOath => LearnTopic, StoryWish.Swear => SwearTopic, StoryWish.Refuse => RefuseTopic, _ => null,
             };
             var topic = id == null ? null : Topic(id) ?? (wish == StoryWish.Caravan ? Topic(MissingTopic) : null);
+            // Whoever has read the copper to the player knows what its words mean.
+            if (topic == null && !_world.IsShortAdventure && Topic(CopperTopic) is { Kind: TopicKind.Fact } read && System.Text.RegularExpressions.Regex.IsMatch(text ?? string.Empty,
+                @"\b(?:embers?|wardens?|old stones|glyphs)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) topic = read;
             if (topic != null) { Take(topic); return true; }
             if (wish >= StoryWish.AskOath && _world.IsShortAdventure)
             {
@@ -210,7 +213,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     return true;
                 case CopperTopic:
                     bool first = ReadTheCopper(out var reading);
-                    _currentDialogLine = _world.IsShortAdventure ? (again ? AsBefore : string.Empty) + Reading() : reading;
+                    _currentDialogLine = _world.IsShortAdventure ? (again ? AsBefore : string.Empty) + Reading() : reading ?? WhatTheCopperSays();
                     if (first) TellTheStory($"You read the copper inscription for {traveller}.");
                     return true;
                 case OathTopic:
@@ -230,6 +233,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             MissingStory.Remember(_world, _conversation.ActorId, shared);
             NarrateStory(StorySpeaker().Name + " told you: " + _currentDialogLine);
         }
+
+        private string WhatTheCopperSays() => "The ember is the old fire under the world. Somebody cut its name into copper and broke it, so that nobody could call it. "
+            + $"The Warden of {FinalDelveName()} still keeps that name. Fell it, and the road to the ember opens.";
 
         private string Reading()
         {
