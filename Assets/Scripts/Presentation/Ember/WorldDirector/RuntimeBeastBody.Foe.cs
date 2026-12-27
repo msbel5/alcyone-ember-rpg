@@ -61,7 +61,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         // A wolf on its side, a spider on its back with its legs drawn in, and of a ghost the empty shroud.
         private void Lie(float down)
         {
-            var (turn, middle, thick) = _kind == "spider" ? (new Vector3(0f, 0f, 178f), 0.42f, 0.35f) : _kind == "ghost" ? (new Vector3(-88f, 0f, 0f), 0f, 0.16f) : (new Vector3(0f, 0f, 86f), 0.62f, 0.18f);
+            var (turn, middle, thick) = _kind == "spider" ? (new Vector3(0f, 0f, 178f), 0.42f, 0.26f) : _kind == "ghost" ? (new Vector3(-88f, 0f, 0f), 0f, 0.16f) : (new Vector3(0f, 0f, 86f), 0.62f, 0.18f);
             var ground = Quaternion.Inverse(transform.rotation) * Quaternion.LookRotation(_turn.Heading);
             var tilt = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(turn * down), 1f);
             var heart = Vector3.up * middle;
@@ -77,8 +77,9 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 int hip = BeastSculptor.FirstLeg + leg * 2;
                 if (_kind == "spider")
                 {
-                    var sole = _body.Soles[leg];
-                    Reach(leg, Vector3.Lerp(sole, new Vector3(sole.x * 0.22f, 0.08f, 0.05f + sole.z * 0.22f), down) - _body.Joints[hip], Vector3.Slerp(Vector3.up, sole.normalized, down));
+                    // The knees fall out to the sides, and the feet meet over the belly.
+                    var aside = (_body.Soles[leg] - Vector3.forward * 0.07f).normalized;
+                    Reach(leg, Vector3.Lerp(_body.Soles[leg] - _body.Joints[hip], (Vector3.down - aside * (0.02f + 0.045f * (leg * 3 % 8))) * 0.41f, down), Vector3.Slerp(Vector3.up, aside, down));
                     continue;
                 }
                 _bones[hip].localRotation = Quaternion.Euler((leg < 2 ? 16f : -14f) * down, 0f, (leg % 2 == 0 ? 4f : -7f) * down);
