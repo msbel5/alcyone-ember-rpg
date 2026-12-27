@@ -16,10 +16,10 @@ Durumlar: **PASS** geçti, **FAIL** düştü, **BLOCKED** dış koşul bekliyor,
 | FRP-39 eşya kimliği | ITEM-01–05 PASS | Yok |
 | FRP-40 nöbet ve DM | WATCH-01–05 PASS | Yok |
 | FRP-41 dünya, gece, katlar, aileler | LAND-01–03, NIGHT-01, LIFE4-01 PASS. NIGHT-02'nin oyun kısmı PASS | Üst katlar yalnız yeni dünyalarda. Yedi figür için insan incelemesi |
-| FRP-42 hayvanlar ve 3B keçi | ALPHA-01, GOAT-01–05 PASS | Keçi deney anahtarı arkasında, karar sizin |
+| FRP-42 hayvanlar ve 3B keçi | ALPHA-01, GOAT-01–05 PASS | Yok. Sahip 27 Aralık'ta keçileri beğendi, anahtar artık baştan açık |
 | FRP-43 üreticiler | MESH-01 ve 02 modelsiz yol için PASS. Diğer yollar BLOCKED veya NOT RUN | [Ölçüm ve öneri](43-findings.md) |
 | FRP-44 ses ve işitme | VOICE-02, 03, 04, HEAR-01, 02 PASS. VOICE-01'in oyun kısmı PASS | Kapı sesini sizin dinlemeniz, gerçek mikrofon |
-| FRP-45 kabul | PROOF4-01, 02, 05 PASS | PROOF4-03 kasaba testi ve PROOF4-04 sizi bekliyor |
+| FRP-45 kabul | PROOF4-01, 02, 05 PASS | PROOF4-03 kasaba testi 27 Aralık'ta 10'da 10. PROOF4-04 sizi bekliyor |
 
 ## Son koşular, hepsi aynı oyun kaynağından
 
@@ -130,7 +130,7 @@ Deniz karşılaşması zaten yalnız limanda beklerken oluyor, gemide olmuyor. D
 
 ## CITY-06 · Kasabaları ayırt etmek
 
-Siz iki çifti karıştırdınız. Sebep bendeydi: kuyu, ağaç, masa ve bayrak her kasabada aynı biçimde ve aynı yerdeydi. Şimdi 13 tür, ikişer kesim simge, dört kuyu, dört bayrak ve yeni dünyalarda 12 ayrı yerleşim var. Yakın kasabalar aynı simgeyi almıyor. 86–100 kasabalı dünyalarda 83–97 farklı meydan çıkıyor (`TownMarkTests`, dört tohum). **İnsan sonucu NOT RUN.** Yeni sayfa `E/06/kasaba-testi.html`, numaraları sabit. İkinci resim artık sokağa değil, meydanın başka yanına bakıyor.
+Siz iki çifti karıştırdınız. Sebep bendeydi: kuyu, ağaç, masa ve bayrak her kasabada aynı biçimde ve aynı yerdeydi. Şimdi 13 tür, ikişer kesim simge, dört kuyu, dört bayrak ve yeni dünyalarda 12 ayrı yerleşim var. Yakın kasabalar aynı simgeyi almıyor. 86–100 kasabalı dünyalarda 83–97 farklı meydan çıkıyor (`TownMarkTests`, dört tohum). **İnsan sonucu PASS: sahip 27 Aralık'ta 10 resmin 10'unu doğru yazdı.** Yeni sayfa `E/06/kasaba-testi.html`, numaraları sabit. İkinci resim artık sokağa değil, meydanın başka yanına bakıyor.
 
 ## FRP-42 · Hayvanlar ve 3B keçi
 
@@ -168,7 +168,7 @@ Söylenen söz hiçbir yere yazılmıyor. Kişiler yalnız konusunu hatırlıyor
 |---|---|
 | PROOF4-01 | PASS. Üç katman yukarıda |
 | PROOF4-02 | PASS. Menü 5 s'de geliyor, Resume'dan ilk adıma 4,5 s (917 kişilik dünya). Sahne yüklenirken en yavaş kare 0,3–2,1 s. Dövüşte ortanca 7,0 ms, %95 7,2 ms (144 Hz dikey senkron). Yerel modelde ilk söz 0,8 s, tamamı 1,6 s. Bellek en çok 1,5 GB. Bir post işlemcide 67–94 s |
-| PROOF4-03 | NOT RUN, sizin testiniz |
+| PROOF4-03 | PASS, sahip 27 Aralık'ta 10'da 10 |
 | PROOF4-04 | NOT RUN. Yedi figür ve kapı sesi için insan onayı verilmedi |
 | PROOF4-05 | PASS. Oyuncu koşuları model olmadan yapıldı: 3B sağlayıcı yok, mikrofon kapalı, dış çağrı 0. Ses sıfırken metin her şeyi söylüyor |
 
