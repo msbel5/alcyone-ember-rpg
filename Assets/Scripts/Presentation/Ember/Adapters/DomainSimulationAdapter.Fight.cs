@@ -309,11 +309,11 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         }
 
         // Not only the player kills: a companion's errand ends inside the tick. The story moves on whoever struck
-        // last, also when the Warden fell before anybody knew that it mattered.
+        // last. One that fell before the copper was read has risen by now (RaiseTheWarden).
         private void SettleTheWarden()
         {
             var here = CurrentSettlementOrStart;
-            var id = ActorIdOf(new NpcId(HaunterNpcIdBase + here.Value * 16UL + WardenSlot));
+            var id = ActorIdOf(DwellerOf(here.Value, WardenSlot));
             if (_world.MainQuest == null || !_world.Actors.TryGet(id, out var warden) || warden.IsAlive
                 || !_world.MainQuest.TryFellFinalWarden(here.Value, out var finaleLine)) return;
             RememberWithParty("we faced the Warden together, and it fell");

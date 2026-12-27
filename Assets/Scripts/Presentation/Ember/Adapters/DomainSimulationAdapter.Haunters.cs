@@ -137,7 +137,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             int CreateDweller(int slotIndex, UnityEngine.Vector3 world,
                 EmberCrpg.Simulation.Bestiary.BestiaryEntry entry, string name, bool boss)
             {
-                var npcId = new NpcId(HaunterNpcIdBase + (here.Value * 16UL) + (ulong)slotIndex);
+                var npcId = DwellerOf(here.Value, slotIndex);
                 var actorId = ActorIdOf(npcId);
                 var origin = BillboardOrigin();
                 var grid = new GridPosition(

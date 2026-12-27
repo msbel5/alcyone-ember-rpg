@@ -1,4 +1,7 @@
+using System.Linq;
+using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.Quest;
+using EmberCrpg.Domain.Worldgen;
 
 namespace EmberCrpg.Presentation.Ember.Adapters
 {
@@ -32,6 +35,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private System.Collections.Generic.List<EmberCrpg.Domain.Quest.WorldQuestRecord> _generatedQuests
             => _world?.WorldContracts;
 
+        private const int FarthestWork = 7;
+
         private ulong NextGeneratedQuestSerial()
         {
             ulong max = 9099UL;
@@ -49,10 +54,20 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             ulong seed, EmberCrpg.Domain.Quest.WorldQuestTemplate? force = null)
         {
             if (_world?.NpcSeeds == null || _world.Overland == null) return null;
-            var quest = EmberCrpg.Simulation.Quest.WorldQuestGenerator.Generate(
-                _world.NpcSeeds, _world.Overland.Settlements, CurrentSettlementOrStart,
-                CurrentWorldDay(), seed, force);
+            // Only what can be done: nobody is hunted who is dead already, no place is farther than a week, and somebody
+            // lives there who can pay.
+            var here = CurrentSettlementOrStart;
+            var minutes = MinutesToPlaces();
+            int DaysTo(SettlementId place) => place.Equals(here) ? 0
+                : minutes.TryGetValue(place.Value, out int way) ? EmberCrpg.Simulation.Overland.RoadNetwork.DaysOf(way) : int.MaxValue;
+            var people = _world.NpcSeeds.Where(person => person != null && DaysTo(person.Home) <= FarthestWork
+                && _world.Actors.TryGet(ActorIdOf(person.Id), out var body) && body.IsAlive).ToList();
+            var pay = people.Where(person => EmberCrpg.Simulation.Quest.WorldQuestGenerator.GivesWork(person.Role)).Select(person => person.Home).ToHashSet();
+            var quest = EmberCrpg.Simulation.Quest.WorldQuestGenerator.Generate(people,
+                _world.Overland.Settlements.Where(place => pay.Contains(place.Id)).ToList(), here, CurrentWorldDay(), seed, force);
             if (quest == null || _generatedQuests == null) return null;
+            // The days it takes to get there come on top, and after a hunt the way back to whoever pays.
+            quest.DeadlineDay += DaysTo(quest.TargetSettlementId) * (quest.Template == EmberCrpg.Domain.Quest.WorldQuestTemplate.Kill ? 2 : 1);
             quest.Id = new QuestId(NextGeneratedQuestSerial());
             _generatedQuests.Add(quest);
             _lastCombatLine = $"Accepted: {quest.Title} ({quest.RewardGold}g, day {quest.DeadlineDay} latest).";

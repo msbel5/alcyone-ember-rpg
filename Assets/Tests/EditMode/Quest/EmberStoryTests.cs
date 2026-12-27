@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Overland;
 using EmberCrpg.Domain.World;
 using EmberCrpg.Domain.Worldgen;
@@ -76,8 +77,11 @@ namespace EmberCrpg.Tests.EditMode.Quest
                 adapter.LootDungeonChest();
                 adapter.LootDungeonChest();
                 Assert.That(world.MainQuest.InscriptionsFound, Is.EqualTo(piece), "one piece in each ruin");
+                if (row.Place == world.MainQuest.FinalDelveId) KillEverybodyHere(adapter, world); // as the owner did, long before the copper was read
                 adapter = Reload(adapter, out world);
             }
+            var fallen = Lairs(world);
+            Assert.That(fallen.Count > 1 && fallen.All(foe => !foe.IsAlive), Is.True, "whoever was killed there stays dead in the first two acts");
 
             Assert.That(world.PlayerInventory.Items.Where(item => item.TemplateId == EmberCrpg.Simulation.Inventory.WorldItemCatalog.WornIronSwordTemplateId)
                 .Select(item => item.Id).Distinct().Count(), Is.EqualTo(3), "three ruins, three swords, three numbers (ITEM-02)");
@@ -93,17 +97,43 @@ namespace EmberCrpg.Tests.EditMode.Quest
             var talk = adapter.GetDialogSource(body);
             talk.SelectTopic(Option(talk, "Will you read this copper inscription?"));
             Assert.That(world.MainQuest.Act, Is.EqualTo(3), talk.GetCurrentLine());
+            Assert.That(talk.GetCurrentLine(), Does.Contain("has risen again"), "why somebody who was struck down waits there once more");
             adapter.EndConversation();
 
             var last = adapter.ReadQuestGuidance();
             Assert.That((last.Step, last.Place), Is.EqualTo(("Face the Warden", world.MainQuest.FinalDelveId)));
             AssertOneCountOfDays(adapter, world);
+            Travel(adapter, world, last.Place);
+            adapter.TickHostileAi(1f);
+            Assert.That(world.MainQuest.Act, Is.EqualTo(3), "to arrive is no victory");
+
+            // A game that was saved with a Warden that fell too early: it is mended when it is opened, once.
+            KillEverybodyHere(adapter, world);
+            adapter = Reload(adapter, out world);
+            adapter.TickHostileAi(1f);
+            Assert.That((world.MainQuest.Act, Lairs(world).Count), Is.EqualTo((3, 0)), "not won by the dead of another day");
+            int told = world.MainQuest.Story.Count(entry => entry.Text.EndsWith("has risen again, and all who lay there with it."));
+            adapter = Reload(adapter, out world);
+            Assert.That((told, world.MainQuest.Story.Count(entry => entry.Text.EndsWith("has risen again, and all who lay there with it."))), Is.EqualTo((2, 2)), "by the reader and by the journal");
             StoryJourneyTests.FellTheWarden(adapter, world);
             Assert.That(adapter.ReadQuestGuidance().HasTarget, Is.False);
             Assert.That(((IJournalSource)adapter).GetChapters()[0].Entries[0].Status, Is.EqualTo(JournalEntryStatus.Completed));
             Travel(adapter, world, home);
             Assert.That(adapter.CurrentSettlementKey, Is.EqualTo(home));
             TestContext.WriteLine($"home on day {world.Time.TotalMinutes / 1440 + 1} with {world.PlayerGold} gold");
+        }
+
+        private static List<ActorRecord> Lairs(WorldState world) => world.Actors.Records.Where(a => a.Role == ActorRole.Enemy
+            && Residents.SeedOf(world, a.Id) is { } seed && seed.Home.Value == world.MainQuest.FinalDelveId).ToList();
+
+        // Everybody the scene puts there, the Warden too, without a word to the story.
+        private static void KillEverybodyHere(DomainSimulationAdapter adapter, WorldState world)
+        {
+            var ground = EnterTheDelve(adapter, world);
+            var (x, z) = ground.ToTown(ground.Warden);
+            adapter.EnsureDungeonDwellers(System.Array.Empty<UnityEngine.Vector3>(), new UnityEngine.Vector3(x, 0f, z));
+            Assert.That(Lairs(world).Any(foe => foe.IsAlive && foe.Name.StartsWith("Warden of")), Is.True);
+            foreach (var foe in Lairs(world)) Hurt(foe, 0);
         }
 
         // As the version before wrote it down: three inhabited places for delves and not a word about them.

@@ -71,13 +71,17 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 }
                 if (blocked != null) return blocked;
             }
+            // One piece of paid work a day from each of them, or bread carried back and forth would be a mint.
+            var memory = (_world.NpcMemory ??= new EmberCrpg.Domain.Memory.NpcMemoryStore()).GetOrCreate(_activeDialogActorId);
+            string today = "gave_work/" + CurrentWorldDay();
+            if (memory.HasDialogueSeen(today)) return "That was all I had for today. Ask me again tomorrow.";
             ulong seed = (ulong)_world.Time.TotalMinutes * 1000003UL
                 + (npc?.Id.Value ?? 0UL) * 8191UL
                 + (ulong)(contracts?.Count ?? 0);
             var minted = AcceptGeneratedQuest(seed);
-            return minted != null
-                ? $"There is work. {minted.Title}. {minted.RewardGold} gold, by day {minted.DeadlineDay}. I wrote it down for you."
-                : "Nothing today. Ask again when the roads change.";
+            if (minted == null) return "Nothing today. Ask again when the roads change.";
+            memory.MarkDialogueSeen(today);
+            return $"There is work. {minted.Title}. {minted.RewardGold} gold, by day {minted.DeadlineDay}. I wrote it down for you.";
         }
 
         private NpcSeedRecord ResolveActiveQuestNpc()

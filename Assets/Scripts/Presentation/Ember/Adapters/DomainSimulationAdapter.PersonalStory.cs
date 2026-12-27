@@ -209,7 +209,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     if (!told) TellTheStory($"You told {traveller} what you know about {LostName} and the caravan.");
                     return true;
                 case CopperTopic:
-                    bool first = quest.TryConsultSage(out var reading);
+                    bool first = ReadTheCopper(out var reading);
                     _currentDialogLine = _world.IsShortAdventure ? (again ? AsBefore : string.Empty) + Reading() : reading;
                     if (first) TellTheStory($"You read the copper inscription for {traveller}.");
                     return true;
@@ -303,10 +303,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         // The oath leaves nobody to fight behind the seal, not even a Warden the player has already woken.
         private void LayTheWardenToRest()
         {
-            var id = new NpcId(HaunterNpcIdBase + _world.MainQuest.FinalDelveId * 16UL + WardenSlot);
-            if (_worldEncounterId.Equals(ActorIdOf(id))) EndEncounter();
-            _world.Actors.Remove(ActorIdOf(id));
-            _world.NpcSeeds.RemoveAll(seed => seed != null && seed.Id.Equals(id));
+            var warden = DwellerOf(_world.MainQuest.FinalDelveId, WardenSlot);
+            if (_worldEncounterId.Equals(ActorIdOf(warden))) EndEncounter();
+            TakeAway(warden);
         }
 
         // Everybody knows that they are home. How it was done is told only by those who were part of it.
@@ -403,7 +402,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         // A night over the pieces, where nobody can read them to the player.
         private void StudyTheCopper()
         {
-            if (!_world.IsShortAdventure && _world.MainQuest.Act == 2 && InscriptionReader() == null && _world.MainQuest.TryConsultSage(out var line, alone: true)) NarrateStory(line);
+            if (!_world.IsShortAdventure && _world.MainQuest.Act == 2 && InscriptionReader() == null && ReadTheCopper(out var line, alone: true)) NarrateStory(line);
         }
     }
 }

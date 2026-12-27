@@ -1,4 +1,5 @@
 using EmberCrpg.Domain.Actors;
+using EmberCrpg.Domain.Worldgen;
 
 namespace EmberCrpg.Presentation.Ember.Adapters
 {
@@ -41,6 +42,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         // Older games could send the player to a delve across the water where no ship goes. Whoever loads one hears of a boat.
         private void MendTheStory()
         {
+            if (RaiseTheWarden())
+                _world.MainQuest.Story.Add(new EmberCrpg.Domain.Quest.StoryEntry { Minutes = _world.Time.TotalMinutes, Text = $"The Warden you struck down in {FinalDelveName()} has risen again, and all who lay there with it." });
             var at = _world.Journey is { OnBoard: true } journey ? new EmberCrpg.Domain.Overland.WorldSpot(journey.Legs[LastAtSea(journey)].X, journey.Legs[LastAtSea(journey)].Y) : PlayerSpot;
             foreach (var delve in EmberCrpg.Simulation.Overland.StoryWays.Mend(_world, at))
             {
@@ -50,6 +53,32 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     Text = $"A boatman near {quay?.Name ?? "the shore"} has found a landing by {delve.Name}. He takes travellers across, there and back for one fare." });
                 UnityEngine.Debug.Log($"[MainQuest] action=ferry to={delve.Id.Value} from={boat.FromX},{boat.FromY} landing={boat.ToX},{boat.ToY} result=opened");
             }
+        }
+
+        /// <summary>The copper is read. A Warden that was felled before anybody knew that it mattered stands again.</summary>
+        private bool ReadTheCopper(out string line, bool alone = false)
+        {
+            if (!_world.MainQuest.TryConsultSage(out line, alone)) return false;
+            if (RaiseTheWarden()) line += " You struck it down before you knew that. It has risen again, and all who lay there with it.";
+            return true;
+        }
+
+        // The third act never holds a dead Warden: its fall ends the act at once. So one that is dead there fell too early.
+        // It leaves the world with everybody who lay there, and whoever goes in finds them as they were the first time.
+        private bool RaiseTheWarden()
+        {
+            if (_world.MainQuest is not { Act: 3 } quest || !_world.Actors.TryGet(ActorIdOf(DwellerOf(quest.FinalDelveId, WardenSlot)), out var fallen) || fallen.IsAlive) return false;
+            for (int slot = 0; slot <= WardenSlot; slot++) TakeAway(DwellerOf(quest.FinalDelveId, slot));
+            UnityEngine.Debug.Log($"[MainQuest] action=raise delve={quest.FinalDelveId} result=done reason=fell_too_early");
+            return true;
+        }
+
+        private static NpcId DwellerOf(ulong delve, int slot) => new NpcId(HaunterNpcIdBase + delve * 16UL + (ulong)slot);
+
+        private void TakeAway(NpcId dweller)
+        {
+            _world.Actors.Remove(ActorIdOf(dweller));
+            _world.NpcSeeds.RemoveAll(seed => seed != null && seed.Id.Equals(dweller));
         }
 
         /// <summary>F31: the capital — the first CITY in the overland list (deterministic);
@@ -82,7 +111,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         {
             var quest = _world?.MainQuest;
             if (quest == null) return "MAINQUEST: no spine.";
-            if (!quest.TryConsultSage(out var line))
+            if (!ReadTheCopper(out var line))
                 return $"MAINQUEST: the sage has nothing for you (act={quest.Act}, " +
                        $"pieces={quest.InscriptionsFound}/{quest.RequiredInscriptions}).";
             _world.LastNarrative = line;
