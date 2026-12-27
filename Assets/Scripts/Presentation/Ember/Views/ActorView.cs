@@ -90,7 +90,9 @@ namespace EmberCrpg.Presentation.Ember.Views
         private readonly List<Vector3> _way = new List<Vector3>();
         private IWorldViewReadModel _land;
         private Vector3 _feet; // on the way, on the ground plane, or as high over it as the stair and the upper floor are
-        private Vector3 _aside, _asideGoal; // elbow room next to a table, a well or the player
+        private Vector3 _aside, _asideGoal; // elbow room next to a table, a well, the player or somebody else
+        /// <summary>Metres a second along its way.</summary>
+        internal Vector3 Pace { get; private set; }
         private Vector3 _lookedRoundAt;
         private float _nextLookRound, _floor, _floorGoal;
         private float _hurry = 1f; // times their own pace, up a stair as well as along the street
@@ -281,7 +283,8 @@ namespace EmberCrpg.Presentation.Ember.Views
             {
                 _nextLookRound = Time.time + 0.25f;
                 _lookedRoundAt = _feet;
-                _asideGoal = _target.Bed != null || _target.Fallen ? Vector3.zero : GeneratedNpcAccessibilityGuard.StepAside(this, new Vector3(_feet.x, float.IsNaN(_floor) ? _feet.y : _floor, _feet.z));
+                var at = new Vector3(_feet.x, float.IsNaN(_floor) ? _feet.y : _floor, _feet.z);
+                _asideGoal = _target.Bed != null || _target.Fallen ? Vector3.zero : GeneratedNpcAccessibilityGuard.StepAside(this, at, apart: PersonalSpace.Apart(this, at, _aside, Pace));
                 if (BillboardGroundingView.TryFindFloor(transform, new Vector3(_feet.x, float.IsNaN(_floor) ? _feet.y : Mathf.Max(_floor, _feet.y), _feet.z), out float floor)) _floorGoal = floor;
             }
             _aside = Vector3.MoveTowards(_aside, _asideGoal, Time.deltaTime);
@@ -307,7 +310,9 @@ namespace EmberCrpg.Presentation.Ember.Views
             if (_groundSpeed > 0f)
             {
                 Stroll();
+                var before = _feet;
                 Walk();
+                Pace = Time.deltaTime > 0f ? (_feet - before) / Time.deltaTime : Vector3.zero;
                 transform.position = Stand();
             }
             else transform.position = Vector3.Lerp(transform.position, _target.WorldPosition, t);

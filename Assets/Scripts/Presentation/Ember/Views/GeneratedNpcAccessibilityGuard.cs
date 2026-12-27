@@ -3,10 +3,9 @@ using UnityEngine;
 namespace EmberCrpg.Presentation.Ember.Views
 {
     /// <summary>The space a body takes up where it stands, also inside a room. It is the same rule for townspeople, companions, foes
-    /// and animals: ActorView and RuntimeAnimal ask for the step aside.</summary>
+    /// and animals: ActorView and RuntimeAnimal ask for the step aside. Among themselves people keep apart by PersonalSpace.</summary>
     public static class GeneratedNpcAccessibilityGuard
     {
-        private const float FarthestStep = 0.5f; // people walk free cells, a longer step would lead through a wall
         private static readonly Collider[] Nearby = new Collider[24];
         private static readonly Bounds Person = new Bounds(new Vector3(0f, 0.95f, 0f), new Vector3(0.88f, 1.44f, 0.88f)); // over the feet
 
@@ -15,10 +14,12 @@ namespace EmberCrpg.Presentation.Ember.Views
         public static bool IsFree(Component self, Vector3 feet, Bounds? size = null) => ClearOf(self, feet, size ?? Person, everybody: true) == feet;
 
         /// <summary>How far somebody on that spot stands aside for furniture, a post or the player.</summary>
-        public static Vector3 StepAside(Component self, Vector3 feet, Bounds? size = null)
+        /// <param name="apart">And for other people, as far as there is room for it.</param>
+        public static Vector3 StepAside(Component self, Vector3 feet, Bounds? size = null, Vector3 apart = default)
         {
-            var step = ClearOf(self, feet, size ?? Person, everybody: false) - feet;
-            return step.sqrMagnitude > FarthestStep * FarthestStep ? Vector3.zero : step;
+            var step = ClearOf(self, feet + apart, size ?? Person, everybody: false) - feet;
+            if (step.sqrMagnitude <= PersonalSpace.Farthest * PersonalSpace.Farthest + 0.001f) return step; // people walk free cells, a longer one would lead through a wall
+            return apart == default ? Vector3.zero : StepAside(self, feet, size);
         }
 
         private static Vector3 ClearOf(Component self, Vector3 feet, Bounds size, bool everybody)
@@ -33,9 +34,7 @@ namespace EmberCrpg.Presentation.Ember.Views
                 var other = Nearby[i];
                 Nearby[i] = null;
                 if (other is TerrainCollider || BillboardGroundingView.IsWalkingSurface(other.name)) continue; // the next steps of a stair are no wall
-                // Of two people one gives way, or both would for ever.
-                var person = other.GetComponentInParent<ActorView>();
-                if (other.transform.IsChildOf(self.transform) || !everybody && person != null && self is ActorView && person.GetInstanceID() > self.GetInstanceID()) continue;
+                if (other.transform.IsChildOf(self.transform) || !everybody && self is ActorView && other.GetComponentInParent<ActorView>() != null) continue;
                 pos = KeepClear(pos, other.bounds, size);
             }
             return pos;
