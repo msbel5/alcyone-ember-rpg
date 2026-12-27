@@ -97,6 +97,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private readonly List<Vector3> _way = new List<Vector3>();
         private Vector3 _goal;
         private Transform _player;
+        private Bounds _size; // over its feet, as GeneratedNpcAccessibilityGuard takes it
+        private Vector3 _feet, _aside, _asideGoal;
         private float _nextIdle, _nextLook, _floor;
 
         public ulong AnimalId => _animal.Id;
@@ -120,7 +122,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var view = root.AddComponent<RuntimeAnimal>();
             view._game = game;
             view._animal = animal;
-            view._goal = view.Spot();
+            view._size = new Bounds(new Vector3(0f, high * 0.55f, 0f), new Vector3(high * 0.8f, high * 0.7f, high * 0.8f));
+            view._feet = view._goal = view.Spot();
             root.transform.position = view._goal;
             view._floor = view._goal.y;
             var turn = BeastTurn.Attach(picture, animal.Kind, new Vector3(Mathf.Sin(animal.Id * 1.7f), 0f, Mathf.Cos(animal.Id * 1.7f)));
@@ -152,7 +155,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var spot = Spot();
             bool flees = Flees(out var away);
             if ((spot - _goal).sqrMagnitude > 0.01f) Go(_goal = spot);
-            else if (flees && _way.Count == 0) Go(away);
+            else if (flees && _way.Count == 0) System.Array.Exists(WaysOut, turn => Go(_feet + Quaternion.Euler(0f, turn, 0f) * away));
             else if (!flees && _way.Count == 0 && Time.time > _nextIdle) // a step or two about the spot
             {
                 _nextIdle = Time.time + 2.5f + Random.value * 6f;
@@ -160,7 +163,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 Go(spot + new Vector3(aside.x, 0f, aside.y));
             }
             float left = Time.deltaTime * Speed * (flees ? 2.6f : 1f);
-            var at = transform.position;
+            var at = _feet;
             while (_way.Count > 0 && left > 0f)
             {
                 var next = new Vector3(_way[0].x, at.y, _way[0].z);
@@ -172,37 +175,46 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             if (Time.time > _nextLook)
             {
                 _nextLook = Time.time + 0.2f;
-                if (Physics.Raycast(at + Vector3.up * 1.2f, Vector3.down, out var hit, 6f, ~(1 << 2), QueryTriggerInteraction.Ignore)) _floor = hit.point.y;
+                // It walks on what people walk on, and not up a table that stands in its way.
+                if (BillboardGroundingView.TryFindFloor(transform, at, out float floor)) _floor = floor;
+                _asideGoal = GeneratedNpcAccessibilityGuard.StepAside(this, at, _size);
             }
             at.y = Mathf.MoveTowards(at.y, _floor, Time.deltaTime * 2f);
-            transform.position = at;
+            _feet = at;
+            _aside = Vector3.MoveTowards(_aside, _asideGoal, Time.deltaTime);
+            transform.position = at + _aside;
         }
+
+        // Straight away from whoever comes. Where a wall is behind it, past them.
+        private static readonly float[] WaysOut = { 0f, 45f, -45f, 90f, -90f, 135f, -135f };
 
         private bool Flees(out Vector3 away)
         {
             away = default;
             float near = _animal.Kind == "rat" ? 3f : _animal.Kind == "deer" ? 14f : _animal.ShyUntil > _game.World.Time.TotalMinutes ? 3.5f : 0f;
             if (_player == null || near == 0f) return false;
-            var gap = transform.position - _player.position;
+            var gap = _feet - _player.position;
             gap.y = 0f;
             if (gap.sqrMagnitude > near * near) return false;
-            away = transform.position + (gap.sqrMagnitude > 0.01f ? gap.normalized : Vector3.forward) * near;
+            away = (gap.sqrMagnitude > 0.01f ? gap.normalized : Vector3.forward) * near;
             return true;
         }
 
         // Round walls and through doorways like everybody else. Where there is no way it stays.
-        private void Go(Vector3 to)
+        private bool Go(Vector3 to)
         {
-            var from = transform.position;
+            var from = _feet;
             _way.Clear();
             var cells = _game.WayBetween(transform.parent.InverseTransformPoint(from), transform.parent.InverseTransformPoint(to));
             if (cells == null)
             {
-                if ((to - from).sqrMagnitude > 26f * 26f) transform.position = new Vector3(to.x, transform.position.y, to.z); // hours went by
-                return;
+                if ((to - from).sqrMagnitude > 26f * 26f) _feet = new Vector3(to.x, from.y, to.z); // hours went by
+                return false;
             }
             foreach (var cell in cells) _way.Add(transform.parent.TransformPoint(cell));
-            if (_way.Count == 0 && _game.World is Domain.Core.IWorldNavigability land && land.IsWalkable(_game.Town.CellAt(to.x, to.z))) _way.Add(to);
+            if (_way.Count == 0 && ((Domain.Core.IWorldNavigability)_game.World).IsWalkable(_game.Town.CellAt(to.x, to.z))
+                && GeneratedNpcAccessibilityGuard.IsFree(this, new Vector3(to.x, _floor, to.z), _size)) _way.Add(to);
+            return _way.Count > 0;
         }
     }
 }

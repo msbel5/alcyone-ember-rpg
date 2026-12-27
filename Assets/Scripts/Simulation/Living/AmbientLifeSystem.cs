@@ -68,7 +68,7 @@ namespace EmberCrpg.Simulation.Living
                                     default, site.Id,
                                     $"vermin_theft item:{tag} qty:{removed} sink:vermin critter:{critter.Id}"));
                                 happenings++;
-                                critter.Cell = new GridPosition(larder.X + 3, larder.Y + 3); // scurries off
+                                critter.Cell = TownAnimals.OutOfTheWall(world, new GridPosition(larder.X + 3, larder.Y + 3)); // scurries off
                                 critter.RestsUntil = stamp.TotalMinutes + RatRestMinutes;
                             }
                         }
@@ -116,19 +116,19 @@ namespace EmberCrpg.Simulation.Living
             {
                 var candidateId = CritterIdFor(site.Id, ordinal);
                 if (own.Exists(critter => critter.Id == candidateId)) continue;
-                Move(Spawn(site, larder, "rat", ordinal));
+                Move(Spawn(world, site, larder, "rat", ordinal));
                 rats++;
             }
             for (ulong ordinal = 8; cats < MaxCatsPerSite; ordinal++)
             {
                 var candidateId = CritterIdFor(site.Id, ordinal);
                 if (own.Exists(critter => critter.Id == candidateId)) continue;
-                Move(Spawn(site, larder, "cat", ordinal));
+                Move(Spawn(world, site, larder, "cat", ordinal));
                 cats++;
             }
         }
 
-        private static AmbientCritter Spawn(SiteRecord site, GridPosition larder, string kind, ulong ordinal)
+        private static AmbientCritter Spawn(WorldState world, SiteRecord site, GridPosition larder, string kind, ulong ordinal)
         {
             ulong hash = (site.Id.Value * 2654435761UL) + ordinal * 40503UL + 17UL;
             int dx = (int)(hash % 9UL) - 4;
@@ -138,7 +138,7 @@ namespace EmberCrpg.Simulation.Living
             {
                 Id = CritterIdFor(site.Id, ordinal),
                 SiteId = site.Id,
-                Cell = new GridPosition(larder.X + dx, larder.Y + dy),
+                Cell = TownAnimals.OutOfTheWall(world, new GridPosition(larder.X + dx, larder.Y + dy)), // the table of the square stands among these
                 Kind = kind,
             };
         }

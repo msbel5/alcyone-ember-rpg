@@ -91,9 +91,11 @@ namespace EmberCrpg.Simulation.Living
         public static GridPosition PlayerCell(WorldState world, ActorRecord player)
             => world.PlayerTrail.Count > 0 ? world.PlayerTrail[world.PlayerTrail.Count - 1] : player.Position;
 
-        /// <summary>The player's body reached a cell. A gap means a door, a road or a load moved it: the old path is gone.</summary>
+        /// <summary>The player's body reached a cell. A gap means a door, a road or a load moved it: the old path is gone. A table
+        /// or a wall one has jumped on is no ground for anybody else, so nobody follows onto it.</summary>
         public static void RecordPlayerCell(WorldState world, GridPosition cell)
         {
+            if (!world.NavView.IsWalkable(cell)) return;
             var trail = world.PlayerTrail;
             if (trail.Count > 0)
             {

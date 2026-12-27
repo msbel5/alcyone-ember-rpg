@@ -31,6 +31,7 @@ namespace EmberCrpg.Tests.EditMode.Living
                     if (!rats.Contains(id)) rats.Add(id); // the hour begins with two of them, and one may be caught before it is over
                 long since = world.Time.TotalMinutes;
                 adapter.AdvanceTick(adapter.TickIndex + 60);
+                Assert.That(world.Critters.Where(animal => animal.SiteId.Equals(site) && !world.NavView.IsWalkable(animal.Cell)).Select(animal => $"{animal.Kind} at {animal.Cell}"), Is.Empty, "none of them begins the hour on a table or in a wall");
                 foreach (var happened in world.Events.Events.Where(e => e.Tick.TotalMinutes > since && e.SiteId.Equals(site)).ToList())
                 {
                     if (happened.Kind != WorldEventKind.VerminTheft && happened.Kind != WorldEventKind.CritterCaught) continue;

@@ -211,6 +211,25 @@ namespace EmberCrpg.Tests.EditMode.Living
         }
 
         [Test]
+        public void Follow_APlayerWhoJumpsOverATable_GoesRoundIt()
+        {
+            var world = World(out _, out var friend);
+            CompanionService.TryRecruit(world, friend.Id);
+            world.Blocked = new BlockedCellSet();
+            for (int x = 9; x <= 11; x++) world.Blocked.Add(new GridPosition(x, 5));
+            var lifecycle = Lifecycle();
+            long minute = 60;
+            for (int x = 6; x <= 16; x++)
+            {
+                CompanionService.RecordPlayerCell(world, new GridPosition(x, 5));
+                Tick(world, lifecycle, minute++);
+                Assert.That(world.Blocked.Contains(friend.Position), Is.False, $"the player at {x}, the friend at {friend.Position}");
+            }
+            for (int i = 0; i < 6; i++) Tick(world, lifecycle, minute++);
+            Assert.That(friend.Position.ChebyshevDistanceTo(new GridPosition(16, 5)), Is.LessThanOrEqualTo(3), "and is there again on the other side");
+        }
+
+        [Test]
         public void Recruit_GivesTheJobBack_AndTakesNoNewOne()
         {
             var world = World(out var player, out var friend);
