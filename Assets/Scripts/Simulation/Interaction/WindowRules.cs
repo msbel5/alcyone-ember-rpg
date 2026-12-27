@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using EmberCrpg.Domain.Actors;
+using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.Inventory;
 using EmberCrpg.Domain.World;
 using EmberCrpg.Simulation.Living;
@@ -65,8 +66,16 @@ namespace EmberCrpg.Simulation.Interaction
                     state.Damage = FixtureDamage.Broken;
                     string whose = Household.NameOf(at.World, at.Town, window.House, "window");
                     return new DeedResult(true, "ok", "The glass bursts and falls into the room.",
-                        DeedRules.Commit(at, window, PropertyCrime.Damage, $"smash {whose}", PropertyCrimeRules.DamageFine, $"glass breaking at {Household.NameOf(at.World, at.Town, window.House)}", GlassIsHeard));
+                        DeedRules.Commit(at, window, PropertyCrime.Damage, $"smash {whose}", PropertyCrimeRules.DamageFine, $"glass breaking at {Household.NameOf(at.World, at.Town, window.House)}", GlassIsHeard, Behind(at, window)));
             }
+        }
+
+        /// <summary>The spot on the other side of it, seen from where one stands.</summary>
+        internal static GridPosition Behind(DeedScene at, TownThing window)
+        {
+            var wall = HouseShape.Walls(at.Town.Plan.Buildings[window.House]).Find(known => known.Number == window.Id.Number);
+            bool inside = at.House == window.House;
+            return at.Town.CellAt(window.X + (inside ? wall.OutX : -wall.OutX), window.Z + (inside ? wall.OutZ : -wall.OutZ), inside ? 0 : at.Floor);
         }
 
         /// <summary>Who and what one sees through it from the side one is on. Only what lies in the room behind it, and

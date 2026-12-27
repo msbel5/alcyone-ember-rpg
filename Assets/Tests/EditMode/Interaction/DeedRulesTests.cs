@@ -145,6 +145,98 @@ namespace EmberCrpg.Tests.EditMode.Interaction
             Assert.That(sleeper.ActionState.CurrentAction, Is.Not.EqualTo(ActorActionType.Sleep));
         }
 
+        // The owner broke a window and a door with people at home and heard no more of it (27 December).
+        [TestCase(true, 0)]
+        [TestCase(false, 11)]
+        [TestCase(false, 40)]
+        public void ABrokenWindow_IsSeenByWhoeverLooksThroughIt_AndByTheStreet(bool inside, int metres)
+        {
+            var adapter = Begin(out var world);
+            int house = Home(adapter, somebodyIn: false);
+            SendEverybodyAway(adapter);
+            var (window, wall) = SideWindow(adapter, house);
+            adapter.StandAt(window.X + wall.OutX * 1.2f, window.Z + wall.OutZ * 1.2f);
+            var town = adapter.Town;
+            var witness = Household.Of(world, town, house)[0];
+            var culprit = town.CellAt(window.X + wall.OutX * 1.2f, window.Z + wall.OutZ * 1.2f);
+            var seat = inside ? town.CellAt(window.X - wall.OutX * 2f, window.Z - wall.OutZ * 2f) // at home, two steps behind the glass
+                : AlongTheStreet(world, town, culprit, metres);
+            witness.MoveTo(seat);
+            Assert.That(Do(adapter, Deed.Break, window.Id).Crime, Is.EqualTo(metres > 12 ? CrimeOutcome.Unseen : CrimeOutcome.Seen));
+            if (metres > 12) return;
+            Assert.That(PlayerCrimeRules.TryPending(world, witness.Id, out var crime), Is.True, "with the face, so the watch will hear of it");
+            Assert.That(crime.SubjectId, Does.StartWith("smash"));
+            Assert.That(world.NpcMemory.GetOrCreate(witness.Id).Remembers(PropertyCrimeRules.Heard), Is.False, "nobody who saw it wonders who it was");
+        }
+
+        private static (TownThing Window, HouseWall Wall) SideWindow(DomainSimulationAdapter adapter, int house)
+        {
+            var wall = HouseShape.Walls(adapter.Town.Plan.Buildings[house]).First(w => w.Gap == WallGap.Window && (w.Number == HouseShape.Left || w.Number == HouseShape.Right));
+            return (TownThings.OfHouse(adapter.Town, house).Single(thing => thing.Id.Kind == FixtureKind.Window && thing.Id.Number == wall.Number), wall);
+        }
+
+        // Out of doors, that far away and with nothing in between.
+        private static GridPosition AlongTheStreet(WorldState world, TownScene town, GridPosition from, int metres)
+        {
+            for (int turn = 0; turn < 32; turn++)
+            {
+                var cell = from.Translate((int)System.Math.Round(metres * System.Math.Cos(turn * System.Math.PI / 16)), (int)System.Math.Round(metres * System.Math.Sin(turn * System.Math.PI / 16)));
+                if (cell.ChebyshevDistanceTo(from) >= metres - 1 && town.HouseOf(cell) < 0 && Sight.Clear(world.NavView, cell, from)) return cell;
+            }
+            Assert.Fail("no open street of that length here");
+            return default;
+        }
+
+        [Test]
+        public void WhoeverIsGotUp_AndFindsTheIntruder_TellsTheWatch()
+        {
+            var adapter = Begin(out var world);
+            int house = Home(adapter, somebodyIn: true);
+            adapter.WaitHours(18); // two in the morning
+            var town = adapter.Town;
+            var home = Household.Of(world, town, house);
+            Assert.That(home.All(person => person.ActionState.CurrentAction == ActorActionType.Sleep), Is.True);
+            foreach (var other in world.Actors.Records.ToList()) // the watch would see it from the street
+                if (other.Role != ActorRole.Player && !home.Contains(other)) other.MoveTo(other.Position.Translate(400, 400));
+            var door = AtTheDoor(adapter, house);
+            Assert.That(Do(adapter, Deed.Force, door.Id).Crime, Is.EqualTo(CrimeOutcome.Unseen), "they are all asleep");
+            world.Fixtures.Touch(door.Id).Open = true; // whatever the dice said
+            StepInto(adapter, world, house);
+            Assert.That(adapter.Hands.House, Is.EqualTo(house));
+            for (int i = 0; i < 12 && !home.Any(person => PlayerCrimeRules.TryPending(world, person.Id, out _)); i++) adapter.AdvanceTick(adapter.TickIndex + 1);
+            var found = home.FirstOrDefault(person => PlayerCrimeRules.TryPending(world, person.Id, out _));
+            Assert.That(found, Is.Not.Null, "got up and saw a stranger in the room");
+            PlayerCrimeRules.TryPending(world, found.Id, out var crime);
+            Assert.That((crime.ActorSeen, crime.Amount), Is.EqualTo((Player(world).Id, PropertyCrimeRules.BreakInFine)));
+            int events = world.NpcMemory.GetOrCreate(found.Id).Events.Count(known => known.EventType == PlayerCrimeRules.Seen);
+            var place = town.Plan.Buildings[house];
+            Resident(adapter, world, NpcRole.Guard).MoveTo(town.CellAt(place.OriginX * 2f - door.X - place.DoorX * 6f, place.OriginZ * 2f - door.Z - place.DoorZ * 6f)); // on the round, behind the house
+            for (int i = 0; i < 90 && world.PlayerBountyGold == 0; i++) adapter.AdvanceTick(adapter.TickIndex + 1);
+            Assert.That(world.PlayerBountyGold, Is.EqualTo(PropertyCrimeRules.BreakInFine), "the watch was told, once");
+            Assert.That(world.NpcMemory.GetOrCreate(found.Id).Events.Count(known => known.EventType == PlayerCrimeRules.Seen), Is.EqualTo(events), "one crime, however long one stays");
+        }
+
+        [Test]
+        public void AGuest_IsNoIntruder_AndNeitherIsWhoeverLeftInTime()
+        {
+            var adapter = Begin(out var world);
+            int house = Home(adapter, somebodyIn: false);
+            SendEverybodyAway(adapter);
+            var town = adapter.Town;
+            var door = AtTheDoor(adapter, house);
+            Assert.That(Do(adapter, Deed.Force, door.Id).Crime, Is.EqualTo(CrimeOutcome.Unseen));
+            var host = Household.Of(world, town, house)[0];
+            host.MoveTo(host.Home);
+            StepInto(adapter, world, house);
+            world.HousePermits.Add(new HousePermit { House = town.KeyOf(house), Guest = Player(world).Id, GivenBy = host.Id, UntilMinutes = world.Time.TotalMinutes + 60 });
+            Assert.That(CaughtRules.FindOut(adapter.Hands), Is.EqualTo(CrimeOutcome.NoCrime), "asked in since");
+            world.HousePermits.Clear();
+            adapter.StandAt(door.X + town.Plan.Buildings[house].DoorX * 15f, door.Z + town.Plan.Buildings[house].DoorZ * 15f);
+            Assert.That(CaughtRules.FindOut(adapter.Hands), Is.EqualTo(CrimeOutcome.NoCrime), "gone before anybody came");
+            StepInto(adapter, world, house);
+            Assert.That(CaughtRules.FindOut(adapter.Hands), Is.EqualTo(CrimeOutcome.Seen), "and found when they come back");
+        }
+
         [Test]
         public void ChestPackFloorChest_KeepsEveryPiece_InOnePlace()
         {

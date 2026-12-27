@@ -170,11 +170,21 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 item.Owner.IsEmpty || item.Owner.Equals(at.Actor.Id) ? null : "not yours")));
 
         // Whether nobody saw it is not told: one cannot know that.
-        private void TellCrime(CrimeOutcome crime)
+        private void TellCrime(CrimeOutcome crime, string seen = "Somebody saw that.")
         {
             if (crime != CrimeOutcome.Fined && crime != CrimeOutcome.Seen) return;
             EnsureWatchOfficers(); // a witness needs someone to tell
-            LogCombat(crime == CrimeOutcome.Fined ? $"The watch saw that. It wants {_world.PlayerBountyGold} gold from you." : "Somebody saw that. The watch may hear of it.");
+            LogCombat(crime == CrimeOutcome.Fined ? $"The watch saw that. It wants {_world.PlayerBountyGold} gold from you." : seen + " The watch may hear of it.");
+        }
+
+        // Somebody may come upon the player where they should not be, long after the deed.
+        private void MeetWhoeverWakes()
+        {
+            if (!(Hands is { } at)) return;
+            var found = CaughtRules.FindOut(at);
+            if (found == CrimeOutcome.NoCrime) return;
+            DeedLog.Info($"action=caught actor={at.Actor.Id.Value} house={at.House} result=done reason=found crime={found} tick={_world.Time.TotalMinutes}");
+            TellCrime(found, "Somebody has found you here.");
         }
     }
 }

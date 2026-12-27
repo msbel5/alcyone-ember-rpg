@@ -33,6 +33,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 if (_peakSamplingArmed) ProofSampleLivingPeaks();
             }
             WatchOverTalk();
+            MeetWhoeverWakes();
             PublishEventEchoes();
             PublishFieldMirror();
         }

@@ -119,9 +119,10 @@ namespace EmberCrpg.Simulation.Interaction
             return state;
         }
 
-        internal static CrimeOutcome Commit(DeedScene at, TownThing thing, PropertyCrime kind, string deed, int fine, string sound = null, int earshot = 0)
+        internal static CrimeOutcome Commit(DeedScene at, TownThing thing, PropertyCrime kind, string deed, int fine, string sound = null, int earshot = 0,
+            GridPosition? through = null)
             => PropertyCrimeRules.Commit(at.World, kind, at.Town.KeyOf(thing.House), Household.KeeperOf(at.World, at.Town, thing.House), deed, fine,
-                at.Cell, at.World.Time, at.Present, sound, earshot);
+                at.Cell, at.World.Time, at.Present, sound, earshot, through);
 
         /// <summary>The same by its address. Empty for what is not here.</summary>
         public static IReadOnlyList<Deed> DeedsFor(DeedScene at, FixtureId id)

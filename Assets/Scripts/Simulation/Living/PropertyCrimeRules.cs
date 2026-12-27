@@ -19,13 +19,17 @@ namespace EmberCrpg.Simulation.Living
     public static class PropertyCrimeRules
     {
         public const string Heard = ActorMemory.HeardNoise, Missed = "missed_goods";
+        /// <summary>What the player broke, in their own memory: it may still be found out. See CaughtRules.</summary>
+        public const string Did = "did_crime";
         public const int BreakInFine = 25, DamageFine = 15, SmallestTheftFine = 10;
 
         /// <param name="deed">What was done, for whoever saw it: "take rye bread that belongs to Mira".</param>
         /// <param name="sound">What it sounds like next door, or null when it is quiet.</param>
-        /// <param name="earshot">Cells from which it is heard. A wall takes half of them.</param>
+        /// <param name="earshot">Cells from which it is heard. A wall takes half of them. Whoever hears it looks up, so with nothing in
+        /// between it is seen from as far.</param>
+        /// <param name="through">The other side of the window that breaks: whoever sees that spot sees who stands behind it.</param>
         public static CrimeOutcome Commit(WorldState world, PropertyCrime kind, ulong house, ActorRecord owner, string deed, int fine,
-            GridPosition culprit, GameTime now, Func<ActorRecord, bool> present = null, string sound = null, int earshot = 0)
+            GridPosition culprit, GameTime now, Func<ActorRecord, bool> present = null, string sound = null, int earshot = 0, GridPosition? through = null)
         {
             var player = CompanionService.FindPlayer(world);
             if (player == null || owner == null) return CrimeOutcome.NoCrime;
@@ -33,31 +37,43 @@ namespace EmberCrpg.Simulation.Living
             string incident = string.Join("/", kind.ToString().ToLowerInvariant(), house.ToString(CultureInfo.InvariantCulture),
                 (now.TotalMinutes / GameTime.MinutesPerDay).ToString(CultureInfo.InvariantCulture), Fold(deed), PlayerCrimeRules.FinesPaid(world, player).ToString(CultureInfo.InvariantCulture));
 
+            bool Sees(ActorRecord person) => (present == null || present(person)) && (through is { } gap && PlayerCrimeRules.Sees(world, person, gap)
+                || PlayerCrimeRules.Sees(world, person, culprit, Math.Max(PlayerCrimeRules.SightCells, earshot)));
+            if (sound != null) MakeNoise(world, sound, culprit, earshot, now, person => (present == null || present(person)) && !Sees(person), HeardOf(incident));
+            if (kind != PropertyCrime.Theft) world.NpcMemory.GetOrCreate(player.Id).RecordEvent(new InteractionEvent(now, Did, default, deed, incident, fine, culprit));
+            return Witnessed(world, player.Id, Sees, culprit, deed, incident, fine, now);
+        }
+
+        /// <summary>The mark of a noise in the memory of whoever heard this crime.</summary>
+        internal static string HeardOf(string incident) => "heard/" + incident;
+
+        /// <summary>Everybody who sees it keeps it, and a guard among them settles it at once.</summary>
+        internal static CrimeOutcome Witnessed(WorldState world, ActorId culprit, Func<ActorRecord, bool> sees, GridPosition stands, string deed, string incident, int fine,
+            GameTime now, bool face = false)
+        {
             bool seen = false, news = false, fined = false;
             var alarm = new List<ActorRecord>();
             foreach (var witness in world.Actors.Records)
             {
-                if (!PlayerCrimeRules.CanBearWitness(witness) || present != null && !present(witness)) continue;
-                if (!PlayerCrimeRules.Sees(world, witness, culprit)) continue;
+                if (!PlayerCrimeRules.CanBearWitness(witness) || !sees(witness)) continue;
                 seen = true;
-                news |= PlayerCrimeRules.Remember(world, witness, player.Id, culprit, deed, incident, fine, now);
+                news |= PlayerCrimeRules.Remember(world, witness, culprit, stands, deed, incident, fine, now, face: face);
                 if (witness.Role == ActorRole.Guard && !CompanionService.IsCompanion(world, witness.Id)) alarm.Add(witness);
             }
-            if (sound != null) MakeNoise(world, sound, culprit, earshot, now, present, "heard/" + incident);
             foreach (var witness in alarm) fined |= PlayerCrimeRules.FileReport(world, witness, now);
             return fined ? CrimeOutcome.Fined : news ? CrimeOutcome.Seen : seen ? CrimeOutcome.Known : CrimeOutcome.Unseen;
         }
 
-        /// <summary>Whoever does not see where it comes from hears it and learns the place, never a face. It wakes the
-        /// sleepers. Once for each occasion.</summary>
-        public static void MakeNoise(WorldState world, string sound, GridPosition at, int earshot, GameTime now, Func<ActorRecord, bool> present, string occasion)
+        // Whoever does not see where it comes from hears it and learns the place, never a face. It wakes the sleepers. Once for
+        // each occasion.
+        private static void MakeNoise(WorldState world, string sound, GridPosition at, int earshot, GameTime now, Func<ActorRecord, bool> present, string occasion)
         {
             world.NpcMemory ??= new NpcMemoryStore();
             foreach (var listener in world.Actors.Records)
             {
-                if (!PlayerCrimeRules.CanBearWitness(listener) || CompanionService.IsCompanion(world, listener.Id) || present != null && !present(listener)) continue;
+                if (!PlayerCrimeRules.CanBearWitness(listener) || CompanionService.IsCompanion(world, listener.Id) || !present(listener)) continue;
                 int far = listener.Position.On(0).ChebyshevDistanceTo(at.On(0)) + (at.Floor == listener.Position.Floor ? 0 : Ceiling);
-                if (far > earshot || PlayerCrimeRules.Sees(world, listener, at)) continue;
+                if (far > earshot) continue;
                 if (far * 2 > earshot && !Sight.Clear(world.NavView, listener.Position, at)) continue;
                 var memory = world.NpcMemory.GetOrCreate(listener.Id);
                 if (memory.Events.Any(e => e.EventType == Heard && e.ItemTemplateId == occasion)) continue;

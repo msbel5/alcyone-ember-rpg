@@ -67,18 +67,19 @@ namespace EmberCrpg.Simulation.Living
             => person != null && person.IsAlive && person.Role != ActorRole.Enemy && person.Role != ActorRole.Player;
 
         /// <summary>Awake, near enough and with no wall and no shut door between.</summary>
-        internal static bool Sees(WorldState world, ActorRecord witness, GridPosition culprit)
-            => witness.ActionState.CurrentAction != ActorActionType.Sleep && witness.Position.ChebyshevDistanceTo(culprit) <= SightCells
+        internal static bool Sees(WorldState world, ActorRecord witness, GridPosition culprit, int cells = SightCells)
+            => witness.ActionState.CurrentAction != ActorActionType.Sleep && witness.Position.ChebyshevDistanceTo(culprit) <= cells
                 && Sight.Clear(world.NavView, witness.Position, culprit);
 
-        /// <summary>One witness keeps one memory of it, with the face only if they could make it out. True when it is new to them.</summary>
+        /// <summary>One witness keeps one memory of it, with the face only if they could make it out, and another one when they make it
+        /// out later. True when it is new to them.</summary>
         internal static bool Remember(WorldState world, ActorRecord witness, ActorId culprit, GridPosition stands, string subject, string incident,
-            int fine, GameTime now, ActorRecord victim = null)
+            int fine, GameTime now, ActorRecord victim = null, bool face = false)
         {
             var memory = world.NpcMemory.GetOrCreate(witness.Id);
-            if (memory.Events.Any(e => e.EventType == Seen && e.ItemTemplateId == incident)) return false;
-            bool knowsFace = witness == victim || witness.Position.ChebyshevDistanceTo(stands) <= NightFaceCells || (now.Hour >= 6 && now.Hour < 20)
+            bool knowsFace = face || witness == victim || witness.Position.ChebyshevDistanceTo(stands) <= NightFaceCells || (now.Hour >= 6 && now.Hour < 20)
                 || Inventory.LanternRules.Burns(world); // whoever carries a light is seen by it
+            if (memory.Events.Any(e => e.EventType == Seen && e.ItemTemplateId == incident && (!knowsFace || !e.ActorSeen.IsEmpty))) return false;
             var place = victim?.Position ?? stands;
             memory.RecordEvent(new InteractionEvent(now, Seen, knowsFace ? culprit : default, subject, incident, fine, place));
             if (world.OpenLand == null) // out there it is no talk of any town yet
