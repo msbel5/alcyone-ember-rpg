@@ -39,14 +39,25 @@ namespace EmberCrpg.Simulation.Living
             Hire(world, people, JobKind.Farmer);
             Hire(world, people, JobKind.Smith);
             ClearFirstDraft(world, site);
+            int grain = GrainAt(world, town); // before there are fields that say that somebody has looked
             LayFields(world, site, centre.Translate(plan.FieldCorner.X, plan.FieldCorner.Y), people.Count, sown: true);
             world.Worksites.Add(new WorksiteRecord(site, centre.Translate(plan.Bench.X, plan.Bench.Y), WorksiteKind.Furnace, isActive: true));
             var pile = FarmOperations.FindOrCreatePile(world, site);
-            // Nobody simulated the harvests of a town before the player came, but it did not starve either.
-            pile.Add("wheat", Math.Max(0, people.Count * FirstMeals - pile.Get("wheat")));
+            pile.Add(TownStore.Grain, grain - pile.Get(TownStore.Grain));
             pile.Add("iron_ore", FirstOre);
             pile.Add("fuel", FirstFuel);
             ShortageResponseSystem.PostDailyWork(world, world.Time);
+        }
+
+        /// <summary>What lies in the store of a town, or what one finds there who comes for the first time: nobody simulated its harvests
+        /// before, and it lived, a poor town from hand to mouth.</summary>
+        public static int GrainAt(WorldState world, SettlementId town)
+        {
+            var site = Residents.SiteOf(town);
+            int now = world.FindStockpile(site)?.Get(TownStore.Grain) ?? 0;
+            foreach (var row in world.Soils.Rows)
+                if (row.Value.SiteId.Equals(site) && FarmOperations.IsKept(row.Value)) return now;
+            return Math.Max(now, TownStore.Eaters(world, town) * FirstMeals * Math.Min(100, world.Overland?.FactsOf(town)?.Provision ?? 100) / 100);
         }
 
         /// <summary>In a world of the older rules the second of two places on one tile was built with the houses of the first.

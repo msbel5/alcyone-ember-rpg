@@ -123,6 +123,9 @@ public DungeonRoomSaveData[] dungeonRooms;
         public int[] critterYs;
         public string[] critterKinds;
         public int[] critterHomeXs, critterHomeYs, critterTrust; // v5: absent in older saves, whose animals knew nobody
+        public int[] critterFarXs, critterFarYs;
+        public bool[] critterLed;
+        public long[] critterStrayedAt; // v7: without them no goat of an older game has anywhere to stray to
         public long[] critterShyUntil, critterRestsUntil;
         // P1 RumorMill.
         public long[] rumorBornMinutes;

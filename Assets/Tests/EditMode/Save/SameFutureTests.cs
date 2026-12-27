@@ -106,7 +106,7 @@ namespace EmberCrpg.Tests.EditMode.Save
             Assert.That(laterWorld.GuardDoorAccessGranted, Is.False);
             Assert.That(laterWorld.MainQuest.WatchPassages, Is.EqualTo(new[] { later.CurrentSettlementKey }), "the watch keeps its word at home only");
             Pass(later, 60);
-            Assert.That(later.ExportStateJson(), Does.Contain("\"schemaVersion\": 6"));
+            Assert.That(later.ExportStateJson(), Does.Contain("\"schemaVersion\": 7"));
         }
 
         /// <summary>FRP-46, SAFE-04: two games of one seed and one character, whose maps are not alike. Neither leaves anything to the other.</summary>

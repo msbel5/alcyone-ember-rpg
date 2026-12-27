@@ -429,7 +429,7 @@ namespace EmberCrpg.Tests.EditMode.Interaction
         public void AnOldSave_OpensWithATown_NobodyHasTouched()
         {
             var adapter = Begin(out _);
-            string old = System.Text.RegularExpressions.Regex.Replace(adapter.ExportStateJson(), @"""schemaVersion""\s*:\s*5", @"""schemaVersion"":4");
+            string old = System.Text.RegularExpressions.Regex.Replace(adapter.ExportStateJson(), @"""schemaVersion""\s*:\s*\d+", @"""schemaVersion"":4");
             foreach (string field in new[] { "fixtures", "housePermits", "looseItems" })
                 old = System.Text.RegularExpressions.Regex.Replace(old, "\"" + field + @"""\s*:\s*\[\s*\]\s*,?", string.Empty);
             Assert.That(old, Does.Not.Contain("looseItems"));

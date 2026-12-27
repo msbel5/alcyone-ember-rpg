@@ -191,7 +191,7 @@ namespace EmberCrpg.Tests.EditMode.Quest
             foreach (var foe in world.Actors.Records.Where(a => a.Role == ActorRole.Enemy).ToList()) Hurt(foe, 0);
             for (int day = 0; day < 6; day++)
             {
-                foreach (var giver in Givers(adapter, world)) Assert.That(Say(adapter, giver, Work), Does.StartWith("Nothing today"));
+                foreach (var giver in Givers(adapter, world)) Assert.That(Say(adapter, giver, Work), Does.StartWith("Nothing today").Or.Contain("is missing a goat. Ask there."), "a goat may well get lost in six days, but there is nobody to hunt");
                 world.Time = world.Time.AddMinutes(GameTime.MinutesPerDay);
             }
             Assert.That(world.WorldContracts, Is.Empty);
@@ -199,7 +199,7 @@ namespace EmberCrpg.Tests.EditMode.Quest
             var seed = new NpcSeedRecord(DelveDwellers.At(world.MainQuest.FinalDelveId, DelveDwellers.WardenSlot), new SettlementId(world.MainQuest.FinalDelveId), world.NpcSeeds[0].Faction, "Warden of the stones", 980, NpcRole.Outlaw);
             world.NpcSeeds.Add(seed);
             world.Actors.Add(new ActorRecord(Residents.BodyOf(seed.Id), seed.Name, ActorRole.Enemy, ResidentBodies.StatsOf(NpcRole.Outlaw), ResidentBodies.VitalsOf(NpcRole.Outlaw), new GridPosition(1, 1), 40, 30, 3, 4));
-            foreach (var giver in Givers(adapter, world)) Assert.That(Say(adapter, giver, Work), Does.StartWith("Nothing today"), "that is a story of its own");
+            foreach (var giver in Givers(adapter, world)) Assert.That(Say(adapter, giver, Work), Does.StartWith("Nothing today").Or.Contain("is missing a goat. Ask there."), "that is a story of its own");
         }
 
         /// <summary>JOB-04. The same work is worth more the farther and the more dangerous it is, and what it costs comes back.</summary>
@@ -232,7 +232,7 @@ namespace EmberCrpg.Tests.EditMode.Quest
                     if (work == null) { TestContext.WriteLine($"{world_}: {giver.Name}: {why}"); continue; }
                     seen++;
                     int way = work.TargetSettlementId.Value == adapter.CurrentSettlementKey ? 0 : EmberCrpg.Simulation.Overland.RoadNetwork.DaysOf(minutes[work.TargetSettlementId.Value]);
-                    Assert.That(way, Is.LessThanOrEqualTo(PaidWork.FarthestDays), work.Title);
+                    Assert.That(way, Is.LessThanOrEqualTo(TownNeeds.FarthestDays), work.Title);
                     Assert.That(PaidWork.Today(world) + 2 * way, Is.LessThan(work.DeadlineDay), work.Title);
                     Assert.That(work.RewardGold, Is.EqualTo(PaidWork.Price(work.Goods, work.Fares, work.Days, work.Danger)));
                     Assert.That(Mark(world, work).IsAlive, Is.True, work.Title);

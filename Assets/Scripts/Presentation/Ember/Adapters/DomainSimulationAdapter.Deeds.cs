@@ -43,8 +43,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             {
                 var animal = AnimalRules.Find(at, id);
                 if (animal == null) return default;
-                var may = DeedRules.Judge(at, new DeedCommand(Deed.Pet, id));
-                return (Deed.Pet, DeedNames.Phrase(Deed.Pet, "the " + animal.Kind), may.Refusal, false);
+                var verb = AnimalRules.Offered(at, animal);
+                return (verb, DeedNames.Phrase(verb, "the " + animal.Kind), DeedRules.Judge(at, new DeedCommand(verb, id)).Refusal, false);
             }
             if (at == null || DeedRules.DeedsFor(at, id) is not { Count: > 0 } deeds) return default;
             string name = DeedNames.Of(at, id);
@@ -135,9 +135,14 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var at = Hands;
             if (at != null && id.Kind == FixtureKind.Animal && AnimalRules.Find(at, id) is { } animal)
             {
-                var pet = new DeedCommand(Deed.Pet, id);
-                var may = DeedRules.Judge(at, pet);
-                return new ThingPage("The " + animal.Kind, new[] { new ThingDeed(pet, DeedNames.Phrase(Deed.Pet, "the " + animal.Kind), may.Refusal ?? may.Stakes, may.Possible) }, null, null);
+                var may = new System.Collections.Generic.List<ThingDeed>();
+                foreach (var verb in animal.StrayedAt != 0L ? new[] { Deed.Lead, Deed.Pet } : new[] { Deed.Pet })
+                {
+                    var wish = new DeedCommand(verb, id);
+                    var verdict = DeedRules.Judge(at, wish);
+                    may.Add(new ThingDeed(wish, DeedNames.Phrase(verb, "the " + animal.Kind), verdict.Refusal ?? verdict.Stakes, verdict.Possible));
+                }
+                return new ThingPage("The " + animal.Kind, may.ToArray(), null, null);
             }
             if (at == null || DeedRules.DeedsFor(at, id) is not { Count: > 0 } known) return null;
             string name = DeedNames.Of(at, id);

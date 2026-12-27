@@ -17,8 +17,8 @@ namespace EmberCrpg.Tests.EditMode.Save
         {
             var data = WorldSaveMapper.ToData(new WorldFactory().Create(1337));
             Assert.That(data.schemaVersion, Is.EqualTo(WorldSaveMapper.CurrentSchemaVersion));
-            Assert.That(data.schemaVersion, Is.EqualTo(6),
-                "the ruins of the main story require v6 so older builds do not send the player to delves nobody can reach");
+            Assert.That(data.schemaVersion, Is.EqualTo(7),
+                "paid work requires v7 so older builds do not pay for work that nobody did");
         }
 
         [Test]

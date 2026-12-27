@@ -126,7 +126,8 @@ namespace EmberCrpg.Simulation.Inventory
         /// <summary>Half of what is missing on this counter, and half of the coin.</summary>
         public static void Refill(WorldState world, Shop shop, GameTime now)
         {
-            if (shop.Usual.Count == 0) return;
+            if (shop.Gold < shop.UsualGold) shop.Gold += (shop.UsualGold - shop.Gold + 1) / 2;
+            if (shop.Usual.Count == 0) return; // savings, and no counter
             int brought = 0;
             foreach (var row in shop.Usual)
             {
@@ -134,7 +135,6 @@ namespace EmberCrpg.Simulation.Inventory
                 int part = (lacks + 1) / 2;
                 if (part > 0 && shop.Stock.TryAdd(WorldItemCatalog.Goods(world.MintItem(), row.TemplateId, row.Name, part))) brought += part;
             }
-            if (shop.Gold < shop.UsualGold) shop.Gold += (shop.UsualGold - shop.Gold + 1) / 2;
             shop.SuppliedAt = now.TotalMinutes;
             if (brought > 0) Tell(world, now, shop, "caravan", brought);
         }

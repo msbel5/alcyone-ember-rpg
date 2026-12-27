@@ -43,6 +43,7 @@ namespace EmberCrpg.Simulation.Interaction
         private static readonly (string Verb, Deed Deed, FixtureKind Thing, string Needs)[] Rows =
         {
             (@"(?:pet|stroke|pat|scratch|caress|cuddle)\b", Deed.Pet, FixtureKind.Animal, @"\b(?:cat|kitty|kitten|goat|deer|rat|animal|beast)\b"),
+            (@"(?:lead|bring|take|lure|fetch|drive|guide)\b", Deed.Lead, FixtureKind.Animal, @"\b(?:goat|animal|beast)\b"),
             (@"(?:reap|harvest|mow|scythe|cut|gather|bring in)\b", Deed.Reap, FixtureKind.Crop, Crop),
             (@"(?:(?:reap|harvest)|(?:help|bring|gather)\b.*\bharvest)$", Deed.Reap, FixtureKind.Crop, null),
             (@"(?:pick(?! up)|pluck|pull up|tear out)\b", Deed.Take, FixtureKind.Crop, Crop),

@@ -55,10 +55,23 @@ namespace EmberCrpg.Simulation.Living
                         var spot = wish.Translate((int)Math.Round(Math.Cos(side * Math.PI / 4) * ring * 2), (int)Math.Round(Math.Sin(side * Math.PI / 4) * ring * 2));
                         if (!plan.Free(spot).Equals(spot) || isDry != null && !isDry(spot.X, spot.Y)) continue;
                         var cell = centre.Translate(spot.X, spot.Y);
-                        world.Critters.Add(new AmbientCritter { Id = id, SiteId = site, Kind = kind, Cell = cell, Home = cell });
+                        world.Critters.Add(new AmbientCritter { Id = id, SiteId = site, Kind = kind, Cell = cell, Home = cell, Far = kind == "goat" ? FarOff() : default });
                         return;
                     }
                 // Nowhere to stand: then this one never came.
+            }
+
+            // Where one of them goes that strays: past the last houses, on dry ground. Nowhere, when there is none.
+            GridPosition FarOff()
+            {
+                int first = Roll(16), far = (int)plan.Layout.GroundRadius + 4 + Roll(8);
+                for (int i = 0; i < 16; i++)
+                {
+                    double angle = (first + i * 5) % 16 * Math.PI / 8;
+                    var spot = new GridPosition((int)(Math.Cos(angle) * far), (int)(Math.Sin(angle) * far));
+                    if (plan.Free(spot).Equals(spot) && (isDry == null || isDry(spot.X, spot.Y))) return centre.Translate(spot.X, spot.Y);
+                }
+                return default;
             }
         }
 
@@ -76,10 +89,11 @@ namespace EmberCrpg.Simulation.Living
         /// lived one.</summary>
         public static void Graze(WorldState world, AmbientCritter animal, GameTime now)
         {
+            if (animal.Led) return;
             int reach = animal.Kind == "goat" ? PastureCells : CoverCells;
             uint mixed = unchecked((uint)(animal.Id * 2654435761UL) ^ (uint)(now.TotalMinutes / GameTime.MinutesPerHour) * 40503u);
             mixed = unchecked((mixed ^ mixed >> 15) * 2246822519u);
-            var goal = animal.Home.Translate((int)(mixed >> 4 & 0xFF) % (reach * 2 + 1) - reach, (int)(mixed >> 12 & 0xFF) % (reach * 2 + 1) - reach);
+            var goal = (animal.StrayedAt != 0L ? animal.Far : animal.Home).Translate((int)(mixed >> 4 & 0xFF) % (reach * 2 + 1) - reach, (int)(mixed >> 12 & 0xFF) % (reach * 2 + 1) - reach);
             for (int i = 0; i < 3; i++) animal.Cell = MovementService.StepToward(animal.Cell, goal, world.NavView);
         }
     }

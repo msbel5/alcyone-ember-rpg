@@ -7,6 +7,12 @@ namespace EmberCrpg.Domain.Quest
     {
         /// <summary>A named outlaw or beast is felled by the party.</summary>
         Kill = 1,
+        /// <summary>Grain for the store of the town, which is short of it.</summary>
+        Stores = 2,
+        /// <summary>The giver is hurt and gets well with the help of the party.</summary>
+        Care = 3,
+        /// <summary>An animal that did not come home is led back.</summary>
+        Stray = 4,
     }
 
     /// <summary>Work ends once, in one of three ways.</summary>
@@ -26,11 +32,15 @@ namespace EmberCrpg.Domain.Quest
         /// <summary>Where the giver lives and has their till.</summary>
         public SettlementId GiverSettlementId;
 
-        /// <summary>Where the work is, and whom it is about.</summary>
+        /// <summary>Where the work is, and whom or what it is about: a person, so many measures of grain, or an animal by its number.</summary>
         public SettlementId TargetSettlementId;
         public string TargetSettlementName = string.Empty;
         public NpcId TargetNpcId;
         public string TargetNpcName = string.Empty;
+        public int Quantity;
+        public ulong AnimalId;
+        /// <summary>What the giver could say of the place, for work whose target nobody can point at.</summary>
+        public string Hint = string.Empty;
 
         /// <summary>What the price is made of: goods and fares in gold, days on the road there and back, and how dangerous it is, 0 to 3.</summary>
         public int Goods, Fares, Days, Danger;
@@ -41,6 +51,8 @@ namespace EmberCrpg.Domain.Quest
         public WorkState State;
         /// <summary>The party did it itself, after it was agreed. That somebody is dead or gone proves nothing.</summary>
         public bool Proven;
+        /// <summary>The party has done a part of it, and the rest may come by itself.</summary>
+        public bool Begun;
         /// <summary>Why it was too late or called off, in words for the player.</summary>
         public string Ended = string.Empty;
         /// <summary>The player has been told how it ended.</summary>

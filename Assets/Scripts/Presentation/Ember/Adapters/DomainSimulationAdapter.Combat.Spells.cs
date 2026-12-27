@@ -104,6 +104,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 if (target.IsAlive) DrawInto(target);
             }
             LogCombat(CastLine(spell, cast, target, onSelf, lasts));
+            if (cast.TotalHealing > 0) EmberCrpg.Simulation.Quest.PaidWork.Tended(_world, target.Id);
             if (!harms) return true;
             if (!target.IsAlive) FoeFell(target);
             JudgeBlow(target); // after the blow, because a dead victim tells nobody

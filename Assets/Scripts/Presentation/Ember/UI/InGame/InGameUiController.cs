@@ -366,19 +366,21 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 // What stands beside the story never takes its place, and says nothing the first line has said.
                 var side = guidance.ReadSideGuidance();
                 if (side.HasTarget && !(row.HasTarget && row.TargetName == side.TargetName))
-                    d.SideLine = "SIDE · " + WhereTo(side, "here");
+                    d.SideLine = "SIDE · " + StepOf(side) + WhereTo(side, "here");
             }
 
             _hud.Refresh(in d);
         }
 
-        private static string BuildCompassLine(QuestGuidanceRow row) => "MAIN · " + (row.Step.Length == 0 ? string.Empty : row.Step + " · ") + WhereTo(row, "nearby");
+        private static string BuildCompassLine(QuestGuidanceRow row) => "MAIN · " + StepOf(row) + WhereTo(row, "nearby");
+
+        private static string StepOf(QuestGuidanceRow row) => row.Step.Length == 0 ? string.Empty : row.Step + " · ";
 
         // Metres within a town, days on the road to any other, as the map counts them.
         private static string WhereTo(QuestGuidanceRow row, string arrived)
         {
             if (row.DistanceTiles < 0) return row.TargetName + " · no way there";
-            if (row.DistanceTiles == 0) return row.TargetName + " · " + arrived;
+            if (row.DistanceTiles == 0) return row.TargetName + " · " + (row.Unit == "m" && row.Direction.Length > 0 && row.Direction != "nearby" ? row.Direction : arrived); // somebody said where, nobody how far
             string far = row.Unit == "m" ? row.DistanceTiles + " m"
                 : row.DistanceTiles == 1 ? "1 day" : row.DistanceTiles + " days";
             return row.TargetName + " · " + far + " · " + row.Direction + (row.Place == 0UL ? string.Empty : " · " + EmberKeys.Name("worldmap") + " to travel");

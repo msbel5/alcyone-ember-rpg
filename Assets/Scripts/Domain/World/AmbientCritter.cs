@@ -19,6 +19,12 @@ namespace EmberCrpg.Domain.World
         public int Trust;
         /// <summary>The minute until which it stays away from the player.</summary>
         public long ShyUntil;
+        /// <summary>Where a goat goes that leaves its pasture, or where somebody left it.</summary>
+        public EmberCrpg.Domain.Actors.GridPosition Far;
+        /// <summary>The minute in which it left, 0 while it is where it belongs.</summary>
+        public long StrayedAt;
+        /// <summary>It walks behind the player.</summary>
+        public bool Led;
         /// <summary>The minute until which it keeps to itself: a cat sleeps off its rat, a rat sits in its hole with what it took.</summary>
         public long RestsUntil;
     }

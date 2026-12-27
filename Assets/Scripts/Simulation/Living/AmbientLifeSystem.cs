@@ -76,7 +76,11 @@ namespace EmberCrpg.Simulation.Living
                 }
 
                 foreach (var critter in own)
-                    if (critter.Kind == "goat" || critter.Kind == "deer") TownAnimals.Graze(world, critter, stamp);
+                    if (critter.Kind == "goat" || critter.Kind == "deer")
+                    {
+                        if (critter.Kind == "goat") Strays.Hour(world, critter, stamp);
+                        TownAnimals.Graze(world, critter, stamp);
+                    }
 
                 var cats = new List<AmbientCritter>();
                 foreach (var critter in own)

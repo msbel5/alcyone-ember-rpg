@@ -183,6 +183,7 @@ namespace EmberCrpg.Simulation.AiDm
             {
                 var healed = health.Restore(8);
                 target.ApplyVitals(target.Vitals.WithHealth(healed));
+                Quest.PaidWork.Tended(world, target.Id);
                 fact = $"{(self ? "You recover" : target.Name + " recovers")} {healed.Current - health.Current} health ({health.Current} → {healed.Current}).";
             }
             else

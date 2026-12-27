@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using EmberCrpg.Domain.Narrative;
 using EmberCrpg.Domain.Quest;
 using EmberCrpg.Domain.Worldgen;
+using EmberCrpg.Simulation.Inventory;
 using EmberCrpg.Simulation.Quest;
 
 namespace EmberCrpg.Presentation.Ember.Adapters
@@ -26,14 +27,16 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
         private void AddWorkTopics(List<AskAboutTopic> topics, NpcSeedRecord npc)
         {
+            if (Speaker is { } hurt && hurt.Vitals.Health.Current < hurt.Vitals.Health.Max && PackConsumable.MedicineOf(_world) is { } medicine)
+                topics.Add(new AskAboutTopic(MedicineTopic, $"Take this {medicine.DisplayName.ToLowerInvariant()}. It will do you good.", medicine.DisplayName, TopicKind.Deed));
             if (PaidWork.With(_world, npc.Id) is { } agreed)
             {
-                topics.Add(new AskAboutTopic(ReportWorkTopic, PaidWork.Report(agreed), agreed.Title, TopicKind.Deed));
+                topics.Add(new AskAboutTopic(ReportWorkTopic, PaidWork.Report(_world, agreed), agreed.Title, TopicKind.Deed));
                 topics.Add(new AskAboutTopic(GiveUpWorkTopic, "I cannot do what I promised you.", agreed.Title, TopicKind.Deed));
                 return;
             }
             if (_workOffer != null) topics.Add(new AskAboutTopic(TakeWorkTopic, PaidWork.Yes(_workOffer), _workOffer.Title, TopicKind.Deed));
-            else if (PaidWork.GivesWork(npc.Role)) topics.Add(new AskAboutTopic(ContractWorkTopicId, "Do you have work for me?", $"{npc.Name} may have work on day {PaidWork.Today(_world)}.", TopicKind.Deed));
+            else if (PaidWork.GivesWork(npc.Role) || TownNeeds.IsInNeed(_world, npc)) topics.Add(new AskAboutTopic(ContractWorkTopicId, "Do you have work for me?", $"{npc.Name} may have work on day {PaidWork.Today(_world)}.", TopicKind.Deed));
         }
 
         private bool TryHandleQuestInteractionTopic(string topicId)
@@ -56,7 +59,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             return true;
         }
 
-        private const string ContractWorkTopicId = "contract_work", TakeWorkTopic = "work_take", ReportWorkTopic = "work_report", GiveUpWorkTopic = "work_give_up";
+        private const string ContractWorkTopicId = "contract_work", TakeWorkTopic = "work_take", ReportWorkTopic = "work_report", GiveUpWorkTopic = "work_give_up", MedicineTopic = "give_medicine";
 
         // Null when it is about something else. To ask is not to agree, and to agree is not to be paid.
         private string TalkOfWork(string topicId, NpcSeedRecord npc)
@@ -80,6 +83,12 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     break;
                 case GiveUpWorkTopic when work != null:
                     line = PaidWork.GiveUp(_world, work);
+                    break;
+                case MedicineTopic when Speaker != null:
+                    int given = PackConsumable.Give(_world, Speaker);
+                    done = given > 0;
+                    line = done ? $"That does me good. ({Speaker.Name} recovers {given} health.)" : "You have nothing that would help me.";
+                    if (done) PaidWork.Tended(_world, Speaker.Id);
                     break;
                 default:
                     return null;

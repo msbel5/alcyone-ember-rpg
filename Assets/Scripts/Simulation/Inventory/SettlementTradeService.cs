@@ -5,6 +5,7 @@ using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.Inventory;
 using EmberCrpg.Domain.Process;
 using EmberCrpg.Domain.World;
+using EmberCrpg.Simulation.Living;
 using EmberCrpg.Simulation.Living.Actions;
 
 namespace EmberCrpg.Simulation.Inventory
@@ -48,12 +49,12 @@ namespace EmberCrpg.Simulation.Inventory
     {
         private static readonly HashSet<string> TownTags = CollectTownTags();
 
-        /// <summary>Goods that go into and come out of the town's workshops.</summary>
+        /// <summary>Its grain, and the goods that go into and come out of its workshops.</summary>
         public static IReadOnlyCollection<string> TownGoods => TownTags;
 
         private static HashSet<string> CollectTownTags()
         {
-            var tags = new HashSet<string>(StringComparer.Ordinal);
+            var tags = new HashSet<string>(StringComparer.Ordinal) { TownStore.Grain };
             foreach (var recipe in ProductionRecipeRegistry.AllRecipes())
             {
                 foreach (var input in recipe.Inputs) tags.Add(input.ItemTag);
@@ -62,14 +63,15 @@ namespace EmberCrpg.Simulation.Inventory
             return tags;
         }
 
-        /// <summary>Units in the town store that nobody has claimed yet.</summary>
+        /// <summary>Units in the town store that nobody has claimed yet. A town does not sell the bread of the next days.</summary>
         public static int TownStock(WorldState world, SiteId town, string templateId)
         {
-            var pile = TownStore(world, town, templateId);
-            return pile == null ? 0 : Math.Max(0, pile.Get(templateId) - (world.Reservations?.ReservedCount(town.Value, templateId) ?? 0));
+            var pile = StoreOf(world, town, templateId);
+            return pile == null ? 0 : Math.Max(0, pile.Get(templateId) - (world.Reservations?.ReservedCount(town.Value, templateId) ?? 0)
+                - (templateId == TownStore.Grain && Residents.TryTownOf(town, out var settlement) ? TownStore.Keeps(world, settlement) : 0));
         }
 
-        private static StockpileComponent TownStore(WorldState world, SiteId town, string templateId)
+        private static StockpileComponent StoreOf(WorldState world, SiteId town, string templateId)
             => templateId != null && TownTags.Contains(templateId) ? FoodOperations.FindPile(world, town.Value) : null;
 
         public void EnsureMerchantStock(WorldState world, IReadOnlyList<TradeSeedItem> seedItems)
@@ -113,7 +115,7 @@ namespace EmberCrpg.Simulation.Inventory
             var item = Find(shelf, templateId, itemId, null);
             int fromShelf = Math.Min(quantity, item?.Quantity ?? 0);
             int fromTown = quantity - fromShelf;
-            var stockpile = TownStore(world, town, templateId);
+            var stockpile = StoreOf(world, town, templateId);
             int townStock = TownStock(world, town, templateId);
             if (fromTown > townStock)
             {
@@ -164,7 +166,7 @@ namespace EmberCrpg.Simulation.Inventory
                 return new TradeOperationResult(false, "That is mine, and it was not for sale. Put it back.");
             var shelf = shop?.Stock ?? world.MerchantInventory;
             // The town store keeps no names, so what was stolen is not mixed into it.
-            var stockpile = item.Owner.IsEmpty ? TownStore(world, town, templateId) : null;
+            var stockpile = item.Owner.IsEmpty ? StoreOf(world, town, templateId) : null;
             if (stockpile == null && !shelf.HasRoomFor(item))
                 return new TradeOperationResult(false, "The merchant has no room for more stock.");
 

@@ -40,6 +40,7 @@ namespace EmberCrpg.Simulation.Interaction
                 case Deed.Sleep: return "Lie down in " + thing;
                 case Deed.Drink: return "Drink from " + thing;
                 case Deed.Pet: return "Pet " + thing;
+                case Deed.Lead: return "Lead " + thing + " along";
                 case Deed.Reap: return "Reap " + thing + " for the town";
                 default: return verb + " " + thing;
             }

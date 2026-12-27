@@ -649,6 +649,10 @@ namespace EmberCrpg.Simulation.Composition
                     sb.Append('|');
                     AppendUlongField(sb, q.GiverSettlementId.Value);
                     sb.Append('|');
+                    AppendIntField(sb, q.Quantity);
+                    sb.Append('|');
+                    AppendUlongField(sb, q.AnimalId);
+                    sb.Append('|');
                     AppendIntField(sb, q.RewardGold);
                     sb.Append('|');
                     AppendIntField(sb, q.DeadlineDay);

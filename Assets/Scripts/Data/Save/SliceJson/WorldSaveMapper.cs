@@ -69,7 +69,9 @@ namespace EmberCrpg.Data.Save
         // out from; an older build would put other streets there.
         // v6 adds the ruins of the main story and the boats to those of older games. An older build would look for the delves
         // elsewhere, and find some that nobody can reach.
-        public const int CurrentSchemaVersion = 6;
+        // v7 adds what a piece of paid work is about and which goat is away from home. An older build would pay for nothing done.
+        // The rows of older work told of errands that are no longer given, so they are left out; nothing else is lost.
+        public const int CurrentSchemaVersion = 7;
 
         public static WorldSaveData ToData(WorldState world)
         {
@@ -161,6 +163,10 @@ inventory = ToInventoryData(world.PlayerInventory),
                 critterKinds = world.Critters?.ConvertAll(c => c.Kind).ToArray() ?? System.Array.Empty<string>(),
                 critterHomeXs = world.Critters?.ConvertAll(c => c.Home.X).ToArray(),
                 critterHomeYs = world.Critters?.ConvertAll(c => c.Home.Y).ToArray(),
+                critterFarXs = world.Critters?.ConvertAll(c => c.Far.X).ToArray(),
+                critterFarYs = world.Critters?.ConvertAll(c => c.Far.Y).ToArray(),
+                critterLed = world.Critters?.ConvertAll(c => c.Led).ToArray(),
+                critterStrayedAt = world.Critters?.ConvertAll(c => c.StrayedAt).ToArray(),
                 critterTrust = world.Critters?.ConvertAll(c => c.Trust).ToArray(),
                 critterShyUntil = world.Critters?.ConvertAll(c => c.ShyUntil).ToArray(),
                 critterRestsUntil = world.Critters?.ConvertAll(c => c.RestsUntil).ToArray(),
@@ -407,6 +413,9 @@ world.Items = ToItemStore(data.itemRecords);
                         Cell = new GridPosition(data.critterXs[i], data.critterYs[i]),
                         Kind = data.critterKinds[i],
                         Home = data.critterHomeXs != null && data.critterHomeYs != null && i < data.critterHomeXs.Length && i < data.critterHomeYs.Length ? new GridPosition(data.critterHomeXs[i], data.critterHomeYs[i]) : default,
+                        Far = data.critterFarXs != null && data.critterFarYs != null && i < data.critterFarXs.Length && i < data.critterFarYs.Length ? new GridPosition(data.critterFarXs[i], data.critterFarYs[i]) : default,
+                        Led = data.critterLed != null && i < data.critterLed.Length && data.critterLed[i],
+                        StrayedAt = data.critterStrayedAt != null && i < data.critterStrayedAt.Length ? data.critterStrayedAt[i] : 0L,
                         Trust = data.critterTrust != null && i < data.critterTrust.Length ? data.critterTrust[i] : 0,
                         ShyUntil = data.critterShyUntil != null && i < data.critterShyUntil.Length ? data.critterShyUntil[i] : 0L,
                         RestsUntil = data.critterRestsUntil != null && i < data.critterRestsUntil.Length ? data.critterRestsUntil[i] : 0L,

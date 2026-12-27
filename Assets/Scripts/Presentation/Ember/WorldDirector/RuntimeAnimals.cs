@@ -100,6 +100,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private Bounds _size; // over its feet, as GeneratedNpcAccessibilityGuard takes it
         private Vector3 _feet, _aside, _asideGoal;
         private float _nextIdle, _nextLook, _floor;
+        private long _seenAt;
 
         public ulong AnimalId => _animal.Id;
         public string Kind => _animal.Kind;
@@ -126,6 +127,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             view._feet = view._goal = view.Spot();
             root.transform.position = view._goal;
             view._floor = view._goal.y;
+            view._seenAt = game.World.Time.TotalMinutes;
             var turn = BeastTurn.Attach(picture, animal.Kind, new Vector3(Mathf.Sin(animal.Id * 1.7f), 0f, Mathf.Cos(animal.Id * 1.7f)));
             RuntimeBeastBody.On(root, skin, turn, animal.Kind, animal.Kind == "goat" || animal.Kind == "cat" ? CoatOf(game.World.WorldProfile?.Seed ?? 0u, animal.Id) : 0); // what lives wild looks like its kind
             return view;
@@ -138,7 +140,11 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         public override string Obstacle => _game.OfferOf(AnimalRules.IdOf(_game.Town, _animal)).Obstacle;
         public override bool KnowsItsWalls => true;
         public override bool InReach(Vector3 player) => AnimalRules.IsTame(_animal) && (transform.position - player).sqrMagnitude < 2.4f * 2.4f && _game.Hands is { } at && AnimalRules.IsInReach(at, _animal);
-        public override void Use() => RuntimeThing.Do(new DeedCommand(Deed.Pet, AnimalRules.IdOf(_game.Town, _animal)));
+        public override void Use()
+        {
+            var id = AnimalRules.IdOf(_game.Town, _animal);
+            RuntimeThing.Do(new DeedCommand(_game.OfferOf(id).Verb, id));
+        }
 
         private Vector3 Spot()
         {
@@ -146,13 +152,22 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             return transform.parent.TransformPoint(new Vector3(_animal.Cell.X - middle.X, 0f, _animal.Cell.Y - middle.Y));
         }
 
-        private float Speed => _animal.Kind == "rat" ? 2.2f : _animal.Kind == "cat" ? 1.1f : _animal.Kind == "goat" ? 0.8f : 1.2f;
+        // What has far to go trots, or it would be seen for an hour where it is not any more.
+        private float Speed => _animal.Led ? 5f : _way.Count > 12 ? 3.5f : _animal.Kind == "rat" ? 2.2f : _animal.Kind == "cat" ? 1.1f : _animal.Kind == "goat" ? 0.8f : 1.2f;
 
         private void Update()
         {
             if (_game.Town == null) return;
             if (_player == null) _player = GameObject.Find("PlayerRig")?.transform;
             var spot = Spot();
+            long minutes = _game.World.Time.TotalMinutes, slept = minutes - _seenAt;
+            _seenAt = minutes;
+            if (slept > 20L) // whoever waits or sleeps finds it where it has gone meanwhile
+            {
+                _way.Clear();
+                _goal = spot;
+                _feet = new Vector3(spot.x, _feet.y, spot.z);
+            }
             bool flees = Flees(out var away);
             if ((spot - _goal).sqrMagnitude > 0.01f) Go(_goal = spot);
             else if (flees && _way.Count == 0) System.Array.Exists(WaysOut, turn => Go(_feet + Quaternion.Euler(0f, turn, 0f) * away));

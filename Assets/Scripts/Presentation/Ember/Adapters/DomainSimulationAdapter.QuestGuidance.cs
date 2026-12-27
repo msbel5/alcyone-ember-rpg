@@ -34,6 +34,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             _bodyMetres = (localPosition.X, localPosition.Y);
             _questGuidancePlayerPosition = origin.Plus(localPosition);
             CompanionService.RecordPlayerCell(_world, _questGuidancePlayerPosition.Value);
+            if (Strays.Follow(_world, SettlementSiteId(CurrentSettlementOrStart)) is { } goat) PaidWork.BroughtHome(_world, goat.Id, LogCombat);
             WakeTheStreet(_questGuidancePlayerPosition.Value);
         }
 
@@ -48,6 +49,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         public QuestGuidanceRow ReadSideGuidance()
         {
             if (_world?.Actors == null || _world.Quests == null || _world.OpenLand != null) return QuestGuidanceRow.None;
+            if (WorkGuidance() is { HasTarget: true } work) return work;
             return _world.IsShortAdventure ? NearestDungeonRow() : _world.MainQuest.FinalDelveId == 0UL ? QuestGuidanceRow.None : ErrandGuidance();
         }
 
@@ -87,6 +89,29 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             string what = pieces ? $"A piece of the copper lies in {goal.Name}" : $"The Warden waits in {goal.Name}";
             return new QuestGuidanceRow(true, title, minutes < 0 ? $"{what}. {PlanJourney(goal.Id.Value).Refusal}" : $"{what}, {DaysAway(RoadNetwork.DaysOf(minutes), DirectionTo(goal.Id.Value))}. {map}",
                 goal.Name, minutes < 0 ? -1 : RoadNetwork.DaysOf(minutes), DirectionTo(goal.Id.Value), "tiles", goal.Id.Value, step);
+        }
+
+        // What was agreed for pay comes before an errand that nobody has taken, and of two the one that is due first.
+        private QuestGuidanceRow WorkGuidance()
+        {
+            var work = _world.WorldContracts.Where(row => row.State == WorkState.Open).OrderBy(row => row.DeadlineDay).ThenBy(row => row.Id.Value).FirstOrDefault();
+            if (work == null || !_world.Actors.TryGet(ActorIdOf(work.GiverNpcId), out var giver)) return QuestGuidanceRow.None;
+            string due = $" Day {work.DeadlineDay} at the latest.";
+            if (PaidWork.IsReady(_world, work)) return RowOf(SeedOf(giver.Id), giver, work.Title, "collect your pay", where => $"Tell {giver.Name} ({where})." + due);
+            switch (work.Template)
+            {
+                case WorldQuestTemplate.Kill when _world.Actors.TryGet(ActorIdOf(work.TargetNpcId), out var mark):
+                    return RowOf(SeedOf(mark.Id), mark, work.Title, "hunt", where => $"Put an end to {mark.Name} ({where})." + due);
+                case WorldQuestTemplate.Stores:
+                    string way = DirectionTo(work.TargetSettlementId.Value);
+                    int minutes = work.TargetSettlementId.Equals(CurrentSettlementOrStart) ? 0 : MinutesTo(work.TargetSettlementId.Value), days = minutes < 0 ? -1 : RoadNetwork.DaysOf(minutes);
+                    return new QuestGuidanceRow(true, work.Title, $"The merchants of {work.TargetSettlementName} sell wheat{(days == 0 ? ", and you are there" : days < 0 ? ", but no way leads there now" : ", " + DaysAway(days, way))}." + due,
+                        work.TargetSettlementName, days, way, "tiles", days == 0 ? 0UL : work.TargetSettlementId.Value, "buy wheat");
+                case WorldQuestTemplate.Stray: // nobody can say more, and to look for it is the work
+                    return new QuestGuidanceRow(true, work.Title, $"Somebody saw the goat {work.Hint}. Lead it back to the pasture." + due, "the goat", 0, work.Hint, step: "find");
+                default:
+                    return RowOf(SeedOf(giver.Id), giver, work.Title, "see to the wound", where => $"See to the wound of {giver.Name} ({where})." + due);
+            }
         }
 
         private (ulong Town, long Hour, bool Taken) _smithFor;

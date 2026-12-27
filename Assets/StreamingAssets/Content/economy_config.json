@@ -49,6 +49,7 @@
     ],
     "commodities": [
       {"item_id": "wheat_flour", "name": "Wheat Flour", "category": "food", "base_price": 3, "volatility": 0.2, "weight": 1.0, "description": "Ground wheat, a staple for bakers and travelers."},
+      {"item_id": "wheat", "name": "Wheat", "category": "food", "base_price": 2, "volatility": 0.2, "weight": 1.0, "description": "A measure of grain. It feeds one person once."},
       {"item_id": "aged_cheese", "name": "Aged Cheese", "category": "food", "base_price": 5, "volatility": 0.15, "weight": 0.5, "description": "A firm wheel of cheese aged in cool cellars for months."},
       {"item_id": "dried_meat", "name": "Dried Meat", "category": "food", "base_price": 4, "volatility": 0.2, "weight": 0.5, "description": "Salted and sun-dried strips of beef, perfect for long journeys."},
       {"item_id": "fresh_fish", "name": "Fresh Fish", "category": "food", "base_price": 3, "volatility": 0.4, "weight": 1.0, "description": "Freshly caught river trout, best consumed within the day."},

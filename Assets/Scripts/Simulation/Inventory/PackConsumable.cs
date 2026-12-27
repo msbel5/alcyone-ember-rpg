@@ -27,6 +27,7 @@ namespace EmberCrpg.Simulation.Inventory
         {
             switch (templateId)
             {
+                case "healing_herb": return new PackConsumable("Herb", 8);
                 case "potion_of_healing":
                 case "healing_potion": return new PackConsumable("Potion", 20);
                 case "potion_of_greater_healing": return new PackConsumable("Potion", 40);
@@ -67,6 +68,22 @@ namespace EmberCrpg.Simulation.Inventory
             return $"Used {item.DisplayName}. {result}.";
         }
 
+        private static readonly string[] Medicines = { "healing_herb", "potion_of_healing", "healing_potion", "potion_of_greater_healing", "potion_of_superior_healing" };
+
+        /// <summary>What the player could give to somebody who is hurt: the least of what is their own, or null.</summary>
+        public static Domain.Inventory.InventoryItem MedicineOf(WorldState world)
+        {
+            foreach (string kind in Medicines)
+                foreach (var item in world.PlayerInventory.Items)
+                    if (item.TemplateId == kind && item.Owner.IsEmpty) return item;
+            return null;
+        }
+
+        /// <summary>Gives one of it to somebody else. The health that came back, 0 when nothing was given.</summary>
+        public static int Give(WorldState world, ActorRecord patient)
+            => patient.IsAlive && patient.Vitals.Health.Current < patient.Vitals.Health.Max && MedicineOf(world) is { } medicine && world.PlayerInventory.TryRemove(medicine.Id, 1)
+                ? For(medicine.TemplateId).GiveTo(patient).Restored : 0;
+
         /// <summary>A rest, or a drink of water. Returns the stamina that came back.</summary>
         public static int Refresh(ActorRecord player, int stamina, bool drink = false)
             => new PackConsumable(drink ? Water : "Rest", stamina).GiveTo(player).Restored;
@@ -77,7 +94,7 @@ namespace EmberCrpg.Simulation.Inventory
         private (int Restored, int Eased) GiveTo(ActorRecord player, bool justAsk = false)
         {
             var vitals = player.Vitals;
-            bool potion = Type == "Potion";
+            bool potion = Type == "Potion" || Type == "Herb";
             var pool = !potion ? vitals.Fatigue : _mana ? vitals.Mana : vitals.Health;
             var after = pool.Restore(_amount);
             var need = Type == Water ? player.Needs.Thirst : player.Needs.Hunger;

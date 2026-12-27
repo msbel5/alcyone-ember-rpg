@@ -27,8 +27,10 @@ namespace EmberCrpg.Data.Save
         public int rewardGold;
         public int deadlineDay;
         public int state;
-        public bool proven, told;
-        public string ended;
+        public bool proven, begun, told;
+        public string ended, hint;
+        public int quantity;
+        public long animalId;
         public string title;
     }
 

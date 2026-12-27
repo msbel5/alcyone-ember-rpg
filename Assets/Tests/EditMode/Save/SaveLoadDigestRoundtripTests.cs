@@ -104,7 +104,9 @@ namespace EmberCrpg.Tests.EditMode.Save
                 Goods = 3, Fares = 14, Days = 4, Danger = 2,
                 RewardGold = 59,
                 DeadlineDay = 6,
+                Quantity = 24, AnimalId = 900000321UL, Hint = "north of the pasture",
                 Proven = true,
+                Begun = true,
                 Title = "Hunt Gnash",
             });
             var closed = new EmberCrpg.Domain.Quest.WorldQuestRecord

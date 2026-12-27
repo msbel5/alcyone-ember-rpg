@@ -108,7 +108,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             HudNotice.Clear(); // it is read here
             _said.text = result.Reason == "consent" ? string.Empty : result.Text;
             if (result.Reason == "consent") Ask(wish, result.Text);
-            bool shows = result.Done && (wish.Verb == Deed.Open || wish.Verb == Deed.Shut || wish.Verb == Deed.Sit || wish.Verb == Deed.Sleep || wish.Verb == Deed.AskIn || _thing.Kind == FixtureKind.Crop && wish.Verb != Deed.Look);
+            bool shows = result.Done && (wish.Verb == Deed.Open || wish.Verb == Deed.Shut || wish.Verb == Deed.Sit || wish.Verb == Deed.Sleep || wish.Verb == Deed.AskIn || wish.Verb == Deed.Lead || _thing.Kind == FixtureKind.Crop && wish.Verb != Deed.Look);
             if (shows && _thing.Kind != FixtureKind.Chest && result.Reason == "ok") // now it is there to be seen
             {
                 HudNotice.Show(result.Text);

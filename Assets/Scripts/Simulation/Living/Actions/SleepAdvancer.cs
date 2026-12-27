@@ -19,6 +19,7 @@ namespace EmberCrpg.Simulation.Living.Actions
         // independent of chunk boundaries (stateless-advancer rule).
         public const int RecoveryPerStep = 2;
         public const int TicksPerRecoveryStep = 3;
+        private const int HealthANightIn = 12;
 
         private readonly NeedMoodEvaluator _mood = new NeedMoodEvaluator(); // stateless helper
 
@@ -71,6 +72,8 @@ namespace EmberCrpg.Simulation.Living.Actions
             if (!SleepOperations.IsNightHour(stamp.Hour))
             {
                 world.Reservations.Release(state.ReservationId.Value);
+                var health = actor.Vitals.Health; // a night's sleep mends a little of what is left of a wound
+                if (health.Current < health.Max) actor.ApplyVitals(actor.Vitals.WithHealth(health.Restore(System.Math.Max(1, health.Max / HealthANightIn))));
                 TransitionTo(world, actor, state.Succeeded(), ActionLogReason.Completed, stamp);
                 return;
             }

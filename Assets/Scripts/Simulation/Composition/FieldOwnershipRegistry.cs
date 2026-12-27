@@ -48,7 +48,7 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Simulation/Living/ScheduleSystem.cs", 75, "actor.MoveTo(next);"),
             // FRP-05: the people of a town move into its houses once, before the player sees it.
             Callsite("Assets/Scripts/Simulation/Living/TownHousing.cs", 142, "actor.MoveTo(old);"),
-            Callsite("Assets/Scripts/Simulation/Living/TownWorkplaces.cs", 95, "actor.MoveTo(ScheduleSystem.IsWorkHour(world.Time) ? place.Day : place.Home);"),
+            Callsite("Assets/Scripts/Simulation/Living/TownWorkplaces.cs", 106, "actor.MoveTo(ScheduleSystem.IsWorkHour(world.Time) ? place.Day : place.Home);"),
         };
 
         public static readonly IReadOnlyList<string> PositionActionSpineCallsites = new[]
@@ -98,22 +98,23 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Simulation/Magic/SpellResolver.cs", 112, "context.TargetActor.ApplyVitals(context.TargetActor.Vitals.WithHealth(context.TargetActor.Vitals.Health.Damage(operation.Magnitude)));"),
             Callsite("Assets/Scripts/Simulation/Magic/SpellResolver.cs", 118, "context.TargetActor.ApplyVitals(context.TargetActor.Vitals.WithHealth(context.TargetActor.Vitals.Health.Restore(operation.Magnitude)));"),
             Callsite("Assets/Scripts/Simulation/Magic/SpellResolver.cs", 132, "context.TargetActor.ApplyVitals(context.TargetActor.Vitals.WithHealth(context.TargetActor.Vitals.Health.Damage(operation.Magnitude)));"),
+            Callsite("Assets/Scripts/Simulation/Living/Actions/SleepAdvancer.cs", 76, "if (health.Current < health.Max) actor.ApplyVitals(actor.Vitals.WithHealth(health.Restore(System.Math.Max(1, health.Max / HealthANightIn))));"), // FRP-47: inside living.action_advance@PerTick:22, once at the end of a night
             // Player-issued one-shot commands, not tick writers.
             Callsite("Assets/Scripts/Simulation/AiDm/PlayerActionRules.cs", 185, "target.ApplyVitals(target.Vitals.WithHealth(healed));"),
-            Callsite("Assets/Scripts/Simulation/Inventory/PackConsumable.cs", 86, "player.ApplyVitals(!potion ? vitals.WithFatigue(after) : _mana ? vitals.WithMana(after) : vitals.WithHealth(after));"),
+            Callsite("Assets/Scripts/Simulation/Inventory/PackConsumable.cs", 103, "player.ApplyVitals(!potion ? vitals.WithFatigue(after) : _mana ? vitals.WithMana(after) : vitals.WithHealth(after));"),
         };
 
         public static readonly IReadOnlyList<string> AllowedApplyNeedsCallsites = new[]
         {
             Callsite("Assets/Scripts/Simulation/Composition/DefaultTickSystems.cs", 415, "actor.ApplyNeeds(_needs.TickNeeds(actor.Role, actor.Needs));"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/FoodOperations.cs", 43, "actor.ApplyNeeds(fed);"),
-            Callsite("Assets/Scripts/Simulation/Living/Actions/SleepAdvancer.cs", 87, "actor.ApplyNeeds(needs);"),
+            Callsite("Assets/Scripts/Simulation/Living/Actions/SleepAdvancer.cs", 90, "actor.ApplyNeeds(needs);"),
             Callsite("Assets/Scripts/Simulation/Overland/JourneyRules.cs", 112, "actor.ApplyNeeds(fed ? needs.WithHunger(new NeedValue(0)).WithThirst(new NeedValue(0)) : needs);"),
             Callsite("Assets/Scripts/Simulation/Living/NeedRecoverySystem.cs", 92, "actor.ApplyNeeds(nextNeeds);"),
             Callsite("Assets/Scripts/Simulation/Living/NeedsSystem.cs", 107, "actor.ApplyNeeds(nextNeeds);"),
             // Player-issued one-shot commands, not tick writers.
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 533, "friend.ApplyNeeds(friend.Needs.WithFatigue(new NeedValue(friend.Needs.Fatigue.Value * System.Math.Max(0, 8 - hoursSlept) / 8)));"),
-            Callsite("Assets/Scripts/Simulation/Inventory/PackConsumable.cs", 87, "if (eased > 0) player.ApplyNeeds(IsFood ? player.Needs.WithHunger(need.Decrease(eased)) : player.Needs.WithThirst(need.Decrease(eased)));"),
+            Callsite("Assets/Scripts/Simulation/Inventory/PackConsumable.cs", 104, "if (eased > 0) player.ApplyNeeds(IsFood ? player.Needs.WithHunger(need.Decrease(eased)) : player.Needs.WithThirst(need.Decrease(eased)));"),
         };
 
         public const string ActionStateAuthoritative = "authoritative-transition";
@@ -138,7 +139,7 @@ namespace EmberCrpg.Simulation.Composition
         {
             Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.Economy.cs", 72, "stockpile.Add(entry.itemTag, entry.count);"),
             Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.Economy.cs", 74, "stockpiles.Add(stockpile);"),
-            Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.cs", 323, "world.Stockpiles = ToStockpiles(data.stockpiles);"),
+            Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.cs", 329, "world.Stockpiles = ToStockpiles(data.stockpiles);"),
             Callsite("Assets/Scripts/Domain/Process/StockpileRecipeInventory.cs", 25, "return _pile.Remove(itemTag, quantity) == quantity;"),
             Callsite("Assets/Scripts/Domain/Process/StockpileRecipeInventory.cs", 33, "_pile.Add(itemTag, quantity);"),
             Callsite("Assets/Scripts/Domain/World/WorldState.cs", 53, "public List<StockpileComponent> Stockpiles = new List<StockpileComponent>();"),
@@ -154,12 +155,13 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Simulation/Living/Actions/HaulCropAdvancer.cs", 76, "pile.Add(cropTag, state.CarriedUnits);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/PlantSeedAdvancer.cs", 77, "FarmOperations.PlantIdFor(soil.Id), () => pile.Remove(seedTag, 1) == 1,"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/TakeFoodAdvancer.cs", 42, "pile.Remove(row.ItemTag, 1); // unit is physically in hand now (all-or-nothing)"),
-            Callsite("Assets/Scripts/Simulation/Living/TownWorkplaces.cs", 46, "pile.Add(\"wheat\", Math.Max(0, people.Count * FirstMeals - pile.Get(\"wheat\")));"),
+            Callsite("Assets/Scripts/Simulation/Living/TownWorkplaces.cs", 46, "pile.Add(TownStore.Grain, grain - pile.Get(TownStore.Grain));"),
+            Callsite("Assets/Scripts/Simulation/Quest/TownNeeds.cs", 106, "pile.Add(TownStore.Grain, measures);"), // FRP-47: the player hands over what was agreed, once, and no tick does it
             Callsite("Assets/Scripts/Simulation/Living/TownWorkplaces.cs", 47, "pile.Add(\"iron_ore\", FirstOre);"),
             Callsite("Assets/Scripts/Simulation/Living/TownWorkplaces.cs", 48, "pile.Add(\"fuel\", FirstFuel);"),
             Callsite("Assets/Scripts/Simulation/Living/AmbientLifeSystem.cs", 65, "var removed = pile.Remove(tag, 1);"),
-            Callsite("Assets/Scripts/Simulation/Inventory/SettlementTradeService.cs", 136, "if (fromTown > 0) stockpile.Remove(templateId, fromTown);"),
-            Callsite("Assets/Scripts/Simulation/Inventory/SettlementTradeService.cs", 173, "if (stockpile != null) stockpile.Add(templateId, quantity);"),
+            Callsite("Assets/Scripts/Simulation/Inventory/SettlementTradeService.cs", 138, "if (fromTown > 0) stockpile.Remove(templateId, fromTown);"),
+            Callsite("Assets/Scripts/Simulation/Inventory/SettlementTradeService.cs", 175, "if (stockpile != null) stockpile.Add(templateId, quantity);"),
             Callsite("Assets/Scripts/Simulation/Quest/Homecoming.cs", 50, "pile.Add(\"wheat\", LoadOfWheat);"),
             Callsite("Assets/Scripts/Simulation/Quest/Homecoming.cs", 51, "pile.Add(\"iron_ore\", LoadOfOre);"),
             Callsite("Assets/Scripts/Simulation/Quest/Homecoming.cs", 52, "pile.Add(\"fuel\", LoadOfFuel);"),
