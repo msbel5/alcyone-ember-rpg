@@ -21,7 +21,8 @@ namespace EmberCrpg.Tests.EditMode.Quest
     /// one count of days on every page.</summary>
     public sealed class EmberStoryTests
     {
-        private const uint OwnersWorld = 703503887u, NoDelveInReach = unchecked(28u * 2654435761u);
+        internal const uint OwnersWorld = 703503887u;
+        private const uint NoDelveInReach = unchecked(28u * 2654435761u);
 
         [TearDown]
         public void TearDown() => RuntimeMainQuestMirror.FinaleRequested = false;
@@ -117,10 +118,11 @@ namespace EmberCrpg.Tests.EditMode.Quest
             KillEverybodyHere(adapter, world);
             adapter = Reload(adapter, out world);
             adapter.TickHostileAi(1f);
-            Assert.That((world.MainQuest.Act, Lairs(world).Count), Is.EqualTo((3, 0)), "not won by the dead of another day");
-            int told = world.MainQuest.Story.Count(entry => entry.Text.EndsWith("has risen again, and all who lay there with it."));
+            Assert.That((world.MainQuest.Act, Lairs(world).Exists(foe => foe.Name.StartsWith("Warden"))), Is.EqualTo((3, false)), "not won by the dead of another day");
+            Assert.That(Lairs(world).Select(foe => foe.IsAlive), Has.None.True.And.Not.Empty, "whoever else was killed there stays dead");
+            int told = world.MainQuest.Story.Count(entry => entry.Text.EndsWith("has risen again."));
             adapter = Reload(adapter, out world);
-            Assert.That((told, world.MainQuest.Story.Count(entry => entry.Text.EndsWith("has risen again, and all who lay there with it."))), Is.EqualTo((2, 2)), "by the reader and by the journal");
+            Assert.That((told, world.MainQuest.Story.Count(entry => entry.Text.EndsWith("has risen again."))), Is.EqualTo((2, 2)), "by the reader and by the journal");
             StoryJourneyTests.FellTheWarden(adapter, world);
             Assert.That(adapter.ReadQuestGuidance().HasTarget, Is.False);
             Assert.That(((IJournalSource)adapter).GetChapters()[0].Entries[0].Status, Is.EqualTo(JournalEntryStatus.Completed));

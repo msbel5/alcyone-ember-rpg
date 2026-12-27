@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using EmberCrpg.Domain.Narrative;
+using EmberCrpg.Domain.Quest;
 using EmberCrpg.Domain.Worldgen;
 using EmberCrpg.Simulation.Quest;
 
@@ -14,21 +15,25 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             NpcSeedRecord npc,
             IReadOnlyList<AskAboutTopic> baseTopics)
         {
-            var questTopics = _questInteractions.BuildTopics(_world, actorId, npc);
-            // W31 ('ikinci questi alamadim'): the F21 contract machine existed but ONLY the proof
-            // driver ever called it - work-giving NPCs now offer it as a real topic.
-            bool givesContracts = npc != null && WorldQuestGenerator.GivesWork(npc.Role);
-            if (questTopics.Count == 0 && !givesContracts)
-                return baseTopics;
-
-            var merged = new List<AskAboutTopic>(questTopics.Count + 1 + (baseTopics?.Count ?? 0));
-            merged.AddRange(questTopics);
-            if (givesContracts)
-                merged.Add(new AskAboutTopic(ContractWorkTopicId, "work for pay",
-                    (npc?.Name ?? "They") + $" may have a contract for reliable hands on day {_world.Time.TotalMinutes / EmberCrpg.Domain.Core.GameTime.MinutesPerDay + 1}.", TopicKind.Deed));
+            var merged = new List<AskAboutTopic>(_questInteractions.BuildTopics(_world, actorId, npc));
+            if (npc != null) AddWorkTopics(merged, npc);
             if (baseTopics != null)
                 merged.AddRange(baseTopics);
             return merged;
+        }
+
+        private WorldQuestRecord _workOffer; // on the table in this talk, and not agreed to
+
+        private void AddWorkTopics(List<AskAboutTopic> topics, NpcSeedRecord npc)
+        {
+            if (PaidWork.With(_world, npc.Id) is { } agreed)
+            {
+                topics.Add(new AskAboutTopic(ReportWorkTopic, PaidWork.Report(agreed), agreed.Title, TopicKind.Deed));
+                topics.Add(new AskAboutTopic(GiveUpWorkTopic, "I cannot do what I promised you.", agreed.Title, TopicKind.Deed));
+                return;
+            }
+            if (_workOffer != null) topics.Add(new AskAboutTopic(TakeWorkTopic, PaidWork.Yes(_workOffer), _workOffer.Title, TopicKind.Deed));
+            else if (PaidWork.GivesWork(npc.Role)) topics.Add(new AskAboutTopic(ContractWorkTopicId, "Do you have work for me?", $"{npc.Name} may have work on day {PaidWork.Today(_world)}.", TopicKind.Deed));
         }
 
         private bool TryHandleQuestInteractionTopic(string topicId)
@@ -37,9 +42,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 return false;
 
             var npc = ResolveActiveQuestNpc();
-            if (string.Equals(topicId, ContractWorkTopicId, System.StringComparison.Ordinal))
+            if (TalkOfWork(topicId, npc) is { } answer)
             {
-                _currentDialogLine = HandleContractWork(npc);
+                _currentDialogLine = answer;
                 _isDialogThinking = false;
                 return true;
             }
@@ -51,37 +56,36 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             return true;
         }
 
-        private const string ContractWorkTopicId = "contract_work";
+        private const string ContractWorkTopicId = "contract_work", TakeWorkTopic = "work_take", ReportWorkTopic = "work_report", GiveUpWorkTopic = "work_give_up";
 
-        // W31: turn in whatever can conclude HERE; otherwise report the exact blocking step
-        // (the refusal lines name it); otherwise mint fresh work. Seed derives only from
-        // deterministic world state - replays and saves stay bit-identical.
-        private string HandleContractWork(NpcSeedRecord npc)
+        // Null when it is about something else. To ask is not to agree, and to agree is not to be paid.
+        private string TalkOfWork(string topicId, NpcSeedRecord npc)
         {
-            var contracts = ReadGeneratedQuests();
-            if (contracts != null)
+            string line = null;
+            bool done = false;
+            var work = npc == null ? null : PaidWork.With(_world, npc.Id);
+            switch (topicId)
             {
-                string blocked = null;
-                foreach (var contract in contracts)
-                {
-                    if (contract == null || contract.Completed || contract.Failed) continue;
-                    var outcome = TryTurnInGeneratedQuest(contract.Id);
-                    if (contract.Completed) return outcome;
-                    blocked = blocked ?? outcome; // honest path: "you are not there", "still draws breath"...
-                }
-                if (blocked != null) return blocked;
+                case ContractWorkTopicId:
+                    _workOffer = work = PaidWork.Offer(_world, npc, out line);
+                    if (work != null) line = PaidWork.Terms(work);
+                    break;
+                case TakeWorkTopic when _workOffer != null:
+                    done = PaidWork.Agree(_world, npc, _workOffer, out line);
+                    _workOffer = done ? null : PaidWork.Offer(_world, npc, out _);
+                    work = PaidWork.With(_world, npc.Id);
+                    break;
+                case ReportWorkTopic when work != null:
+                    done = PaidWork.Conclude(_world, work, npc, out line);
+                    break;
+                case GiveUpWorkTopic when work != null:
+                    line = PaidWork.GiveUp(_world, work);
+                    break;
+                default:
+                    return null;
             }
-            // One piece of paid work a day from each of them, or bread carried back and forth would be a mint.
-            var memory = (_world.NpcMemory ??= new EmberCrpg.Domain.Memory.NpcMemoryStore()).GetOrCreate(_activeDialogActorId);
-            string today = "gave_work/" + CurrentWorldDay();
-            if (memory.HasDialogueSeen(today)) return "That was all I had for today. Ask me again tomorrow.";
-            ulong seed = (ulong)_world.Time.TotalMinutes * 1000003UL
-                + (npc?.Id.Value ?? 0UL) * 8191UL
-                + (ulong)(contracts?.Count ?? 0);
-            var minted = AcceptGeneratedQuest(seed);
-            if (minted == null) return "Nothing today. Ask again when the roads change.";
-            memory.MarkDialogueSeen(today);
-            return $"There is work. {minted.Title}. {minted.RewardGold} gold, by day {minted.DeadlineDay}. I wrote it down for you.";
+            UnityEngine.Debug.Log($"[Work] action={topicId} actor={npc?.Id.Value} id={work?.Id.Value} kind={work?.Template} gold={work?.RewardGold} result={(done ? "done" : "told")} tick={_world.Time.TotalMinutes}");
+            return line;
         }
 
         private NpcSeedRecord ResolveActiveQuestNpc()

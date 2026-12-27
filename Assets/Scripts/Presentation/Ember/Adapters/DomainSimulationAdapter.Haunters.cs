@@ -1,15 +1,12 @@
 using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.Worldgen;
+using EmberCrpg.Simulation.World;
 
 namespace EmberCrpg.Presentation.Ember.Adapters
 {
     public sealed partial class DomainSimulationAdapter
     {
-        // Synthetic haunter NpcIds live FAR above worldgen's sequential ids (a planet seeds ~750) so the
-        // two id spaces can never collide; the offset is also what makes EnsureDungeonHaunters idempotent.
-        private const ulong HaunterNpcIdBase = 9_000_000UL;
-        private const int WardenSlot = 15;
         // F23: the WATCH's synthetic band — clear of the haunter band (9_000_000 + settlement*16 + slot
         // tops out far below 9_500_000 for real settlement counts).
         private const ulong WatchNpcIdBase = 9_500_000UL;
@@ -137,7 +134,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             int CreateDweller(int slotIndex, UnityEngine.Vector3 world,
                 EmberCrpg.Simulation.Bestiary.BestiaryEntry entry, string name, bool boss)
             {
-                var npcId = DwellerOf(here.Value, slotIndex);
+                var npcId = DelveDwellers.At(here.Value, slotIndex);
                 var actorId = ActorIdOf(npcId);
                 var origin = BillboardOrigin();
                 var grid = new GridPosition(
@@ -203,7 +200,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 // the crypt, a bandit chief in the ruin.
                 var apex = EmberCrpg.Simulation.Bestiary.WorldBestiaryCatalog.Find(
                     EmberCrpg.Simulation.Bestiary.WorldBestiaryCatalog.ApexKeyFor(archetypeName));
-                created += CreateDweller(WardenSlot, bossSpot.Value, apex, "Warden of " + settlementName, boss: true);
+                created += CreateDweller(DelveDwellers.WardenSlot, bossSpot.Value, apex, "Warden of " + settlementName, boss: true);
             }
             return created;
         }

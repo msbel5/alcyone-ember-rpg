@@ -335,6 +335,7 @@ namespace EmberCrpg.Simulation.Composition
             public override void Run(in TickContext context)
             {
                 _questSystem.Tick(context.World);
+                PaidWork.Look(context.World);
             }
         }
 

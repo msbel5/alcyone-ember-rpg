@@ -737,26 +737,25 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                 }
             }
 
-            // F21: generated contracts are REAL journal records — their own chapter, live status.
+            // Paid work has a chapter of its own.
             if (EmberDomainAdapterLocator.Current
                     is EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter contractAdapter)
             {
-                var contracts = contractAdapter.ReadGeneratedQuests();
+                var contracts = contractAdapter.ReadPaidWork();
                 if (contracts != null && contracts.Count > 0)
                 {
                     var rows = new JournalEntryData[contracts.Count];
                     for (int i = 0; i < contracts.Count; i++)
                     {
                         var q = contracts[i];
-                        var status = q.Completed ? EmberCrpg.Presentation.Ember.UI.JournalEntryStatus.Completed
-                            : q.Failed ? EmberCrpg.Presentation.Ember.UI.JournalEntryStatus.Failed
-                            : EmberCrpg.Presentation.Ember.UI.JournalEntryStatus.Active;
+                        var status = q.State == EmberCrpg.Domain.Quest.WorkState.Done ? EmberCrpg.Presentation.Ember.UI.JournalEntryStatus.Completed
+                            : q.State == EmberCrpg.Domain.Quest.WorkState.Open ? EmberCrpg.Presentation.Ember.UI.JournalEntryStatus.Active
+                            : EmberCrpg.Presentation.Ember.UI.JournalEntryStatus.Failed;
                         rows[i] = new JournalEntryData(
                             "contract-" + q.Id.Value,
                             q.Title,
                             $"Day {q.DeadlineDay} latest",
-                            $"{q.GiverName} pays {q.RewardGold} gold. "
-                                + (q.Completed ? "Done." : q.Failed ? "The deadline passed." : "Open contract."),
+                            contractAdapter.WorkInWords(q),
                             "Contract",
                             JournalStatusLabel(status),
                             status);

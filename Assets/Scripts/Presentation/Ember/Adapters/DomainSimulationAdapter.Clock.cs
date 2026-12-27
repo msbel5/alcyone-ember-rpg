@@ -32,6 +32,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 _tickComposer.Advance(_world, tickIndex);
                 if (_peakSamplingArmed) ProofSampleLivingPeaks();
             }
+            TellOfEndedWork();
             WatchOverTalk();
             MeetWhoeverWakes();
             PublishEventEchoes();

@@ -107,6 +107,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             _knownBeforeVisit = false;
             _oathOffered = false;
             _offer = null;
+            _workOffer = null;
 
             // PLAYTEST FIX ("benimle tanistigini hatirlamiyor"): the first conversation is an event in this
             // person's life. The mark outlives the event, which a long history may push out.
@@ -212,6 +213,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             _conversation = ConversationState.None;
             _oathOffered = false; // a closed talk gives no word
             _offer = null;
+            _workOffer = null;
             _activeDialogActor = string.Empty;
             _activeDialogActorId = default;
             _activeDialogNpcId = default;

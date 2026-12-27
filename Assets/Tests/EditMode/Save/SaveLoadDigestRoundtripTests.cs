@@ -82,9 +82,8 @@ namespace EmberCrpg.Tests.EditMode.Save
             Assert.That(WorldStateDigest.Compute(loaded), Is.EqualTo(before),
                 "world quests must survive the roundtrip byte-identically");
             Assert.That(loaded.WorldContracts.Count, Is.EqualTo(2));
-            Assert.That(loaded.WorldContracts[0].Title, Is.EqualTo("Bring ale to Maren"));
-            Assert.That(loaded.WorldContracts[0].Completed, Is.False);
-            Assert.That(loaded.WorldContracts[1].Completed, Is.True, "the closed contract stays closed");
+            foreach (var field in typeof(EmberCrpg.Domain.Quest.WorldQuestRecord).GetFields())
+                for (int i = 0; i < 2; i++) Assert.That(field.GetValue(loaded.WorldContracts[i]), Is.EqualTo(field.GetValue(world.WorldContracts[i])), field.Name);
             Assert.That(loaded.WorldQuestStates[9001UL].IsComplete, Is.True, "bounty completion persists");
             Assert.That(loaded.WorldQuestStates[9002UL].IsComplete, Is.False, "open pilgrimage stays open");
         }
@@ -94,30 +93,35 @@ namespace EmberCrpg.Tests.EditMode.Save
             world.WorldContracts.Add(new EmberCrpg.Domain.Quest.WorldQuestRecord
             {
                 Id = new EmberCrpg.Domain.Quest.QuestId(9100UL),
-                Template = EmberCrpg.Domain.Quest.WorldQuestTemplate.Fetch,
+                Template = EmberCrpg.Domain.Quest.WorldQuestTemplate.Kill,
                 GiverNpcId = new EmberCrpg.Domain.Worldgen.NpcId(10UL),
                 GiverName = "Maren",
-                TargetSettlementId = new EmberCrpg.Domain.Worldgen.SettlementId(1UL),
-                TargetSettlementName = "Hearthome",
-                TargetNpcId = new EmberCrpg.Domain.Worldgen.NpcId(10UL),
-                TargetNpcName = "Maren",
-                ItemTemplateId = "ale",
-                RewardGold = 35,
+                GiverSettlementId = new EmberCrpg.Domain.Worldgen.SettlementId(1UL),
+                TargetSettlementId = new EmberCrpg.Domain.Worldgen.SettlementId(3UL),
+                TargetSettlementName = "Gloomwarren",
+                TargetNpcId = new EmberCrpg.Domain.Worldgen.NpcId(30UL),
+                TargetNpcName = "Gnash",
+                Goods = 3, Fares = 14, Days = 4, Danger = 2,
+                RewardGold = 59,
                 DeadlineDay = 6,
-                Title = "Bring ale to Maren",
+                Proven = true,
+                Title = "Hunt Gnash",
             });
             var closed = new EmberCrpg.Domain.Quest.WorldQuestRecord
             {
                 Id = new EmberCrpg.Domain.Quest.QuestId(9101UL),
-                Template = EmberCrpg.Domain.Quest.WorldQuestTemplate.Visit,
+                Template = EmberCrpg.Domain.Quest.WorldQuestTemplate.Kill,
                 GiverNpcId = new EmberCrpg.Domain.Worldgen.NpcId(11UL),
                 GiverName = "Olun",
+                GiverSettlementId = new EmberCrpg.Domain.Worldgen.SettlementId(2UL),
                 TargetSettlementId = new EmberCrpg.Domain.Worldgen.SettlementId(2UL),
                 TargetSettlementName = "Yonderbrook",
                 RewardGold = 42,
                 DeadlineDay = 8,
-                Completed = true,
-                Title = "Visit Yonderbrook",
+                State = EmberCrpg.Domain.Quest.WorkState.Late,
+                Ended = "Day 8 went by, and it was not done.",
+                Told = true,
+                Title = "Hunt the one of Yonderbrook",
             };
             world.WorldContracts.Add(closed);
 

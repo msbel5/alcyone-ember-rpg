@@ -647,15 +647,15 @@ namespace EmberCrpg.Simulation.Composition
                     sb.Append('|');
                     AppendUlongField(sb, q.TargetNpcId.Value);
                     sb.Append('|');
-                    sb.Append(q.ItemTemplateId);
+                    AppendUlongField(sb, q.GiverSettlementId.Value);
                     sb.Append('|');
                     AppendIntField(sb, q.RewardGold);
                     sb.Append('|');
                     AppendIntField(sb, q.DeadlineDay);
                     sb.Append('|');
-                    AppendBoolField(sb, q.Completed);
+                    AppendIntField(sb, (int)q.State);
                     sb.Append('|');
-                    AppendBoolField(sb, q.Failed);
+                    AppendBoolField(sb, q.Proven);
                     sb.Append('\n');
                 }
             }

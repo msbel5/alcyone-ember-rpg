@@ -91,7 +91,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 ("What can you tell me about", Told),
                 ("What happened here", Told),
                 ("Any news?", "npcMemories"), // every question asked is remembered as asked
-                ("Do you have work for me?", "npcMemories worldContracts"),
+                ("Do you have work for me?", "npcMemories"),
                 ("Do you need a hand at the forge?", "inventory npcMemories quests worldEventNextSequence worldEvents"),
                 ("Will you travel with me?", role == NpcRole.Guard || role == NpcRole.Merchant ? "companionIds " + Told : "npcMemories")); // the counters of a town are stocked before anybody looks
             Verdict();

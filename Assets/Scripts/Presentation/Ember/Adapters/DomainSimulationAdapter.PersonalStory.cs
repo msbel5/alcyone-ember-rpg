@@ -309,7 +309,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         // The oath leaves nobody to fight behind the seal, not even a Warden the player has already woken.
         private void LayTheWardenToRest()
         {
-            var warden = DwellerOf(_world.MainQuest.FinalDelveId, WardenSlot);
+            var warden = EmberCrpg.Simulation.World.DelveDwellers.At(_world.MainQuest.FinalDelveId, EmberCrpg.Simulation.World.DelveDwellers.WardenSlot);
             if (_worldEncounterId.Equals(ActorIdOf(warden))) EndEncounter();
             TakeAway(warden);
         }

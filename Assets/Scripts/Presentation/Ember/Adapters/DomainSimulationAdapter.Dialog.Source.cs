@@ -277,6 +277,12 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 _currentDialogLine = $"Words will not settle this. {_world.PlayerBountyGold} gold, or draw.";
                 return;
             }
+            // Typed or picked, it is the same: a choice of the page in the player's own words is that choice.
+            if (TopicsNow().FirstOrDefault(topic => topic.Kind == TopicKind.Deed && string.Equals(Sentence(topic).TrimEnd('.', '?', '!'), text.TrimEnd('.', '?', '!'), System.StringComparison.OrdinalIgnoreCase)) is { } picked)
+            {
+                Take(picked);
+                return;
+            }
             if (TryHearOnTheRoad(text)) return;
             _pendingFateFollowups = null;
             if ((HearOfTheWatch(text, Speaker) ?? HearOfWaiting(text)) is { } told)

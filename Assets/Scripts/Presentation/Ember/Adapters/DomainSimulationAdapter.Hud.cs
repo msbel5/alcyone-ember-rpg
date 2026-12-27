@@ -39,7 +39,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 var clockText = _world != null
                     ? $"   {_world.Time.Hour:00}:{_world.Time.Minute:00}"
                     : string.Empty;
-                _hudTextCache = $"Day {CurrentWorldDay()}{clockText}{where}";
+                _hudTextCache = $"Day {EmberCrpg.Simulation.Quest.PaidWork.Today(_world)}{clockText}{where}";
                 // The counters a developer wants and a player does not: development builds only.
                 if (UnityEngine.Debug.isDebugBuild && profile != null)
                 {

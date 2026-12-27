@@ -22,11 +22,13 @@ namespace EmberCrpg.Data.Save
         public string targetSettlementName;
         public long targetNpcId;
         public string targetNpcName;
-        public string itemTemplateId;
+        public long giverSettlementId;
+        public int goods, fares, days, danger;
         public int rewardGold;
         public int deadlineDay;
-        public bool completed;
-        public bool failed;
+        public int state;
+        public bool proven, told;
+        public string ended;
         public string title;
     }
 

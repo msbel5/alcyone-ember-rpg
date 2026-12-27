@@ -97,7 +97,7 @@ namespace EmberCrpg.Data.Save
             return states;
         }
 
-        // F22: generated contracts (F21) — straight field mapping, both directions.
+        // Paid work: straight field mapping, both directions.
         private static WorldContractSaveData[] ToWorldContractsData(List<WorldQuestRecord> contracts)
         {
             if (contracts == null || contracts.Count == 0)
@@ -110,18 +110,21 @@ namespace EmberCrpg.Data.Save
                 {
                     id = (long)q.Id.Value,
                     template = (int)q.Template,
+                    title = q.Title,
                     giverNpcId = (long)q.GiverNpcId.Value,
                     giverName = q.GiverName,
+                    giverSettlementId = (long)q.GiverSettlementId.Value,
                     targetSettlementId = (long)q.TargetSettlementId.Value,
                     targetSettlementName = q.TargetSettlementName,
                     targetNpcId = (long)q.TargetNpcId.Value,
                     targetNpcName = q.TargetNpcName,
-                    itemTemplateId = q.ItemTemplateId,
+                    goods = q.Goods, fares = q.Fares, days = q.Days, danger = q.Danger,
                     rewardGold = q.RewardGold,
                     deadlineDay = q.DeadlineDay,
-                    completed = q.Completed,
-                    failed = q.Failed,
-                    title = q.Title,
+                    state = (int)q.State,
+                    proven = q.Proven,
+                    ended = q.Ended,
+                    told = q.Told,
                 });
             }
             return rows.ToArray();
@@ -132,23 +135,27 @@ namespace EmberCrpg.Data.Save
             var contracts = new List<WorldQuestRecord>();
             foreach (var row in data ?? Array.Empty<WorldContractSaveData>())
             {
-                if (row == null || row.id <= 0) continue;
+                // Before version 7 errands were thought up at random and written down for people who knew nothing of them.
+                if (row == null || row.id <= 0 || row.giverSettlementId == 0) continue;
                 contracts.Add(new WorldQuestRecord
                 {
                     Id = new QuestId((ulong)row.id),
                     Template = (WorldQuestTemplate)row.template,
+                    Title = row.title ?? string.Empty,
                     GiverNpcId = new EmberCrpg.Domain.Worldgen.NpcId((ulong)row.giverNpcId),
                     GiverName = row.giverName ?? string.Empty,
+                    GiverSettlementId = new EmberCrpg.Domain.Worldgen.SettlementId((ulong)row.giverSettlementId),
                     TargetSettlementId = new EmberCrpg.Domain.Worldgen.SettlementId((ulong)row.targetSettlementId),
                     TargetSettlementName = row.targetSettlementName ?? string.Empty,
                     TargetNpcId = new EmberCrpg.Domain.Worldgen.NpcId((ulong)row.targetNpcId),
                     TargetNpcName = row.targetNpcName ?? string.Empty,
-                    ItemTemplateId = row.itemTemplateId ?? string.Empty,
+                    Goods = row.goods, Fares = row.fares, Days = row.days, Danger = row.danger,
                     RewardGold = row.rewardGold,
                     DeadlineDay = row.deadlineDay,
-                    Completed = row.completed,
-                    Failed = row.failed,
-                    Title = row.title ?? string.Empty,
+                    State = (WorkState)row.state,
+                    Proven = row.proven,
+                    Ended = row.ended ?? string.Empty,
+                    Told = row.told,
                 });
             }
             return contracts;

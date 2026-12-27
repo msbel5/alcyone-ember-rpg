@@ -8,6 +8,7 @@ using EmberCrpg.Domain.Worldgen;
 using EmberCrpg.Presentation.Ember.WorldDirector;
 using EmberCrpg.Simulation.Combat;
 using EmberCrpg.Simulation.Living;
+using EmberCrpg.Simulation.World;
 using EmberCrpg.Simulation.Rng;
 
 namespace EmberCrpg.Presentation.Ember.Adapters
@@ -42,11 +43,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         /// <summary>The player holds a guard. Whoever reads the input sets it every frame.</summary>
         public bool PlayerGuards { get; set; }
 
-        private bool IsWarden(ActorId id)
-        {
-            ulong person = Residents.IsGenerated(id) ? Residents.PersonOf(id).Value : 0UL;
-            return person >= HaunterNpcIdBase && person < WatchNpcIdBase && (person - HaunterNpcIdBase) % 16UL == WardenSlot;
-        }
+        private static bool IsWarden(ActorId id) => Residents.IsGenerated(id) && DelveDwellers.IsWarden(Residents.PersonOf(id));
 
         private bool FightIsOnAt(GridPosition player)
         {
@@ -305,6 +302,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             LogCombat($"{foe.Name} falls. You take {spoils} gold in spoils.");
             UnityEngine.Debug.Log($"[Encounter] '{foe.Name}' felled, {spoils} gold.");
             CompleteWorldQuest(OutlawBountyQuestId, 50, "Bounty fulfilled"); // rides on any outlaw
+            EmberCrpg.Simulation.Quest.PaidWork.Felled(_world, Residents.PersonOf(foe.Id));
             SettleTheWarden();
         }
 
@@ -313,7 +311,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private void SettleTheWarden()
         {
             var here = CurrentSettlementOrStart;
-            var id = ActorIdOf(DwellerOf(here.Value, WardenSlot));
+            var id = ActorIdOf(DelveDwellers.At(here.Value, DelveDwellers.WardenSlot));
             if (_world.MainQuest == null || !_world.Actors.TryGet(id, out var warden) || warden.IsAlive
                 || !_world.MainQuest.TryFellFinalWarden(here.Value, out var finaleLine)) return;
             RememberWithParty("we faced the Warden together, and it fell");

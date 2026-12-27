@@ -604,9 +604,6 @@ namespace EmberCrpg.Presentation.Ember.Diagnostics
 
             Debug.Log(adapter.ProofRunTradeLeg());
             Debug.Log(adapter.ProofQuestSnapshot());
-            // F21-DoD: a generated FETCH contract closed end to end — accept, buy the cargo through
-            // the live economy, turn in. Three [QuestGen] lines + one LOOP-PROOF summary.
-            Debug.Log(adapter.ProofRunGeneratedQuestLeg());
             // F26-DoD: the tavern sleep flow — hp refilled, 5 gold paid, +8 hours, one honest line.
             Debug.Log(adapter.ProofTavernSleepLeg());
             // F15-DoD: lose to an outlaw AFK, awaken at the plaza — the toll line + a LIVE HUD frame

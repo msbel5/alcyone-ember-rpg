@@ -28,11 +28,11 @@ namespace EmberCrpg.Simulation.Composition
             // FRP-13: someone let go in another town is sent home.
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Dialog.Source.cs", 200, "actor.MoveTo(actor.Home);"),
             // FRP-16: a dweller of an older save moves to where its room is now.
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Haunters.cs", 152, "known.MoveTo(grid);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Haunters.cs", 149, "known.MoveTo(grid);"),
             // FRP-17: the live fight steps faster than the clock of the world.
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 100, "if (!next.Equals(hostile.Position)) hostile.MoveTo(next);"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 281, "if (step.Moved) friend.MoveTo(step.Position);"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 333, "dweller.MoveTo(dweller.Home);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 97, "if (!next.Equals(hostile.Position)) hostile.MoveTo(next);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 278, "if (step.Moved) friend.MoveTo(step.Position);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 331, "dweller.MoveTo(dweller.Home);"),
             // FRP-36: whoever the party meets is taken to the roadside, runs if struck, and is home when the way has taken its time.
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Road.cs", 167, "who.MoveTo(who.Position.Translate(dx == 0 && dy == 0 ? 1 : Math.Sign(dx), Math.Sign(dy)));"),
             Callsite("Assets/Scripts/Simulation/Overland/Wayfarers.cs", 50, "who.MoveTo(cell);"),
@@ -105,7 +105,7 @@ namespace EmberCrpg.Simulation.Composition
 
         public static readonly IReadOnlyList<string> AllowedApplyNeedsCallsites = new[]
         {
-            Callsite("Assets/Scripts/Simulation/Composition/DefaultTickSystems.cs", 414, "actor.ApplyNeeds(_needs.TickNeeds(actor.Role, actor.Needs));"),
+            Callsite("Assets/Scripts/Simulation/Composition/DefaultTickSystems.cs", 415, "actor.ApplyNeeds(_needs.TickNeeds(actor.Role, actor.Needs));"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/FoodOperations.cs", 43, "actor.ApplyNeeds(fed);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/SleepAdvancer.cs", 87, "actor.ApplyNeeds(needs);"),
             Callsite("Assets/Scripts/Simulation/Overland/JourneyRules.cs", 112, "actor.ApplyNeeds(fed ? needs.WithHunger(new NeedValue(0)).WithThirst(new NeedValue(0)) : needs);"),

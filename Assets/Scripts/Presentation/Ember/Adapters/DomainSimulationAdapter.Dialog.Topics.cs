@@ -86,7 +86,6 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private static string Sentence(AskAboutTopic topic)
         {
             if (IsSentence(topic.Label)) return topic.Label;
-            if (topic.Id == ContractWorkTopicId) return "Do you have work for me?";
             if (topic.Id == QuestInteractionService.SmithCommissionTopicId) return "Will you forge a blade for me?";
             switch (topic.Label)
             {

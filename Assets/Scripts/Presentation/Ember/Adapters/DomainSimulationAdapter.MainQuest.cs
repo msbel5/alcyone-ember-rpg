@@ -1,5 +1,6 @@
 using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Worldgen;
+using EmberCrpg.Simulation.World;
 
 namespace EmberCrpg.Presentation.Ember.Adapters
 {
@@ -43,7 +44,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private void MendTheStory()
         {
             if (RaiseTheWarden())
-                _world.MainQuest.Story.Add(new EmberCrpg.Domain.Quest.StoryEntry { Minutes = _world.Time.TotalMinutes, Text = $"The Warden you struck down in {FinalDelveName()} has risen again, and all who lay there with it." });
+                _world.MainQuest.Story.Add(new EmberCrpg.Domain.Quest.StoryEntry { Minutes = _world.Time.TotalMinutes, Text = $"The Warden you struck down in {FinalDelveName()} has risen again." });
             var at = _world.Journey is { OnBoard: true } journey ? new EmberCrpg.Domain.Overland.WorldSpot(journey.Legs[LastAtSea(journey)].X, journey.Legs[LastAtSea(journey)].Y) : PlayerSpot;
             foreach (var delve in EmberCrpg.Simulation.Overland.StoryWays.Mend(_world, at))
             {
@@ -59,21 +60,22 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private bool ReadTheCopper(out string line, bool alone = false)
         {
             if (!_world.MainQuest.TryConsultSage(out line, alone)) return false;
-            if (RaiseTheWarden()) line += " You struck it down before you knew that. It has risen again, and all who lay there with it.";
+            if (RaiseTheWarden()) line += " You struck it down before you knew that. It has risen again.";
             return true;
         }
 
-        // The third act never holds a dead Warden: its fall ends the act at once. So one that is dead there fell too early.
-        // It leaves the world with everybody who lay there, and whoever goes in finds them as they were the first time.
+        // The third act never holds a dead Warden: its fall ends the act at once. So one that is dead there fell too early. It
+        // alone leaves the world, and whoever goes in finds it as it was the first time. The living stay who they are and the dead
+        // stay dead: somebody may have been sent for one of them.
         private bool RaiseTheWarden()
         {
-            if (_world.MainQuest is not { Act: 3 } quest || !_world.Actors.TryGet(ActorIdOf(DwellerOf(quest.FinalDelveId, WardenSlot)), out var fallen) || fallen.IsAlive) return false;
-            for (int slot = 0; slot <= WardenSlot; slot++) TakeAway(DwellerOf(quest.FinalDelveId, slot));
+            if (_world.MainQuest is not { Act: 3 } quest) return false;
+            var warden = DelveDwellers.At(quest.FinalDelveId, DelveDwellers.WardenSlot);
+            if (!_world.Actors.TryGet(ActorIdOf(warden), out var fallen) || fallen.IsAlive) return false;
+            TakeAway(warden);
             UnityEngine.Debug.Log($"[MainQuest] action=raise delve={quest.FinalDelveId} result=done reason=fell_too_early");
             return true;
         }
-
-        private static NpcId DwellerOf(ulong delve, int slot) => new NpcId(HaunterNpcIdBase + delve * 16UL + (ulong)slot);
 
         private void TakeAway(NpcId dweller)
         {
