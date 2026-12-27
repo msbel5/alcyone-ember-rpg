@@ -1,14 +1,21 @@
 {
-  "version": 4,
+  "version": 6,
   "product": "Ember",
-  "baseline": "255737c9",
+  "baseline": "74825910",
   "branch": "frp-32-37",
   "local_changes_required": false,
   "status": "requirements_for_review",
-  "first": "FRP-38",
+  "first": "FRP-46",
   "guides": [
     "README.md",
     "CLAUDE-HANDOFF.md",
+    "REVIEW-06.md",
+    "CODEX-HANDOFF-06.md",
+    "TESLIM-27-ARALIK-2.md",
+    "CODEX-HANDOFF-05.md",
+    "TESLIM-27-ARALIK.md",
+    "CODEX-HANDOFF-04.md",
+    "TESLIM-38-45.md",
     "REVIEW-04.md",
     "FORGE-04.md",
     "CODEX-HANDOFF-03.md",
@@ -559,6 +566,118 @@
         "FRP-44"
       ],
       "entry": "WindowsHands.PointAt, MenuTests, MeetingTests, ThingsTests, LiveStoryTests, RoadNetwork"
+    },
+    {
+      "id": "FRP-46",
+      "file": "46-safe-save-ownership.md",
+      "title": "Kayıt, yedek ve doğru dünyaya dönüş",
+      "depends": [
+        "FRP-20",
+        "FRP-35",
+        "FRP-38",
+        "FRP-39"
+      ],
+      "entry": "FileSaveRepository, SaveSlotMetadata, PauseMenu, DomainSimulationAdapter.Save, WorldSaveMapper"
+    },
+    {
+      "id": "FRP-47",
+      "file": "47-living-work.md",
+      "title": "Kasabanın ihtiyacından doğan ücretli işler",
+      "depends": [
+        "FRP-07",
+        "FRP-08",
+        "FRP-19",
+        "FRP-34",
+        "FRP-38",
+        "FRP-39",
+        "FRP-46"
+      ],
+      "entry": "WorldQuestGenerator, AcceptGeneratedQuest, HandleContractWork, TryTurnInGeneratedQuest, RaiseTheWarden"
+    },
+    {
+      "id": "FRP-48",
+      "file": "48-warden-finale.md",
+      "title": "Büyük dünyanın son Warden karşılaşması",
+      "depends": [
+        "FRP-14",
+        "FRP-16",
+        "FRP-17",
+        "FRP-38",
+        "FRP-40",
+        "FRP-46",
+        "FRP-47"
+      ],
+      "entry": "DomainSimulationAdapter.MainQuest, MendTheStory, RaiseTheWarden, Haunters, EmberStoryTests"
+    },
+    {
+      "id": "FRP-49",
+      "file": "49-first-reaction.md",
+      "title": "Ev sahibinin ilk tepkisi ve geride kalan izler",
+      "depends": [
+        "FRP-10",
+        "FRP-33",
+        "FRP-44",
+        "FRP-46"
+      ],
+      "entry": "CaughtRules, PropertyCrimeRules, PlayerCrimeRules.Sees, PublicSpeech.Say, NpcMemoryStore"
+    },
+    {
+      "id": "FRP-50",
+      "file": "50-people-in-motion.md",
+      "title": "Kişiler, eşyalar ve Forge görünümü",
+      "depends": [
+        "FRP-23",
+        "FRP-28",
+        "FRP-32",
+        "FRP-42",
+        "FRP-43"
+      ],
+      "entry": "RuntimeFigureBody, FigureLooks, FigureSculptor, RuntimeBeastBody, ActorView"
+    },
+    {
+      "id": "FRP-51",
+      "file": "51-monster-attacks.md",
+      "title": "Görünce anlaşılabilen canavar saldırıları",
+      "depends": [
+        "FRP-16",
+        "FRP-17",
+        "FRP-42",
+        "FRP-48",
+        "FRP-50"
+      ],
+      "entry": "FoeRhythm, TickHostileAi, RuntimeBeastBody.Foe, FoeFootstepsView, RealtimeDamageService"
+    },
+    {
+      "id": "FRP-52",
+      "file": "52-input-and-chronicle.md",
+      "title": "Klavye, dünya tarihi ve kesintisiz konuşma",
+      "depends": [
+        "FRP-02",
+        "FRP-03",
+        "FRP-04",
+        "FRP-06",
+        "FRP-25",
+        "FRP-44",
+        "FRP-46"
+      ],
+      "entry": "CharacterCreationController, WorldgenEventProjector, MicButton, VoiceInput, SpeechDirector, SpeechPlaybackHost, WaitView, RestRules"
+    },
+    {
+      "id": "FRP-53",
+      "file": "53-proof-and-performance.md",
+      "title": "Kanıt, kalabalık ve birleşim kararı",
+      "depends": [
+        "FRP-37",
+        "FRP-45",
+        "FRP-46",
+        "FRP-47",
+        "FRP-48",
+        "FRP-49",
+        "FRP-50",
+        "FRP-51",
+        "FRP-52"
+      ],
+      "entry": "PersonalSpace.Yield, ActorView.Shown, PlayerRoutes, SceneDriver, Windows64BuildMenu"
     }
   ]
 }

@@ -1,6 +1,6 @@
 # Ember · Tek başına oynanan FRP
 
-**Ürün gereksinimleri · İnceleme sürümü 4**
+**Ürün gereksinimleri · İnceleme sürümü 6**
 Unity 6000.3.13f1 · Windows x64 · İngilizce oyuncu arayüzü · Türkçe teknik tarif
 
 Ember'in amacı, birlikte masaüstü FRP oynayacak bir grup bulamayan kişiye kendi dünyasında hareket etme, birine güvenme, yaratıcı bir çözüm önerme ve sonuçlarıyla yaşama özgürlüğü vermektir. Oyuncu ayrıldığında başkasına anlatabileceği kişisel bir anı kalmalı.
@@ -15,15 +15,13 @@ Ember'in amacı, birlikte masaüstü FRP oynayacak bir grup bulamayan kişiye ke
 - **Üretim** · Karakter, portre, görsel kimlik, konuşma ve kabul edilmiş kişisel hikâye AI desteği alır. Yerel metin ve görsele alternatif olarak iki kanal da oyuncunun kendi hesabıyla uzaktan çalışır. Oyuncu karma kurulum seçebilir.
 - **Kapsam** · Aynı Unity reposu. Yeni motor, sıfırdan oyun, başka oyunun varlıklarını kopyalama, zorunlu abonelik, geniş dünya silme, pazarlama kampanyası ve otomatik yayın kapsamda yok.
 
-## Dördüncü inceleme ve sıradaki iş
+## Altıncı devir ve sıradaki iş
 
-[İnceleme](REVIEW-04.md) · [101 dünya](worlds-04.csv) · [3B ve ses kararı](FORGE-04.md) · [Claude için görev](CLAUDE-HANDOFF.md) · [Mühendislik](ENGINEERING-03.md) · [Kabul](45-release-proof.md)
+[İnceleme](REVIEW-06.md) · [Claude'a görev](CLAUDE-HANDOFF.md) · [Altıncı devir](CODEX-HANDOFF-06.md) · [Teslim](TESLIM-27-ARALIK-2.md) · [Kabul](53-proof-and-performance.md)
 
-**Güncel uygulama kaydı.** [FRP-38–45 teslimi](TESLIM-38-45.md), ardından [sahibin 27 Aralık bulguları ve üç boyutlu kişiler](TESLIM-27-ARALIK.md) ve [aynı akşamın on bulgusu](TESLIM-27-ARALIK-2.md). Codex için [altıncı devir](CODEX-HANDOFF-06.md), ondan önceki [beşinci devir](CODEX-HANDOFF-05.md).
+**Birleşim bekliyor.** frp-32-37 dalındaki 74825910 sürümünde kişisel yedek kaybı doğrulandı. İlk iş [FRP-46](46-safe-save-ownership.md). Sonraki kontroller ölü sayılan kayıp av hedefi (47A) ve kaybolan konuşmacının sesi (52, UI6-05). Düzeltmeleri ayrı yerel commit'lerde teslim et.
 
-**Birleşim bekliyor.** İncelenen kod frp-32-37 dalında 255737c9. [FRP-32–37 teslimi](TESLIM-32-37.md) ve [üçüncü devir](CODEX-HANDOFF-03.md) bir önceki turun kanıtıdır. [Üçüncü inceleme](REVIEW-03.md) tarihsel bağlam sağlar.
-
-Önce zorunlu zindanlar ve görev yönü (38), eşya kimliği (39), fener, nöbet ve DM (40). Sonra dünya, gece ve üst katlar (41), saydamlık ve tek gerçek 3B keçi (42). İsteğe bağlı model sağlayıcıları (43) araştırma aşamasında. Ses ve işitme (44) önce yerel, metinle de çalışır. Her aşamanın kanıtı 45'te. Tek kasaba, eski kayıtlar, gerçek dünya ölçeği ve otomatik yolculukta 60 saniye hedefi korunur. A–E tablosu ilk sürüm kapsamıdır.
+Kasaba ihtiyaçları ve ücretli iş (47), savaş veya önceki kararlara bağlı bedelli Warden sonu (48), suçta ilk tepki ve izler (49), destekli cihazlarda herkes için varsayılan 3B görünüm ve isteğe bağlı hafif kip (50), düşman hareketleri (51), klavye, geçmiş, X ve uyku (52). Her aşamada 53. Önceki [inceleme](REVIEW-04.md), [teslim](TESLIM-38-45.md), [beşinci devir](CODEX-HANDOFF-05.md) ve [3B maliyet tahminleri](FORGE-04.md) tarihsel bağlamdır.
 
 ## Teslim sırası
 
@@ -87,6 +85,14 @@ Ember'in amacı, birlikte masaüstü FRP oynayacak bir grup bulamayan kişiye ke
 | [FRP-43](43-geometry-providers.md) | İsteğe bağlı 3B üreticiler ve model paketleri | 21, 22, 27, 42 |
 | [FRP-44](44-voice-and-hearing.md) | Forge sesleri, konuşan kişiler ve dünyada duyulan oyuncu | 09, 11, 21, 25, 40 |
 | [FRP-45](45-release-proof.md) | Dördüncü tur kabul ve birleşim kararı | 37, 38, 39, 40, 41, 42, 43, 44 |
+| [FRP-46](46-safe-save-ownership.md) | Kayıt, yedek ve doğru dünyaya dönüş | 20, 35, 38, 39 |
+| [FRP-47](47-living-work.md) | Kasabanın ihtiyacından doğan ücretli işler | 07, 08, 19, 34, 38, 39, 46 |
+| [FRP-48](48-warden-finale.md) | Büyük dünyanın son Warden karşılaşması | 14, 16, 17, 38, 40, 46, 47 |
+| [FRP-49](49-first-reaction.md) | Ev sahibinin ilk tepkisi ve geride kalan izler | 10, 33, 44, 46 |
+| [FRP-50](50-people-in-motion.md) | Kişiler, eşyalar ve Forge görünümü | 23, 28, 32, 42, 43 |
+| [FRP-51](51-monster-attacks.md) | Görünce anlaşılabilen canavar saldırıları | 16, 17, 42, 48, 50 |
+| [FRP-52](52-input-and-chronicle.md) | Klavye, dünya tarihi ve kesintisiz konuşma | 02, 03, 04, 06, 25, 44, 46 |
+| [FRP-53](53-proof-and-performance.md) | Kanıt, kalabalık ve birleşim kararı | 37, 45, 46, 47, 48, 49, 50, 51, 52 |
 
 Önkoşullar ilgili sözleşmenin mevcut olmasını belirtir. Bir ekranı test etmek için bütün sağlayıcıların bitmesini bekleme. Test çiftleriyle izole sonuç al, sonra birleşik kabulü ayrıca kanıtla.
 

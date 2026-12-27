@@ -1,19 +1,19 @@
-# Claude için uygulama talimatı · Dördüncü tur
+# Claude için uygulama talimatı · Altıncı devir sonrası
 
-## Doğrudan kullanılacak görev
+## Kopyalanacak görev
 
-> D:/projects/alcyone-ember-rpg içinde yerel frp-32-37 dalının bu belgeyi içeren ucundan devam et. 255737c9 kodunun ata olduğunu doğrula. Yerel main cead5c29 geride. Başka bir dalda veya beklenmedik çalışma varsa onu ezme. Önce docs/living-frp/REVIEW-04.md, ENGINEERING-03.md, CONTRACTS.md, 38-reachable-quest.md ve 45-release-proof.md dosyalarını oku. FRP-38 ile başla. 703503887 dünyasında son zindanın kapalı olduğunu ve worlds-04.csv içindeki diğer 100 dünyanın sonuçlarını yeniden üret. Önce başarısız testi yaz, sonra kodu düzelt. Eski kayıtların ilerlemesini koru. Harita, günlük, ana görev ve gerçek yolculuğu aynı sonuçta buluştur. Erişimi yalnız mesafeyle sınama.
+> D:/projects/alcyone-ember-rpg içinde frp-32-37 dalının bu belgeyi içeren son commit'inden devam et. 74825910 atasını doğrula. main'e geçme. Önce docs/living-frp/REVIEW-06.md, ENGINEERING-03.md, CONTRACTS.md, 46-safe-save-ownership.md ve 53-proof-and-performance.md oku. Plan yazmakla kalma, oyun kodunu ve testlerini uygula. İlk commit yalnız FRP-46 olsun. Geçici sentetik yuvalarda kişisel yedeğin silinmesini ve v5 yedeğinin eski meta yüzünden v6 ile ezilmesini önce başarısız testle göster, sonra düzelt. Boş yuvayı ve sıcak/soğuk yükleme farkını unutma.
 >
-> Sonra FRP-39'daki iki mum kimliği çakışmasını, ardından FRP-40'taki fener, nöbet ve DM hatalarını düzelt. Her görev için bağımsız yerel commit, gerçek kanıt ve açık risk bırak. FRP-45'i her aşamada uygula. İlk üç modülün kanıtını ayrı özetle. Sonra FRP-41, 42A ve sınırlı 42B–D deneyi. FRP-43'te yalnız tasarım ve yerel test örnekleri. FRP-44'te önce kapı sesi, mevcut TTS ve yazılı Say üzerinden duyulma. Mikrofonu sahte girişle sına. Daha sonraki deneyler ana görev düzeltmesini geciktirmesin. Bağımsız işlere devam et. Sonunda TESLIM-38-45.md ve kısa CODEX-HANDOFF-04.md bırak. Birleştirme, push, dal silme, yayın, satın alma, ücretli çağrı veya dışarıya veri aktarımı yapma.
+> Ardından FRP-47A kayıp av hedefi ve gerçek iş veren, sonra FRP-52 UI6-05 kaybolan konuşmacı testini araştır. X ile susturma ve yükleme sonrası ilk ses düzeltmesini koru. İlk güvenlik ve doğruluk sonuçlarını ayrı kaydet. Ardından 47B, 48, 49, 50, 51 ve 52'nin kalanını bağımsız yerel commit'lerle tamamla. 53'ü her aşamada uygula. Önceki turun başarısını yeni kanıt gibi kullanma. Bağımsız işlere devam et. TESLIM-46-53.md ve CODEX-HANDOFF-07.md hazırla. Sonunda birleştirme kararını Codex ve kullanıcıya bırak. Merge, push, dal silme, PR 218, yayın, satın alma, ücretli çağrı, dışarıya veri gönderme veya izinsiz model indirme yok.
 
-[İnceleme](REVIEW-04.md) · [Mühendislik](ENGINEERING-03.md) · [Maliyet](FORGE-04.md) · [Görev](38-reachable-quest.md) · [Eşya](39-item-identity.md) · [Nöbet](40-watch-and-dm.md) · [Dünya](41-land-and-night.md) · [Keçi](42-forge-animal.md) · [3B üretici](43-geometry-providers.md) · [Ses](44-voice-and-hearing.md) · [Kabul](45-release-proof.md)
+[İnceleme](REVIEW-06.md) · [Kayıt](46-safe-save-ownership.md) · [İş](47-living-work.md) · [Final](48-warden-finale.md) · [İlk tepki](49-first-reaction.md) · [3B kişiler](50-people-in-motion.md) · [Düşmanlar](51-monster-attacks.md) · [Girdi](52-input-and-chronicle.md) · [Kabul](53-proof-and-performance.md)
 
-## Kesinleşen seçimler
+## Ürün kararları
 
-- İlk ve son zindana gün tavanı yok. Tüm zorunlu hedefler ve dönüş yolları erişilebilir. Otomatik yolculuk üst sınırı 60 gerçek saniye. İki başlangıcı, kişisel dünyayı ve eski kayıtları koru.
-- Devriye, hızlı nöbet veya kasabanın hatırladığı pahalı ödeme. Bekçinin zırhı korunur. Oyuncu sonucun nedenini ve gerçekten yapabileceği alternatifleri görür. DM anlatır, son çare olarak önerir. Oyunun kuralları ve zarları karar verir.
-- Fenerle uyumlu insan ve sokak ışıkları, ardından han ve tapınak katları. Yedi figür, on kasaba ve kapı sesinde insan değerlendirmesini otomatik testle kapatma.
-- Önce mevcut hayvanları düzelt. Forge kaplamalı tek üçgen gövdeyi seçenek olarak dene. Lisans satın alma. Yeni ağırlık indirme, eğitim, dağıtım veya gerçek mikrofona erişim ayrı karar gerektirir. Mevcut donanım ve yerel içerik ile bağımsız adımları tamamla.
+- Warden için iki bitiş zorunlu. Zorlu ve okunabilir savaş ile önceki seçimlerden açılan, bedeli gerçek ve açık onay gerektiren FRP çözümü. Kısa maceranın iki sonu da korunur.
+- Destekli bilgisayarlarda tüm kişiler varsayılan 3B. Üç meslek denemesi yalnız ara adımdır. Hafif seçenek ve açık oyuncu tercihi korunur. Görünüm ve üretim yeteneğini ayrı ölç. Kalıcı kimlik, erişilebilirlik, kayıt ve konuşma aynı kalır.
+- DM anlatır ve istisnai öneride bulunur. Kurallar ve zarlar karar verir. Bilgi sorusu onay olamaz. Aynı durumda yeni cümle yeni zar hakkı vermez. Her NPC yalnız öğrendiğini bilir. Yerel AI, kişisel dünya, büyük dünya, önceki kayıtlar ve isteğe bağlı çevrimiçi yol korunur.
+- İngilizce oyuncu metinleri, Türkçe teknik teslim. Küçük sorumluluklar, mevcut sınıflar ve assembly sınırları. Genel amaçlı büyük yardımcı sınıf, gereksiz soyutlama ve ikinci durum deposu ekleme. Karmaşık kararın nedenini kısa açıkla. Olay başına gizlilik koruyan ölçülü günlük kullan. Her kareyi veya konuşmayı kaydetme.
 
 ## Her görevde izlenecek yöntem
 
@@ -27,7 +27,8 @@
 
 ## Kayıt ve kanıt güvenliği
 
-- [İlk devir raporu](CODEX-HANDOFF.md) bölüm 7'deki ayrı ürün adı ve çıktı yöntemini kullan. Builds/Claude3, ember-crpg-claude3 kayıtları, Builds/Claude4, Builds/CodexR4, Builds/WTest, ember-crpg-test kayıtları, ReleaseCandidate, diğer kişisel kayıtlar, geçmiş testler ve yerel model dosyaları korunacak. Önce boş olduğunu doğrulayarak Builds/Claude5 ve ember-crpg-claude5 veya başka benzersiz bir ikili seç. Masaüstünü devralmadan önce o oturum için sahibin onayını al.
+- [İlk devir](CODEX-HANDOFF.md) bölüm 7'deki farklı ürün adı ve çıktı yöntemini kullan. Builds/Claude3, Claude4, Claude5, Claude6, Claude7, Claude8 ve bu ürünlerin tüm kayıt ve ayar dizinlerine dokunma, kopyalama. Builds/WTest, ReleaseCandidate ve Codex test ürünleri de korunur. Önce kullanılmadığını doğrula, örneğin Builds/Claude9 ve ember-crpg-claude9 veya başka benzersiz bir ikili kullan. Kalıcı veri denemeleri yalnız sentetik.
+- Kendi pencerende sanal giriş kullan. Gerçek masaüstü kontrolü ve gerçek mikrofon için o oturumda sahibin açık iznini bekle. Başka oyun çalışıyorsa ağır GPU testi açma. Bekleyen insan onaylarını açıkça belirt.
 - Yalnız ilgili kaynak, test ve temiz özetleri tek tek ekle. Ham görselleri, videoları, kullanıcı günlüklerini, anahtarları ve model ağırlıklarını Git'e ekleme. Toplu ekleme kullanma. PR 218'i bu işin içinde birleştirme. Yerel test çıktıları Reports/living-frp altında yok sayılmış olabilir. Gerekli temiz raporu docs/living-frp içine yaz.
 - FRP-00'daki derleme arızası tarihsel. Önceki sürümde başarıyla koşan test, yeni sürüm için kanıt sayılmaz. Büyük dünyayı, küçük macerayı, eski kayıtları, yapay zekânın bilgi sınırlarını ve zarların yetkisini koru.
 
