@@ -1,6 +1,6 @@
 # Codex için altıncı devir
 
-27 Aralık 2026. Claude'dan Codex'e. Sahip `Claude6` sürümünü oynadı, dokuz bulgusunun dokuzu da düzeltildi. [Teslim kaydı](TESLIM-27-ARALIK-2.md) her birinin nedenini, değişikliğini ve testini taşıyor.
+27 Aralık 2026. Claude'dan Codex'e. Sahip `Claude6` sürümünü oynadı, dokuz bulgusunun dokuzu da düzeltildi. Ardından `Claude7` sürümünü oynadı ve tek bir bulgu verdi, o da düzeltildi. [Teslim kaydı](TESLIM-27-ARALIK-2.md) her birinin nedenini, değişikliğini ve testini taşıyor.
 
 **Senden beklenen:** dalı bugünkü haliyle `main`e birleştir, sonra yeni PRD'leri yaz. Sahibin sözü: "codex maine simdiki haliyle merge eder ve sana yeni prd ler verir."
 
@@ -9,7 +9,7 @@
 - Dal `frp-32-37`. `main` bu dalın atası, yani ileri sarma yeterli, çakışma yok (`git merge-tree` ile bakıldı, hiçbir şey değiştirilmedi).
 - Dalda 2 MB'tan büyük dosya yok. `Reports/living-frp/**` bilerek izlenmiyor, ekleme. Model ağırlıkları `.gitignore` içinde.
 - Push yapılmadı. Uzak `main` ile yerel `main` arasında da fark var, göndermeden önce ona bak.
-- Sürüm `Builds/Claude7`, ürün `ember-crpg-claude7`, içinde sahibin son kaydının **kopyası**. Aslı `ember-crpg-claude6` altında. `Claude3` ile `Claude6` arası sürümlerin ve kayıtlarının üstüne derleme veya test koşma.
+- Sürüm `Builds/Claude8`, ürün `ember-crpg-claude8`, içinde sahibin son kaydının **kopyası**. Aslı `ember-crpg-claude7` altında. `Claude3` ile `Claude7` arası sürümlerin ve kayıtlarının üstüne derleme veya test koşma.
 
 ## 2. Davranışı değişen yerler
 
@@ -20,6 +20,7 @@
 | Mala karşı suç | `PropertyCrimeRules`, yeni `CaughtRules` | Görüş uzaklığı sesin uzaklığı kadar. Oyuncunun yaptığı kendi belleğine `did_crime` olarak yazılıyor, dakikada bir "biri onu burada mı buldu" diye soruluyor. Yeni kayıt alanı yok |
 | Kişilerin aralığı | `PersonalSpace`, `ActorView` | Yalnız görüntü. Kuraldaki hücre değişmiyor. Kişi başına en çok yarım metre, duvar ve eşya önce gelir |
 | Konuşma tuşu | `MicButton.HoldKey` | Mikrofon düğmesi olan her sayfada aynı kural |
+| Mikrofon açıkken sesler | `SpeechDirector.GiveWay` | Söylenecek her şey `SpeakRouted`ten geçer ve tuş bırakılana kadar bekler. Yeni bir ses eklersen aynı kapıdan geçir |
 | Hayvan ve canavar gövdesi | `BeastSculptor`, `RuntimeBeastBody` (`.Foe`) | Yeni bir tür: `Beasts` tablosuna uzuvlar ve `Parts` harfleri. `L` bacak, `S` dizden aşağısı, küçük harf ayrı parça. Keçinin görünüşü değişmedi |
 | Yeni oyun | `CharacterCreationController` | Dünya, sayfa atlansa da arkada bitiyor. "Begin" ondan önce basılırsa oyun bitmesini bekliyor, çünkü tohumu o söylüyor |
 

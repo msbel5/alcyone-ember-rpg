@@ -2,7 +2,7 @@
 
 [Önceki teslim](TESLIM-27-ARALIK.md) · [Codex'e devir](CODEX-HANDOFF-06.md) · [Uygulama kuralları](ENGINEERING-03.md)
 
-27 Aralık 2026. Yerel dal `frp-32-37`, başlangıç `5185364b`. Push yok, birleştirme yok. Yeni sürüm `Builds/Claude7`, ürün `ember-crpg-claude7`, kendi kayıt klasörü. Sahibin oynadığı `Claude6` ve kayıtları olduğu gibi duruyor.
+27 Aralık 2026. Yerel dal `frp-32-37`, başlangıç `5185364b`. Push yok, birleştirme yok. Dokuz bulgu `Builds/Claude7` ile teslim edildi. Sahip onu oynadı, "harika" dedi ve [onuncusunu](#onuncu-bulgu) söyledi. Son sürüm `Builds/Claude8`, ürün `ember-crpg-claude8`, kendi kayıt klasörü. Sahibin oynadığı `Claude6` ile `Claude7` ve kayıtları olduğu gibi duruyor.
 
 Sahip `Claude6` sürümünü oynadı, dokuz bulgu, yedi ekran görüntüsü ve iki video bıraktı. Videolar kare kare izlendi, oyun kaydı ve günlüğü okundu.
 
@@ -21,6 +21,18 @@ Sahip `Claude6` sürümünü oynadı, dokuz bulgu, yedi ekran görüntüsü ve i
 | 9 | Son zindana girince kazanıldı | O zindan daha önce, ikinci parça alınırken gezilmiş, Warden orada ölmüştü. Bakır okununca oyun ölü Warden'ı zafer saydı | Bakır okununca Warden ve yanındakiler yeniden ayakta, bilge ve günlük bunu söylüyor. Eski kayıt açılırken de düzeliyor | `EmberStoryTests.ALargeWorld_…` |
 
 **Sahibin kaydı.** Kopyası açıldı: 116. gün, son zindan, hikâye üçüncü bölümde. Warden 32 canla yerinde. Öldürülünce hikâye bitti. Yani sahip kaldığı yerden gerçek bir son dövüş yapabilir.
+
+## Onuncu bulgu
+
+Sahip, `Claude7` sürümünü oynadıktan sonra: "bir konuşmada x'e basılı tutunca karşıdaki npc de konuşmaya başlıyor."
+
+**Neden.** Mikrofon açılınca oyun konuşanı susturuyordu, ama bunu yeni bir soru sorulmuş gibi yapıyordu. Söylenenler unutuluyor, sayfadaki cümle de her karede yeniden verildiği için NPC onu baştan okuyordu. Kusur mikrofon düğmesinde baştan beri vardı. Tuş konuşma sayfasında da çalışınca (1. bulgu) göze battı.
+
+**Şimdi.** Mikrofon açıkken kimse konuşmuyor. Sözü kesilen baştan başlamıyor. O sırada gelen yeni bir cevap kaybolmuyor, tuş bırakılınca söyleniyor. Kural tek yerde, `SpeechDirector.GiveWay`, yani oyunun kendi sesleri, Windows'un sesleri ve DM için aynı. Testler oyunun kendi sesleriyle koştu, Windows sesleriyle ayrıca denenmedi.
+
+**Testi yazarken çıkan ikinci kusur.** Son konuşan kişi ortadan kalkmışsa (kayıt yüklenince, bir eve girince) sonraki konuşmanın ilk sözü hiç duyulmuyordu. O da düzeltildi.
+
+Testler: `VoiceTests.WhileThePlayerSpeaks_NobodyElseDoes` ve `SoundTests.AVoice_EndsWithTheTalk_…`. İkisi de eski kodda düştü (`D/731-red.xml`), yeni kodda geçti (`D/732-green.xml`).
 
 ## Videolarda ayrıca görülenler
 
@@ -47,7 +59,20 @@ Bir türün gövdesi ve tüyü ilk görüşte arka planda hazırlanıyor (keçid
 
 **Kişilerin aralığı.** Gövde ortasından ortasına ölçüldü, oyuncuda: karşı karşıya en az 0,80 m, aynı noktada duran iki kişi 0,82 m, yan yana bir kapıdan geçerken 0,82 m, aynı noktada üç kişi 0,74 m. Kasabada herkesin dışarıda olduğu saatlerde 400 kişi-saniye izlendi: sabah altıda 1,1 saniye, öğlen ve akşam sıfır.
 
-## Son koşular
+## Onuncu bulgudan sonraki koşular
+
+Bütün takımlar düzeltilmiş kodda yeniden koştu.
+
+| Katman | Sonuç | Kanıt |
+|---|---|---|
+| Kural testleri (Unity EditMode) | 2.897 test: 2.885 geçti, 0 düştü, 10 atlandı, 2 sonuçsuz. Geçen seferden farkı üç test: model dosyası istiyorlar, koşulan kopyada model yok. İkisi modellerin yanında ayrıca geçti. Ekran kartında resim çizen üçüncüsü bu kez koşulmadı, sahip o sırada başka bir oyun oynuyordu | `D/733-edit.xml`, `739-models.xml` |
+| Sahne testleri (Unity PlayMode) | 228 test: 193 geçti, 34 yalnız oyuncuda ya da modellerin yanında anlamlı, 1 düştü. Düşen, model listesi: o kopyada model klasörü yok, modellerin olduğu yerde geçti. Geçen sefer yük altında düşen üç yol testi, başka hiçbir şey koşmazken geçti | `D/736-play.xml`, `737-models.xml` |
+| .NET takımı | 2.140 testin 2.135'i koştu, hepsi geçti (bu kez yol testleri de ayrı bir parça olarak içinde) | `D/735-net-*.trx` |
+| Oyuncu rotaları | 65/65, 59/59, 35/35. Mikrofon rotası oyuncuda da geçti | `B/70-w/120-final-1920`, `121-final-1600`, `122-final-1280` |
+
+Gerçek mikrofonla denemeyi yine sahip yapacak. Testte konuşmayı oyunun kendi sesi üretiyor, mikrofonun yerine bir kayıt geçiyor.
+
+## Dokuz bulgudan sonraki koşular
 
 | Katman | Sonuç | Kanıt |
 |---|---|---|
@@ -63,7 +88,7 @@ Bir türün gövdesi ve tüyü ilk görüşte arka planda hazırlanıyor (keçid
 | Ters deneme | Kişilerin aralığı kuralı kapatılınca rota düşüyor: karşı karşıya 0,02 m, sabah altıda altı çift iç içe | `D/716-without.xml` |
 | Dış çağrı | Oyuncu koşularında sıfır | aynı klasörler |
 
-Son iki commit yalnız ölü örümceğin duruşunu ve bir testin temizliğini değiştiriyor. Ondan sonra bütün takımlar yeniden koşulmadı, örümceğin rotası ve galeri testi koşuldu.
+O turun son iki commit'i yalnız ölü örümceğin duruşunu ve bir testin temizliğini değiştiriyordu. Ondan sonra bütün takımlar yeniden koşulmadı, örümceğin rotası ve galeri testi koşuldu.
 
 ## Commit'ler
 
@@ -77,6 +102,7 @@ Son iki commit yalnız ölü örümceğin duruşunu ve bir testin temizliğini d
 | `6733d1b9` | Bakırı okuyan emberi açıklıyor |
 | `03e2d543` | Yüzlerdeki parlama, oyuncunun gölgesi, düşerek ölen canavar |
 | `0c439965`, `59fbdd69` | Ölü örümceğin duruşu, kendi dosyasını bekleyen test |
+| `7f3fbfa2`, `cd33411b` | Mikrofon açıkken kimse konuşmuyor |
 
 ## Bilerek yapılmayanlar ve riskler
 
