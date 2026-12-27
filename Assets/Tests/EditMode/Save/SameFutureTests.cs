@@ -12,6 +12,7 @@ using EmberCrpg.Presentation.Ember.UI;
 using EmberCrpg.Presentation.Ember.WorldDirector;
 using EmberCrpg.Simulation.Living;
 using EmberCrpg.Simulation.World;
+using EmberCrpg.Simulation.WorldDirector;
 using EmberCrpg.Tests.EditMode.Quest;
 using NUnit.Framework;
 using static EmberCrpg.Tests.EditMode.Presentation.AdventureStage;
@@ -106,6 +107,49 @@ namespace EmberCrpg.Tests.EditMode.Save
             Assert.That(laterWorld.MainQuest.WatchPassages, Is.EqualTo(new[] { later.CurrentSettlementKey }), "the watch keeps its word at home only");
             Pass(later, 60);
             Assert.That(later.ExportStateJson(), Does.Contain("\"schemaVersion\": 6"));
+        }
+
+        /// <summary>FRP-46, SAFE-04: two games of one seed and one character, whose maps are not alike. Neither leaves anything to the other.</summary>
+        [TestCase("other rules for its map")]
+        [TestCase("a delve somewhere else")]
+        [TestCase("a family that has moved since")]
+        public void AGameOpenedOverAnother_IsTheSame_AsOpenedByItself(string differsIn)
+        {
+            var adapter = EmberStoryTests.Large(out var world);
+            string one = adapter.ExportStateJson(), other;
+            if (differsIn == "a family that has moved since")
+            {
+                var town = world.Overland.Settlements.First(place => place.Id.Value == adapter.CurrentSettlementKey);
+                var plan = TownPlan.Of(world.Overland, town.Id);
+                int home = plan.Homes().First();
+                var there = world.Overland.Settlements.First(place => !place.Id.Equals(town.Id) && world.Overland.FactsOf(place.Id) != null);
+                world.FamilyMoves.Add(new FamilyMove { From = town.Id.Value, FromHouse = plan.Buildings[home].Address, To = there.Id.Value, ToHouse = TownPlan.Of(world.Overland, there.Id).Buildings[0].Address, People = 2 });
+                FamilyStores.MoveIn(world);
+                other = adapter.ExportStateJson();
+            }
+            else other = differsIn == "other rules for its map" ? Regex.Replace(one, "\"overlandRules\": 3", "\"overlandRules\": 2")
+                : Regex.Replace(one, "(\"mainQuestDelves\": \\[\\s*\\{.*?\"[xX]\": )(\\d+)", row => row.Groups[1].Value + (int.Parse(row.Groups[2].Value) + 1), RegexOptions.Singleline);
+            Assert.That(other, Is.Not.EqualTo(one));
+
+            string Look(DomainSimulationAdapter game, WorldState of) => of.Overland.Rules + " " + string.Join(" ", of.Overland.Settlements.Select(place => $"{place.Id.Value}@{place.TilePosition.X},{place.TilePosition.Y}"))
+                + " " + string.Join(" ", Enumerable.Range(0, PlanOf(game, of).Buildings.Count).Select(house => PlanOf(game, of).UseOf(house)));
+            (string Look, string Save) Cold(string save)
+            {
+                var fresh = new WorldFactory().Create(roomSeed: 7);
+                var opened = new DomainSimulationAdapter(fresh);
+                opened.RestoreStateJson(save);
+                return (Look(opened, fresh), opened.ExportStateJson());
+            }
+            Assert.That(Cold(other).Look, Is.Not.EqualTo(Cold(one).Look), "the two are different places");
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            foreach (string save in new[] { one, other, one, other })
+            {
+                var alone = Cold(save);
+                adapter.RestoreStateJson(save);
+                Assert.That(Look(adapter, world), Is.EqualTo(alone.Look));
+                AssertSame(alone.Save, adapter.ExportStateJson(), "opened over the other");
+            }
+            TestContext.WriteLine($"eight openings in {watch.ElapsedMilliseconds} ms");
         }
 
         // An autosave is written while the game goes on, so what was taken down may share nothing with the living world.

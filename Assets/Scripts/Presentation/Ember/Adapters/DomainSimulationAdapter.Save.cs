@@ -42,16 +42,10 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var restored = _saveService.LoadFromJson(json);
             if (restored == null) return;
 
-            // PLAYTEST FIX ("olunce load edince M calismiyor"): saves do not persist the
-            // overland map, and the loader maps data onto a FRESH factory world — CopyFrom
-            // then clobbered the live session's overland with null, killing the world map
-            // after every death->load. The session's overland survives the restore.
-            // A warm reload may switch campaigns, even at the same seed. Only
-            // retain a map belonging to the precise saved world and mode.
-            var liveOverland = _world.IsShortAdventure == restored.IsShortAdventure
-                && object.Equals(_world.WorldProfile, restored.WorldProfile)
-                && (_world.TownFacts.Count > 0) == (restored.TownFacts.Count > 0)
-                && _world.MainQuest.Delves.Count == restored.MainQuest.Delves.Count ? _world.Overland : null;
+            // A save holds no map. It is made again below, also when the game that is left looks like the same one: its map knows
+            // what became of its houses since, and may have been laid out by other rules or for other delves. Only a world
+            // without a profile has nothing to make one of.
+            if (restored.WorldProfile == null) restored.Overland = _world.Overland;
             _world.CopyFrom(restored);
             // Words of the world that was left behind must not land in this one.
             EndConversation();
@@ -69,12 +63,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             _questGuidancePlayerPosition = null;
             _world.PlayerTrail.Clear();
             _billboardOriginResolved = false;
-            if (_world.Overland == null && liveOverland != null)
-                _world.Overland = liveOverland;
 
-            // B02 ('cold Continue loses the world'): saves never persist the overland map -
-            // it is a pure seed derivative. On a FRESH process liveOverland is null too, so
-            // rebuild through the EXACT SeedWorld pipeline. MUST be the planet path +
+            // B02 ('cold Continue loses the world'): rebuild through the EXACT SeedWorld pipeline. MUST be the planet path +
             // Generate(GeneratedWorld, ...) overload: the uint overload takes the flat
             // worldgen route and yields a DIFFERENT map for the same seed (B28 interlock).
             if (_world.Overland == null && _world.WorldProfile != null)

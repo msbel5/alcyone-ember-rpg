@@ -85,6 +85,107 @@ namespace EmberCrpg.Tests.EditMode.Save
             Assert.That(Directory.GetFiles(Path.GetDirectoryName(kept)), Is.Empty);
         }
 
+        /// <summary>FRP-46, SAFE-01: what a player keeps beside a slot under a name that looks like it is theirs.</summary>
+        [TestCase(SaveSlotKind.Quick)]
+        [TestCase(SaveSlotKind.Auto)]
+        [TestCase(SaveSlotKind.Manual)]
+        [TestCase(SaveSlotKind.Legacy)]
+        public void Delete_TakesTheSlotsOwnFiles_AndNothingThatOnlyLooksLikeThem(SaveSlotKind kind)
+        {
+            var repo = new FileSaveRepository(_root);
+            var slot = new SaveSlotId(kind);
+            string file = repo.SlotPath(slot);
+            repo.Save(SaveSlotId.Manual(7), PayloadJson("another", 6, 1), Meta("another", "another"));
+            foreach (string theirs in new[] { ".bak", ".keep", ".v5.personal", ".v0", ".v05", ".v+5", ".v", ".v5.1", ".v5x", ".corrupt.notes", ".corrupt.1", ".corrupt.02", ".tmp.old", "2.bak" })
+                File.WriteAllText(file + theirs, "the player's own " + theirs);
+            Directory.CreateDirectory(file + ".v7");
+            File.WriteAllText(Path.Combine(file + ".v7", "inside"), "a folder of theirs");
+            var before = Files();
+
+            Assert.That(repo.Delete(slot), Is.False, "there is no game in it");
+            Assert.That(Files(), Is.EqualTo(before), "so there is nothing to take away");
+
+            repo.Save(slot, PayloadJson("mine", 6, 1), Meta("mine", "mine"));
+            string[] own = { ".v5", ".v5.2", ".corrupt", ".corrupt.2", ".corrupt.10", ".tmp" };
+            foreach (string mine in own) File.WriteAllText(file + mine, mine);
+            Assert.That(repo.Delete(slot), Is.True);
+            Assert.That(Files(), Is.EqualTo(before), "the slot is gone with its own copies, and the rest is as it was");
+
+            foreach (string mine in own) File.WriteAllText(file + mine, "put here since");
+            before = Files();
+            Assert.That(repo.Delete(slot), Is.False);
+            Assert.That(Files(), Is.EqualTo(before), "an empty slot owns nothing");
+        }
+
+        /// <summary>FRP-46, SAFE-02: the file says itself which version wrote it. The sidecar is written after it and may be missing or old.</summary>
+        [TestCase("old")]
+        [TestCase("broken")]
+        [TestCase("missing")]
+        [TestCase("never written")]
+        public void TheLastFileOfAnOlderVersion_Stays_WhateverTheSidecarSays(string sidecar)
+        {
+            var repo = new FileSaveRepository(_root);
+            string note = repo.MetadataPath(SaveSlotId.Auto), kept = repo.SlotPath(SaveSlotId.Auto) + ".v5", five = PayloadJson("five", 5, 20);
+            Write(repo, five, 5);
+            string old = File.ReadAllText(note);
+            if (sidecar == "never written") Directory.CreateDirectory(note + ".tmp"); // so from now on nobody can write one
+            foreach (string scene in new[] { "six", "six again", "six once more" })
+            {
+                Write(repo, PayloadJson(scene, 6, 21), 6);
+                if (sidecar == "old") File.WriteAllText(note, old);
+                if (sidecar == "broken") File.WriteAllText(note, "{");
+                if (sidecar == "missing") File.Delete(note);
+            }
+            Assert.That(File.ReadAllText(kept), Is.EqualTo(five));
+            Assert.That(Files().Keys.Count(name => name.StartsWith("auto.json")), Is.EqualTo(2), "two files of one version leave no copy");
+            Assert.That(new FileSaveRepository(_root).TryLoadPayload(SaveSlotId.Auto, _ => true, out var now) ? now : null, Is.EqualTo(PayloadJson("six once more", 6, 21)));
+        }
+
+        [Test]
+        public void WhatIsReplaced_StaysBeside_WhenItIsOfAnotherVersion_OrNobodyCanTell()
+        {
+            var repo = new FileSaveRepository(_root);
+            string file = repo.SlotPath(SaveSlotId.Auto);
+            Write(repo, PayloadJson("five", 5, 1), 5);
+            Write(repo, PayloadJson("six", 6, 1), 6);
+            File.WriteAllText(file, PayloadJson("another five", 5, 2)); // put back by hand, under a sidecar that says six
+            Write(repo, PayloadJson("six", 6, 2), 6);
+            File.WriteAllText(file, "half a file");
+            Write(repo, PayloadJson("six", 6, 3), 6);
+            Assert.That(new[] { ".v5", ".v5.2", ".corrupt" }.Select(end => File.ReadAllText(file + end)),
+                Is.EqualTo(new[] { PayloadJson("five", 5, 1), PayloadJson("another five", 5, 2), "half a file" }));
+        }
+
+        /// <summary>FRP-46, SAFE-03: wherever it breaks off, the last good game and its copies are still there and nobody says "saved".</summary>
+        [TestCase("no room to write")]
+        [TestCase("it cannot be read back")]
+        [TestCase("somebody holds the file")]
+        public void AWriteThatBreaksOff_LeavesWhatWasThere(string what)
+        {
+            var repo = new FileSaveRepository(_root);
+            string file = repo.SlotPath(SaveSlotId.Auto);
+            Write(repo, PayloadJson("four", 4, 1), 4);
+            Write(repo, PayloadJson("five", 5, 1), 5);
+            var before = Files();
+            if (what == "no room to write") Directory.CreateDirectory(file + ".tmp");
+            using (what == "somebody holds the file" ? new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read) : null)
+                Assert.That(() => Write(repo, PayloadJson("six", 6, 1), 6, what == "it cannot be read back" ? _ => false : (Func<string, bool>)null), Throws.InstanceOf<SystemException>());
+            var after = Files();
+            after.Remove("auto.json.tmp"); // what could not be put in place yet
+            Assert.That(after, Is.EqualTo(before));
+        }
+
+        private System.Collections.Generic.SortedDictionary<string, string> Files()
+            => new System.Collections.Generic.SortedDictionary<string, string>(Directory.GetFiles(Path.Combine(_root, "saves"), "*", SearchOption.AllDirectories)
+                .ToDictionary(path => path.Substring(Path.Combine(_root, "saves").Length + 1), File.ReadAllText), StringComparer.Ordinal);
+
+        private static void Write(FileSaveRepository repo, string payload, int schema, Func<string, bool> isGood = null)
+        {
+            var meta = Meta("somewhere", "Auto");
+            meta.schemaVersion = schema;
+            repo.Save(SaveSlotId.Auto, payload, meta, isGood);
+        }
+
         [Test]
         public void ListAll_DeterministicOrder_QuickAutoManualAscending()
         {

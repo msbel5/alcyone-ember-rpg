@@ -51,7 +51,7 @@ namespace EmberCrpg.Data.Save
         public void Save(SaveSlotId id, string payloadJson, SaveSlotMetadata meta, Func<string, bool> isGood = null)
         {
             Directory.CreateDirectory(_savesDir);
-            WriteAtomically(SlotPath(id), payloadJson ?? string.Empty, isGood, OlderVersionPath(id, meta));
+            WriteAtomically(SlotPath(id), payloadJson ?? string.Empty, isGood, KeepAs(id, meta));
 
             if (meta == null) return;
             var normalized = NormalizeMetadata(id, meta);
@@ -59,10 +59,29 @@ namespace EmberCrpg.Data.Save
             catch { /* sidecar is reconstructible from payload; never fail the payload commit */ }
         }
 
-        // The last file of an older version stays beside the first one a newer version writes over it.
-        private string OlderVersionPath(SaveSlotId id, SaveSlotMetadata meta)
-            => meta != null && SlotExists(id) && (TryLoadMetadata(id, out var before) || TryReconstructMetadata(id, out before))
-                && before.schemaVersion > 0 && before.schemaVersion < meta.schemaVersion ? SlotPath(id) + ".v" + before.schemaVersion : null;
+        // A file of another version stays beside the one that is written over it, and so does one of which nobody can tell. The
+        // file itself is asked: the sidecar is written after it, so it may be missing or older.
+        private string KeepAs(SaveSlotId id, SaveSlotMetadata meta)
+        {
+            if (meta == null || !SlotExists(id)) return null;
+            int before = SchemaOf(SlotPath(id));
+            return before == meta.schemaVersion ? null : FirstFree(SlotPath(id) + (before > 0 ? ".v" + before : ".corrupt"));
+        }
+
+        // Asked at every save, and a file may have many megabytes: it looks for this one number and takes nothing apart.
+        private static int SchemaOf(string path)
+        {
+            var said = Regex.Match(File.ReadAllText(path), @"schemaVersion\\?""\s*:\s*([0-9]+)");
+            return said.Success && int.TryParse(said.Groups[1].Value, out int version) ? version : 0;
+        }
+
+        // No wall-clock in the name (this Data type is free of DateTime per the determinism guard).
+        private static string FirstFree(string path)
+        {
+            string free = path;
+            for (int n = 2; File.Exists(free); n++) free = path + "." + n;
+            return free;
+        }
 
         public bool SlotExists(int slot) => File.Exists(SlotPath(slot));
 
@@ -95,31 +114,28 @@ namespace EmberCrpg.Data.Save
             return true;
         }
 
-        /// <summary>Delete payload+sidecar+siblings (corrupt, older version) for a named slot. Best-effort and
-        /// non-throwing; returns whether the payload existed before delete.</summary>
+        // The copies this class makes beside a slot, by their whole name. Whatever else lies there is the player's.
+        private const string OwnCopies = @"\.(tmp|(v[1-9][0-9]*|corrupt)(\.([2-9]|[1-9][0-9]+))?)$";
+
+        /// <summary>Deletes the game in this slot with its sidecar and the copies that were kept of it. An empty slot owns nothing.
+        /// Throws when the game itself cannot be deleted, and then its copies are still there.</summary>
         public bool Delete(SaveSlotId id)
         {
             var payloadPath = SlotPath(id);
-            var sidecarPath = MetadataPath(id);
-            var existed = File.Exists(payloadPath);
-
-            TryDelete(payloadPath);
-            TryDelete(sidecarPath);
-            TryDeleteSiblings(payloadPath);
-            return existed;
+            if (!File.Exists(payloadPath)) return false;
+            File.Delete(payloadPath);
+            TryDelete(MetadataPath(id));
+            foreach (var file in Directory.GetFiles(_savesDir))
+                if (Regex.IsMatch(Path.GetFileName(file), "^" + Regex.Escape(Path.GetFileName(payloadPath)) + OwnCopies)) TryDelete(file);
+            return true;
         }
 
         private static void Quarantine(string path)
         {
             try
             {
-                // DET-06: preserve every corrupt save for forensics instead of overwriting the last
-                // one. Pick the first free ".corrupt[.N]" name — deterministic, no wall-clock (keeps
-                // this Data type free of DateTime per the determinism guard).
-                var dest = path + ".corrupt";
-                int n = 1;
-                while (File.Exists(dest)) dest = path + ".corrupt." + (++n);
-                File.Move(path, dest);
+                // DET-06: preserve every corrupt save for forensics instead of overwriting the last one.
+                File.Move(path, FirstFree(path + ".corrupt"));
             }
             catch { /* best-effort; never throw from the load path */ }
         }
@@ -210,21 +226,6 @@ namespace EmberCrpg.Data.Save
             try
             {
                 if (File.Exists(path)) File.Delete(path);
-            }
-            catch { /* best-effort */ }
-        }
-
-        private void TryDeleteSiblings(string payloadPath)
-        {
-            try
-            {
-                if (!Directory.Exists(_savesDir)) return;
-                var prefix = Path.GetFileName(payloadPath) + ".";
-                foreach (var file in Directory.GetFiles(_savesDir))
-                {
-                    if (!Path.GetFileName(file).StartsWith(prefix, StringComparison.Ordinal)) continue;
-                    TryDelete(file);
-                }
             }
             catch { /* best-effort */ }
         }

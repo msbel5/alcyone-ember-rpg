@@ -505,7 +505,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                     break;
                 case "savegame":
                     RefreshLiveSaveLoad();
-                    _activeSaveLoad = new SaveLoadView(c, StepBack, SaveSlot, LoadSlot);
+                    _activeSaveLoad = new SaveLoadView(c, StepBack, SaveSlot, LoadSlot, DeleteSlot);
                     break;
             }
             // Every view calls stageCanvas.Add(_overlay) exactly once, so the newly-added last child IS this
@@ -1429,6 +1429,12 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
 
             var result = saveSink.SaveToSlot(slot);
             RefreshLiveSaveLoad(result.Message);
+            _activeSaveLoad?.Refresh();
+        }
+
+        private void DeleteSlot(EmberCrpg.Data.Save.SaveSlotId slot)
+        {
+            RefreshLiveSaveLoad(EmberCrpg.Presentation.Ember.Save.EmberSaveService.DeleteFromUi(slot).Message);
             _activeSaveLoad?.Refresh();
         }
 

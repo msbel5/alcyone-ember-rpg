@@ -212,5 +212,49 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Assert.That(Mathf.Abs(Mathf.DeltaAngle(Yaw, looked)), Is.LessThan(2f));
             Assert.That(Free, Is.True, Everything);
         }
+
+        /// <summary>FRP-46, SAFE-05: one game of two is deleted, after a question, and nothing that only lies beside it.</summary>
+        [UnityTest]
+        public IEnumerator ADeletedGame_IsGone_AndNothingElseIs()
+        {
+            yield return NewAdventure();
+            string folder = System.IO.Path.Combine(Saves, "saves"), place = System.IO.Path.Combine(folder, "manual_0.json");
+            string Beside() => string.Join(" ", System.IO.Directory.GetFiles(folder).Where(file => !file.EndsWith("manual_0.json") && !file.EndsWith("manual_0.meta.json"))
+                .OrderBy(file => file, System.StringComparer.Ordinal).Select(file => System.IO.Path.GetFileName(file) + ":" + System.IO.File.ReadAllText(file).GetHashCode()));
+            int gold = World.PlayerGold;
+            yield return Tap(Keys.f5Key);
+            yield return Tap(Keys.escapeKey);
+            yield return Click("Save / Load");
+            yield return Click(Screen2D.Query<Button>().ToList().First(b => b.text == "SAVE" && Drawn(b) && b.parent.Query<Label>().ToList().Any(l => l.text == "Manual 1")));
+            Assert.That(System.IO.File.Exists(place), Is.True, Everything);
+            foreach (string mine in new[] { ".bak", ".keep", ".v5.personal" }) System.IO.File.WriteAllText(place + mine, "a copy of my own");
+            string before = Beside();
+
+            Button Last(string text) => Screen2D.Query<Button>().ToList().Last(b => b.text == text && Drawn(b));
+            yield return Click(Last("DELETE"));
+            Assert.That(Shows("with the older copies"), Is.True, Everything);
+            PlayerRoutes.Picture("delete-asks");
+            yield return Frames(2);
+            yield return Click("KEEP IT");
+            Assert.That(System.IO.File.Exists(place) && !Shows("KEEP IT"), Is.True, Everything);
+            yield return Click(Last("DELETE"));
+            yield return Click("DELETE FOR GOOD");
+            Assert.That(Shows("Deleted "), Is.True, Everything);
+            Assert.That((System.IO.File.Exists(place), Beside()), Is.EqualTo((false, before)));
+
+            // In the menu it is gone too, and the other one opens.
+            yield return Tap(Keys.escapeKey);
+            yield return Tap(Keys.escapeKey);
+            yield return Tap(Keys.escapeKey);
+            yield return Click("Main Menu");
+            yield return Until(() => InTheMenu && Shows("Resume"), "the main menu");
+            yield return Click("Load Game");
+            yield return Until(() => Shows("OCCUPIED"), "the list of saves");
+            Assert.That((Texts("DELETE").Count, Beside()), Is.EqualTo((Texts("OCCUPIED").Count, before)));
+            yield return Click(Screen2D.Query<Button>().ToList().Where(b => b.text == "LOAD" && b.enabledInHierarchy && Drawn(b)).ElementAt(1)); // before it stands the tab of that name
+            yield return TheWorldStands();
+            yield return Frames(5);
+            Assert.That((World.PlayerGold, Beside()), Is.EqualTo((gold, before)));
+        }
     }
 }

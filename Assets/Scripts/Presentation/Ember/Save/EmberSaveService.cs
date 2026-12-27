@@ -104,21 +104,7 @@ namespace EmberCrpg.Presentation.Ember.Save
 
         private void OnApplicationQuit() => FinishAutosave();
 
-        public void DeleteSlot(SaveSlotId slot)
-        {
-            Debug.Log("[EmberSave] slot-delete start " + slot);
-            try
-            {
-                bool existed = Repo.Delete(slot);
-                ShowStatus(existed ? "Save slot deleted." : "Save slot empty.");
-                Debug.Log("[EmberSave] slot-delete ok " + slot);
-            }
-            catch (System.Exception ex)
-            {
-                Debug.LogError("[EmberSave] slot-delete failed: " + ex);
-                ShowStatus("Delete failed.");
-            }
-        }
+        public void DeleteSlot(SaveSlotId slot) => ShowStatus(DeleteFromUi(slot).Message);
 
         public static bool TryAutosaveActiveScene()
         {

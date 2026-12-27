@@ -29,6 +29,22 @@ namespace EmberCrpg.Presentation.Ember.Save
             }
         }
 
+        /// <summary>For good. In the menu there is no service in the scene, so it asks for none.</summary>
+        public static SaveLoadActionResult DeleteFromUi(SaveSlotId slot)
+        {
+            try
+            {
+                bool existed = Repo.Delete(slot);
+                UnityEngine.Debug.Log($"[EmberSave] slot-delete {slot.Kind} result={(existed ? "done" : "empty")}");
+                return new SaveLoadActionResult(existed, existed ? "Deleted " + SaveSlotLabelFormatter.Title(slot) + "." : "There was no save in it.");
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogError("[EmberSave] slot-delete failed: " + ex.GetType().Name);
+                return new SaveLoadActionResult(false, "It could not be deleted. The save is still there.");
+            }
+        }
+
         public SaveLoadActionResult LoadFromUi(SaveSlotId slot)
         {
             try

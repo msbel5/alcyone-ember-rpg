@@ -13,6 +13,8 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         private readonly Action _onClose;
         private readonly Action<SaveSlotId> _onSaveSlot;
         private readonly Action<SaveSlotId> _onLoadSlot;
+        private readonly Action<SaveSlotId> _onDeleteSlot;
+        private SaveSlotId? _asked; // whether it may be deleted
         private VisualElement _body;
         private string _activeTab;
 
@@ -21,8 +23,10 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             Action onClose,
             Action<SaveSlotId> onSaveSlot = null,
             Action<SaveSlotId> onLoadSlot = null,
+            Action<SaveSlotId> onDeleteSlot = null,
             string activeTab = "Save")
         {
+            _onDeleteSlot = onDeleteSlot;
             _onClose = onClose;
             _onSaveSlot = onSaveSlot;
             _onLoadSlot = onLoadSlot;
@@ -127,7 +131,44 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             Border(button, saveMode || slot.HasSave ? Amber : PA(0.18f), 1);
             Radius(button, 7);
             card.Add(button);
+            if (slot.HasSave) card.Add(BuildDelete(slot.SlotId));
             return card;
+        }
+
+        // It asks first, and says what goes with it.
+        private VisualElement BuildDelete(SaveSlotId slot)
+        {
+            var row = Row();
+            row.style.marginTop = 8;
+            row.style.alignItems = Align.Center;
+            row.style.justifyContent = Justify.FlexEnd;
+            void Offer(string text, Color ink, Action click)
+            {
+                var button = new Button(click) { text = text };
+                ResetButton(button);
+                button.style.paddingLeft = button.style.paddingRight = 12;
+                button.style.height = 26;
+                button.style.marginLeft = 8;
+                button.style.color = ink;
+                button.style.fontSize = Px(12);
+                ApplyFont(button, Sans);
+                Border(button, Alpha(ink, 0.45f), 1);
+                Radius(button, 7);
+                row.Add(button);
+            }
+            if (_asked != slot)
+            {
+                Offer("DELETE", ParchDim, () => { _asked = slot; Refresh(); });
+                return row;
+            }
+            var question = Text("Delete this game for good, with the older copies Ember kept of it?", Serif, 13, Parch);
+            question.style.flexGrow = 1;
+            question.style.flexShrink = 1;
+            question.style.whiteSpace = WhiteSpace.Normal;
+            row.Add(question);
+            Offer("KEEP IT", Parch, () => { _asked = null; Refresh(); });
+            Offer("DELETE FOR GOOD", Orange, () => { _asked = null; _onDeleteSlot?.Invoke(slot); });
+            return row;
         }
     }
 }

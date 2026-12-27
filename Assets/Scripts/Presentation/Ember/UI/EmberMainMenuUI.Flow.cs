@@ -49,7 +49,7 @@ namespace EmberCrpg.Presentation.Ember.UI
             if (_loadStage != null) return;
             IgSaveLoadData.Current = InGameUiController.BuildSaveLoadData(state, "Choose a save to load.");
             _loadStage = new InGameStage(root).Canvas;
-            _loadView = new SaveLoadView(_loadStage, CloseLoadList, null, LoadSlot, "Load");
+            _loadView = new SaveLoadView(_loadStage, CloseLoadList, null, LoadSlot, slot => ShowSaves(EmberSaveService.DeleteFromUi(slot).Message), "Load");
         }
 
         private UnityEngine.UIElements.VisualElement _loadStage;
@@ -70,8 +70,12 @@ namespace EmberCrpg.Presentation.Ember.UI
                 OpenSave(data);
                 return;
             }
-            IgSaveLoadData.Current = InGameUiController.BuildSaveLoadData(
-                EmberSaveService.ReadSlotsForMenu(), "That save could not be read. Choose another one.");
+            ShowSaves("That save could not be read. Choose another one.");
+        }
+
+        private void ShowSaves(string status)
+        {
+            IgSaveLoadData.Current = InGameUiController.BuildSaveLoadData(EmberSaveService.ReadSlotsForMenu(), status);
             _loadView?.Refresh();
         }
 
