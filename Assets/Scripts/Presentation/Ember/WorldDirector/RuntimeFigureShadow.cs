@@ -84,7 +84,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 foreach (var piece in batch.Build(part)) piece.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.ShadowsOnly;
                 return part;
             }
-            Part("OwnTrunk", Vector3.zero, body => body.AddRound("OwnBody", Vector3.zero, cloth, 8, false, (0f, 0.78f), (0.17f, 0.8f), (0.19f, 0.95f), (0.16f, 1.12f), (0.22f, 1.4f), (0.18f, 1.5f), (0.06f, 1.55f), (0.07f, 1.6f), (0.11f, 1.7f), (0.1f, 1.82f), (0f, 1.86f)));
+            Part("OwnTrunk", Vector3.zero, body => body.AddRound("OwnBody", Vector3.zero, cloth, 8, false, (0f, 0.78f), (0.17f, 0.8f), (0.19f, 0.95f), (0.16f, 1.12f), (0.2f, 1.38f), (0.19f, 1.46f), (0.09f, 1.52f), (0.085f, 1.57f), (0.125f, 1.65f), (0.13f, 1.74f), (0.09f, 1.83f), (0f, 1.87f)));
             for (int side = 0; side < 2; side++)
             {
                 float hand = side == 0 ? -1f : 1f;
@@ -93,7 +93,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                     leg.AddBeam("OwnBody", Vector3.zero, new Vector3(0f, -Hips, 0f), 0.17f, 0.1f, cloth);
                     leg.AddBeam("OwnBody", new Vector3(0f, 0.04f - Hips, -0.05f), new Vector3(0f, 0.04f - Hips, 0.2f), 0.09f, 0.08f, cloth);
                 });
-                var arm = Part("OwnArm", new Vector3(0.24f * hand, 1.44f, 0f), limb => limb.AddBeam("OwnBody", Vector3.zero, new Vector3(0.05f * hand, -0.66f, 0.06f), 0.11f, 0.08f, cloth));
+                var arm = Part("OwnArm", new Vector3(0.21f * hand, 1.43f, 0f), limb => limb.AddBeam("OwnBody", Vector3.zero, new Vector3(0.05f * hand, -0.64f, 0.08f), 0.13f, 0.12f, cloth));
                 if (side == 0) _leftArm = arm.gameObject;
             }
             _last = transform.position;

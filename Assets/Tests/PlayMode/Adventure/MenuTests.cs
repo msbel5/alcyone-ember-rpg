@@ -122,6 +122,49 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Note("arrived: " + sheet);
         }
 
+        /// <summary>The owner found SKIP REVEAL grey in every game (27 December). Whoever skips it in a large world and begins at once is
+        /// faster than the world: then the game waits for it, and it is the world that was shown.</summary>
+        [UnityTest]
+        public IEnumerator TheHistoryOfALargeWorld_CanBeSkippedAtOnce()
+        {
+            yield return ToTheMenu();
+            yield return Click("New Game  ·  Open World");
+            var picks = new[] { null, "grim", "survival", "crossroads", null, "The Kiln", null, "Rogue", null, null, null };
+            float skipped = 0f, longest = 0f;
+            for (int step = 1; step <= 11; step++)
+            {
+                yield return Until(() => Shows($"STEP {step} / 11"), "step " + step, 3600);
+                yield return Frames(3);
+                if (step == 1) Screen2D.Q<TextField>().value = "Cinder Vey";
+                for (int question = 1; step == 5 && question <= 10; question++)
+                {
+                    yield return Click(Choice(string.Empty, 1));
+                    yield return Frames(3);
+                }
+                if (step == 5) continue;
+                if (picks[step - 1] != null) yield return Click(Choice(picks[step - 1]));
+                yield return Frames(3);
+                if (step == 10)
+                {
+                    PlayerRoutes.Picture("skip-reveal");
+                    yield return Frames(2);
+                    Assert.That(Choice("Skip Reveal") ?? Choice("Enter the World"), Is.Not.Null, "it can be pressed from the first moment on");
+                    skipped = Time.realtimeSinceStartup;
+                }
+                yield return Click(Choice(step == 11 ? "BEGIN YOUR STORY" : "→"));
+                if (step == 10) yield return Until(() => Shows("STEP 11 / 11"), "the last page, with one click", 5);
+            }
+            for (float last = Time.realtimeSinceStartup; Game == null || Rig == null; last = Time.realtimeSinceStartup)
+            {
+                yield return null;
+                longest = Mathf.Max(longest, Time.realtimeSinceStartup - last);
+                Assert.That(last - skipped, Is.LessThan(120f), "the world");
+            }
+            yield return TheWorldStands();
+            Note($"from the skip to the first step {Time.realtimeSinceStartup - skipped:0.0} s, the longest picture {longest:0.0} s, {World.Overland.Settlements.Count} places, {World.MainQuest.RequiredInscriptions} pieces");
+            Assert.That((World.IsShortAdventure, World.MainQuest.RequiredInscriptions, World.PlayerProfile.SkillIds.Count()), Is.EqualTo((false, 3, 5)));
+        }
+
         [UnityTest]
         public IEnumerator TheMenu_SaysWhatIsMissing_AndResumeBringsTheSameWorldBack()
         {

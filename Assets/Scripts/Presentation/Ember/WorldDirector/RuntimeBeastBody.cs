@@ -43,7 +43,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private Transform[] _bones;
         private BeastSculptor.Body _body;
         private Vector3 _last;
-        private float _stride, _speed, _lift, _slope, _slopeNow, _nextFeel, _odd, _size = 1f, _leg, _shownAt;
+        private float _stride, _speed, _lift, _slope, _slopeNow, _nextFeel, _odd, _size = 1f, _leg;
         private bool _failed, _foe;
 
         public bool IsShown => _stand != null && _stand.gameObject.activeSelf;
@@ -75,7 +75,6 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             {
                 _stand.gameObject.SetActive(shown);
                 _figure.enabled = !shown;
-                _shownAt = Time.time;
             }
             var way = transform.position - _last;
             way.y = 0f;

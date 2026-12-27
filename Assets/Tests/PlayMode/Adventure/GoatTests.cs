@@ -202,6 +202,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 PlayerRoutes.Picture($"{kind}-looks-back");
                 yield return Frames(3);
                 one.Root.GetComponent<ActorCombatFeedbackView>().Fall();
+                yield return Frames(3);
+                Assert.That(one.Body.Lies, Is.False, "it falls, it does not lie there at once");
                 yield return Until(() => one.Body.Lies, "it to lie there", 200);
                 yield return Frames(3);
                 var lies = new Mesh();

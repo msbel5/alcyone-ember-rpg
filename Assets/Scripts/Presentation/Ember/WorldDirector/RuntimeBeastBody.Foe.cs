@@ -15,6 +15,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private Color _dyed = Color.white;
         private float _sees; // how far it has turned its head to the player
         private float _fallen = -1f; // from nought to one, less while it is up
+        private bool _stood;
 
         /// <summary>Whether its body lies on the ground.</summary>
         public bool Lies => IsShown && _fallen >= 1f;
@@ -41,7 +42,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             {
                 if (_fallen < 0f)
                 {
-                    _fallen = Time.time - _shownAt < 0.5f ? 1f : 0f; // it lay there before anybody came
+                    _fallen = _stood ? 0f : 1f; // or it lay there before anybody came
                     _drawn.sharedMaterials = new[] { _drawn.sharedMaterial, _drawn.sharedMaterial }; // and its eyes go out
                     _drawn.SetPropertyBlock(_dye, 1);
                 }
@@ -49,6 +50,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 Lie(Mathf.SmoothStep(0f, 1f, _fallen));
                 return true;
             }
+            _stood = true;
             var to = eye.position - transform.position;
             to.y = 0f;
             if (to.magnitude < 7f && _speed < 0.5f) _turn.LookTo(Vector3.RotateTowards(_turn.Heading, to.normalized, Time.deltaTime * 5f, 0f));

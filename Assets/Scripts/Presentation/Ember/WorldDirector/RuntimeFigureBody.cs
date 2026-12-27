@@ -19,7 +19,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     public sealed class RuntimeFigureBody : MonoBehaviour
     {
         private const float Near = 22f, Far = 26f;
-        private const float Painted = 1.4f; // the painter gave them shadows already, and the sun of the world gives them its own
+        private const float Painted = 1.2f; // the painter gave them shadows already, and the sun of the world gives them its own
         // In parts of its height: how far a standing foot goes under the body, how high the other is lifted, and where the ankle is.
         private const float Reach = 0.38f, Lift = 0.05f, HemReach = 0.15f, HemLift = 0.01f, Ankle = 0.04f;
 
