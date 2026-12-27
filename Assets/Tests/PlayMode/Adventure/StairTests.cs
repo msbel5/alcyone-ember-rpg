@@ -28,21 +28,26 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             feet.enabled = true;
         }
 
-        private IEnumerator Climb(HouseStair stair, bool up)
+        private IEnumerator Climb(HouseStair stair, bool up, bool run = false)
         {
+            var feet = Rig.GetComponent<CharacterController>();
+            bool struck = false;
             GridPosition from = stair.Cell(up ? 0 : 4, 0), to = stair.Cell(up ? 4 : 0, 0);
             yield return Face(Spot(to) + Vector3.up * Rig.position.y);
             float began = Time.time, lastY = Rig.position.y, jolt = 0f;
+            if (run) Press(Keys.leftShiftKey);
             Press(Keys.wKey);
             while (Time.time - began < 9f && (up ? Rig.position.y < HouseStair.Storey - 0.02f : Rig.position.y > 0.2f))
             {
                 yield return null;
                 jolt = Mathf.Max(jolt, Mathf.Abs(Rig.position.y - lastY));
                 lastY = Rig.position.y;
+                struck |= (feet.collisionFlags & CollisionFlags.Above) != 0;
             }
-            Release(Keys.wKey);
+            LetGo();
+            Assert.That(struck, Is.False, $"the head struck something on the way {(up ? "up" : "down")}");
             yield return Frames(3);
-            Note($"{(up ? "up" : "down")} in {Time.time - began:0.0} s, {jolt * 100f:0} cm at most in one picture, now {Rig.position.y:0.00} m high at {Apart(Rig.position, Spot(to)):0.0} m from the {(up ? "landing" : "foot")}");
+            Note($"{(up ? "up" : "down")}{(run ? " at a run" : "")} in {Time.time - began:0.0} s, {jolt * 100f:0} cm at most in one picture, now {Rig.position.y:0.00} m high at {Apart(Rig.position, Spot(to)):0.0} m from the {(up ? "landing" : "foot")}");
             Assert.That(up ? Rig.position.y > HouseStair.Storey - 0.05f : Rig.position.y < 0.3f, Is.True, $"{(up ? "up" : "down")} the stair, but it ended at {Rig.position}, touching {Touching()}");
         }
 
@@ -102,6 +107,11 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Frames(5);
             yield return Climb(stair, up: false);
             Assert.That((Game.Hands.House, Game.Hands.Floor), Is.EqualTo((house, 0)));
+
+            // And at a run, when nobody looks where they put their feet.
+            Put(Spot(stair.Cell(4, 0)) + Vector3.up * (HouseStair.Storey + 0.1f), 0f);
+            yield return Frames(5);
+            yield return Climb(stair, up: false, run: true);
         }
 
         [UnityTest]

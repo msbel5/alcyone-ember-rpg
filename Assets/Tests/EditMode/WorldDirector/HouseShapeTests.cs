@@ -17,7 +17,7 @@ namespace EmberCrpg.Tests.EditMode.WorldDirector
     /// <summary>FRP-32 HOUSE-01: every house of a world as it is built, against the plan and with the body the player has.</summary>
     public sealed class HouseShapeTests
     {
-        private const float Shoulders = 0.35f, Crown = 1.85f;
+        private const float Shoulders = 0.35f, Crown = 1.85f, OntoASill = 0.38f; // the last is what a foot is lifted there, and the skin of the body
 
         /// <summary>Three large worlds and two short adventures. The last seed is the one of the owner's video.</summary>
         private static readonly object[] Worlds =
@@ -39,9 +39,9 @@ namespace EmberCrpg.Tests.EditMode.WorldDirector
         }
 
         /// <summary>What a standing body of that width would touch on its way, the floor it stands on left out.</summary>
-        private static List<string> InTheWay(Vector3 from, Vector3 to, float radius)
+        private static List<string> InTheWay(Vector3 from, Vector3 to, float radius, float crown = Crown)
         {
-            Vector3 feet = Vector3.up * (HouseShape.FloorTop + radius + 0.01f), head = Vector3.up * (Crown - radius);
+            Vector3 feet = Vector3.up * (HouseShape.FloorTop + radius + 0.01f), head = Vector3.up * (crown - radius);
             var way = to - from;
             var touched = Physics.OverlapCapsule(from + feet, from + head, radius).Select(c => c.name);
             if (way.sqrMagnitude > 0f)
@@ -82,7 +82,8 @@ namespace EmberCrpg.Tests.EditMode.WorldDirector
                         if (wall.Gap == WallGap.BackRoom) back++;
                         var gap = new Vector3(house.OriginX + wall.GapX, 0f, house.OriginZ + wall.GapZ);
                         var through = new Vector3(wall.OutX, 0f, wall.OutZ) * 0.5f;
-                        var things = InTheWay(gap - through, gap + through, Shoulders).Concat(InTheWay(gap + through, gap - through, Shoulders)).Distinct().ToList();
+                        const float crown = HouseShape.FloorTop + Crown + OntoASill;
+                        var things = InTheWay(gap - through, gap + through, Shoulders, crown).Concat(InTheWay(gap + through, gap - through, Shoulders, crown)).Distinct().ToList();
                         if (things.Count > 0) Say($"the {wall.Gap} is barred by {string.Join(", ", things)}");
                     }
 

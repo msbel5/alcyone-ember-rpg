@@ -43,7 +43,7 @@ namespace EmberCrpg.Simulation.WorldDirector
             : Gap == WallGap.BackRoom ? TownPlan.InnerDoorWidth : TownPlan.DoorWidth;
         public float GapBottom => Gap == WallGap.Window ? HouseShape.WindowSill : 0f;
         public float GapTop => Gap == WallGap.None ? 0f : Gap == WallGap.Window ? HouseShape.WindowTop
-            : Gap == WallGap.BackRoom ? HouseShape.InnerDoorHeight : HouseShape.DoorHeight;
+            : HouseShape.DoorHeight;
     }
 
     /// <summary>
@@ -53,7 +53,8 @@ namespace EmberCrpg.Simulation.WorldDirector
     /// </summary>
     public static class HouseShape
     {
-        public const float DoorHeight = 2.2f, InnerDoorHeight = 2f;
+        /// <summary>Over a body of 1.85 there is room for the step it takes on the sill, or its head stops it there.</summary>
+        public const float DoorHeight = 2.35f;
         public const float WindowWidth = 1.2f, WindowSill = 1f, WindowTop = 2.1f;
         /// <summary>Upper side of the boards one stands on, over the level ground of the town.</summary>
         public const float FloorTop = 0.06f;
@@ -95,7 +96,7 @@ namespace EmberCrpg.Simulation.WorldDirector
         public static float SideDoorDepth(BuildingPlacement house) => house.HasBackRoom ? 0.25f : 0f;
 
         /// <summary>Lower than the house it leans on, but never lower than its doorway.</summary>
-        public static float SideRoomHeight(BuildingPlacement house) => Math.Max(house.Height * 0.62f, 2.4f);
+        public static float SideRoomHeight(BuildingPlacement house) => Math.Max(house.Height * 0.62f, DoorHeight + 0.1f);
 
         /// <summary>Within the four walls round the middle, that far from the middle of each.</summary>
         public static bool IsInMainRoom(BuildingPlacement house, float x, float z, float clear)

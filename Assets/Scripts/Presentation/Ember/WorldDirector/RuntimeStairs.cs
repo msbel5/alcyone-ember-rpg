@@ -30,21 +30,24 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         {
             HouseShape.Measure(house, 0f, 0f, out _, out _, out float halfDepth, out float halfSide);
             var stair = new HouseStair(house);
-            float back = -halfDepth + Half, front = halfDepth - Half, near = -stair.Hand * (halfSide - Half);
+            float back = -halfDepth + Half, front = halfDepth - Half, near = -stair.Hand * (halfSide - Half), open = stair.Foot + HouseStair.Headroom;
             Box(batch, house, "Floor", boards, back, stair.Head, near, stair.Wall, -Ceiling, HouseShape.FloorTop);
-            Box(batch, house, "Floor", boards, stair.Head, stair.Foot, near, stair.Edge, -Ceiling, HouseShape.FloorTop);
-            Box(batch, house, "Floor", boards, stair.Foot, front, near, stair.Wall, -Ceiling, HouseShape.FloorTop);
+            Box(batch, house, "Floor", boards, stair.Head, open, near, stair.Edge, -Ceiling, HouseShape.FloorTop);
+            Box(batch, house, "Floor", boards, open, front, near, stair.Wall, -Ceiling, HouseShape.FloorTop);
 
             var wood = RuntimeMaterialPalette.Solid(new Color(0.36f, 0.26f, 0.15f));
             const float thick = 0.07f;
-            float edge = stair.Edge - thick / 2f * stair.Hand, end = stair.Foot + thick / 2f; // on the boards, not over the opening
+            float edge = stair.Edge - thick / 2f * stair.Hand, end = open + thick / 2f; // on the boards, not over the opening
             foreach (float high in new[] { 0.5f, Rail })
             {
-                Box(batch, house, "Railing", wood, stair.Head + thick, stair.Foot, edge - thick / 2f, edge + thick / 2f, high - 0.04f, high + 0.03f);
+                Box(batch, house, "Railing", wood, stair.Head + thick, open, edge - thick / 2f, edge + thick / 2f, high - 0.04f, high + 0.03f);
                 Box(batch, house, "Railing", wood, end - thick / 2f, end + thick / 2f, stair.Edge + thick * stair.Hand, stair.Wall, high - 0.045f, high + 0.025f);
             }
             for (int i = 0; i <= HouseStair.Cells; i++) // the last one stands in the corner
-                Box(batch, house, "RailPost", wood, stair.Head + i - 0.05f + (i == 0 ? 0.05f : 0.035f), stair.Head + i + 0.05f + (i == 0 ? 0.05f : 0.035f), edge - 0.05f, edge + 0.05f, HouseShape.FloorTop - 0.01f, Rail + 0.08f);
+            {
+                float post = i == 0 ? stair.Head + 0.05f : i == HouseStair.Cells ? end : stair.Head + i;
+                Box(batch, house, "RailPost", wood, post - 0.05f, post + 0.05f, edge - 0.05f, edge + 0.05f, HouseShape.FloorTop - 0.01f, Rail + 0.08f);
+            }
         }
 
         // Between two depths, two sides and two heights, in whichever order they are named.

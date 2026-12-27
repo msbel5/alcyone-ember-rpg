@@ -14,6 +14,8 @@ namespace EmberCrpg.Simulation.WorldDirector
         public const float Storey = 2.9f, Upstairs = 2.5f;
         /// <summary>The boards of the upper floor hang that far below it: the ceiling one sees from the taproom.</summary>
         public const float Boards = 0.14f;
+        /// <summary>The opening over it begins that far before its lowest step, or one would meet the boards with one's head.</summary>
+        public const float Headroom = 0.5f;
         /// <summary>A house needs that much depth, or the stair would run into its inner wall.</summary>
         public const float Depth = 7.4f;
         /// <summary>Cells it lies on, a metre each, and steps on every one of them.</summary>

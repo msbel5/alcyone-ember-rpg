@@ -205,7 +205,14 @@ namespace EmberCrpg.Presentation.Ember.Camera
             // Proof teleports disable the CharacterController; Move on a disabled controller logs a
             // warning per frame (595× in one lookaround) and does nothing — skip honestly instead.
             if (_controller.enabled)
+            {
+                bool stood = _controller.isGrounded && _verticalVelocity <= 0f;
                 _controller.Move(motion * Time.deltaTime);
+                // Down a stair the feet stay on it. Without this somebody who ran flew off its head and struck the ceiling with their own.
+                float down = _controller.stepOffset + new Vector2(motion.x, motion.z).magnitude * Time.deltaTime;
+                if (stood && !_controller.isGrounded && Physics.Raycast(transform.position + Vector3.up * 0.1f, Vector3.down, down + 0.1f, ~(1 << 2), QueryTriggerInteraction.Ignore))
+                    _controller.Move(Vector3.down * down);
+            }
             
             // FOV Kick logic
             if (_cam != null)

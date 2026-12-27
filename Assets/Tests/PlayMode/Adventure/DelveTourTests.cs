@@ -51,6 +51,9 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Vector3 Beside(float along) => corridor.TransformPoint(lane, 0f, along);
             bool nearSideFirst = Apart(Rig.position, Beside(-2f)) < Apart(Rig.position, Beside(2f));
             float near = nearSideFirst ? -2.2f : 2.2f;
+            yield return Within(corridor.TransformPoint(0.4f, 0f, near * 3f));
+            yield return LookAt(corridor.TransformPoint(0f, 1.9f, 0f)); // the frame of the doorway, where two ends of stone flickered
+            PlayerRoutes.Picture($"delve-doorway-{seed}");
             yield return Within(corridor.TransformPoint(0f, 0f, near));
             int health = Hero.Vitals.Health.Current;
             yield return Follow(new[] { Beside(near), Beside(0f), Beside(-near) }, 0.25f);

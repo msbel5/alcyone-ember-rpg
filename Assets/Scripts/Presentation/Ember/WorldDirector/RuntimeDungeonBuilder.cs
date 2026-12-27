@@ -40,12 +40,11 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var archetype = RuntimeDungeonArchetype.For((int)ground.Seed);
             // F29: the bestiary reads the archetype from the layout info (single-writer rule).
             RuntimeDungeonLayoutInfo.RecordArchetype(archetype.Name);
-            // SATILABILIRLIK: flat Solid() walls read as an unfinished blockout. The shipped
-            // wall_* core textures carry the painted stonework; the archetype colour survives
-            // as the tint, so delve families keep their identity. Textured() falls back to the
-            // old flat tint when the texture is missing — never worse than before.
-            var rock = RuntimeMaterialPalette.Textured("wall_combatdungeon", archetype.Rock, tiling: 0.5f);
-            var floor = RuntimeMaterialPalette.Textured("env_combatdungeon", archetype.Floor, tiling: 0.5f); // flagstones: one must see where the plate is
+            // The painted stonework runs on in metres over every wall, so a narrow jamb has stones of the same size. The
+            // archetype colour is its tint, and all there is where the picture is missing.
+            var rock = RuntimeMaterialPalette.House("wall_combatdungeon", archetype.Rock, 1f / 3f);
+            var floor = RuntimeMaterialPalette.House("env_combatdungeon", archetype.Floor, 1f / 4f); // flagstones: one must see where the plate is
+            foreach (var stone in new[] { rock, floor }) if (stone.mainTexture != null) stone.mainTexture.wrapMode = TextureWrapMode.Mirror; // turned over at each edge, or a row of stones is cut in two there
 
             foreach (var room in rooms)
             {
@@ -89,7 +88,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 float length = passage.Span + 0.6f; // into both walls
                 // A hair lower than the rooms: two floors on one height flicker where they overlap.
                 Slab(corridor, $"C{passage.Id}Floor", new Vector3(0f, 0.045f, 0f), new Vector3(DoorGap, 0.1f, length), floor);
-                Slab(corridor, $"C{passage.Id}Roof", new Vector3(0f, 3f, 0f), new Vector3(DoorGap + 0.8f, 0.5f, length), rock);
+                // And its roof ends a little behind its walls: over the corners of a doorway the two ends lay in one plane.
+                Slab(corridor, $"C{passage.Id}Roof", new Vector3(0f, 3f, 0f), new Vector3(DoorGap + 0.8f, 0.5f, length - 0.06f), rock);
                 Slab(corridor, $"C{passage.Id}WallL", new Vector3(-(DoorGap * 0.5f + 0.2f), 0.9f, 0f), new Vector3(0.4f, WallHeight, length), rock);
                 Slab(corridor, $"C{passage.Id}WallR", new Vector3(DoorGap * 0.5f + 0.2f, 0.9f, 0f), new Vector3(0.4f, WallHeight, length), rock);
 
@@ -231,7 +231,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             return highest;
         }
 
-        // A room wall along X or Z, with an optional centred 2.6m door gap (two flanking segments).
+        // A room wall along X or Z, with an optional centred 2.6m door gap (two flanking segments). Each ends inside the wall of
+        // the corridor, which is the frame of the doorway.
         private static void WallWithGap(Transform parent, string name, Vector3 center, float length, bool alongX, bool gap, Material material)
         {
             if (!gap)
@@ -241,19 +242,12 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                     material);
                 return;
             }
-            float seg = (length - DoorGap) * 0.5f;
-            if (seg <= 0.2f) return; // doorway wider than the wall — leave it fully open
-            float off = (DoorGap + seg) * 0.5f;
-            if (alongX)
-            {
-                Slab(parent, name + "a", center + new Vector3(-off, 0f, 0f), new Vector3(seg + 0.2f, WallHeight, 0.4f), material);
-                Slab(parent, name + "b", center + new Vector3(off, 0f, 0f), new Vector3(seg + 0.2f, WallHeight, 0.4f), material);
-            }
-            else
-            {
-                Slab(parent, name + "a", center + new Vector3(0f, 0f, -off), new Vector3(0.4f, WallHeight, seg + 0.2f), material);
-                Slab(parent, name + "b", center + new Vector3(0f, 0f, off), new Vector3(0.4f, WallHeight, seg + 0.2f), material);
-            }
+            float from = DoorGap * 0.5f + 0.2f, to = length * 0.5f + 0.1f;
+            if (to - from <= 0.2f) return; // doorway wider than the wall — leave it fully open
+            var off = (alongX ? Vector3.right : Vector3.forward) * ((from + to) * 0.5f);
+            var size = alongX ? new Vector3(to - from, WallHeight, 0.4f) : new Vector3(0.4f, WallHeight, to - from);
+            Slab(parent, name + "a", center - off, size, material);
+            Slab(parent, name + "b", center + off, size, material);
         }
 
         // Ground height under a world point: ray from high above against all colliders (terrain tiles are
@@ -278,10 +272,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private static void Torch(Transform parent, Vector3 localPosition, float range, Color color, float intensity)
         {
             var torch = Lamp(parent, localPosition, range, color, intensity);
-            var flame = Slab(torch, "Flame", Vector3.zero, new Vector3(0.14f, 0.22f, 0.14f), RuntimeMaterialPalette.Solid(new Color(1f, 0.78f, 0.38f)));
-            var chain = Slab(torch, "Chain", new Vector3(0f, 0.35f, 0f), new Vector3(0.03f, 0.55f, 0.03f), RuntimeMaterialPalette.Solid(new Color(0.12f, 0.12f, 0.13f)));
-            Object.Destroy(flame.GetComponent<Collider>());
-            Object.Destroy(chain.GetComponent<Collider>());
+            Slab(torch, "Flame", Vector3.zero, new Vector3(0.14f, 0.22f, 0.14f), RuntimeMaterialPalette.Solid(new Color(1f, 0.78f, 0.38f)), solid: false);
+            Slab(torch, "Chain", new Vector3(0f, 0.35f, 0f), new Vector3(0.03f, 0.55f, 0.03f), RuntimeMaterialPalette.Solid(new Color(0.12f, 0.12f, 0.13f)), solid: false);
         }
 
         private static Transform Lamp(Transform parent, Vector3 localPosition, float range, Color color, float intensity)
@@ -297,15 +289,12 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             return light.transform;
         }
 
-        private static GameObject Slab(Transform parent, string name, Vector3 localPosition, Vector3 size, Material material)
+        private static GameObject Slab(Transform parent, string name, Vector3 localPosition, Vector3 size, Material material, bool solid = true)
         {
-            var slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            slab.name = name;
-            slab.transform.SetParent(parent, worldPositionStays: false);
+            var box = new RuntimeBoxBatch();
+            box.Add(name, Vector3.zero, size, material, solid);
+            var slab = box.Build(parent)[0];
             slab.transform.localPosition = localPosition;
-            slab.transform.localScale = size;
-            var renderer = slab.GetComponent<MeshRenderer>();
-            if (renderer != null) renderer.sharedMaterial = material;
             return slab;
         }
     }
