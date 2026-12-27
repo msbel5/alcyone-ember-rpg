@@ -229,6 +229,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 meanwhile?.Invoke();
                 yield return Silence("into the microphone " + when);
                 Release(Keys.xKey);
+                if (meanwhile != null) yield return Until(() => SpeechPlaybackHost.Speaking, "what was answered meanwhile, now that the key is up");
                 yield return Until(() => field.value.Length > 0, "the words " + when);
             }
 
@@ -239,7 +240,6 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return HoldTheKey("in the middle of an answer");
             yield return Silence("though they were interrupted");
             yield return HoldTheKey("as an answer comes", () => talk.SelectTopic(talk.GetTopics()[1]));
-            Assert.That(SpeechPlaybackHost.Speaking, Is.True, "what was answered meanwhile is said now");
             yield return Click("ASK");
             yield return Until(() => SpeechPlaybackHost.Speaking, "the answer to what was sent");
         }
