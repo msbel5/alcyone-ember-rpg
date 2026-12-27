@@ -57,7 +57,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         {
             for (float since = Time.realtimeSinceStartup; Time.realtimeSinceStartup - since < 1.5f;)
             {
-                Assert.That(SpeechPlaybackHost.Speaking, Is.False, "somebody speaks on after " + after);
+                Assert.That(SpeechPlaybackHost.Speaking, Is.False, () => $"somebody speaks on after {after}: {(Voice.isPlaying ? "one hears " + Voice.clip.name : "a line waits")}, "
+                    + $"{Time.realtimeSinceStartup - since:0.00} s later in {UnityEngine.SceneManagement.SceneManager.GetActiveScene().name}. On screen: {Everything}");
                 yield return null;
             }
         }
@@ -82,12 +83,30 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             // Whoever is gone says nothing more, and least of all from where they stood.
             yield return TalkTo(merchant);
             yield return Until(() => Voice.isPlaying, "the merchant's greeting");
-            var figure = ViewOf(World.Actors.Get(merchant)).gameObject;
-            figure.SetActive(false);
+            // They have to leave the world: a figure that is only switched off by hand is switched on again as soon as the next
+            // minute is drawn, now and then before the voice has looked for it (Codex, 28 December, once in three runs).
+            var gone = World.Actors.Get(merchant);
+            void LeaveTheWorld()
+            {
+                World.Actors.Remove(merchant);
+                Object.FindFirstObjectByType<EmberCrpg.Presentation.Ember.Bootstrap.EmberWorldHost>().ProjectWorldViewsNow();
+            }
+            LeaveTheWorld();
             yield return Frames(3);
             yield return Silence("they were gone");
-            figure.SetActive(true);
-            yield return Tap(Keys.escapeKey);
+            World.Actors.Add(gone);
+            if (!Free) yield return Tap(Keys.escapeKey);
+            yield return Until(() => Free, "the talk to end");
+
+            // The same while their voice is still being made.
+            yield return TalkTo(merchant);
+            yield return Until(() => SpeechPlaybackHost.Speaking, "the merchant's greeting to be on its way");
+            Assert.That(Voice.isPlaying, Is.False, "it is not made yet");
+            LeaveTheWorld();
+            yield return Frames(3);
+            yield return Silence("they were gone before their voice was there");
+            World.Actors.Add(gone);
+            if (!Free) yield return Tap(Keys.escapeKey);
             yield return Until(() => Free, "the talk to end");
 
             // Somebody else, and a second question before the first is answered to the end.

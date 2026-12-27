@@ -169,8 +169,9 @@ namespace EmberCrpg.Presentation.Ember.Audio
     public sealed class SpeechPlaybackHost : MonoBehaviour
     {
         private static SpeechPlaybackHost s_instance;
-        private readonly Queue<(string path, float pitch, Transform anchor)> _queue =
-            new Queue<(string, float, Transform)>();
+        // "anchored" stays true when the speaker is destroyed, and the reference to them does not tell that from nobody.
+        private readonly Queue<(string path, float pitch, Transform anchor, bool anchored)> _queue =
+            new Queue<(string, float, Transform, bool)>();
         private AudioSource _source;
         private float _nextPoll;
         private Transform _currentAnchor;
@@ -183,9 +184,10 @@ namespace EmberCrpg.Presentation.Ember.Audio
         public static void Enqueue(string wavPath, float pitch, Transform anchor = null)
         {
             Ensure();
-            if (!Speaking) s_instance._anchored = false; // whoever spoke last may be gone, and that silences nobody else
-            s_instance._queue.Enqueue((wavPath, pitch, anchor));
+            s_instance._queue.Enqueue((wavPath, pitch, anchor, anchor != null));
         }
+
+        private static bool IsGone(Transform speaker) => speaker == null || !speaker.gameObject.activeInHierarchy;
 
         public static void Flush()
         {
@@ -213,28 +215,28 @@ namespace EmberCrpg.Presentation.Ember.Audio
             if (_source == null) return;
             // Words must not cover the sound of a foe that draws back for a blow.
             _source.volume = UI.Options.RuntimePlayerSettings.VoiceVolume * (WorldDirector.RuntimeBattleMirror.Active ? 0.3f : 1f);
-            if (_anchored && (_source.isPlaying || _queue.Count > 0) && (_currentAnchor == null || !_currentAnchor.gameObject.activeInHierarchy))
+            bool next = _queue.Count > 0;
+            if (_source.isPlaying ? _anchored && IsGone(_currentAnchor) : next && _queue.Peek().anchored && IsGone(_queue.Peek().anchor))
             {
-                _anchored = false;
-                Flush(); // whoever is gone says nothing more
+                Flush(); // whoever is gone says nothing more, not even what is still being made
                 return;
             }
             if (_currentAnchor != null && _source.isPlaying)
                 transform.position = _currentAnchor.position + Head; // the voice walks with the speaker
-            if (_source.isPlaying || _queue.Count == 0) return;
+            if (_source.isPlaying || !next) return;
             if (Time.unscaledTime < _nextPoll) return;
             _nextPoll = Time.unscaledTime + 0.10f;
 
-            var (path, pitch, anchor) = _queue.Peek();
+            var (path, pitch, anchor, anchored) = _queue.Peek();
             var clip = TryLoadFinishedWav(path);
             if (clip == null) return; // piper still writing - retry on the next poll
             _queue.Dequeue();
             // 'sesler konumsal olmali': NPC clips play FROM the speaker; anchorless clips
             // (player voice, oracle, narration) reset to 2D - a stale blend must never leak.
             _currentAnchor = anchor;
-            _source.spatialBlend = anchor != null ? 1f : 0f;
-            _anchored = anchor != null;
-            if (anchor != null) transform.position = anchor.position + Head;
+            _source.spatialBlend = anchored ? 1f : 0f;
+            _anchored = anchored;
+            if (anchored) transform.position = anchor.position + Head;
             _source.pitch = pitch;
             if (_source.clip != null) Destroy(_source.clip); // every sentence is a clip of its own
             _source.clip = clip;
