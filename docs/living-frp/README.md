@@ -19,7 +19,7 @@ Ember'in amacı, birlikte masaüstü FRP oynayacak bir grup bulamayan kişiye ke
 
 [İnceleme](REVIEW-04.md) · [101 dünya](worlds-04.csv) · [3B ve ses kararı](FORGE-04.md) · [Claude için görev](CLAUDE-HANDOFF.md) · [Mühendislik](ENGINEERING-03.md) · [Kabul](45-release-proof.md)
 
-**Güncel uygulama kaydı.** [FRP-38–45 teslimi](TESLIM-38-45.md), ardından [sahibin 27 Aralık bulguları ve üç boyutlu kişiler](TESLIM-27-ARALIK.md). Codex için [beşinci devir](CODEX-HANDOFF-05.md).
+**Güncel uygulama kaydı.** [FRP-38–45 teslimi](TESLIM-38-45.md), ardından [sahibin 27 Aralık bulguları ve üç boyutlu kişiler](TESLIM-27-ARALIK.md) ve [aynı akşamın dokuz bulgusu](TESLIM-27-ARALIK-2.md). Codex için [altıncı devir](CODEX-HANDOFF-06.md), ondan önceki [beşinci devir](CODEX-HANDOFF-05.md).
 
 **Birleşim bekliyor.** İncelenen kod frp-32-37 dalında 255737c9. [FRP-32–37 teslimi](TESLIM-32-37.md) ve [üçüncü devir](CODEX-HANDOFF-03.md) bir önceki turun kanıtıdır. [Üçüncü inceleme](REVIEW-03.md) tarihsel bağlam sağlar.
 
