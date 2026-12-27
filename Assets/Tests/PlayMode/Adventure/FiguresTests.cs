@@ -54,7 +54,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 if (views.Count == 0) { wrong.Add($"{actor.Name} is here at {Local(actor.Position)} and nobody is to be seen"); continue; }
                 if (views.Count > 1) wrong.Add($"{actor.Name} is to be seen {views.Count} times");
                 var picture = views[0].GetComponentsInChildren<SpriteRenderer>(true).FirstOrDefault(s => s.name == "Billboard");
-                if (picture == null || !picture.enabled || !picture.gameObject.activeInHierarchy || picture.sprite == null || picture.color.a < 0.2f) wrong.Add($"{actor.Name} stands there and is not drawn");
+                if (picture == null || !picture.enabled && views[0].GetComponent<RuntimeFigureBody>()?.IsShown != true || !picture.gameObject.activeInHierarchy || picture.sprite == null || picture.color.a < 0.2f) wrong.Add($"{actor.Name} stands there and is not drawn");
                 pairs.Add((views[0], actor));
             }
             foreach (var stranger in drawn.Where(row => !far.ContainsKey(row.Key) && World.Actors.TryGet(row.Key, out var someone) && someone.IsAlive)) wrong.Add($"{World.Actors.Get(stranger.Key).Name} is drawn here and is somewhere else");

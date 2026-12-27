@@ -1,0 +1,229 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using EmberCrpg.Presentation.Ember.Forge;
+using EmberCrpg.Presentation.Ember.Runtime;
+using EmberCrpg.Presentation.Ember.Sprites;
+using EmberCrpg.Presentation.Ember.UI.Options;
+using EmberCrpg.Presentation.Ember.Views;
+using EmberCrpg.Presentation.Ember.WorldDirector;
+using EmberCrpg.Simulation.Forge;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.TestTools;
+
+namespace EmberCrpg.Tests.PlayMode.Adventure
+{
+    /// <summary>People in the round, whom the model of this computer makes out of their own pictures. Where it is not installed the pictures stay, and that is all there is to see.</summary>
+    public sealed class PeopleTests : SceneDriver
+    {
+        private bool _before;
+
+        [SetUp]
+        public void Remember() => _before = RuntimePlayerSettings.PeopleInTheRound;
+
+        [TearDown]
+        public void PutBack() => RuntimePlayerSettings.PeopleInTheRound = _before;
+
+        private sealed class Person
+        {
+            public GameObject Root;
+            public SpriteRenderer Picture;
+            public RuntimeFigureBody Body;
+        }
+
+        // Somebody for the camera alone, put together as those who live in the town are.
+        private static Person Put(string figure, Vector3 spot)
+        {
+            var one = new Person { Root = new GameObject("Shown " + figure) };
+            one.Root.transform.position = spot;
+            var board = new GameObject("Billboard");
+            board.transform.SetParent(one.Root.transform, worldPositionStays: false);
+            one.Picture = board.AddComponent<SpriteRenderer>();
+            one.Picture.sprite = GeneratedCoreSpriteLoader.TryLoadRelativeSprite("Assets/Generated/Core/" + figure + ".png");
+            Assert.That(one.Picture.sprite, Is.Not.Null, figure);
+            float tall = FigureLooks.HeightOf(figure, 1);
+            board.transform.localPosition = Vector3.up * (tall / 2f);
+            board.transform.localScale = Vector3.one * (tall / one.Picture.sprite.bounds.size.y);
+            RuntimeFigureLight.On(one.Picture, one.Root.transform);
+            board.AddComponent<CameraFacingBillboard>();
+            RuntimeFigureBody.On(one.Root, one.Picture, figure, tall, foe: false);
+            one.Body = one.Root.GetComponent<RuntimeFigureBody>();
+            return one;
+        }
+
+        private static Vector3 Floor(Vector3 at) => Physics.Raycast(at + Vector3.up * 3f, Vector3.down, out var hit, 8f, ~(1 << 2), QueryTriggerInteraction.Ignore) ? hit.point : at;
+
+        private static IEnumerator Soon(System.Func<bool> done, string what, float seconds)
+        {
+            for (float asked = Time.realtimeSinceStartup; !done(); )
+            {
+                Assert.That(Time.realtimeSinceStartup - asked, Is.LessThan(seconds), what);
+                yield return null;
+            }
+        }
+
+        private static void NeedsTheModel()
+        {
+            if (!FigureForge.HasModel || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("the model for bodies in the round is not here");
+        }
+
+        [UnityTest]
+        [UnityPlatform(RuntimePlatform.WindowsEditor)]
+        public IEnumerator WithoutTheirModel_ThePicturesStay()
+        {
+            yield return NewAdventure();
+            if (FigureForge.HasModel) Assert.Ignore("it is here");
+            RuntimePlayerSettings.PeopleInTheRound = true;
+            var one = Put("art_scholar_clerk", Floor(Rig.position + Rig.forward * 3f));
+            yield return Frames(30);
+            Assert.That((one.Body.IsShown, one.Picture.enabled), Is.EqualTo((false, true)));
+            Object.Destroy(one.Root);
+        }
+
+        [UnityTest]
+        public IEnumerator AFigure_GetsABodyOutOfItsPicture_ThatWalksAndLies([Values("art_guard_watchman", "art_scholar_reader", "art_blacksmith")] string figure)
+        {
+            yield return NewAdventure();
+            NeedsTheModel();
+            var eye = UnityEngine.Camera.main.transform;
+            var middle = Floor(Rig.position + Rig.forward * 3.4f);
+            RuntimePlayerSettings.PeopleInTheRound = false;
+            var one = Put(figure, middle);
+            yield return Frames(20);
+            Assert.That((one.Body.IsShown, one.Picture.enabled), Is.EqualTo((false, true)), "who does not ask for it sees what was always there");
+            PlayerRoutes.Picture(figure + "-0-picture");
+            RuntimePlayerSettings.PeopleInTheRound = true;
+            float asked = Time.realtimeSinceStartup;
+            yield return Soon(() => one.Body.IsShown, "the body", 90f);
+            Note($"{figure} has {one.Body.Faces} faces and stood there {Time.realtimeSinceStartup - asked:0.0} s after it was asked for");
+            Assert.That(one.Picture.enabled, Is.False);
+
+            // Across the view first: a foot that stands does not slide. Then once round in a ring, so that one sees every side of it.
+            Vector3 right = eye.right, ahead = Vector3.Cross(eye.right, Vector3.up);
+            float walked = 0f, slid = 0f, highest = 0f, lowest = 0f;
+            var before = new Vector3[2];
+            for (float gone = 0f, step = 0f; gone < 4f; gone += step)
+            {
+                step = 1.3f * Time.deltaTime;
+                one.Root.transform.position = Floor(middle + right * (gone - 2f));
+                yield return null; // its feet were set at the end of the last picture, for the spot it stood on then
+                for (int leg = 0; leg < 2; leg++)
+                {
+                    var foot = one.Body.FootAt(leg);
+                    float up = foot.y - one.Root.transform.position.y;
+                    (highest, lowest) = (Mathf.Max(highest, up), Mathf.Min(lowest, up));
+                    var moved = foot - before[leg];
+                    moved.y = 0f;
+                    if (gone > 0.8f && up < 0.012f && moved.magnitude < 0.3f) slid += moved.magnitude;
+                    before[leg] = foot;
+                }
+                if (gone > 0.8f) walked += step;
+            }
+            Note($"{figure} went {walked:0.0} m, its standing feet slid {slid / 2f:0.00} m each, a foot was lifted {highest * 100f:0} cm at most and was {-lowest * 100f:0.0} cm in the ground");
+            Assert.That(one.Body.Strides, Is.EqualTo(figure != "art_scholar_reader"), "under her robe one sees no legs");
+            if (one.Body.Strides) Assert.That(slid / 2f, Is.LessThan(walked * 0.08f));
+            Assert.That(lowest, Is.GreaterThan(-0.03f));
+            int taken = 0;
+            for (float turn = 0f; turn < Mathf.PI * 2f; turn += 1.2f * Time.deltaTime / 1.1f)
+            {
+                one.Root.transform.position = Floor(middle + right * (Mathf.Sin(turn) * 1.1f) + ahead * (1.1f - Mathf.Cos(turn) * 1.1f));
+                yield return null;
+                if (turn > taken * Mathf.PI / 4f) PlayerRoutes.Picture($"{figure}-1-round-{taken++}");
+            }
+
+            one.Root.transform.position = middle;
+            yield return new WaitForSeconds(1.2f);
+            for (int leg = 0; leg < 2; leg++) Assert.That(one.Body.FootAt(leg).y - middle.y, Is.InRange(-0.02f, 0.02f), "both feet on the ground when it stands");
+            PlayerRoutes.Picture(figure + "-2-stands");
+            one.Picture.color = Color.red;
+            yield return Frames(2);
+            PlayerRoutes.Picture(figure + "-3-struck");
+            one.Picture.color = Color.white;
+            var board = one.Picture.transform;
+            board.GetComponent<CameraFacingBillboard>().enabled = false;
+            (board.localRotation, board.localPosition) = (Quaternion.Euler(90f, 0f, 0f), new Vector3(0f, 0.15f, 0f));
+            yield return Frames(3);
+            Assert.That(Mathf.Abs(one.Root.transform.Find("Body").up.y), Is.LessThan(0.01f), "it lies where its picture lies");
+            PlayerRoutes.Picture(figure + "-4-lies");
+
+            // From afar the picture stands for it, and the switch takes the body back at once.
+            one.Root.transform.position = Floor(eye.position + eye.forward * 30f);
+            yield return Until(() => !one.Body.IsShown && one.Picture.enabled, "the picture to stand for it", 300);
+            one.Root.transform.position = middle;
+            yield return Until(() => one.Body.IsShown, "the body again", 300);
+            RuntimePlayerSettings.PeopleInTheRound = false;
+            yield return Frames(3);
+            Assert.That((one.Body.IsShown, one.Picture.enabled), Is.EqualTo((false, true)));
+            Object.Destroy(one.Root);
+        }
+
+        /// <summary>Everybody who has a picture in a row, for the eye, and how long it takes to make them all.</summary>
+        [UnityTest]
+        public IEnumerator EverybodyWhoIsPainted_CanBeSeenFromAllSides()
+        {
+            yield return NewAdventure();
+            NeedsTheModel();
+            RuntimePlayerSettings.PeopleInTheRound = true;
+            var names = new[]
+            {
+                "art_bard", "art_beggar_fixed", "art_blacksmith", "art_farmer_field", "art_farmer_hand", "art_guard_watchman", "art_healer_bonesetter", "art_healer_herbwife", "art_innkeeper", "art_innkeeper_cook", "art_innkeeper_hostess",
+                "art_knight", "art_merchant_broker", "art_merchant_pedlar", "art_noble_elder", "art_noble_lady", "art_priest_abbess", "art_sage", "art_scholar_clerk", "art_scholar_reader", "art_spy", "art_witch",
+            };
+            Vector3 ahead = Rig.forward, right = Rig.right;
+            float asked = Time.realtimeSinceStartup;
+            var all = names.Select((name, i) => Put(name, Floor(Rig.position + ahead * (4f + i / 8 * 1.6f) + right * ((i % 8 - 3.5f) * 1.15f)))).ToList();
+            yield return Soon(() => all.All(one => one.Body.IsShown), "all of them", 240f);
+            Note($"{all.Count} bodies stood there {Time.realtimeSinceStartup - asked:0.0} s after they were asked for");
+            for (int side = 0; side < 4; side++)
+            {
+                for (int frame = 0; frame < 25; frame++)
+                {
+                    foreach (var one in all) one.Root.transform.position += Quaternion.Euler(0f, side * 90f, 0f) * -ahead * 0.012f;
+                    yield return null;
+                }
+                PlayerRoutes.Picture("everybody-" + side);
+            }
+            foreach (var one in all) Object.Destroy(one.Root);
+        }
+
+        /// <summary>The town as it lives, by day, with pictures and with bodies, and what that costs.</summary>
+        [UnityTest]
+        [UnityPlatform(exclude = new[] { RuntimePlatform.WindowsEditor })]
+        public IEnumerator TheTown_IsFullOfThem()
+        {
+            yield return NewAdventure();
+            NeedsTheModel();
+            (int sync, int limit) = (QualitySettings.vSyncCount, Application.targetFrameRate);
+            (QualitySettings.vSyncCount, Application.targetFrameRate) = (0, -1);
+            RuntimePlayerSettings.PeopleInTheRound = true;
+            RuntimeFigureBody[] Near() => Object.FindObjectsByType<RuntimeFigureBody>(FindObjectsSortMode.None).Where(one => Vector3.Distance(one.transform.position, Rig.position) < 20f).ToArray();
+            yield return Until(() => Near().Length > 0, "somebody", 900);
+            yield return Soon(() => Near().All(one => one.IsShown), "a town of bodies", 240f);
+            for (int round = 0; round < 3; round++)
+                foreach (bool bodies in new[] { false, true })
+                {
+                    RuntimePlayerSettings.PeopleInTheRound = bodies;
+                    yield return Frames(60);
+                    var times = new List<float>();
+                    for (int frame = 0; frame < 400; frame++)
+                    {
+                        float last = Time.realtimeSinceStartup;
+                        yield return null;
+                        times.Add((Time.realtimeSinceStartup - last) * 1000f);
+                    }
+                    times.Sort();
+                    Note($"{Near().Length} people near by {(bodies ? "in the round" : "as pictures")}, turn {round + 1}: half within {times[200]:0.00} ms, 95 of 100 within {times[380]:0.00} ms");
+                    if (round == 0) PlayerRoutes.Picture(bodies ? "town-round" : "town-pictures");
+                }
+            for (int i = 0; i < 8; i++)
+            {
+                yield return Face(Rig.position + Quaternion.Euler(0f, 45f, 0f) * Rig.forward * 4f);
+                yield return Frames(30);
+                PlayerRoutes.Picture("town-" + i);
+            }
+            (QualitySettings.vSyncCount, Application.targetFrameRate) = (sync, limit);
+        }
+    }
+}

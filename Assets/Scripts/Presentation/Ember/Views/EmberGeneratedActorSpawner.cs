@@ -230,6 +230,8 @@ namespace EmberCrpg.Presentation.Ember.Views
             var tint = EmberCrpg.Simulation.AiDm.NpcVariantTintService.TintFor((ulong)candidate.Seed);
             renderer.color = new Color(tint.R, tint.G, tint.B, renderer.color.a);
             EmberCrpg.Presentation.Ember.WorldDirector.RuntimeFigureLight.On(renderer, root.transform);
+            // shortcut: only what walks upright, until somebody finds the legs of the others in their pictures
+            if (spriteRole != "monster_wolf" && spriteRole != "monster_spider" && spriteRole != "monster_ghost") EmberCrpg.Presentation.Ember.WorldDirector.RuntimeFigureBody.On(root, renderer, figure, tall, hostileRole);
             if (spriteRole.IndexOf("guard", System.StringComparison.OrdinalIgnoreCase) >= 0) EmberCrpg.Presentation.Ember.WorldDirector.RuntimeWatchLantern.On(root, renderer, figure, new EmberCrpg.Domain.Core.ActorId(candidate.Id));
 
             // F10 hit feel: every spawned actor can flash on a landed strike and fall flat on death.

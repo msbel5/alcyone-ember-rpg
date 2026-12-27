@@ -136,24 +136,32 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         private void Assemble(Mesh shape, Material skin)
         {
-            _stand = new GameObject("Body").transform;
-            _stand.SetParent(transform, worldPositionStays: false);
-            _bones = new Transform[_body.Joints.Length];
-            for (int i = 0; i < _bones.Length; i++)
+            _bones = Rig(transform, shape, skin, _body.Joints, BeastSculptor.FirstLeg);
+            _stand = _bones[0].parent;
+        }
+
+        /// <summary>Hangs a body on its bones. The first is the back and carries the others, and every leg has two, a hip and a knee.</summary>
+        internal static Transform[] Rig(Transform on, Mesh shape, Material skin, Vector3[] joints, int firstLeg)
+        {
+            var stand = new GameObject("Body").transform;
+            stand.SetParent(on, worldPositionStays: false);
+            var bones = new Transform[joints.Length];
+            for (int i = 0; i < bones.Length; i++)
             {
-                bool knee = i >= BeastSculptor.FirstLeg && (i - BeastSculptor.FirstLeg) % 2 == 1;
+                bool knee = i >= firstLeg && (i - firstLeg) % 2 == 1;
                 int above = knee ? i - 1 : 0;
-                _bones[i] = new GameObject("Bone " + i).transform;
-                _bones[i].SetParent(i == 0 ? _stand : _bones[above], worldPositionStays: false);
-                _bones[i].localPosition = _body.Joints[i] - (i == 0 ? Vector3.zero : _body.Joints[above]);
+                bones[i] = new GameObject("Bone " + i).transform;
+                bones[i].SetParent(i == 0 ? stand : bones[above], worldPositionStays: false);
+                bones[i].localPosition = joints[i] - (i == 0 ? Vector3.zero : joints[above]);
             }
-            var renderer = _stand.gameObject.AddComponent<SkinnedMeshRenderer>();
+            var renderer = stand.gameObject.AddComponent<SkinnedMeshRenderer>();
             renderer.sharedMesh = shape;
-            renderer.bones = _bones;
-            renderer.rootBone = _bones[0];
+            renderer.bones = bones;
+            renderer.rootBone = bones[0];
             renderer.sharedMaterial = skin;
-            renderer.localBounds = new Bounds(shape.bounds.center - _body.Joints[0], shape.bounds.size * 1.3f);
-            _stand.gameObject.SetActive(false);
+            renderer.localBounds = new Bounds(shape.bounds.center - joints[0], shape.bounds.size * 1.3f);
+            stand.gameObject.SetActive(false);
+            return bones;
         }
 
         // ----- How it goes
@@ -201,7 +209,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         }
 
         // Turns a leg from where it hangs to where the foot is to stand. Seen from its right: to the front and up.
-        private static void Bend(Vector2 hangs, Vector2 to, float upper, float lower, float knee, out float turn, out float fold)
+        internal static void Bend(Vector2 hangs, Vector2 to, float upper, float lower, float knee, out float turn, out float fold)
         {
             float far = Mathf.Clamp(to.magnitude, 0.05f, upper + lower - 0.0002f);
             float Angle(float a, float b, float across) => Mathf.Acos(Mathf.Clamp((a * a + b * b - across * across) / (2f * a * b), -1f, 1f)) * Mathf.Rad2Deg;

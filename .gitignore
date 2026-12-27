@@ -153,6 +153,8 @@ Assets/StreamingAssets/Models/tts/
 Assets/StreamingAssets/Models/tts.meta
 Assets/StreamingAssets/Models/stt/
 Assets/StreamingAssets/Models/stt.meta
+Assets/StreamingAssets/Models/triposr/
+Assets/StreamingAssets/Models/triposr.meta
 
 # Unity package examples not needed in repo
 Assets/TextMesh Pro/Examples & Extras/

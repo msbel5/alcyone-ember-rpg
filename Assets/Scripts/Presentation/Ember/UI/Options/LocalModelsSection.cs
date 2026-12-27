@@ -18,6 +18,7 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
             (ModelPacks.Text, "Qwen 2.5 1.5B: what people and the Dungeon Master say"),
             (ModelPacks.SdxlTurbo, "SDXL Turbo: portraits, needs an NVIDIA card with 8 GB"),
             (ModelPacks.Sd15, "Stable Diffusion 1.5: portraits without that card, slow"),
+            (ModelPacks.Figures, "TripoSR: people in the round, made out of their pictures"),
         };
 
         public string Title => "Local models";
@@ -34,7 +35,7 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
             var pictures = OptionsWidgets.Label(mount, "", new Vector2(24f, -128f), 900f, EmberPalette.Parchment);
             var sources = OptionsWidgets.Label(mount, "", new Vector2(24f, -160f), 900f, EmberPalette.ParchmentDim, 15f);
             var rows = Packs.Select((pack, i) => new Row(mount, models, pack.Pack, pack.Title, -216f - 84f * i)).ToList();
-            var message = OptionsWidgets.Label(mount, "", new Vector2(24f, -480f), 900f, EmberPalette.Gold, 16f);
+            var message = OptionsWidgets.Label(mount, "", new Vector2(24f, -564f), 900f, EmberPalette.Gold, 16f);
 
             void Refresh()
             {

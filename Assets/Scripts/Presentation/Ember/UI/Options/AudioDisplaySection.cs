@@ -1,3 +1,4 @@
+using EmberCrpg.Presentation.Ember.Forge;
 using TMPro;
 using UnityEngine;
 using static EmberCrpg.Presentation.Ember.UI.Options.OptionsWidgets;
@@ -69,15 +70,18 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
                 RuntimePlayerSettings.Save();
                 voices.text = VoicesText();
             });
-            Toggle(mount, "Goats in the round (being tried out)", -456f, RuntimePlayerSettings.AnimalsInTheRound,
+            Toggle(mount, "Goats in the round", -456f, RuntimePlayerSettings.AnimalsInTheRound,
                 v => { RuntimePlayerSettings.AnimalsInTheRound = v; RuntimePlayerSettings.Save(); });
+            Toggle(mount, "People in the round", -500f, RuntimePlayerSettings.PeopleInTheRound,
+                v => { RuntimePlayerSettings.PeopleInTheRound = v; RuntimePlayerSettings.Save(); });
+            Label(mount, "being tried out: " + FigureForge.State, new Vector2(480f, -500f), 440f, EmberPalette.ParchmentDim, 15f);
 
             // Nothing is asked of the system before the player asks for it: the list of devices is read when the button is pressed.
-            Toggle(mount, Audio.SpeechRecognizer.Available ? $"Microphone, only while {Inputs.EmberKeys.Name("speak")} is held" : "Microphone (nothing here understands speech)", -500f, RuntimePlayerSettings.Microphone,
+            Toggle(mount, Audio.SpeechRecognizer.Available ? $"Microphone, only while {Inputs.EmberKeys.Name("speak")} is held" : "Microphone (nothing here understands speech)", -544f, RuntimePlayerSettings.Microphone,
                 v => { RuntimePlayerSettings.Microphone = v; RuntimePlayerSettings.Save(); });
-            Label(mount, "Which one", new Vector2(24f, -544f), 300f, EmberPalette.Parchment);
+            Label(mount, "Which one", new Vector2(24f, -588f), 300f, EmberPalette.Parchment);
             TextMeshProUGUI device = null;
-            device = Button(mount, DeviceText(), new Vector2(340f, -544f), 420f, () =>
+            device = Button(mount, DeviceText(), new Vector2(340f, -588f), 420f, () =>
             {
                 var all = Microphone.devices;
                 int next = System.Array.IndexOf(all, RuntimePlayerSettings.MicrophoneDevice) + 1;

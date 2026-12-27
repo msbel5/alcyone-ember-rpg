@@ -73,6 +73,16 @@ namespace EmberCrpg.Simulation.Forge
             return eyes / (1f - (figure != null && Eyes.TryGetValue(figure, out float under) ? under : BareHeaded) / 100f);
         }
 
+        // How many degrees the painter let a figure look past the one who looks at it, to the right of the picture. Whoever is not named looks straight ahead.
+        private static readonly Dictionary<string, float> Turned = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["art_bandit_fixed"] = 30f, ["art_goblin_fixed"] = 30f, ["art_bard"] = 15f, ["art_beggar_fixed"] = 35f, ["art_thief"] = 35f, ["art_blacksmith"] = -45f, ["art_farmer_field"] = -30f,
+            ["art_healer_bonesetter"] = 15f, ["art_healer_herbwife"] = -15f, ["art_innkeeper"] = -15f, ["art_innkeeper_hostess"] = -35f, ["art_merchant_pedlar"] = -20f, ["art_necromancer"] = -50f,
+            ["art_noble_elder"] = -25f, ["art_noble_lady"] = -25f, ["art_scholar_clerk"] = 25f, ["art_scholar_reader"] = -15f,
+        };
+
+        public static float TurnedOf(string figure) => figure != null && Turned.TryGetValue(figure, out float degrees) ? degrees : 0f;
+
         /// <summary>The words for one figure. A figure nobody has described yet gets the words of its trade.</summary>
         public static (string Person, string Clothes) Of(string figure)
         {

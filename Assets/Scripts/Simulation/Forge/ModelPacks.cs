@@ -16,6 +16,8 @@ namespace EmberCrpg.Simulation.Forge
         public const string Text = "qwen2.5-1.5b-instruct-q4_k_m.gguf";
         public const string SdxlTurbo = "sdxl-turbo/";
         public const string Sd15 = "sd-1.5/";
+        /// <summary>TripoSR, taken apart for this game: a body in the round out of one picture.</summary>
+        public const string Figures = "triposr/";
 
         public const string NoPicturesSwitch = "--ember-forge-off";
         public const string NoTextSwitch = "--ember-text-off";

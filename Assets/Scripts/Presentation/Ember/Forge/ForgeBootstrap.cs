@@ -106,6 +106,7 @@ namespace EmberCrpg.Presentation.Ember.Forge
             var text = _text = new NativeLlmClient(RootOf(ModelPacks.Text, SwitchedOff.Text));
             _pictures = EmberForgeFactory.BuildForge(RootOf(ModelPacks.SdxlTurbo, SwitchedOff.Pictures), RootOf(ModelPacks.Sd15, SwitchedOff.Pictures));
             _pictureQueue = new SerializedAssetForge(_pictures, new UnityResourceProbe(), () => _playing || ForgeLocator.TextTurns.PlayerWaits, _pictures.HasRoom);
+            FigureForge.Use(RootOf(ModelPacks.Figures, SwitchedOff.Pictures));
             _localForge = RuntimeSingleFigureForgeFactory.WrapNpcBillboards(_pictureQueue, BundledRoot);
             _localRouter = new LlmRoutingService(request => text.Complete(request), cloud: null, cloudKind: LlmProviderKind.Mock)
             {

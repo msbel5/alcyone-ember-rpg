@@ -124,6 +124,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private SpriteRenderer _picture;
         private Vector2 _fist;
         private GameObject _lantern;
+        private Transform _light;
         private float _next;
 
         public static void On(GameObject figure, SpriteRenderer picture, string look, ActorId guard)
@@ -147,6 +148,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                     _lantern.name = "WatchLantern";
                     foreach (var body in _lantern.GetComponentsInChildren<Collider>()) body.enabled = false;
                     RuntimeLantern.On(_lantern.transform, 2.5f, raised: Mathf.Max(0.05f, LightAt - (High - transform.position.y - Ring)));
+                    _light = _lantern.GetComponentInChildren<Light>().transform;
                 }
                 else if (!has && _lantern != null)
                 {
@@ -159,9 +161,17 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var to = eye.transform.position - transform.position;
             to.y = 0f;
             to = to.sqrMagnitude > 0.01f ? to.normalized : Vector3.forward;
-            // The picture turns its right to the left of whoever looks at it.
-            var fist = transform.position + Vector3.Cross(Vector3.up, to) * (_fist.x * _picture.bounds.size.y) + to * 0.09f;
-            fist.y = High - Ring;
+            // The picture turns its right to the left of whoever looks at it. A body in the round has a fist of its own.
+            if (TryGetComponent<RuntimeFigureBody>(out var round) && round.TryFind(_fist, out var fist))
+            {
+                fist.y -= Ring;
+                _light.position = new Vector3(fist.x, transform.position.y + LightAt, fist.z) + round.Heading * 0.6f; // a hand's breadth from the chest it would burn a hole into that as well
+            }
+            else
+            {
+                fist = transform.position + Vector3.Cross(Vector3.up, to) * (_fist.x * _picture.bounds.size.y) + to * 0.09f;
+                fist.y = High - Ring;
+            }
             _lantern.transform.position = fist;
         }
     }

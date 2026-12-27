@@ -22,7 +22,7 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
         private const string CompassKey = "ember_quest_compass";
         private const string AtmosphereKey = "ember_dm_atmosphere";
         private const string PortraitKey = "ember_portrait_timeout";
-        private const string RoundKey = "ember_animals_round";
+        private const string RoundKey = "ember_animals_round", PeopleKey = "ember_people_round";
         private const string MicrophoneKey = "ember_microphone", MicrophoneDeviceKey = "ember_microphone_device";
 
         public static float MusicVolume = PlayerPrefs.GetFloat(MusicKey, 1f);
@@ -45,8 +45,10 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
         /// <summary>Its name, or empty for the one Windows prefers.</summary>
         public static string MicrophoneDevice = PlayerPrefs.GetString(MicrophoneDeviceKey, string.Empty);
         public static float PortraitTimeoutSeconds = PlayerPrefs.GetFloat(PortraitKey, 120f);
-        /// <summary>FRP-42, being tried out: goats with a body in the round instead of a drawn figure.</summary>
-        public static bool AnimalsInTheRound = PlayerPrefs.GetInt(RoundKey, 0) != 0;
+        /// <summary>FRP-42: goats with a body in the round instead of a drawn figure.</summary>
+        public static bool AnimalsInTheRound = PlayerPrefs.GetInt(RoundKey, 1) != 0;
+        /// <summary>Being tried out: people with a body in the round, which this computer makes out of their pictures.</summary>
+        public static bool PeopleInTheRound = PlayerPrefs.GetInt(PeopleKey, 0) != 0;
 
         public static void Save()
         {
@@ -63,6 +65,7 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
             PlayerPrefs.SetInt(AtmosphereKey, Atmosphere ? 1 : 0);
             PlayerPrefs.SetFloat(PortraitKey, PortraitTimeoutSeconds);
             PlayerPrefs.SetInt(RoundKey, AnimalsInTheRound ? 1 : 0);
+            PlayerPrefs.SetInt(PeopleKey, PeopleInTheRound ? 1 : 0);
             PlayerPrefs.SetInt(MicrophoneKey, Microphone ? 1 : 0);
             PlayerPrefs.SetString(MicrophoneDeviceKey, MicrophoneDevice ?? string.Empty);
             PlayerPrefs.Save();

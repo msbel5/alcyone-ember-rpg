@@ -142,5 +142,21 @@
     "sha256": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037",
     "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/tokenizer.json",
     "license": "apache-2.0"
+  },
+  {
+    "id": "triposr-figure",
+    "path": "triposr/figure.onnx",
+    "size": 838107813,
+    "sha256": "786be3c23e91da2a2949a22c3e995dab688afbb77fa39333e0ab524ecc7a7e68",
+    "url": "",
+    "license": "mit"
+  },
+  {
+    "id": "triposr-field",
+    "path": "triposr/field.onnx",
+    "size": 174611,
+    "sha256": "8cf575c857323afe31b06a65c68b6a9459ea4e1d9304e29341bdf5b8a6695e5d",
+    "url": "",
+    "license": "mit"
   }
 ]

@@ -68,9 +68,9 @@ namespace EmberCrpg.Tests.PlayMode.Models
             yield return Page("Local models");
             Assert.That(Shows("Nothing is downloaded before you press Install."), Is.True, Everything);
             Assert.That(Shows("Text: ") && Shows("Pictures: ") && Shows("Last line: "), Is.True, Everything);
-            foreach (var licence in new[] { "apache-2.0", "sai-nc-community", "creativeml-openrail-m" })
+            foreach (var licence in new[] { "apache-2.0", "sai-nc-community", "creativeml-openrail-m", "mit" })
                 Assert.That(Shows("Licence: " + licence), Is.True, Everything);
-            Assert.That(Labels.Count(l => l.text == "Check the files" || l.text == "Install" || l.text == "Not offered for download"), Is.EqualTo(3), Everything);
+            Assert.That(Labels.Count(l => l.text == "Check the files" || l.text == "Install" || l.text == "Not offered for download"), Is.EqualTo(4), Everything);
         }
 
         [UnityTest]
