@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using EmberCrpg.Simulation.AiDm;
 using UnityEngine;
 
@@ -20,6 +21,8 @@ namespace EmberCrpg.Presentation.Ember.Audio
         private static ulong _anchorKey;
         private static bool? _anchorWoman;
         private static Transform _anchorTransform;
+        private static readonly List<Action> Held = new List<Action>(); // what is to be said once the player has finished
+        private static bool _givesWay;
 
         /// <summary>The person of this conversation: their voice comes FROM their figure.</summary>
         public static void SetSpeaker(ulong voiceKey, bool? woman, Transform anchor)
@@ -45,6 +48,16 @@ namespace EmberCrpg.Presentation.Ember.Audio
             if (pickedQuestion != null) SpeakRouted(pickedQuestion, playerKey, woman, null);
         }
 
+        /// <summary>The player speaks into the microphone, so nobody else does. Whoever was speaking breaks off and does not begin
+        /// again, and what is answered meanwhile is said when the player has finished.</summary>
+        public static void GiveWay(bool toThePlayer)
+        {
+            _givesWay = toThePlayer;
+            if (toThePlayer) { Silence(); return; }
+            foreach (var words in Held) words();
+            Held.Clear();
+        }
+
         /// <summary>The same line may be handed over in every frame. It is said once.</summary>
         public static void FeedFinal(ulong voiceKey, string finalLine)
         {
@@ -66,6 +79,7 @@ namespace EmberCrpg.Presentation.Ember.Audio
 
         private static void Silence()
         {
+            Held.Clear();
             SpeechPlaybackHost.Flush();
             WindowsSpeechService.StopSpeaking();
         }
@@ -74,6 +88,7 @@ namespace EmberCrpg.Presentation.Ember.Audio
         {
             if (!Application.isPlaying) return; // an editor test has no listener and must not start a voice process
             if (UI.Options.RuntimePlayerSettings.VoiceVolume <= 0f) return; // nobody would hear it, so nobody reads it
+            if (_givesWay) { Held.Add(() => SpeakRouted(text, voiceKey, woman, anchor)); return; }
             if (!UI.Options.RuntimePlayerSettings.WindowsVoice && PiperSpeechSynth.Available)
             {
                 var (voice, pitch) = PiperSpeechSynth.CastFor(voiceKey, woman);

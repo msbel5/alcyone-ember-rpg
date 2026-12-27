@@ -63,7 +63,7 @@ namespace EmberCrpg.Presentation.Ember.Audio
             var ear = NewEar();
             Problem = ear.Open(RuntimePlayerSettings.MicrophoneDevice, Longest);
             if (Problem != null) return false;
-            SpeechDirector.Ask(); // nobody talks into it
+            SpeechDirector.GiveWay(true);
             (_self._ear, _self._heard, _self._since, _self._state) = (ear, heard, Time.unscaledTime, EarState.Listening);
             _self._volume = AudioListener.volume;
             AudioListener.volume = _self._volume * WhileListening;
@@ -93,6 +93,7 @@ namespace EmberCrpg.Presentation.Ember.Audio
             var sound = _ear.Close();
             _ear = null;
             AudioListener.volume = _volume;
+            SpeechDirector.GiveWay(false);
             return sound;
         }
 

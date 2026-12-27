@@ -3,6 +3,7 @@ using System.Collections;
 using System.Linq;
 using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Worldgen;
+using EmberCrpg.Presentation.Ember.Adapters;
 using EmberCrpg.Presentation.Ember.Audio;
 using EmberCrpg.Presentation.Ember.UI.InGame;
 using EmberCrpg.Presentation.Ember.UI.Options;
@@ -60,6 +61,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         public override void TearDown()
         {
             VoiceInput.Cancel();
+            SpeechDirector.StopConversationSpeech();
             (VoiceInput.NewEar, VoiceInput.HasFocus) = (_real, _focus);
             RuntimePlayerSettings.Microphone = false;
             base.TearDown();
@@ -193,6 +195,53 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Release(Keys.xKey);
             yield return Until(() => field.value.Length > 12, "the words of the key");
             Assert.That(field.value, Does.StartWith("Is the ex ").And.Not.Contain("xx"));
+        }
+
+        /// <summary>The owner held X in a talk, and the one opposite began to talk as well (27 December): the line on the page was read out
+        /// once more. Whoever was speaking does not begin again, and what is answered meanwhile waits until the key is up.</summary>
+        [UnityTest]
+        public IEnumerator WhileThePlayerSpeaks_NobodyElseDoes()
+        {
+            if (!SpeechRecognizer.Available || !PiperSpeechSynth.Available) Assert.Ignore("nothing here speaks or understands speech");
+            yield return NewAdventure();
+            yield return SpokenSamples.Make("Is the watch still taking volunteers?", 7, 0f, sound => _ear.Sound = sound);
+            (RuntimePlayerSettings.Microphone, RuntimePlayerSettings.VoiceVolume) = (true, 1f);
+            ActorRecord guard = null;
+            yield return SomebodyInFront(NpcRole.Guard, person => guard = person);
+            yield return TalkTo(guard.Id);
+            yield return Until(() => SpeechPlaybackHost.Speaking, "the greeting");
+            yield return Until(() => !SpeechPlaybackHost.Speaking, "the end of the greeting");
+            var field = Page().Q<TextField>();
+            IDialogSource talk = Game;
+            IEnumerator Silence(string when)
+            {
+                for (float since = Time.realtimeSinceStartup; Time.realtimeSinceStartup - since < 1f;)
+                {
+                    Assert.That(SpeechPlaybackHost.Speaking, Is.False, "somebody speaks " + when);
+                    yield return null;
+                }
+            }
+            IEnumerator HoldTheKey(string when, Action meanwhile = null)
+            {
+                field.value = string.Empty;
+                Press(Keys.xKey);
+                yield return Until(() => VoiceInput.State == EarState.Listening, "the microphone " + when);
+                meanwhile?.Invoke();
+                yield return Silence("into the microphone " + when);
+                Release(Keys.xKey);
+                yield return Until(() => field.value.Length > 0, "the words " + when);
+            }
+
+            yield return HoldTheKey("after the greeting");
+            yield return Silence("before the player has sent it");
+            talk.SelectTopic(talk.GetTopics()[0]);
+            yield return Until(() => SpeechPlaybackHost.Speaking, "an answer");
+            yield return HoldTheKey("in the middle of an answer");
+            yield return Silence("though they were interrupted");
+            yield return HoldTheKey("as an answer comes", () => talk.SelectTopic(talk.GetTopics()[1]));
+            Assert.That(SpeechPlaybackHost.Speaking, Is.True, "what was answered meanwhile is said now");
+            yield return Click("ASK");
+            yield return Until(() => SpeechPlaybackHost.Speaking, "the answer to what was sent");
         }
 
         public enum Trouble { ThoughtBetter, LeftTheWindow, DeviceGone, NoDevice, OnlyTouched, Muted }

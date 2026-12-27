@@ -183,6 +183,7 @@ namespace EmberCrpg.Presentation.Ember.Audio
         public static void Enqueue(string wavPath, float pitch, Transform anchor = null)
         {
             Ensure();
+            if (!Speaking) s_instance._anchored = false; // whoever spoke last may be gone, and that silences nobody else
             s_instance._queue.Enqueue((wavPath, pitch, anchor));
         }
 

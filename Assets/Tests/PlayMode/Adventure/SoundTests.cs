@@ -114,12 +114,14 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             // A load in the middle of a word.
             yield return Tap(Keys.f5Key);
             yield return TalkTo(merchant);
-            yield return Until(() => SpeechPlaybackHost.Speaking, "the merchant again");
+            yield return Until(() => Voice.isPlaying, "the merchant again");
             var before = Rig;
             Object.FindFirstObjectByType<EmberSaveService>().Load();
             yield return Until(() => Rig != null && Rig != before, "the loaded world");
             yield return TheWorldStands();
             yield return Silence("the load");
+            yield return TalkTo(merchant); // the one who spoke last is gone with their world, and that silences nobody else
+            yield return Until(() => Voice.isPlaying, "the first words after the load");
         }
 
         // The first outlaw is also the town's bounty, and both together are a level.
