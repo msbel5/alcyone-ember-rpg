@@ -3,6 +3,8 @@ using System.Linq;
 using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.Worldgen;
 using EmberCrpg.Presentation.Ember.UI.InGame;
+using EmberCrpg.Presentation.Ember.Views;
+using EmberCrpg.Presentation.Ember.CharacterCreation;
 using EmberCrpg.Presentation.Ember.WorldDirector;
 using EmberCrpg.Simulation.Inventory;
 using EmberCrpg.Simulation.Living;
@@ -23,7 +25,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         private static string Shape() => $"day {World.Time.TotalMinutes / 1440 + 1}, level {World.PlayerLevel}, health {Hero.Vitals.Health.Current}/{Hero.Vitals.Health.Max}, {World.PlayerGold} gold, "
             + $"{World.MainQuest.InscriptionsFound} pieces, act {World.MainQuest.Act}";
 
-        private IEnumerator Begin(string classId)
+        private IEnumerator Begin(string classId, string seed)
         {
             yield return ToTheMenu();
             yield return Click("New Game  ·  Open World");
@@ -32,7 +34,11 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             {
                 yield return Until(() => Shows($"STEP {step} / 11"), "step " + step, 3600);
                 yield return Frames(3);
-                if (step == 1) Screen2D.Q<TextField>().value = "Cinder Vey";
+                if (step == 1)
+                {
+                    if (seed != null) Object.FindFirstObjectByType<CharacterCreationController>().SetCommanderIdentity("Cinder Vey", seed);
+                    Screen2D.Q<TextField>().value = "Cinder Vey";
+                }
                 for (int question = 1; step == 5 && question <= 10; question++)
                 {
                     yield return Click(Choice(string.Empty, 1));
@@ -106,8 +112,41 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
 
         [UnityTest]
         public IEnumerator FromTheMenu_ToTheWarden_AndHome([Values("Warrior")] string classId)
+            => CompleteWorld(classId, null);
+
+        [UnityTest]
+        public IEnumerator ReadersInLargeTowns([Values("2360783818", "1800134721")] string seed)
+            => CompleteWorld("Warrior", seed);
+
+        // Only the nearest people are rendered. Follow the public direction to the next street, then
+        // reacquire the real figure. No teleport, visibility override or access to the actor's hidden position.
+        private IEnumerator FollowTheReader(ActorId id)
         {
-            yield return Begin(classId);
+            bool Visible() => ActorView.Shown.Any(v => v.HasDomainActorId && v.DomainActorId.Equals(id));
+            var origin = Game.BillboardOriginCell();
+            for (int step = 0; step < 24 && !Visible(); step++)
+            {
+                var row = Game.ReadQuestGuidance();
+                Assert.That(row.Place, Is.EqualTo(0UL), row.Line);
+                Note("Heading to the reader · " + row.Line);
+                int x = row.Direction.Contains("east") ? 1 : row.Direction.Contains("west") ? -1 : 0;
+                int z = row.Direction.Contains("north") ? 1 : row.Direction.Contains("south") ? -1 : 0;
+                var point = Rig.position + new Vector3(x, 0, z).normalized * Mathf.Min(13f, row.DistanceTiles);
+                var goal = origin.Translate(Mathf.RoundToInt(point.x), Mathf.RoundToInt(point.z));
+                var near = Enumerable.Range(0, 81).Select(i => goal.Translate(i % 9 - 4, i / 9 - 4))
+                    .Where(cell => ((IWorldNavigability)World).IsWalkable(cell) && Game.Town.HouseOf(cell) < 0)
+                    .Select(cell => new Vector3(cell.X - origin.X, 0f, cell.Y - origin.Y))
+                    .OrderBy(at => Apart(point, at)).ToArray();
+                Assert.That(near.Length, Is.GreaterThan(0), row.Line);
+                yield return WalkTo(near[0], 1f, Visible);
+                yield return Frames(32);
+            }
+            Assert.That(Visible(), Is.True, Game.ReadQuestGuidance().Line);
+        }
+
+        private IEnumerator CompleteWorld(string classId, string seed)
+        {
+            yield return Begin(classId, seed);
             ulong home = Game.CurrentSettlementKey;
             var tally = new Tally();
             while (World.MainQuest.Act == 1)
@@ -127,6 +166,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return WaitForDaylight();
             string name = Game.ReadQuestGuidance().TargetName;
             var reader = World.NpcSeeds.First(npc => npc.Name == name && npc.Home.Value == Game.CurrentSettlementKey);
+            yield return FollowTheReader(Residents.BodyOf(reader.Id));
             yield return Ask(Residents.BodyOf(reader.Id), "Will you read this copper inscription?");
             Assert.That(World.MainQuest.Act, Is.EqualTo(3));
             yield return Ask(Residents.BodyOf(reader.Id), "What did the scratched line on the copper say?");
@@ -150,6 +190,10 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Until(() => Shows("THE WARDEN FALLS"), "the last page");
             Note("last page: " + Everything);
             yield return Click("CONTINUE");
+            // The last blow can earn a level. Its page opens as soon as the ending is dismissed.
+            yield return Until(() => InGameUiController.ActiveOpeningDismiss == null, "the ending to close");
+            yield return Frames(4);
+            if (Shows("LEVEL UP!")) yield return SpendTheLevel();
             yield return Until(() => Free, "the page to close");
             int story = World.MainQuest.Story.Count;
             yield return TakeTheRoadTo(home);
