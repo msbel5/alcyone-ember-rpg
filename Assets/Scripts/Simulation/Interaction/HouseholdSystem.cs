@@ -37,12 +37,14 @@ namespace EmberCrpg.Simulation.Interaction
                 // Whoever goes to bed locks up first. A chest is closed by whoever finds it open.
                 bool night = SleepOperations.IsNightHour(now.Hour);
                 if ((night || state.Id.Kind == FixtureKind.Chest && isUp) && (state.Open || state.Locked == false) && !IsWithGuest(world, state, now)) Leave(state, now, keeper);
+                if (state.Trace != null && state.Trace.FoundAt == 0L && isUp) PropertyCrimeRules.FindTrace(world, keeper, state, now);
+                if (state.Trace is { FoundAt: > 0L } old && state.Damage == FixtureDamage.None && now.TotalMinutes - old.At >= GameTime.MinutesPerDay) state.Trace = null; // mended and a day old, it tells nobody anything
                 if (state.Missing != null && isUp)
                 {
                     PropertyCrimeRules.Miss(world, keeper, state.Id.HouseKey, state.Missing.ToLowerInvariant(), now);
                     state.Missing = null;
                 }
-                if (!state.Open && state.Locked == null && state.Damage == FixtureDamage.None && state.Mended == 0 && state.Contents == null
+                if (!state.Open && state.Locked == null && state.Damage == FixtureDamage.None && state.Mended == 0 && state.Contents == null && state.Trace == null
                     && now.TotalMinutes - state.KnockedAt > Household.AnswerMinutes) world.Fixtures.Forget(state.Id);
             }
         }

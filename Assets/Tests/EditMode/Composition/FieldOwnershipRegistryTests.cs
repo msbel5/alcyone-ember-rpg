@@ -101,7 +101,7 @@ namespace EmberCrpg.Tests.EditMode.Composition
             Assert.That(authoritative, Has.Length.EqualTo(1),
                 "Actor.ActionState must derive exactly one authoritative writer from the complete inventory");
             Assert.That(authoritative.Single(), Is.EqualTo(
-                    "Assets/Scripts/Simulation/Living/Actions/ActionAdvancer.cs:55::actor.ApplyActionState(next);"),
+                    "Assets/Scripts/Simulation/Living/Actions/ActionAdvancer.cs:56::actor.ApplyActionState(next);"),
                 "all live ActionState transitions must cross ActionAdvancer.TransitionTo");
         }
 

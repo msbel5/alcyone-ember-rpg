@@ -35,6 +35,8 @@ namespace EmberCrpg.Domain.World
         public InventoryState Contents;
         /// <summary>What was taken from here without leave and nobody of the house has missed yet, or null.</summary>
         public string Missing;
+        /// <summary>The crime that left it broken, for whoever finds it. Null for every other change.</summary>
+        public CrimeTrace Trace;
     }
 
     /// <summary>Leave to go into a house, given by one of the people who live there.</summary>

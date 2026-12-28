@@ -95,6 +95,8 @@ namespace EmberCrpg.Simulation.Living
                 case ActorActionType.Hunt:
                 case ActorActionType.StrikeQuarry:
                 case ActorActionType.Pursue:
+                case ActorActionType.Confront:
+                case ActorActionType.Flee:
                 case ActorActionType.ReportCrime: return false;
                 default: return true;
             }
@@ -112,6 +114,7 @@ namespace EmberCrpg.Simulation.Living
             {
                 case PlayerCrimeRules.Seen: return 4;
                 case "witnessed_attack":
+                case PropertyCrimeRules.Found:
                 case PropertyCrimeRules.Missed: return 3;
                 case PropertyCrimeRules.Heard: return 2;
                 case "companion_joined":
@@ -181,6 +184,7 @@ namespace EmberCrpg.Simulation.Living
                         : $"I saw {who} raise a hand against {fact.SubjectId}.";
                 case "witnessed_attack": return "I saw an attack in town.";
                 case PropertyCrimeRules.Heard: return $"I heard {fact.SubjectId}. I could not see who it was.";
+                case PropertyCrimeRules.Found: return $"I found {fact.SubjectId}, and I do not know who it was.";
                 case PropertyCrimeRules.Missed: return $"Somebody took {fact.SubjectId}, and I do not know who.";
                 case "companion_joined": return $"I set out with {fact.SubjectId}.";
                 case "companion_left": return $"I parted ways with {fact.SubjectId}.";

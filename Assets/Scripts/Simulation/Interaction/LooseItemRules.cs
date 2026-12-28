@@ -101,7 +101,12 @@ namespace EmberCrpg.Simulation.Interaction
 
         /// <summary>Whoever sees it remembers what was taken and from whom.</summary>
         public static CrimeOutcome Steal(DeedScene at, ulong house, ActorRecord owner, InventoryItem item, int quantity)
-            => owner == null ? CrimeOutcome.NoCrime : PropertyCrimeRules.Commit(at.World, PropertyCrime.Theft, house, owner, $"take {item.DisplayName.ToLowerInvariant()} that belongs to {owner.Name}",
-                PropertyCrimeRules.SmallestTheftFine * quantity, at.Cell, at.World.Time, at.Present);
+        {
+            if (owner == null) return CrimeOutcome.NoCrime;
+            string deed = $"take {item.DisplayName.ToLowerInvariant()} that belongs to {owner.Name}", matter = PropertyCrimeRules.MatterOf(at.World, PropertyCrime.Theft, house, deed, at.World.Time);
+            var outcome = PropertyCrimeRules.Commit(at.World, PropertyCrime.Theft, house, owner, deed, PropertyCrimeRules.SmallestTheftFine * quantity, at.Cell, at.World.Time, at.Present);
+            if (at.House >= 0) FirstReaction.Startle(at, at.House, PropertyCrime.Theft, matter); // in the open nobody runs from a loaf
+            return outcome;
+        }
     }
 }

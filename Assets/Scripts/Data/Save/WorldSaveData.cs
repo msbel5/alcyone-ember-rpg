@@ -143,6 +143,7 @@ public DungeonRoomSaveData[] dungeonRooms;
         // F31: the three-act main-quest spine.
         public bool mainQuestHeardWitness;
         public bool mainQuestOfferedPact;
+        public AlarmSaveData[] alarms;
         public bool mainQuestKeptPact;
         public int mainQuestLifeGiven;
         public bool mainQuestReturnedHome;

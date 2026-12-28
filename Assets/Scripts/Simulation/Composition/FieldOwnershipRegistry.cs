@@ -55,6 +55,7 @@ namespace EmberCrpg.Simulation.Composition
 
         public static readonly IReadOnlyList<string> PositionActionSpineCallsites = new[]
         {
+            Callsite("Assets/Scripts/Simulation/Living/Actions/AlarmAdvancer.cs", 42, "if (step.Moved) actor.MoveTo(step.Position);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/HaulCropAdvancer.cs", 64, "actor.MoveTo(movement.Position);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/FollowPlayerAdvancer.cs", 48, "actor.MoveTo(movement.Position);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/HuntAdvancer.cs", 61, "actor.MoveTo(movement.Position);"),
@@ -134,7 +135,7 @@ namespace EmberCrpg.Simulation.Composition
                 [Callsite("Assets/Scripts/Domain/Actors/ActorRecord.cs", 60, "ActionState = actionState;")] = ActionStateInitialization,
                 [Callsite("Assets/Scripts/Domain/Actors/ActorRecord.cs", 196, "copy.ApplyActionState(ActionState);")] = ActionStateCopyOrRestore,
                 [Callsite("Assets/Scripts/Domain/Actors/ActorRecord.cs", 262, "ActionState = actionState;")] = ActionStateMutatorBody,
-                [Callsite("Assets/Scripts/Simulation/Living/Actions/ActionAdvancer.cs", 55, "actor.ApplyActionState(next);")] = ActionStateAuthoritative,
+                [Callsite("Assets/Scripts/Simulation/Living/Actions/ActionAdvancer.cs", 56, "actor.ApplyActionState(next);")] = ActionStateAuthoritative,
                 [Callsite("Assets/Scripts/Simulation/World/PlayerLevelUpService.cs", 152, "copy.ApplyActionState(source.ActionState);")] = ActionStateCopyOrRestore,
             };
 
@@ -142,18 +143,18 @@ namespace EmberCrpg.Simulation.Composition
         {
             Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.Economy.cs", 72, "stockpile.Add(entry.itemTag, entry.count);"),
             Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.Economy.cs", 74, "stockpiles.Add(stockpile);"),
-            Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.cs", 330, "world.Stockpiles = ToStockpiles(data.stockpiles);"),
+            Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.cs", 331, "world.Stockpiles = ToStockpiles(data.stockpiles);"),
             Callsite("Assets/Scripts/Domain/Process/StockpileRecipeInventory.cs", 25, "return _pile.Remove(itemTag, quantity) == quantity;"),
             Callsite("Assets/Scripts/Domain/Process/StockpileRecipeInventory.cs", 33, "_pile.Add(itemTag, quantity);"),
             Callsite("Assets/Scripts/Domain/World/WorldState.cs", 53, "public List<StockpileComponent> Stockpiles = new List<StockpileComponent>();"),
             Callsite("Assets/Scripts/Domain/World/WorldState.cs", 96, "Stockpiles ??= new List<StockpileComponent>();"),
-            Callsite("Assets/Scripts/Domain/World/WorldState.cs", 368, "Stockpiles = other.Stockpiles;"),
+            Callsite("Assets/Scripts/Domain/World/WorldState.cs", 371, "Stockpiles = other.Stockpiles;"),
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 190, "larder.Add(\"wheat\", 150 * (facts?.Provision ?? 100) / 100);"),
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 191, "if (facts != null && EmberCrpg.Simulation.World.TownTrade.GoodsOf(facts) is var own && own != \"wheat\") larder.Add(own, 40);"),
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 192, "_world.Stockpiles.Add(larder);"),
-            Callsite("Assets/Scripts/Simulation/Living/Actions/ActionAdvancer.cs", 99, "FoodOperations.FindPile(world, row.SiteId)?.Add(row.ItemTag, 1);"),
-            Callsite("Assets/Scripts/Simulation/Living/Actions/ActionAdvancer.cs", 141, "pile.Add(itemTag, state.CarriedUnits);"),
-            Callsite("Assets/Scripts/Simulation/Living/Actions/ActionLifecycleSystem.cs", 358, "pile.Add(input.ItemTag, input.Quantity);"),
+            Callsite("Assets/Scripts/Simulation/Living/Actions/ActionAdvancer.cs", 100, "FoodOperations.FindPile(world, row.SiteId)?.Add(row.ItemTag, 1);"),
+            Callsite("Assets/Scripts/Simulation/Living/Actions/ActionAdvancer.cs", 142, "pile.Add(itemTag, state.CarriedUnits);"),
+            Callsite("Assets/Scripts/Simulation/Living/Actions/ActionLifecycleSystem.cs", 363, "pile.Add(input.ItemTag, input.Quantity);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/FarmOperations.cs", 167, "world.Stockpiles.Add(pile);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/HaulCropAdvancer.cs", 76, "pile.Add(cropTag, state.CarriedUnits);"),
             Callsite("Assets/Scripts/Simulation/Living/Actions/PlantSeedAdvancer.cs", 77, "FarmOperations.PlantIdFor(soil.Id), () => pile.Remove(seedTag, 1) == 1,"),
@@ -176,8 +177,8 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Simulation/World/TownTrade.cs", 125, "return pile == null ? 0 : pile.Remove(line.ItemTag, line.QuantityPerCaravan);"), // FRP-36: inside world.caravans@Daily:10 the load leaves with the wagon, or when the party meets it
             Callsite("Assets/Scripts/Simulation/World/TownTrade.cs", 114, "pile.Remove(\"fuel\", TimberForAWagon);"), // FRP-41: inside world.caravans@Daily:10, the wood of the wagon that follows a lost one
             Callsite("Assets/Scripts/Simulation/Living/FamilyStores.cs", 65, "bought += DaysInASack * pile.Remove(\"wheat\", Math.Min(SacksADay, Math.Max(0, pile.Get(\"wheat\") - TownKeeps)));"), // FRP-41: inside world.caravans@Daily:10, what the town can spare for its families
-            Callsite("Assets/Scripts/Simulation/Interaction/HouseholdSystem.cs", 62, "pile.Remove(Timber, 1);"), // FRP-41: once an hour with the households, wood for what is mended
-            Callsite("Assets/Scripts/Simulation/Interaction/HouseholdSystem.cs", 63, "if (lockToo) pile.Remove(iron, 1);"),
+            Callsite("Assets/Scripts/Simulation/Interaction/HouseholdSystem.cs", 64, "pile.Remove(Timber, 1);"), // FRP-41: once an hour with the households, wood for what is mended
+            Callsite("Assets/Scripts/Simulation/Interaction/HouseholdSystem.cs", 65, "if (lockToo) pile.Remove(iron, 1);"),
             Callsite("Assets/Scripts/Simulation/World/RuntimeHistorySystem.cs", 107, "destination.Add(\"wheat\", quantity);"),
             Callsite("Assets/Scripts/Simulation/World/WorldFactory.cs", 129, "furnaceStock.Add(\"iron\", 8);"),
             Callsite("Assets/Scripts/Simulation/World/WorldFactory.cs", 131, "stallStock.Add(\"coin\", 100);"),

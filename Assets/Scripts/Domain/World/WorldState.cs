@@ -119,6 +119,7 @@ namespace EmberCrpg.Domain.World
             NpcMemory ??= new NpcMemoryStore();
             CompanionIds ??= new List<ActorId>();
             GuardPursuits ??= new List<PursuitRecord>();
+            Alarms ??= new List<AlarmRecord>();
             HuntTargets ??= new List<HuntTargetRecord>();
             Reservations ??= new ReservationLedger();
             // Derived (site,tag)/actor indexes are never serialized; a restored ledger is blind without them.
@@ -264,6 +265,8 @@ namespace EmberCrpg.Domain.World
         public List<EmberCrpg.Domain.Actors.GridPosition> PlayerTrail { get; } = new List<EmberCrpg.Domain.Actors.GridPosition>();
         /// <summary>P0 pursuit: active guard chases (guard -> quarry, with an expiry).</summary>
         public List<PursuitRecord> GuardPursuits = new List<PursuitRecord>();
+        /// <summary>Everybody who is startled right now, in any town. Whoever has calmed down is not in it.</summary>
+        public List<AlarmRecord> Alarms = new List<AlarmRecord>();
         /// <summary>W36 GUARD+COMBAT: active enemy hunts (hunter -> prey, with an expiry).
         /// Pursuit's mirror on the enemy side — the Decide phase arms, Advance reads.</summary>
         public List<HuntTargetRecord> HuntTargets = new List<HuntTargetRecord>();
@@ -401,6 +404,7 @@ namespace EmberCrpg.Domain.World
             NpcMemory = other.NpcMemory;
             CompanionIds = other.CompanionIds;
             GuardPursuits = other.GuardPursuits;
+            Alarms = other.Alarms;
             HuntTargets = other.HuntTargets;
             Reservations = other.Reservations;
             Blocked = other.Blocked; // B10 §A3: derived, but WorldStateCopyFromTests's reflection lint requires every field.

@@ -69,6 +69,9 @@ namespace EmberCrpg.Simulation.Living.Actions
                 // PRD-05: witness reports and guard pursuit movement share the same writer.
                 new ReportCrimeAdvancer(log),
                 new PursueAdvancer(log),
+                // FRP-49: up to a stranger in the house, or away from one.
+                new AlarmAdvancer(log, ActorActionType.Confront),
+                new AlarmAdvancer(log, ActorActionType.Flee),
             };
             if (enableGuardAndCombat)
             {
@@ -99,6 +102,7 @@ namespace EmberCrpg.Simulation.Living.Actions
             // removed) refund their consumed inputs and leave — matter conservation's safety net.
             SweepOrphanWorkOrders(world, stamp);
             _companions.SweepFallen(world);
+            if (world.Alarms.Count > 0) world.Alarms.RemoveAll(alarm => alarm.Until <= stamp.TotalMinutes);
 
             world.Actors.EnterHour(OnWatchAdvancer.HourOf(stamp));
             _outlook.Look(world, stamp, _plantSpecies);
@@ -115,6 +119,7 @@ namespace EmberCrpg.Simulation.Living.Actions
                 if (actor.Role == ActorRole.Enemy && !_enableGuardAndCombat) continue;
                 if (TalkRules.Waits(world, actor)) continue;
                 var isCompanion = CompanionService.IsCompanion(world, actor.Id);
+                if (!isCompanion && TryDecideAlarm(world, actor, stamp)) continue;
                 // An immediate threat outranks starting a new need/follow action. Existing
                 // Eat/Sleep/Work actions already passed through the busy gate above unchanged.
                 if (isCompanion && _enableGuardAndCombat
@@ -412,6 +417,16 @@ namespace EmberCrpg.Simulation.Living.Actions
                 foreach (var actor in world.Actors.Records)
                     if (actor.IsAlive) _residents[actor.Home] = _residents.TryGetValue(actor.Home, out int others) ? others + 1 : 1;
             return _residents.TryGetValue(home, out int count) ? count : 0;
+        }
+
+        // What somebody does in the first moment is settled where it happened. Here they set out.
+        private bool TryDecideAlarm(WorldState world, ActorRecord actor, GameTime stamp)
+        {
+            if (AlarmAdvancer.Of(world, actor, stamp) is not { } alarm) return false;
+            var kind = AlarmAdvancer.KindOf(alarm.Reaction);
+            _registry.For(kind).TransitionTo(world, actor, ActorActionState.ForIntent(ActorIntent.Alarm).Start(kind, PredationSystem.FallbackSite(world, alarm.Goal), ItemId.Empty, ReservationId.Empty,
+                stamp.TotalMinutes, ActionInterruptPolicy.Interruptible), ActionLogReason.TargetSelected, stamp);
+            return true;
         }
 
         private bool TryDecideReportCrime(WorldState world, ActorRecord actor, GameTime stamp, ref bool open)

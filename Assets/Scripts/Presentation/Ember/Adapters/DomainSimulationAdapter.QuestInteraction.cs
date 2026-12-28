@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using EmberCrpg.Domain.Narrative;
 using EmberCrpg.Domain.Quest;
 using EmberCrpg.Domain.Worldgen;
+using EmberCrpg.Simulation.Interaction;
 using EmberCrpg.Simulation.Inventory;
 using EmberCrpg.Simulation.Quest;
 
@@ -29,6 +30,13 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         {
             if (Speaker is { } hurt && hurt.Vitals.Health.Current < hurt.Vitals.Health.Max && PackConsumable.MedicineOf(_world) is { } medicine)
                 topics.Add(new AskAboutTopic(MedicineTopic, $"Take this {medicine.DisplayName.ToLowerInvariant()}. It will do you good.", medicine.DisplayName, TopicKind.Deed));
+            if (Speaker is { } owner)
+            {
+                var goods = Amends.GoodsOf(_world, owner);
+                if (goods.Count > 0) topics.Add(new AskAboutTopic(GiveBackTopic, "This is yours. I took it.", string.Join(", ", goods.ConvertAll(item => item.DisplayName)), TopicKind.Deed));
+                var broken = Amends.DamageTo(_world, owner);
+                if (broken.Count > 0) topics.Add(new AskAboutTopic(RepairTopic, $"I broke your {string.Join(" and your ", System.Linq.Enumerable.Distinct(broken.ConvertAll(row => row.Id.Kind.ToString().ToLowerInvariant())))}. Here are {Amends.PriceOf(broken)} gold for it.", "What it costs to mend.", TopicKind.Deed));
+            }
             if (PaidWork.With(_world, npc.Id) is { } agreed)
             {
                 topics.Add(new AskAboutTopic(ReportWorkTopic, PaidWork.Report(_world, agreed), agreed.Title, TopicKind.Deed));
@@ -59,7 +67,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             return true;
         }
 
-        private const string ContractWorkTopicId = "contract_work", TakeWorkTopic = "work_take", ReportWorkTopic = "work_report", GiveUpWorkTopic = "work_give_up", MedicineTopic = "give_medicine";
+        private const string ContractWorkTopicId = "contract_work", TakeWorkTopic = "work_take", ReportWorkTopic = "work_report", GiveUpWorkTopic = "work_give_up", MedicineTopic = "give_medicine", GiveBackTopic = "amends_goods", RepairTopic = "amends_repair";
 
         // Null when it is about something else. To ask is not to agree, and to agree is not to be paid.
         private string TalkOfWork(string topicId, NpcSeedRecord npc)
@@ -83,6 +91,15 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     break;
                 case GiveUpWorkTopic when work != null:
                     line = PaidWork.GiveUp(_world, work);
+                    break;
+                case GiveBackTopic when Speaker != null:
+                    line = Amends.GiveBack(_world, Speaker);
+                    done = true;
+                    break;
+                case RepairTopic when Speaker != null:
+                    int purse = _world.PlayerGold;
+                    line = Amends.PayForRepair(_world, Speaker);
+                    done = _world.PlayerGold < purse;
                     break;
                 case MedicineTopic when Speaker != null:
                     int given = PackConsumable.Give(_world, Speaker);

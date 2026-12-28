@@ -72,7 +72,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var actor = Speaker;
             if (actor != null)
             {
-                var disposition = (actor.Id.Value ^ unchecked((uint)(_world.PlayerProfile?.PersonalitySeed ?? 0))) % 3;
+                int disposition = Temper.Of(_world, actor);
                 self = actor.Mood.IsLow ? " You are weary and want to be left alone."
                     : disposition == 0 ? " You distrust strangers and protect your neighbours."
                     : disposition == 1 ? " You value loyalty and want news of old friends."

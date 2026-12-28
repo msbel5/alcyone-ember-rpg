@@ -79,6 +79,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 + $"result={(result.Done ? "done" : "denied")} reason={result.Reason} crime={result.Crime} tick={_world.Time.TotalMinutes}");
             LogCombat(result.Text);
             TellCrime(result.Crime);
+            if (result.Crime != CrimeOutcome.NoCrime) TheHouseStirs();
             return result;
         }
 
@@ -184,10 +185,37 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             LogCombat(crime == CrimeOutcome.Fined ? $"The watch saw that. It wants {_world.PlayerBountyGold} gold from you." : seen + " The watch may hear of it.");
         }
 
+        // Whoever was startled looks up and speaks with the next picture. What they do then takes its minutes.
+        private void TheHouseStirs()
+        {
+            foreach (var alarm in _world.Alarms) _looksUp[alarm.Person.Value] = _world.Time.TotalMinutes + LooksUpFor;
+            PublishEventEchoes(); // the figures follow with every picture anyway
+        }
+
+        // Somebody calls out. What the player hears of it depends on how far and behind which walls they stand, and whose voice it is
+        // on whether they see and know them. The direction is told in words as well, for whoever plays without sound.
+        private void HearACry(EmberCrpg.Domain.Core.ActorId who, string words, Loudness loud)
+        {
+            if (!TryGetGuidancePlayerPosition(out var ear) || !_world.Actors.TryGet(who, out var actor) || !IsInThisPlace(actor)) return;
+            var level = Hearing.At(_world, Town, actor.Position, loud, ear);
+            if (level == Heard.Nothing) return;
+            bool seen = actor.Position.ChebyshevDistanceTo(ear) <= 14 && EmberCrpg.Domain.Core.Sight.Clear(_world.NavView, ear, actor.Position);
+            string whose = !seen ? "A voice from the " + DirectionFromPlayer(actor) : Household.KnowsVisitor(_world, who) ? actor.Name : "Somebody";
+            string line = level == Heard.EveryWord ? $"{whose}: “{words}”" : level == Heard.SomeWords ? $"{whose}: “… {words.Substring(words.LastIndexOf(' ', System.Math.Max(0, words.Length - 6)) + 1)}”" : $"{whose}. You cannot make out a word.";
+            UI.InGame.HudNotice.Show(line);
+            if (level != Heard.EveryWord || _conversation != null) return; // in a talk there is one voice at a time
+            ulong voice = VoiceKeyOf(who);
+            Audio.SpeechDirector.SetSpeaker(voice, LikenessOf(who)?.Woman, Views.ActorView.Of(who.Value));
+            Audio.SpeechDirector.FeedFinal(voice, words);
+        }
+
         // Somebody may come upon the player where they should not be, long after the deed.
         private void MeetWhoeverWakes()
         {
             if (!(Hands is { } at)) return;
+            int alarms = _world.Alarms.Count;
+            FirstReaction.Minute(at);
+            if (_world.Alarms.Count > alarms) TheHouseStirs();
             var found = CaughtRules.FindOut(at);
             if (found == CrimeOutcome.NoCrime) return;
             DeedLog.Info($"action=caught actor={at.Actor.Id.Value} house={at.House} result=done reason=found crime={found} tick={_world.Time.TotalMinutes}");

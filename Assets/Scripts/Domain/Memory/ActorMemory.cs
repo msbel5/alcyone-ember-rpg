@@ -19,6 +19,8 @@ namespace EmberCrpg.Domain.Memory
         public const string WitnessedAttack = "witnessed_attack", PlayerCrime = "player_crime";
         /// <summary>A noise somebody heard and did not see made. It gets a sleeper out of bed.</summary>
         public const string HeardNoise = "heard_noise";
+        /// <summary>What somebody did in the first moment, and where the danger was.</summary>
+        public const string Startled = "startled";
 
         private readonly List<InteractionEvent> _events = new List<InteractionEvent>();
         private readonly HashSet<string> _dialogueSeen = new HashSet<string>();
@@ -51,7 +53,7 @@ namespace EmberCrpg.Domain.Memory
             _events.Add(interactionEvent);
             if (interactionEvent.EventType == HeardNoise) HeardAt = Math.Max(HeardAt, interactionEvent.Timestamp.TotalMinutes);
             if (Store != null && (interactionEvent.EventType == WitnessedAttack || interactionEvent.EventType == PlayerCrime
-                || interactionEvent.EventType == HeardNoise)) Store.NewWitnesses.Add(ActorId);
+                || interactionEvent.EventType == HeardNoise || interactionEvent.EventType == Startled)) Store.NewWitnesses.Add(ActorId);
             _kinds = null;
             _untoldKnown = false;
         }

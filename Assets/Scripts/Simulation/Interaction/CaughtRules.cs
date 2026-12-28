@@ -8,7 +8,8 @@ namespace EmberCrpg.Simulation.Interaction
 {
     /// <summary>
     /// Nobody has to see it done. Whoever finds a stranger in the house that was broken into knows who did it, also hours later,
-    /// and so does whoever was got up by the noise and sees somebody stand by what was broken.
+    /// and so does whoever was got up by the noise and sees somebody stand by what was broken. They go by what is there to be seen:
+    /// the trace, the noise and the one who stands beside it.
     /// </summary>
     public static class CaughtRules
     {
@@ -18,21 +19,21 @@ namespace EmberCrpg.Simulation.Interaction
         public static CrimeOutcome FindOut(DeedScene at)
         {
             var world = at.World;
-            if (world.NpcMemory == null || !world.NpcMemory.TryGet(at.Actor.Id, out var own) || !own.Remembers(PropertyCrimeRules.Did)) return CrimeOutcome.NoCrime;
-            string intruder = at.House < 0 || Household.Welcomes(world, at.Town, at.House, at.Actor) ? null : "breakin/" + at.Town.KeyOf(at.Town.Plan.GroundOf(at.House)) + "/";
+            var traces = world.Fixtures.Rows.Where(row => row.Trace != null && row.Id.Town == at.Town.Town.Value && row.Trace.By.Equals(at.Actor.Id) && world.Time.TotalMinutes - row.Trace.At < GameTime.MinutesPerDay).ToList();
+            if (traces.Count == 0 || world.NpcMemory == null) return CrimeOutcome.NoCrime;
+            ulong intruded = at.House < 0 || Household.Welcomes(world, at.Town, at.House, at.Actor) ? 0UL : at.Town.KeyOf(at.Town.Plan.GroundOf(at.House));
             var worst = CrimeOutcome.NoCrime;
-            foreach (var did in own.Events.Where(known => known.EventType == PropertyCrimeRules.Did).ToList())
+            foreach (var row in traces)
             {
-                long ago = world.Time.TotalMinutes - did.Timestamp.TotalMinutes;
-                bool inside = intruder != null && ago < GameTime.MinutesPerDay && did.ItemTemplateId.StartsWith(intruder, System.StringComparison.Ordinal);
-                if (!inside && (ago >= FreshMinutes || at.Cell.ChebyshevDistanceTo(did.Location) > BesideIt)) continue;
-                var gaps = inside ? null : TownThings.Near(at).Where(thing => thing.Id.Kind == FixtureKind.Window && at.StateOf(thing)?.Damage == FixtureDamage.Broken)
+                bool inside = intruded != 0UL && row.Id.HouseKey == intruded && row.Trace.Matter.StartsWith("breakin/", System.StringComparison.Ordinal);
+                if (!inside && (world.Time.TotalMinutes - row.Trace.At >= FreshMinutes || !TownThings.TryFind(at.Town, row.Id, out var thing) || at.Cell.On(0).ChebyshevDistanceTo(at.Town.CellAt(thing.X, thing.Z)) > BesideIt)) continue;
+                var gaps = inside ? null : TownThings.Near(at).Where(near => near.Id.Kind == FixtureKind.Window && at.StateOf(near)?.Damage == FixtureDamage.Broken)
                     .Select(window => WindowRules.Behind(at, window)).ToList();
                 bool Sees(ActorRecord person) => (at.Present == null || at.Present(person))
                     && (PlayerCrimeRules.Sees(world, person, at.Cell) || gaps != null && gaps.Exists(gap => PlayerCrimeRules.Sees(world, person, gap)))
                     && (inside || world.NpcMemory.TryGet(person.Id, out var ears) && ears.Events.Any(noise => noise.EventType == PropertyCrimeRules.Heard
-                        && noise.ItemTemplateId == PropertyCrimeRules.HeardOf(did.ItemTemplateId)));
-                var outcome = PropertyCrimeRules.Witnessed(world, at.Actor.Id, Sees, at.Cell, did.SubjectId, did.ItemTemplateId, did.Amount, world.Time, face: inside);
+                        && noise.ItemTemplateId == PropertyCrimeRules.HeardOf(row.Trace.Matter)));
+                var outcome = PropertyCrimeRules.Witnessed(world, at.Actor.Id, Sees, at.Cell, row.Trace.Deed, row.Trace.Matter, row.Trace.Fine, world.Time, face: inside);
                 if (outcome >= CrimeOutcome.Seen && outcome > worst) worst = outcome;
             }
             return worst;

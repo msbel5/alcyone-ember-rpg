@@ -18,9 +18,7 @@ namespace EmberCrpg.Simulation.Living
     /// </summary>
     public static class PropertyCrimeRules
     {
-        public const string Heard = ActorMemory.HeardNoise, Missed = "missed_goods";
-        /// <summary>What the player broke, in their own memory: it may still be found out. See CaughtRules.</summary>
-        public const string Did = "did_crime";
+        public const string Heard = ActorMemory.HeardNoise, Missed = "missed_goods", Found = "found_broken";
         public const int BreakInFine = 25, DamageFine = 15, SmallestTheftFine = 10;
 
         /// <param name="deed">What was done, for whoever saw it: "take rye bread that belongs to Mira".</param>
@@ -33,16 +31,36 @@ namespace EmberCrpg.Simulation.Living
         {
             var player = CompanionService.FindPlayer(world);
             if (player == null || owner == null) return CrimeOutcome.NoCrime;
-            world.NpcMemory ??= new NpcMemoryStore();
-            string incident = string.Join("/", kind.ToString().ToLowerInvariant(), house.ToString(CultureInfo.InvariantCulture),
-                (now.TotalMinutes / GameTime.MinutesPerDay).ToString(CultureInfo.InvariantCulture), Fold(deed), PlayerCrimeRules.FinesPaid(world, player).ToString(CultureInfo.InvariantCulture));
+            string incident = MatterOf(world, kind, house, deed, now);
 
             bool Sees(ActorRecord person) => (present == null || present(person)) && (through is { } gap && PlayerCrimeRules.Sees(world, person, gap)
                 || PlayerCrimeRules.Sees(world, person, culprit, Math.Max(PlayerCrimeRules.SightCells, earshot)));
             if (sound != null) MakeNoise(world, sound, culprit, earshot, now, person => (present == null || present(person)) && !Sees(person), HeardOf(incident));
-            if (kind != PropertyCrime.Theft) world.NpcMemory.GetOrCreate(player.Id).RecordEvent(new InteractionEvent(now, Did, default, deed, incident, fine, culprit));
             return Witnessed(world, player.Id, Sees, culprit, deed, incident, fine, now);
         }
+
+        /// <summary>The root of everything that is seen, heard, found, told and fined about one crime.</summary>
+        public static string MatterOf(WorldState world, PropertyCrime kind, ulong house, string deed, GameTime now)
+        {
+            world.NpcMemory ??= new NpcMemoryStore();
+            return string.Join("/", kind.ToString().ToLowerInvariant(), house.ToString(CultureInfo.InvariantCulture), (now.TotalMinutes / GameTime.MinutesPerDay).ToString(CultureInfo.InvariantCulture), Fold(deed),
+                PlayerCrimeRules.FinesPaid(world, CompanionService.FindPlayer(world)).ToString(CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>Somebody of the house comes upon what a crime has left. They learn that it happened and not who did it, and their town hears
+        /// of it. Whoever saw it done has nothing left to find out.</summary>
+        public static void FindTrace(WorldState world, ActorRecord finder, FixtureState thing, GameTime now)
+        {
+            thing.Trace.FoundAt = now.TotalMinutes;
+            var memory = world.NpcMemory.GetOrCreate(finder.Id);
+            string matter = thing.Trace.Matter;
+            if (memory.Events.Any(e => e.EventType == PlayerCrimeRules.Seen && !e.ActorSeen.IsEmpty && e.ItemTemplateId == matter)) return;
+            string what = thing.Id.Kind.ToString().ToLowerInvariant();
+            memory.RecordEvent(new InteractionEvent(now, Found, default, thing.Damage == FixtureDamage.Broken ? $"my {what} smashed" : thing.Damage == FixtureDamage.LockBroken ? $"the lock of my {what} broken" : $"that somebody had been at my {what}", matter, 0, finder.Position));
+            world.Events?.Append(new WorldEvent(now, WorldEventKind.ChronicleEvent, default, Residents.SiteOf(new Domain.Worldgen.SettlementId(thing.Id.Town)), News));
+        }
+
+        public const string News = "house_broken", NewsLine = "Somebody has been at a house here in the dark, and nobody knows who.";
 
         /// <summary>The mark of a noise in the memory of whoever heard this crime.</summary>
         internal static string HeardOf(string incident) => "heard/" + incident;

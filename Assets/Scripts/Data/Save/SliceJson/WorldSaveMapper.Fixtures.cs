@@ -15,7 +15,20 @@ namespace EmberCrpg.Data.Save
             open = row.Open, locked = row.Locked == null ? 0 : row.Locked.Value ? 1 : 2, damage = (int)row.Damage, mended = row.Mended,
             changedAt = row.ChangedAt, knockedAt = row.KnockedAt,
             filled = row.Contents != null, contents = row.Contents == null ? null : ToInventoryData(row.Contents), missing = row.Missing,
+            traceMatter = row.Trace?.Matter, traceDeed = row.Trace?.Deed, traceFine = row.Trace?.Fine ?? 0, traceAt = row.Trace?.At ?? 0L, traceFoundAt = row.Trace?.FoundAt ?? 0L, traceBy = row.Trace?.By.Value ?? 0UL,
         }).ToArray();
+
+        private static AlarmSaveData[] ToAlarmData(List<AlarmRecord> alarms) => (alarms ?? new List<AlarmRecord>()).Select(row => new AlarmSaveData
+        {
+            personId = row.Person.Value, reaction = (int)row.Reaction, goalX = row.Goal.X, goalY = row.Goal.Y, goalFloor = row.Goal.Floor,
+            matter = row.Matter, because = row.Because, since = row.Since, until = row.Until, called = row.Called,
+        }).ToArray();
+
+        private static List<AlarmRecord> ToAlarms(AlarmSaveData[] rows) => (rows ?? Array.Empty<AlarmSaveData>()).Where(row => row != null).Select(row => new AlarmRecord
+        {
+            Person = new ActorId(row.personId), Reaction = (Reaction)row.reaction, Goal = new EmberCrpg.Domain.Actors.GridPosition(row.goalX, row.goalY, row.goalFloor),
+            Matter = row.matter, Because = row.because, Since = row.since, Until = row.until, Called = row.called,
+        }).ToList();
 
         private static FixtureStore ToFixtures(FixtureSaveData[] rows)
         {
@@ -28,6 +41,7 @@ namespace EmberCrpg.Data.Save
                     ChangedAt = row.changedAt, KnockedAt = row.knockedAt,
                     Contents = row.filled ? ToInventoryState(row.contents, FixtureState.Room) : null,
                     Missing = string.IsNullOrEmpty(row.missing) ? null : row.missing,
+                    Trace = string.IsNullOrEmpty(row.traceMatter) ? null : new CrimeTrace { Matter = row.traceMatter, Deed = row.traceDeed, Fine = row.traceFine, At = row.traceAt, FoundAt = row.traceFoundAt, By = new ActorId(row.traceBy) },
                 });
             return store;
         }

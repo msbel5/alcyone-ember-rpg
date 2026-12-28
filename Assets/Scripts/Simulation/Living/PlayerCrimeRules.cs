@@ -27,7 +27,7 @@ namespace EmberCrpg.Simulation.Living
         /// <summary>After dark a face is only known from this close.</summary>
         public const int NightFaceCells = 3;
 
-        private const string Judged = "judged/", Paid = "fine_paid/", GaveUp = "gave_up/";
+        private const string Judged = "judged/", Paid = "fine_paid/", GaveUp = "gave_up/", Settled = "settled/";
         private static readonly string[] Accusations = { "told/assault/", "told/murder/", "told/theft/", "told/breakin/", "told/damage/" };
 
         /// <summary>Call after every blow. One victim, one day, one crime, however many blows fall. Killing them
@@ -103,6 +103,15 @@ namespace EmberCrpg.Simulation.Living
             return false;
         }
 
+        /// <summary>Made good between the two it concerns. Nobody carries it to the watch any more, and nobody holds it against the player.</summary>
+        internal static void Settle(WorldState world, string incident)
+        {
+            var player = CompanionService.FindPlayer(world);
+            if (player == null) return;
+            world.NpcMemory.GetOrCreate(player.Id).MarkDialogueSeen(Judged + incident);
+            world.NpcMemory.GetOrCreate(player.Id).MarkDialogueSeen(Settled + incident);
+        }
+
         /// <summary>The watch hears everything this witness knows. Each crime is fined once, however often it is told.</summary>
         public static bool FileReport(WorldState world, ActorRecord witness, GameTime now)
         {
@@ -152,9 +161,10 @@ namespace EmberCrpg.Simulation.Living
         {
             var player = CompanionService.FindPlayer(world);
             if (player == null || world.NpcMemory == null || !world.NpcMemory.TryGet(person, out var memory)) return false;
-            string settled = "/" + FinesPaid(world.NpcMemory.GetOrCreate(player.Id)).ToString(CultureInfo.InvariantCulture);
+            var law = world.NpcMemory.GetOrCreate(player.Id);
+            string settled = "/" + FinesPaid(law).ToString(CultureInfo.InvariantCulture);
             return memory.Events.Any(e => e.EventType == Seen && !e.ActorSeen.IsEmpty
-                && e.ItemTemplateId.EndsWith(settled, StringComparison.Ordinal));
+                && e.ItemTemplateId.EndsWith(settled, StringComparison.Ordinal) && !law.HasDialogueSeen(Settled + e.ItemTemplateId));
         }
 
         /// <summary>What this guard was told about the player, with the name of who told it, or null.</summary>

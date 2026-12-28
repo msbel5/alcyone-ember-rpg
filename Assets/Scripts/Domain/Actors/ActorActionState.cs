@@ -15,6 +15,8 @@ namespace EmberCrpg.Domain.Actors
         GuardCompanion = 8, FollowPlayer = 9,
         // PRD-05 witness/guard cutover:
         ReportCrime = 10, Pursue = 11,
+        // FRP-49: startled in their own house, or called for help
+        Alarm = 12,
     }
 
     /// <summary>Tipli eylem kimliği. UI bu değeri VERBATIM okur (RUH_TESHIS §10: activity == CurrentAction).</summary>
@@ -36,6 +38,8 @@ namespace EmberCrpg.Domain.Actors
         FollowPlayer = 15,
         // PRD-05: report and pursuit movement are explicit projected actions.
         ReportCrime = 16, Pursue = 17,
+        // FRP-49: up to a stranger to have it out with them, or away from one
+        Confront = 18, Flee = 19,
     }
 
     /// <summary>
@@ -266,8 +270,8 @@ namespace EmberCrpg.Domain.Actors
         {
             state = Idle;
             // W34: caps widened to the new enum tails (append-only growth — older saves unaffected).
-            if (intent < ActorIntent.None || intent > ActorIntent.Pursue) return false;
-            if (action < ActorActionType.None || action > ActorActionType.Pursue) return false;
+            if (intent < ActorIntent.None || intent > ActorIntent.Alarm) return false;
+            if (action < ActorActionType.None || action > ActorActionType.Flee) return false;
             if (phase < ActionPhase.None || phase > ActionPhase.Failed) return false;
             if (failureReason < ActionFailureReason.None || failureReason > ActionFailureReason.TargetGone) return false;
             if (policy < ActionInterruptPolicy.Interruptible || policy > ActionInterruptPolicy.NonInterruptible) return false;

@@ -14,6 +14,20 @@ namespace EmberCrpg.Data.Save
         public bool filled; // a chest somebody has looked into, empty or not
         public InventorySaveData contents;
         public string missing;
+        public string traceMatter, traceDeed; // of the crime that left it like this, null for none
+        public int traceFine;
+        public long traceAt, traceFoundAt;
+        public ulong traceBy;
+    }
+
+    [Serializable]
+    public sealed class AlarmSaveData
+    {
+        public ulong personId;
+        public int reaction, goalX, goalY, goalFloor;
+        public string matter, because;
+        public long since, until;
+        public bool called;
     }
 
     [Serializable]

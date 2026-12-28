@@ -71,6 +71,7 @@ namespace EmberCrpg.Simulation.Living
                     return evt.SiteId.IsEmpty || reason.StartsWith("journey_", System.StringComparison.Ordinal) ? null // the player's own way
                         : reason == Quest.Homecoming.News ? Quest.Homecoming.NewsLine
                         : Quest.LastWatch.NewsLine(reason) is { } end ? end
+                        : reason == PropertyCrimeRules.News ? PropertyCrimeRules.NewsLine
                         : FamilyStores.Told(reason) is { } told ? told
                         : "The chroniclers wrote a new page this month, so the elders say.";
                 case WorldEventKind.VerminTheft:

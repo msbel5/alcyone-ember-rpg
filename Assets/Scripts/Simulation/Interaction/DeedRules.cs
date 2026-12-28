@@ -122,8 +122,17 @@ namespace EmberCrpg.Simulation.Interaction
 
         internal static CrimeOutcome Commit(DeedScene at, TownThing thing, PropertyCrime kind, string deed, int fine, string sound = null, int earshot = 0,
             GridPosition? through = null)
-            => PropertyCrimeRules.Commit(at.World, kind, at.Town.KeyOf(thing.House), Household.KeeperOf(at.World, at.Town, thing.House), deed, fine,
-                at.Cell, at.World.Time, at.Present, sound, earshot, through);
+        {
+            ulong house = at.Town.KeyOf(thing.House);
+            string matter = PropertyCrimeRules.MatterOf(at.World, kind, house, deed, at.World.Time);
+            var outcome = PropertyCrimeRules.Commit(at.World, kind, house, Household.KeeperOf(at.World, at.Town, thing.House), deed, fine, at.Cell, at.World.Time, at.Present, sound, earshot, through);
+            if (outcome == CrimeOutcome.NoCrime) return outcome;
+            var state = at.World.Fixtures.Touch(thing.Id);
+            if (state.Damage != FixtureDamage.None || state.Open || state.Locked == false) // a lock that held shows nothing
+                state.Trace = new CrimeTrace { Matter = matter, Deed = deed, Fine = fine, At = at.World.Time.TotalMinutes, By = at.Actor.Id };
+            FirstReaction.Startle(at, thing.House, kind, matter);
+            return outcome;
+        }
 
         /// <summary>The same by its address. Empty for what is not here.</summary>
         public static IReadOnlyList<Deed> DeedsFor(DeedScene at, FixtureId id)

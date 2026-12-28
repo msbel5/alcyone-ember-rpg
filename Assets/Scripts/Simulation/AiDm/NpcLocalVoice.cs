@@ -89,6 +89,9 @@ namespace EmberCrpg.Simulation.AiDm
                             : PlayerCrimeRules.IsVictim(fact, speaker) ? $"{when} you raised a hand against me. {amends}"
                             : $"{when} I saw what you did to {subject}. {amends}";
                     case "fine_paid": return $"{when} you paid your fine. Keep it that way.";
+                    case Interaction.Amends.Memory: return $"{when} you {subject}. That took some courage.";
+                    case PropertyCrimeRules.Found: return $"{when} I found {subject}. Nobody knows who it was. If you hear anything, tell me.";
+                    case PropertyCrimeRules.Missed: return $"{when} somebody took {subject} from me. If you hear anything, tell me.";
                     case Quest.PaidWork.Memory: return $"{when} you {subject}. I have not forgotten it.";
                     case "met_player": return asked; // anything older is their own life, not a shared one
                     case "player_told": return $"{when} you told me “{subject}”. I have been turning it over since.";

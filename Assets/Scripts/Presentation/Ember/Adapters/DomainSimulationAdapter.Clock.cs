@@ -121,6 +121,11 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                                 subject, EmberCrpg.Presentation.Ember.WorldDirector.NpcEventEchoFeed.KindHarvest);
                         break;
                     case EmberCrpg.Domain.World.WorldEventKind.ActorTalked:
+                        if (EmberCrpg.Simulation.Interaction.FirstReaction.Cried(evt, out var loud) is { } cry)
+                        {
+                            HearACry(evt.ActorId, cry, loud);
+                            break;
+                        }
                         // Only what people really tell each other is overheard. The player's own questions are
                         // events of this kind too, and nobody mutters a rumour because of them.
                         var news = EmberCrpg.Simulation.Living.NpcExchangeService.Overheard(_world, evt, out var listener);

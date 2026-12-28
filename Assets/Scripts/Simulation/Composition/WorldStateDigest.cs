@@ -44,6 +44,7 @@ namespace EmberCrpg.Simulation.Composition
             AppendCompanions(sb, world.CompanionIds);
             AppendWayfarers(sb, world.Wayfarers);
             AppendPursuitLedgers(sb, world.GuardPursuits, world.HuntTargets);
+            if (world.Alarms.Count > 0) AppendAlarms(sb, world.Alarms); // Preserve existing world fingerprints when no alarm is active.
             AppendLivingCascadeState(sb, world);
             AppendPlants(sb, world.Plants);
             AppendSoils(sb, world.Soils);
@@ -235,6 +236,14 @@ namespace EmberCrpg.Simulation.Composition
                 AppendLongField(sb, row.HomeAt);
                 sb.Append('\n');
             }
+        }
+
+        private static void AppendAlarms(StringBuilder sb, List<AlarmRecord> alarms)
+        {
+            AppendSectionHeader(sb, "ALARMS");
+            AppendCount(sb, alarms.Count);
+            foreach (var row in alarms)
+                sb.Append(FormattableString.Invariant($"al|{row.Person.Value}|{(int)row.Reaction}|{row.Goal.X},{row.Goal.Y},{row.Goal.Floor}|{row.Matter}|{row.Because}|{row.Since}|{row.Until}|{row.Called}\n"));
         }
 
         private static void AppendPursuitLedgers(

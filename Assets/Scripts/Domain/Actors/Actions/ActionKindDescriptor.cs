@@ -64,6 +64,8 @@ namespace EmberCrpg.Domain.Actors.Actions
             new ActionKindDescriptor("following",    "FollowPlayer",   "companion", "follow", true),             // 15
             new ActionKindDescriptor("reporting crime", "ReportCrime", "justice", "report", true),               // 16
             new ActionKindDescriptor("pursuing",     "Pursue",         "justice", "pursue", false),               // 17
+            new ActionKindDescriptor("up in alarm",  "Confront",       "alarm", "confront", true),                // 18
+            new ActionKindDescriptor("running away", "Flee",           "alarm", "flee",    true),                 // 19
         };
 
         /// <summary>Descriptor for `kind`, or the sentinel None descriptor when out of range.</summary>

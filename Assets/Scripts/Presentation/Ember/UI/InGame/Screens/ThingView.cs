@@ -104,8 +104,8 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         private void Do(DeedCommand wish)
         {
             _question.Clear();
+            HudNotice.Clear(); // A witness can speak during Do. Keep that new caption.
             var result = _game.Do(wish);
-            HudNotice.Clear(); // it is read here
             _said.text = result.Reason == "consent" ? string.Empty : result.Text;
             if (result.Reason == "consent") Ask(wish, result.Text);
             bool shows = result.Done && (wish.Verb == Deed.Open || wish.Verb == Deed.Shut || wish.Verb == Deed.Sit || wish.Verb == Deed.Sleep || wish.Verb == Deed.AskIn || wish.Verb == Deed.Lead || _thing.Kind == FixtureKind.Seal && wish.Verb != Deed.Look || _thing.Kind == FixtureKind.Crop && wish.Verb != Deed.Look);

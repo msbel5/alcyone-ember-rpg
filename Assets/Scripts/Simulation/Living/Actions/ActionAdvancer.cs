@@ -34,7 +34,8 @@ namespace EmberCrpg.Simulation.Living.Actions
             // Pull-based probe at every step start (W32-03 §7): being hunted outranks lunch.
             // Deterministic and order-independent; no push/callback machinery.
             if (actor.ActionState.InterruptPolicy == ActionInterruptPolicy.Interruptible
-                && (IsPursuitQuarry(world, actor, stamp) || CompanionService.DropsErrand(world, actor)))
+                && (IsPursuitQuarry(world, actor, stamp) || CompanionService.DropsErrand(world, actor)
+                    || AlarmAdvancer.Of(world, actor, stamp) != null && Handles != ActorActionType.Confront && Handles != ActorActionType.Flee))
             {
                 Fail(world, actor, ActionFailureReason.Interrupted, stamp);
                 return;

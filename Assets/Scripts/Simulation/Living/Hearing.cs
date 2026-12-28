@@ -57,13 +57,16 @@ namespace EmberCrpg.Simulation.Living
 
         /// <param name="noise">Cells the sounds round the listener take away.</param>
         public static Heard Of(WorldState world, TownScene town, GridPosition from, Loudness loud, ActorRecord listener, int noise = 0)
+            => At(world, town, from, loud, listener.Position, listener.ActionState.CurrentAction == ActorActionType.Sleep, noise);
+
+        /// <summary>The same for an ear at that spot.</summary>
+        public static Heard At(WorldState world, TownScene town, GridPosition from, Loudness loud, GridPosition ear, bool asleep = false, int noise = 0)
         {
-            int far = listener.Position.On(0).ChebyshevDistanceTo(from.On(0));
-            if (listener.Position.Floor != from.Floor)
-                far += Ceiling + (town != null && Under(town, from) != Under(town, listener.Position) ? Wall : 0); // from the street to an upper room it is both
-            else if (!Sight.Clear(world.NavView, from, listener.Position)) far = Math.Min(far + Wall, ByAnOpening(world, town, from, listener.Position));
+            int far = ear.On(0).ChebyshevDistanceTo(from.On(0));
+            if (ear.Floor != from.Floor)
+                far += Ceiling + (town != null && Under(town, from) != Under(town, ear) ? Wall : 0); // from the street to an upper room it is both
+            else if (!Sight.Clear(world.NavView, from, ear)) far = Math.Min(far + Wall, ByAnOpening(world, town, from, ear));
             far += noise;
-            bool asleep = listener.ActionState.CurrentAction == ActorActionType.Sleep;
             if (asleep) far += Sleep;
             var (every, some, voice) = Reach[(int)loud];
             var level = far <= every ? Heard.EveryWord : far <= some ? Heard.SomeWords : far <= voice ? Heard.AVoice : Heard.Nothing;
