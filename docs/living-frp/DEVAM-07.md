@@ -1,16 +1,18 @@
 # Ember · Kaldığımız yer
 
-**5/8 · FRP-52. 50, 51 ve 53 için son test ve ölçümler 7. adımda.**
+**8/8 · Kod, hedefli testler ve teslim tamamlandı.** Oyun kodu `1ce87834`, son test sürücüsü `1de2492a`. Yerel birleştirmeyi `git rev-list --left-right --count main...frp-32-37` ile denetle. Bu teslimde beklenen sonuç `0 0`. Sıradaki iş [açık kabuller](CODEX-HANDOFF-07.md).
 
-Dal `frp-32-37`. Başlangıç `5d072b6d`. Önce bu sayacı ve `git status` çıktısını oku. Bitmiş adımları tekrarlama. İlgili modülün PRD ve kanıtına bak. Paralel çalışmalar için satırdaki durumu kontrol et.
+Dal `frp-32-37`. Devralınan sürüm `5d072b6d`. Önce bu sayacı ve `git status` çıktısını oku. Tamamlanan işleri baştan başlatma.
 
-1. [x] FRP-46, 47, 48 ve UI6-05 commit'lerini doğrula. FRP-49 yarım dosyaları ve kanıtları koru.
-2. [x] FRP-49 ilk tepki, tanıklık, telafi. 836-near için alarm yazarı ve boş özet düzeltildi. İlk PlayMode denemesi Logs/r7alarm1.xml, iki altyazı kayıp. ThingView sırası ve HearACry değişti, r7alarm4 geçiş 3/4. Gece uyanan sakin sabah işe gitmeden hasarı bulmalı. Logs/r7alarm5.xml 2/2 geçti. Her sürümde tekrar koş.
-3. [ ] Ayarlar ve hazır gövde yolu eklendi. Yürüme, oturma, çalışma, fener ve 3B uzak gövde eklendi. Ölçüm bekliyor. FRP-50 tüm kişiler için 3B, hafif seçenek, görünüm ve hareket.
-4. [ ] FRP-51 saldırı türleri, örümcek ağı ve saldırı bildirimi eklendi. r7melee 26/27, yazar sicilindeki dört satır konumu güncellendi. r7near 156/156.
-5. [ ] FRP-52 mikrofon taslağı ve süre kesimi yazıldı. Sırada klavye, dünya tarihi ve dinlenme.
-6. [ ] CrowdFrame eklendi, ölçümleri kontrol et. FRP-53 kalabalık, performans ve ölçüm.
-7. [ ] Aynı kaynaktan Unity, .NET ve ayrı Windows oyuncusu. Sonuçları, eksikleri ve yeniden üretimi yaz.
-8. [ ] Kalite kontrolü, teslim ve güvenliyse yalnız yerel main'e ileri sarma.
+1. [x] FRP-46–48 ve UI6-05. Önceki kayıt, iş, Warden ve konuşmacı düzeltmelerinin kanıtlarını ayır.
+2. [x] FRP-49. Tanıklık, alarm, hasarın bulunması ve telafi. İki gece rotası geçti.
+3. [x] FRP-50. Otomatik 3B ve hafif görünüm, uzaktaki gövdeler, hareket ve tutuşlar.
+4. [x] FRP-51. Isırma, ağ, dokunma ve sıçrama için saldırı hazırlığı ve zamanlama.
+5. [x] FRP-52. Klavye, tarihçe, mikrofon taslağı ve oda teklifi.
+6. [x] FRP-53. 40/100/400 kişi yakınlık testi. Sıcak döngüde sıfır tahsis.
+7. [x] .NET 371/371, EditMode 316/316, PlayMode 13/13. Windows `Builds/CodexR7`, ürün `ember-crpg-codex-r7`. İki büyük dünya r7batch6 içinde eve döndü. r7final 14/14 geçti.
+8. [x] Teslim ve dal denetimi. Yalnız yerel main için ileri sarma uygun. Ücretli yayın kararı açık.
+
+İşaretler kod aşamasını gösterir. Kabul kanıtı ve kalanlar için TESLIM-46-53.md dosyasını kullan.
 
 Korumalar · Kullanıcı kayıtlarına, eski derlemelere ve kişisel raporlara dokunma. Sadece kendi test ürününü ve sanal girdiyi kullan. Ham kanıtları ekleme. Push, yayın, model indirme ve harcama yok.

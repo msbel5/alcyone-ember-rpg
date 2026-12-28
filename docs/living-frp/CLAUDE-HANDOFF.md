@@ -1,6 +1,8 @@
 # Claude için uygulama talimatı · Altıncı devir sonrası
 
-## Kopyalanacak görev
+> Bu görev arşivlendi. Güncel iş için [yedinci devir](CODEX-HANDOFF-07.md) ve [sayaç](DEVAM-07.md) ile devam et.
+
+## Altıncı devrin görevi
 
 > D:/projects/alcyone-ember-rpg içinde frp-32-37 dalının bu belgeyi içeren son commit'inden devam et. 74825910 atasını doğrula. main'e geçme. Önce docs/living-frp/REVIEW-06.md, ENGINEERING-03.md, CONTRACTS.md, 46-safe-save-ownership.md ve 53-proof-and-performance.md oku. Plan yazmakla kalma, oyun kodunu ve testlerini uygula. İlk commit yalnız FRP-46 olsun. Geçici sentetik yuvalarda kişisel yedeğin silinmesini ve v5 yedeğinin eski meta yüzünden v6 ile ezilmesini önce başarısız testle göster, sonra düzelt. Boş yuvayı ve sıcak/soğuk yükleme farkını unutma.
 >
