@@ -3,7 +3,7 @@ using System;
 namespace EmberCrpg.Domain.World
 {
     /// <summary>What somebody can lay hands on in a place without carrying it away.</summary>
-    public enum FixtureKind { None = 0, Door = 1, Window = 2, Chest = 3, Seat = 4, Bed = 5, Well = 6, Table = 7, Shelf = 8, Animal = 9, Crop = 10 }
+    public enum FixtureKind { None = 0, Door = 1, Window = 2, Chest = 3, Seat = 4, Bed = 5, Well = 6, Table = 7, Shelf = 8, Animal = 9, Crop = 10, Seal = 11 }
 
     /// <summary>
     /// The lasting address of a door, a chest or a bench: the town, the house by the ground it stands on, the kind and

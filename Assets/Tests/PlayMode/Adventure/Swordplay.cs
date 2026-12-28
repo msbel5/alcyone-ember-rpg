@@ -128,6 +128,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             while (Hero.IsAlive && calm < 1f)
             {
                 if (Time.time - began > 400f) Assert.Fail($"a fight without an end: {tally}. {Game.CombatHud.LastEventLine}");
+                if (InGameUiController.ActiveOpeningDismiss != null) break; // the last page of the story lies over it
                 if (!Free)
                 {
                     LetGo();
@@ -144,13 +145,13 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 float gap = foe == null ? 99f : Apart(foe.transform.position, Rig.position);
                 // The Warden is slow enough to step away from. Everybody else strikes before the step is done.
                 if (!warned) away = null;
-                else if (away == null) away = foe.name.Contains("Warden of") ? WayOut(foe.transform.position) : Array.Empty<KeyControl>();
+                else if (away == null) away = WorldCombatFeedbackFeed.Crouch.Id != 0UL ? OutOfTheLane() : foe.name.Contains("Warden of") ? WayOut(foe.transform.position) : Array.Empty<KeyControl>();
                 bool steps = away?.Length > 0;
                 // Nobody waits in a corner for the next blow: between two of them one walks round the Warden to where there is room.
                 if (foe == null || drawn || !foe.name.Contains("Warden of") || WayOut(foe.transform.position).Length > 0) round = null;
                 else if (round == null || SideRoom(round) < 0.15f) round = SideRoom(Keys.aKey) > SideRoom(Keys.dKey) ? Keys.aKey : Keys.dKey;
                 if (foe != null && !steps) Aim(foe); // one looks where one was while stepping away
-                foreach (var key in new[] { Keys.sKey, Keys.aKey, Keys.dKey }) Hold(key, steps && gap < 3.4f && away.Contains(key) || key == round);
+                foreach (var key in new[] { Keys.sKey, Keys.aKey, Keys.dKey }) Hold(key, steps && (WorldCombatFeedbackFeed.Crouch.Id != 0UL ? InTheLane(0.25f) : gap < 3.4f) && away.Contains(key) || key == round);
                 Hold(Pointer.rightButton, warned && !steps);
                 Hold(Keys.wKey, foe != null && !drawn && gap > 1.8f);
 
@@ -185,6 +186,25 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Frames(3);
         }
 
+        // The strip on the floor says where it will come. One goes to the nearer side of it, or to the one that has room.
+        private KeyControl[] OutOfTheLane()
+        {
+            var (_, from, to, _) = WorldCombatFeedbackFeed.Crouch;
+            var way = new Vector3(to.X - from.X, 0f, to.Z - from.Z);
+            bool onItsRight = Vector3.Cross(way, Rig.position - new Vector3(from.X, 0f, from.Z)).y > 0f; // seen along the rush
+            KeyControl Towards(bool right) => Vector3.Dot(Quaternion.Euler(0f, Yaw + 90f, 0f) * Vector3.forward, Vector3.Cross(Vector3.up, way) * (right ? 1f : -1f)) > 0f ? Keys.dKey : Keys.aKey;
+            var near = Towards(onItsRight);
+            return new[] { SideRoom(near) > 1.2f ? near : Towards(!onItsRight) };
+        }
+
+        private static bool InTheLane(float spare)
+        {
+            var (_, from, to, _) = WorldCombatFeedbackFeed.Crouch;
+            var side = Vector3.Cross(Vector3.up, new Vector3(to.X - from.X, 0f, to.Z - from.Z).normalized) * spare;
+            var at = Rig.position;
+            return EmberCrpg.Simulation.Combat.FoeLeap.Catches(from, to, (at.x + side.x, at.z + side.z)) || EmberCrpg.Simulation.Combat.FoeLeap.Catches(from, to, (at.x - side.x, at.z - side.z));
+        }
+
         // Back, slantwise or along the wall: of the ways that lead out of reach in time, the one with the most room, so as not
         // to end in a corner.
         private KeyControl[] WayOut(Vector3 foe)
@@ -210,7 +230,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Assert.That(Shows("LEVEL UP!"), Is.True, Everything);
             foreach (int row in new[] { 0, 0, 0, 2, 2 }) // might and endurance
                 yield return Click(Screen2D.Query<Button>().ToList().Where(b => b.text == "+").ElementAt(row));
-            yield return Click("Ember Ward");
+            if (!World.PlayerKnownSpellIds.Contains("ember_ward")) yield return Click("Ember Ward");
             yield return Click("CONFIRM");
             yield return Until(() => Free, "the level to be spent");
         }
@@ -248,6 +268,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         {
             for (int leg = 0; leg < 60; leg++)
             {
+                if (InGameUiController.ActiveOpeningDismiss != null) yield break;
                 yield return WalkTo(goal, near, () => !Free || Threat() != null);
                 if (Free && Threat() == null)
                 {
@@ -259,6 +280,22 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 yield return Recover(tally);
             }
             Assert.Fail($"the way never ended: {tally}");
+        }
+
+        /// <summary>Behind the last seal of the large world, where a pillar hides one from the other: round it and round it, until one of them is down.</summary>
+        protected IEnumerator FaceTheLast(Tally tally)
+        {
+            var ground = DelveGround.For(Plan.Seed);
+            var middle = ground.Middle(ground.Last);
+            float wide = ground.Last.Width / 2f - 1.6f, deep = ground.Last.Height / 2f - 1.6f;
+            var corners = new[] { (wide, deep), (wide, -deep), (-wide, -deep), (-wide, deep) }.Select(at => ground.ToTown((middle.X + at.Item1, middle.Z + at.Item2))).ToList();
+            yield return WalkTo(RuntimeDungeonLayoutInfo.BossDoorWorld, 0.8f, () => Threat() != null);
+            for (int corner = 0; World.MainQuest.Act == 3 && Hero.IsAlive; corner++)
+            {
+                Assert.That(corner, Is.LessThan(40), $"no end in sight: {tally}");
+                if (Threat() == null) yield return WalkTo(new Vector3(corners[corner % 4].X, 0f, corners[corner % 4].Z), 0.8f, () => !Free || Threat() != null);
+                if (Threat() != null || !Free) yield return Fight(tally);
+            }
         }
 
         /// <summary>People work from six to eight.</summary>

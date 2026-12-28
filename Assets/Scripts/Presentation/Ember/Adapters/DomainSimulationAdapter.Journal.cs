@@ -39,9 +39,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         {
             var quest = _world.MainQuest;
             var next = MainGuidance(); // what the tracker says, also between two places
-            string body = quest.IsComplete ? "The Warden has fallen. The name of the ember is yours."
+            string body = quest.IsComplete ? quest.KeptPact ? $"The Warden of {FinalDelveName()} has its rest, and {quest.LifeGiven} of your health stay in its stone. The name of the ember is yours." : "The Warden has fallen. The name of the ember is yours."
                 : (quest.Act == 1 ? $"The name of the ember was cut into copper and broken into {quest.RequiredInscriptions} pieces. You have {quest.InscriptionsFound}.\n"
-                    : quest.Act == 2 ? "The copper is whole. It waits to be read.\n" : "The copper names a Warden who keeps the ember's name.\n") + $"Next: {next.Line}";
+                    : quest.Act == 2 ? "The copper is whole. It waits to be read.\n" : LastWatch.WhatIsKnown(_world, FinalDelveName()) + "\n") + $"Next: {next.Line}";
             return StoryChapter(index, "The Ember", new JournalEntryRow("ember", "The Name of the Ember", LastStoryDate(), body,
                 "Main", quest.IsComplete ? JournalEntryStatus.Completed : JournalEntryStatus.Active, EndingPicture));
         }

@@ -95,6 +95,7 @@ namespace EmberCrpg.Presentation.Ember.Views
         internal Vector3 Pace { get; private set; }
         private Vector3 _lookedRoundAt;
         private float _nextLookRound, _floor, _floorGoal;
+        private const float LeapHeight = 0.7f;
         private float _hurry = 1f; // times their own pace, up a stair as well as along the street
 
         // Overworld walkers (set by EmberGeneratedActorSpawner): when >0 the figure walks the way of its person at
@@ -216,8 +217,26 @@ namespace EmberCrpg.Presentation.Ember.Views
             transform.position += by;
         }
 
+        // From, to, seconds left and in all. While it flies the figure walks nowhere.
+        private (Vector3 From, Vector3 To, float Left, float Whole) _leap;
+
+        /// <summary>How far through the air, from nought to one, or less than nought on the ground.</summary>
+        internal float Flight => _leap.Left > 0f ? 1f - _leap.Left / _leap.Whole : -1f;
+
+        /// <summary>In one arc to a spot on the ground plane. The rules have looked at the way and put its person there when it lands.</summary>
+        public void Leap(Vector3 to, float seconds)
+        {
+            _way.Clear();
+            _leap = (_feet, new Vector3(to.x, _feet.y, to.z), seconds, seconds);
+        }
+
         private void SetOut(Vector3 goal, bool hoursWentBy)
         {
+            if (_leap.Left > 0f || (_leap.Whole > 0f && (_feet - goal).sqrMagnitude < 0.04f)) // it is there already, or will be
+            {
+                if (_leap.Left <= 0f) _leap = default;
+                return;
+            }
             var cells = !_hasTarget || hoursWentBy ? null : _land?.WayBetween(_target.WorldPosition, goal);
             if (cells == null)
             {
@@ -309,11 +328,19 @@ namespace EmberCrpg.Presentation.Ember.Views
             var t = Mathf.Clamp01(_interpolationSpeed * Time.deltaTime);
             if (_groundSpeed > 0f)
             {
-                Stroll();
                 var before = _feet;
-                Walk();
+                if (_leap.Left > 0f)
+                {
+                    _leap.Left -= Time.deltaTime;
+                    _feet = Vector3.Lerp(_leap.From, _leap.To, Mathf.Clamp01(1f - _leap.Left / _leap.Whole));
+                }
+                else
+                {
+                    Stroll();
+                    Walk();
+                }
                 Pace = Time.deltaTime > 0f ? (_feet - before) / Time.deltaTime : Vector3.zero;
-                transform.position = Stand();
+                transform.position = Stand() + Vector3.up * (Flight > 0f ? LeapHeight * 4f * Flight * (1f - Flight) : 0f);
             }
             else transform.position = Vector3.Lerp(transform.position, _target.WorldPosition, t);
             transform.rotation = Quaternion.Slerp(transform.rotation, _target.WorldRotation, t);

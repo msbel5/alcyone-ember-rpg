@@ -13,21 +13,6 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
     /// <summary>FRP-02 and FRP-27: the main menu works without a model and without a save, and leads back into the same world.</summary>
     public sealed class MenuTests : SceneDriver
     {
-        private static bool InTheMenu => SceneManager.GetActiveScene().name == "MainMenu";
-
-        private static IEnumerator ToTheMenu()
-        {
-            if (Application.isEditor) Assume.That(System.Environment.GetCommandLineArgs(), Has.Member("--ember-forge-off").And.Member("--ember-text-off"), "this scene would open the real models");
-            SceneManager.LoadScene("MainMenu");
-            yield return Until(() => InTheMenu && Shows("Resume"), "the main menu");
-            PlayerRoutes.Picture("menu");
-        }
-
-        // The wizard's own buttons. An older panel still lies under it. A card has its words in labels.
-        private static Button Choice(string part, int which = 0) => Screen2D.Q("CharCreationRedesign").Query<Button>().ToList()
-            .Where(b => Drawn(b) && b.enabledInHierarchy && b.Query<TextElement>().ToList().Any(t => t.text != null && t.text.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0))
-            .ElementAtOrDefault(which);
-
         /// <summary>CHAR-01 the way a player goes: the menu, back to it from the first step, eleven steps with one step back, the
         /// world, C, a save and a load.</summary>
         [UnityTest]

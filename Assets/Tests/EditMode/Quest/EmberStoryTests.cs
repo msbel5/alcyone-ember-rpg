@@ -27,12 +27,12 @@ namespace EmberCrpg.Tests.EditMode.Quest
         [TearDown]
         public void TearDown() => RuntimeMainQuestMirror.FinaleRequested = false;
 
-        internal static DomainSimulationAdapter Large(out WorldState world, uint seed = OwnersWorld)
+        internal static DomainSimulationAdapter Large(out WorldState world, uint seed = OwnersWorld, string classId = "diplomat")
         {
             world = new WorldFactory().Create(roomSeed: 7);
             var adapter = new DomainSimulationAdapter(world);
             adapter.SeedWorld(seed == OwnersWorld ? "heroic" : "steam", seed == OwnersWorld ? "pilgrimage" : "survival", "tavern", seed);
-            adapter.ApplyCharacterCreation(new EmberWorldGenIntent("heroic", "pilgrimage", "tavern", "Cinder Vey", "diplomat", "the_kiln",
+            adapter.ApplyCharacterCreation(new EmberWorldGenIntent("heroic", "pilgrimage", "tavern", "Cinder Vey", classId, "the_kiln",
                 "neutral_good", "court", new[] { "athletics", "deception", "history" },
                 new[] { "MIG=15", "AGI=11", "END=13", "MND=6", "INS=16", "PRE=8" }, seed, 82,
                 new[] { "a", "b", "c", "a", "a", "b", "b", "b", "a", "b" }, "{}"));
@@ -120,9 +120,9 @@ namespace EmberCrpg.Tests.EditMode.Quest
             adapter.TickHostileAi(1f);
             Assert.That((world.MainQuest.Act, Lairs(world).Exists(foe => foe.Name.StartsWith("Warden"))), Is.EqualTo((3, false)), "not won by the dead of another day");
             Assert.That(Lairs(world).Select(foe => foe.IsAlive), Has.None.True.And.Not.Empty, "whoever else was killed there stays dead");
-            int told = world.MainQuest.Story.Count(entry => entry.Text.EndsWith("has risen again."));
+            int told = world.MainQuest.Story.Count(entry => entry.Text.Contains("has risen again."));
             adapter = Reload(adapter, out world);
-            Assert.That((told, world.MainQuest.Story.Count(entry => entry.Text.EndsWith("has risen again."))), Is.EqualTo((2, 2)), "by the reader and by the journal");
+            Assert.That((told, world.MainQuest.Story.Count(entry => entry.Text.Contains("has risen again."))), Is.EqualTo((2, 2)), "by the reader and by the journal");
             StoryJourneyTests.FellTheWarden(adapter, world);
             Assert.That(adapter.ReadQuestGuidance().HasTarget, Is.False);
             Assert.That(((IJournalSource)adapter).GetChapters()[0].Entries[0].Status, Is.EqualTo(JournalEntryStatus.Completed));

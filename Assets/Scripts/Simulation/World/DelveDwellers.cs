@@ -1,3 +1,4 @@
+using EmberCrpg.Domain.World;
 using EmberCrpg.Domain.Worldgen;
 
 namespace EmberCrpg.Simulation.World
@@ -11,6 +12,13 @@ namespace EmberCrpg.Simulation.World
         public const int WardenSlot = 15;
 
         public static NpcId At(ulong delve, int slot) => new NpcId(First + delve * PerDelve + (ulong)slot);
+
+        /// <summary>Nobody of that number is in the world any more, neither the body nor the name.</summary>
+        public static void TakeAway(WorldState world, NpcId dweller)
+        {
+            world.Actors.Remove(Living.Residents.BodyOf(dweller));
+            world.NpcSeeds.RemoveAll(seed => seed != null && seed.Id.Equals(dweller));
+        }
 
         public static bool IsWarden(NpcId person) => person.Value >= First && person.Value < PastTheLast && (person.Value - First) % PerDelve == WardenSlot;
     }

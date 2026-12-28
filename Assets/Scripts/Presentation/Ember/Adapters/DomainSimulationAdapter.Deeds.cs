@@ -33,7 +33,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         public DeedScene Hands => Town != null && _bodyMetres is { } body && TryGetPlayer(out var player)
             ? new DeedScene(_world, Town, player, body.X, body.Z, IsInThisPlace, _bodyFloor) : null;
 
-        public bool Reaches(FixtureId id) => Hands is { } at && (id.Kind == FixtureKind.Crop ? CropRules.IsInReach(at, id) : TownThings.TryFind(at.Town, id, out var thing) && at.Reaches(thing));
+        public bool Reaches(FixtureId id) => Hands is { } at && (id.Kind == FixtureKind.Crop ? CropRules.IsInReach(at, id) : id.Kind == FixtureKind.Seal ? SealRules.IsInReach(at) : TownThings.TryFind(at.Town, id, out var thing) && at.Reaches(thing));
 
         /// <summary>What the interact key does with this thing, and why it does nothing when it does not.</summary>
         public (Deed Verb, string Prompt, string Obstacle, bool HasMore) OfferOf(FixtureId id)
@@ -73,6 +73,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var result = at == null ? new DeedResult(false, "nowhere", "There is nothing like that out here.") : DeedRules.Do(at, wish);
             if (result.Done && wish.Target.Kind == FixtureKind.Door) DoorIsHeard(at, wish);
             if (result.Done && wish.Target.Kind == FixtureKind.Crop) PublishFieldMirror(); // the bed is bare now, and not with the next minute
+            if (result.Done && wish.Target.Kind == FixtureKind.Seal && wish.Verb != Deed.Look) TheSealIsOpen();
             if (result.Done && wish.Verb == Deed.Sleep) result = new DeedResult(true, "ok", TrySleepAtTavern());
             DeedLog.Info($"action={wish.Verb} actor={at?.Actor.Id.Value ?? 0} target={wish.Target} item={wish.Item.Value} quantity={wish.Quantity} "
                 + $"result={(result.Done ? "done" : "denied")} reason={result.Reason} crime={result.Crime} tick={_world.Time.TotalMinutes}");
@@ -154,7 +155,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 if (verb == Deed.Put || verb == Deed.Look && isOpenChest) continue; // the lists below do that
                 var wish = new DeedCommand(verb, id);
                 var verdict = DeedRules.Judge(at, wish);
-                deeds.Add(new ThingDeed(wish, DeedNames.Phrase(verb, name), verdict.Refusal ?? verdict.Stakes, verdict.Possible));
+                string note = verb == Deed.Look && id.Kind == FixtureKind.Seal && verdict.Possible ? EmberCrpg.Simulation.Quest.LastWatch.BeforeTheSeal(_world, id.Town) : verdict.Refusal ?? verdict.Stakes; // one looks before one chooses
+                deeds.Add(new ThingDeed(wish, DeedNames.Phrase(verb, name), note, verdict.Possible));
             }
             return new ThingPage(char.ToUpperInvariant(name[0]) + name.Substring(1), deeds.ToArray(),
                 isOpenChest ? ThingRows(state.Contents, at) : null, isOpenChest || id.Kind == FixtureKind.Table ? ThingRows(_world.PlayerInventory, at) : null);

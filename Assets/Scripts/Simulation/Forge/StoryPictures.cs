@@ -35,11 +35,12 @@ namespace EmberCrpg.Simulation.Forge
             if (world?.WorldProfile == null || quest == null || !quest.IsComplete || world.IsShortAdventure && !quest.ReturnedHome) return null;
             string hero = PlayerLikeness.InShort(world.PlayerProfile?.PortraitJson), place = PictureWords.Land(land);
             string scene = !world.IsShortAdventure
-                    ? $"{hero} stands with a lowered sword over a fallen giant warden in a torchlit burial hall"
+                    ? quest.KeptPact ? $"{hero} kneels with one hand on a huge carved stone door in a dark hall, pale light runs from the hand into the stone"
+                        : $"{hero} stands with a lowered sword over a fallen giant warden in a torchlit burial hall"
                 : quest.KeptPact
                     ? $"{hero} lifts a glowing lantern at night before a huge sealed stone door, {place}, three travellers walk home far behind"
                     : $"{hero} sits at a long inn table with four steaming bowls of stew, tired freed travellers eat beside the warm hearth, {place} behind the window";
-            return Request(world, quest.KeptPact ? "oath" : "homecoming", AssetKind.StoryScene, scene + ", " + PictureWords.Age(world.WorldProfile.Style));
+            return Request(world, !quest.KeptPact ? "homecoming" : world.IsShortAdventure ? "oath" : "rest", AssetKind.StoryScene, scene + ", " + PictureWords.Age(world.WorldProfile.Style));
         }
 
         // The sign the chronicle of the town tells about.

@@ -1196,7 +1196,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             else if (EmberCrpg.Presentation.Ember.WorldDirector.RuntimeMainQuestMirror.FinaleRequested && !IsAnyOpen())
             {
                 EmberCrpg.Presentation.Ember.WorldDirector.RuntimeMainQuestMirror.FinaleRequested = false;
-                _ending = ShowPage(teller.World.IsShortAdventure ? "HOME AGAIN" : "THE WARDEN FALLS", teller.LatestStory,
+                _ending = ShowPage(teller.World.IsShortAdventure ? "HOME AGAIN" : teller.World.MainQuest.KeptPact ? "THE WARDEN RESTS" : "THE WARDEN FALLS", teller.LatestStory,
                     "Design and code by msbel", "CONTINUE");
                 if (teller.EndingPicture is { } ending)
                     _ending.parent.Insert(_ending.parent.IndexOf(_ending), new PaintedPicture(ending, null, 540, 360) { style = { marginTop = 16 } });

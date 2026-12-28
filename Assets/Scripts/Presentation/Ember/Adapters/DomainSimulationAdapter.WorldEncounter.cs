@@ -442,8 +442,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             bool sworn = _world?.MainQuest?.KeptPact == true;
             if (!EmberCrpg.Simulation.World.DelveSiteRules.TryOpenDoor(_world, CurrentSettlementKey, out var line)) return false;
             if (line == null) return true;
-            OpenTown(); // the way into the last room can be walked now
-            WakeTheWarden();
+            TheSealIsOpen();
             if (!sworn && _world.MainQuest.KeptPact)
             {
                 RememberWithParty("we stood at the sealed door when you swore");
@@ -452,6 +451,26 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             _lastCombatLine = line;
             UnityEngine.Debug.Log("[Door] " + line);
             return true;
+        }
+
+        /// <summary>The copper is read, and one stands before the last seal: it opens for nobody who merely comes near.</summary>
+        public bool SealWaits => _world.OpenLand == null && EmberCrpg.Simulation.Quest.LastWatch.Waits(_world, CurrentSettlementKey);
+
+        // The way into the last room can be walked now, and whoever was behind it is there, or has its rest.
+        private void TheSealIsOpen()
+        {
+            OpenTown();
+            var quest = _world.MainQuest;
+            if (_world.IsShortAdventure || !quest.KeptPact)
+            {
+                WakeTheWarden();
+                return;
+            }
+            if (IsWarden(_worldEncounterId)) EndEncounter();
+            RememberWithParty(EmberCrpg.Simulation.Quest.LastWatch.ForTheParty(quest));
+            NarrateStory(EmberCrpg.Simulation.Quest.LastWatch.Closing(_world, FinalDelveName()), closing: true);
+            WorldDirector.RuntimeMainQuestMirror.FinaleRequested = true;
+            UnityEngine.Debug.Log($"[MainQuest] FINAL: action=rest delve={CurrentSettlementKey} price={quest.LifeGiven} result=done");
         }
 
         /// <summary>Said once per visit at the closed seal. What moves the story goes into the journal.</summary>

@@ -38,6 +38,12 @@ namespace EmberCrpg.Simulation.Interaction
                 else command = new DeedCommand(wish.Verb, crop, agreed: wish.Agreed);
                 return true;
             }
+            if (wish.Thing == FixtureKind.Seal)
+            {
+                if (SealRules.Deeds(at).Count == 0) return false; // no such stone here, and words about life and doors are talk
+                command = new DeedCommand(wish.Verb, SealRules.IdOf(at.Town.Town.Value), agreed: wish.Agreed);
+                return true;
+            }
             var item = default(InventoryItem);
             if (wish.Verb == Deed.Put || wish.Verb == Deed.Drop)
             {

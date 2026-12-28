@@ -5,7 +5,7 @@ using EmberCrpg.Simulation.Living;
 namespace EmberCrpg.Simulation.Interaction
 {
     /// <summary>What a person can do to a thing. Which of these a door or a chest knows is up to the rules of that thing.</summary>
-    public enum Deed { None, Look, Knock, AskIn, Open, Shut, Unlock, Pick, Force, Break, Take, Put, Drop, Sit, Rise, Sleep, Drink, Pet, Reap, Lead }
+    public enum Deed { None, Look, Knock, AskIn, Open, Shut, Unlock, Pick, Force, Break, Take, Put, Drop, Sit, Rise, Sleep, Drink, Pet, Reap, Lead, Give }
 
     /// <summary>
     /// One wish, the same from the key, from typed words and from a page. It names the thing and nothing about it: whose it

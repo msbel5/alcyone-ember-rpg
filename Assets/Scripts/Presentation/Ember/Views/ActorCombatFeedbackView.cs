@@ -22,7 +22,7 @@ namespace EmberCrpg.Presentation.Ember.Views
         private SpriteRenderer _sprite;
         private Behaviour _billboardFacing; // CameraFacingBillboard — disabled once the corpse lies down
         private ActorView _actorView;
-        private int _hitSeen, _felledSeen, _strikeSeen, _blowSeen;
+        private int _hitSeen, _felledSeen, _strikeSeen, _blowSeen, _crouchSeen, _leapSeen;
         private float _flashUntil, _lungeUntil, _swayUntil;
         private float _drawnBack; // 0 at rest, 1 with the arm all the way back
         private bool _fallen;
@@ -39,7 +39,15 @@ namespace EmberCrpg.Presentation.Ember.Views
             _felledSeen = WorldCombatFeedbackFeed.FelledStamp;
             _strikeSeen = WorldCombatFeedbackFeed.EnemyStrikeStamp;
             _blowSeen = WorldCombatFeedbackFeed.MyBlowStamp;
+            _crouchSeen = WorldCombatFeedbackFeed.CrouchStamp;
+            _leapSeen = WorldCombatFeedbackFeed.LeapStamp;
         }
+
+        /// <summary>It gathers itself for a leap.</summary>
+        internal bool Crouches => WorldCombatFeedbackFeed.WindupId == _actorId && WorldCombatFeedbackFeed.Crouch.Id == _actorId;
+
+        // Metres from the middle of the place, as everybody's cell is counted.
+        private Vector3 Spot((float X, float Z) at) => transform.parent == null ? new Vector3(at.X, 0f, at.Z) : transform.parent.TransformPoint(new Vector3(at.X, 0f, at.Z));
 
         // Unscaled time for what is over in a moment: a screen that pauses the game must not freeze a flash.
         private void Update()
@@ -70,6 +78,17 @@ namespace EmberCrpg.Presentation.Ember.Views
             {
                 _strikeSeen = WorldCombatFeedbackFeed.EnemyStrikeStamp;
                 if (WorldCombatFeedbackFeed.EnemyStrikeId == _actorId) _lungeUntil = now + 0.2f;
+            }
+            if (WorldCombatFeedbackFeed.CrouchStamp != _crouchSeen)
+            {
+                _crouchSeen = WorldCombatFeedbackFeed.CrouchStamp;
+                var (id, from, to, seconds) = WorldCombatFeedbackFeed.Crouch;
+                if (id == _actorId) RuntimeFoeMark.Show(Spot(from), Spot(to), transform.position.y, seconds);
+            }
+            if (WorldCombatFeedbackFeed.LeapStamp != _leapSeen)
+            {
+                _leapSeen = WorldCombatFeedbackFeed.LeapStamp;
+                if (WorldCombatFeedbackFeed.Leap.Id == _actorId && _actorView != null) _actorView.Leap(Spot(WorldCombatFeedbackFeed.Leap.To), WorldCombatFeedbackFeed.Leap.Seconds);
             }
             if (WorldCombatFeedbackFeed.MyBlowStamp != _blowSeen)
             {

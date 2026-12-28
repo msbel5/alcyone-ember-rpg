@@ -43,8 +43,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         // Older games could send the player to a delve across the water where no ship goes. Whoever loads one hears of a boat.
         private void MendTheStory()
         {
-            if (RaiseTheWarden())
-                _world.MainQuest.Story.Add(new EmberCrpg.Domain.Quest.StoryEntry { Minutes = _world.Time.TotalMinutes, Text = $"The Warden you struck down in {FinalDelveName()} has risen again." });
+            if (RouseTheWarden() is { } news)
+                _world.MainQuest.Story.Add(new EmberCrpg.Domain.Quest.StoryEntry { Minutes = _world.Time.TotalMinutes, Text = $"{FinalDelveName()}. {news}" });
             var at = _world.Journey is { OnBoard: true } journey ? new EmberCrpg.Domain.Overland.WorldSpot(journey.Legs[LastAtSea(journey)].X, journey.Legs[LastAtSea(journey)].Y) : PlayerSpot;
             foreach (var delve in EmberCrpg.Simulation.Overland.StoryWays.Mend(_world, at))
             {
@@ -56,31 +56,20 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             }
         }
 
-        /// <summary>The copper is read. A Warden that was felled before anybody knew that it mattered stands again.</summary>
+        /// <summary>The copper is read, and what waits in the last delve changes with it.</summary>
         private bool ReadTheCopper(out string line, bool alone = false)
         {
             if (!_world.MainQuest.TryConsultSage(out line, alone)) return false;
-            if (RaiseTheWarden()) line += " You struck it down before you knew that. It has risen again.";
+            if (!_world.IsShortAdventure) line += " " + EmberCrpg.Simulation.Quest.LastWatch.Missing;
+            if (RouseTheWarden() is { } news) line += " " + news;
             return true;
         }
 
-        // The third act never holds a dead Warden: its fall ends the act at once. So one that is dead there fell too early. It
-        // alone leaves the world, and whoever goes in finds it as it was the first time. The living stay who they are and the dead
-        // stay dead: somebody may have been sent for one of them.
-        private bool RaiseTheWarden()
+        private string RouseTheWarden()
         {
-            if (_world.MainQuest is not { Act: 3 } quest) return false;
-            var warden = DelveDwellers.At(quest.FinalDelveId, DelveDwellers.WardenSlot);
-            if (!_world.Actors.TryGet(ActorIdOf(warden), out var fallen) || fallen.IsAlive) return false;
-            TakeAway(warden);
-            UnityEngine.Debug.Log($"[MainQuest] action=raise delve={quest.FinalDelveId} result=done reason=fell_too_early");
-            return true;
-        }
-
-        private void TakeAway(NpcId dweller)
-        {
-            _world.Actors.Remove(ActorIdOf(dweller));
-            _world.NpcSeeds.RemoveAll(seed => seed != null && seed.Id.Equals(dweller));
+            string news = EmberCrpg.Simulation.Quest.LastWatch.Rouse(_world);
+            if (news != null) UnityEngine.Debug.Log($"[MainQuest] action=rouse delve={_world.MainQuest.FinalDelveId} result=done");
+            return news;
         }
 
         /// <summary>F31: the capital — the first CITY in the overland list (deterministic);

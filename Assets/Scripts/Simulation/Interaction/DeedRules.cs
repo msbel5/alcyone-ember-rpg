@@ -23,6 +23,7 @@ namespace EmberCrpg.Simulation.Interaction
             DeedVerdict verdict;
             if (wish.Target.Kind == FixtureKind.Animal) verdict = AnimalRules.Judge(at, wish);
             else if (wish.Target.Kind == FixtureKind.Crop) verdict = CropRules.Judge(at, wish);
+            else if (wish.Target.Kind == FixtureKind.Seal) verdict = SealRules.Judge(at, wish);
             else
             {
                 if (!TownThings.TryFind(at.Town, wish.Target, out var thing)) return DeedVerdict.Refuse("elsewhere", "That is not here.");
@@ -64,7 +65,7 @@ namespace EmberCrpg.Simulation.Interaction
             }
             string situation = Situation(at, wish); // as it was before
             var result = wish.Target.Kind == FixtureKind.Animal ? AnimalRules.Do(at, wish, success)
-                : wish.Target.Kind == FixtureKind.Crop ? CropRules.Do(at, wish) : DoThing(at, thing, wish, success);
+                : wish.Target.Kind == FixtureKind.Crop ? CropRules.Do(at, wish) : wish.Target.Kind == FixtureKind.Seal ? SealRules.Do(at, wish) : DoThing(at, thing, wish, success);
             if (verdict.Chance > 0) Ledger(at).MarkDialogueSeen(situation + "=" + result.Text);
             return new DeedResult(result.Done, success ? result.Reason : "failed", result.Text + check, result.Crime);
         }
@@ -126,7 +127,7 @@ namespace EmberCrpg.Simulation.Interaction
 
         /// <summary>The same by its address. Empty for what is not here.</summary>
         public static IReadOnlyList<Deed> DeedsFor(DeedScene at, FixtureId id)
-            => id.Kind == FixtureKind.Crop ? CropRules.Deeds(at, id) : TownThings.TryFind(at.Town, id, out var thing) ? DeedsFor(at, thing) : Array.Empty<Deed>();
+            => id.Kind == FixtureKind.Crop ? CropRules.Deeds(at, id) : id.Kind == FixtureKind.Seal ? SealRules.Deeds(at) : TownThings.TryFind(at.Town, id, out var thing) ? DeedsFor(at, thing) : Array.Empty<Deed>();
 
         /// <summary>What to offer for the thing at hand: the plain deed first, then every other one it knows.</summary>
         public static IReadOnlyList<Deed> DeedsFor(DeedScene at, TownThing thing)

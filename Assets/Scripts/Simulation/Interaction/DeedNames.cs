@@ -20,7 +20,7 @@ namespace EmberCrpg.Simulation.Interaction
 
         /// <summary>The same by its address.</summary>
         public static string Of(DeedScene at, FixtureId id)
-            => id.Kind == FixtureKind.Animal ? "the " + AnimalRules.Find(at, id)?.Kind : id.Kind == FixtureKind.Crop ? CropRules.NameOf(at, id)
+            => id.Kind == FixtureKind.Animal ? "the " + AnimalRules.Find(at, id)?.Kind : id.Kind == FixtureKind.Crop ? CropRules.NameOf(at, id) : id.Kind == FixtureKind.Seal ? "the sealed door"
                 : TownThings.TryFind(at.Town, id, out var thing) ? Of(at, thing) : "it";
 
         public static string Phrase(Deed verb, string thing)
@@ -40,6 +40,7 @@ namespace EmberCrpg.Simulation.Interaction
                 case Deed.Sleep: return "Lie down in " + thing;
                 case Deed.Drink: return "Drink from " + thing;
                 case Deed.Pet: return "Pet " + thing;
+                case Deed.Give: return "Leave a part of your life in its stone";
                 case Deed.Lead: return "Lead " + thing + " along";
                 case Deed.Reap: return "Reap " + thing + " for the town";
                 default: return verb + " " + thing;

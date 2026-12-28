@@ -24,7 +24,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
     public sealed partial class DomainSimulationAdapter
     {
         private const string CaravanTopic = NpcTopicCatalog.Caravan, ReaderTopic = "copper_reader", CopperTopic = "copper", HomeTopic = "homecoming",
-            WatchTopic = "night_watch", OathTopic = "oath", LearnTopic = "oath_learn", SwearTopic = "oath_swear", RefuseTopic = "oath_refuse";
+            LineTopic = "copper_line", EndTopic = "warden_end", WatchTopic = "night_watch", OathTopic = "oath", LearnTopic = "oath_learn", SwearTopic = "oath_swear", RefuseTopic = "oath_refuse";
         private bool _oathOffered; // its price was named in this very talk and nothing else was said since
         internal const string NightWatchScreen = "night_watch";
 
@@ -137,8 +137,11 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             const string read = "Will you read this copper inscription?", unread = "It waits to be read.";
             if (!_world.IsShortAdventure)
             {
-                if ((quest.Act == 2 || quest.Act == 3) && (InscriptionReaders.IsLearned(speaker.Role) || speaker.Equals(InscriptionReader())))
-                    topics.Add(quest.Act == 2 ? new AskAboutTopic(CopperTopic, read, unread, TopicKind.Deed) : new AskAboutTopic(CopperTopic, "What did the copper say about the ember?", WhatTheCopperSays(), TopicKind.Fact));
+                if (!InscriptionReaders.IsLearned(speaker.Role) && !speaker.Equals(InscriptionReader())) return;
+                if (quest.Act == 2) topics.Add(new AskAboutTopic(CopperTopic, read, unread, TopicKind.Deed));
+                if (quest.Act == 3) topics.Add(new AskAboutTopic(CopperTopic, "What did the copper say about the ember?", WhatTheCopperSays(), TopicKind.Fact));
+                if (quest.Act == 3) topics.Add(new AskAboutTopic(LineTopic, "What did the scratched line on the copper say?", quest.HeardWitness ? LastWatch.Line : LastWatch.Missing, quest.HeardWitness ? TopicKind.Fact : TopicKind.Deed));
+                if (quest.Act == 4 && !LastWatch.Knows(_world, speaker)) topics.Add(new AskAboutTopic(EndTopic, quest.KeptPact ? "The Warden has its rest." : "The Warden is dead.", LastWatch.Answer(quest), TopicKind.Deed));
                 return;
             }
             if (!TellsTheStory(speaker)) return;
@@ -216,6 +219,17 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     _currentDialogLine = _world.IsShortAdventure ? (again ? AsBefore : string.Empty) + Reading() : reading ?? WhatTheCopperSays();
                     if (first) TellTheStory($"You read the copper inscription for {traveller}.");
                     return true;
+                case LineTopic:
+                    bool knew = quest.HeardWitness;
+                    _currentDialogLine = LastWatch.Ask(_world, StorySpeaker());
+                    if (!knew && quest.HeardWitness) TellTheStory($"You told {traveller} the last line of the copper.");
+                    _topicsStale = true;
+                    UnityEngine.Debug.Log($"[MainQuest] action=ask_line reader={StorySpeaker().Id.Value} result={(quest.HeardWitness ? "told" : "refused")}");
+                    return true;
+                case EndTopic:
+                    _currentDialogLine = LastWatch.Tell(_world, StorySpeaker());
+                    _topicsStale = true;
+                    return true;
                 case OathTopic:
                     _currentDialogLine = (again ? AsBefore : string.Empty) + Oath(StoryWish.AskOath);
                     Remember("player_asked", OathTopic);
@@ -235,7 +249,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         }
 
         private string WhatTheCopperSays() => "The ember is the old fire under the world. Somebody cut its name into copper and broke it, so that nobody could call it. "
-            + $"The Warden of {FinalDelveName()} still keeps that name. Fell it, and the road to the ember opens.";
+            + $"The Warden of {FinalDelveName()} still keeps that name. Fell it, and the road to the ember opens. " + (_world.MainQuest.HeardWitness ? LastWatch.Line : LastWatch.Missing);
 
         private string Reading()
         {
@@ -311,7 +325,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         {
             var warden = EmberCrpg.Simulation.World.DelveDwellers.At(_world.MainQuest.FinalDelveId, EmberCrpg.Simulation.World.DelveDwellers.WardenSlot);
             if (_worldEncounterId.Equals(ActorIdOf(warden))) EndEncounter();
-            TakeAway(warden);
+            EmberCrpg.Simulation.World.DelveDwellers.TakeAway(_world, warden);
         }
 
         // Everybody knows that they are home. How it was done is told only by those who were part of it.

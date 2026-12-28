@@ -196,6 +196,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         private void Walk(float gone)
         {
+            float leapt = Leapt(ref gone), pitch = leapt > 0f ? Mathf.Lerp(-13f, 11f, _air) : 5f * _gathered;
             float speed = gone / Mathf.Max(0.001f, Time.deltaTime), goats = _leg / GoatLeg;
             _speed = Mathf.Lerp(_speed, speed, 1f - Mathf.Exp(-6f * Time.deltaTime));
             float cycle = Mathf.Max(goats * Mathf.Lerp(0.62f, 1f, (_speed / goats - 0.8f) / 1.4f), _speed / 7f); // it takes longer steps when it runs, and no more than seven a second
@@ -203,7 +204,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             _stride += gone / cycle;
             _lift = Mathf.MoveTowards(_lift, gone > 0.0002f ? 1f : 0f, Time.deltaTime * 7f); // when it stops, only the feet that are in the air come down
             _stand.localPosition = new Vector3(_figure.transform.localPosition.x, 0f, _figure.transform.localPosition.z); // it lunges with its picture
-            _stand.localRotation = Quaternion.Inverse(transform.rotation) * Quaternion.LookRotation(_turn.Heading) * Quaternion.Euler(Slope(), 0f, 0f);
+            _stand.localRotation = Quaternion.Inverse(transform.rotation) * Quaternion.LookRotation(_turn.Heading) * Quaternion.Euler(Slope() + pitch, 0f, 0f);
             if (_kind == "ghost") { Float(); return; }
             int legs = _body.Soles.Length;
             var turns = legs == 4 ? Turn : EightTurns;
@@ -217,7 +218,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 float half = reach / 2f + Mathf.Abs(rest.z), length = rest.magnitude;
                 drop = Mathf.Max(drop, -rest.y - Mathf.Sqrt(Mathf.Max(0.03f * length * length, length * length - half * half)));
             }
-            drop += 0.007f * _leg;
+            drop += (0.007f + 0.3f * _gathered) * _leg; // it goes down on its legs before a leap
             float beat = _stride * Mathf.PI * 2f;
             _bones[BeastSculptor.Back].localPosition = joints[BeastSculptor.Back] + Vector3.down * drop;
             _bones[BeastSculptor.Back].localRotation = Quaternion.Euler(0f, 1.3f * Mathf.Sin(beat) * _lift, 1.6f * Mathf.Cos(beat) * _lift);
@@ -231,6 +232,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 int hip = BeastSculptor.FirstLeg + leg * 2;
                 float t = Mathf.Repeat(_stride + turns[leg], 1f), swing = (t - Stands) / (1f - Stands);
                 float ahead = t < Stands ? 0.5f - t / Stands : Mathf.SmoothStep(0f, 1f, swing) - 0.5f, up = t < Stands ? 0f : Lift * _leg * Mathf.Sin(Mathf.PI * swing) * _lift;
+                if (legs == 4 && leapt > 0f) (ahead, up) = (Mathf.Lerp(ahead, (leg < 2 ? -0.62f : 0.55f) * _leg / Mathf.Max(0.01f, reach), leapt), 0.2f * _leg * leapt); // stretched out in the air
                 // The foot belongs to the ground, not to the back that sways above it.
                 var foot = _bones[BeastSculptor.Back].InverseTransformPoint(_stand.TransformPoint(_body.Soles[leg] + new Vector3(0f, up, ahead * reach))) - (joints[hip] - joints[BeastSculptor.Back]);
                 if (legs > 4) { Reach(leg, foot, Vector3.up); continue; }

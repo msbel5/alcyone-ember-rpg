@@ -40,9 +40,31 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         {
             WindupId = attackerActorId;
             WindupStamp++;
+            Crouch = default; // a leap says so right after
         }
 
         public static void CalmDown() => WindupId = 0UL;
+
+        /// <summary>Who crouches for a leap, from where, where it will come down, both in metres from the middle of the place, and how
+        /// long that takes from now on.</summary>
+        public static (ulong Id, (float X, float Z) From, (float X, float Z) To, float Seconds) Crouch { get; private set; }
+        public static int CrouchStamp { get; private set; }
+
+        public static void RaiseCrouch(ulong foe, (float X, float Z) from, (float X, float Z) to, float seconds)
+        {
+            Crouch = (foe, from, to, seconds);
+            CrouchStamp++;
+        }
+
+        /// <summary>Who has left the ground, where it comes down, and how long it is in the air.</summary>
+        public static (ulong Id, (float X, float Z) To, float Seconds) Leap { get; private set; }
+        public static int LeapStamp { get; private set; }
+
+        public static void RaiseLeap(ulong foe, (float X, float Z) to, float seconds)
+        {
+            Leap = (foe, to, seconds);
+            LeapStamp++;
+        }
 
         // F14: the ENEMY's own swing — its billboard lunges for 0.2s (attack tell without animation).
         public static int EnemyStrikeStamp { get; private set; }

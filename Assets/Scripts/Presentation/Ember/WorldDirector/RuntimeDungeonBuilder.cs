@@ -112,6 +112,13 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 }
             }
 
+            if (!shortAdventure)
+            {
+                var pillar = At(ground.Pillar);
+                Slab(root.transform, "Pillar", pillar + Vector3.up * 1.6f, new Vector3(DelveGround.PillarWidth, 3.3f, DelveGround.PillarWidth), rock);
+                Slab(root.transform, "PillarFoot", pillar + Vector3.up * 0.2f, new Vector3(DelveGround.PillarWidth + 0.3f, 0.3f, DelveGround.PillarWidth + 0.3f), rock);
+            }
+
             BuildWayOut(root.transform, At(ground.Ladder));
             var key = BuildKey(root.transform, At(ground.Key));
             // The copper names are a lead, and must be obtainable before entering the sealed vault.

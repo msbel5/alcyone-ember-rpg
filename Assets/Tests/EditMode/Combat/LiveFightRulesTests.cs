@@ -64,6 +64,59 @@ namespace EmberCrpg.Tests.EditMode.Combat
             Assert.That(rhythm.DrawnBack, Is.False);
         }
 
+        /// <summary>FOE-01: a slow machine meets the same fight. The warning is never shorter than it should be, and in a minute the same blows fall.</summary>
+        [TestCase(FoeMove.Strike)]
+        [TestCase(FoeMove.Leap)]
+        public void FifteenThirtyOrSixtyFrames_AreTheSameFight(FoeMove move)
+        {
+            var landed = new List<int>();
+            foreach (int rate in new[] { 15, 30, 60 })
+            {
+                var rhythm = new FoeRhythm();
+                float drawn = 0f, least = float.MaxValue, now = 0f;
+                int blows = 0, sprung = 0;
+                for (int frame = 0; frame < 60 * rate; frame++, now += 1f / rate)
+                    switch (rhythm.Tick(1f / rate, inReach: true, warden: true, move))
+                    {
+                        case FoeBeat.DrawsBack: drawn = now; break;
+                        case FoeBeat.Springs: sprung++; break;
+                        case FoeBeat.Lands: blows++; least = Math.Min(least, now - drawn); break;
+                    }
+                Assert.That(least, Is.GreaterThanOrEqualTo((move == FoeMove.Leap ? FoeLeap.Crouch + FoeLeap.Flight : FoeRhythm.Windup(true)) - 0.001f), $"{rate} frames");
+                Assert.That(sprung, move == FoeMove.Leap ? Is.InRange(blows, blows + 1) : Is.Zero);
+                landed.Add(blows);
+            }
+            TestContext.WriteLine($"{move}: {string.Join(", ", landed)} blows a minute");
+            Assert.That(landed.Max() - landed.Min(), Is.LessThanOrEqualTo(1));
+        }
+
+        [Test]
+        public void ARush_KeepsToItsLane_AndStopsAtAWall_AShutDoor_AndSomebodyInTheWay()
+        {
+            var from = new GridPosition(0, 0);
+            Assert.That(FoeLeap.TryLine(null, from, new GridPosition(5, 0), _ => false, out var lands), Is.True);
+            Assert.That(lands, Is.EqualTo(new GridPosition(4, 0)), "one step before whom it is meant for");
+            Assert.That(FoeLeap.TryLine(null, from, new GridPosition(1, 1), _ => false, out _), Is.False, "too close");
+            Assert.That(FoeLeap.TryLine(null, from, new GridPosition(8, 0), _ => false, out _), Is.False, "too far");
+            Assert.That(FoeLeap.TryLine(WallAt(3), from, new GridPosition(5, 0), _ => false, out _), Is.False, "a wall");
+            Assert.That(FoeLeap.TryLine(WallAt(3, 0), from, new GridPosition(5, 0), _ => false, out _), Is.True, "through an open doorway");
+            Assert.That(FoeLeap.TryLine(null, from, new GridPosition(5, 0), cell => cell.X == 2, out _), Is.False, "somebody stands there");
+
+            // What is drawn on the floor: three quarters of a metre to each side, and a body's half.
+            foreach (var (x, z, caught) in new[] { (5f, 0f, true), (4f, 1f, true), (4f, 1.2f, false), (2f, 0f, true), (2f, -1.2f, false), (5.6f, 0f, true), (5.8f, 0f, false), (-0.5f, 0f, false) })
+                Assert.That(FoeLeap.Catches((0f, 0f), (4f, 0f), (x, z)), Is.EqualTo(caught), $"{x}, {z}");
+        }
+
+        [Test]
+        public void ItMakesRoom_WhereThereIsAny()
+        {
+            var foe = new GridPosition(0, 0);
+            var player = new GridPosition(1, 0);
+            Assert.That(FoeLeap.TryBack(null, foe, player, _ => false, out var back), Is.True);
+            Assert.That(back.ChebyshevDistanceTo(player), Is.EqualTo(5), "as far as one bound goes");
+            Assert.That(FoeLeap.TryBack(null, foe, player, cell => cell.ChebyshevDistanceTo(foe) > 1, out _), Is.False, "in a corner it stays and strikes");
+        }
+
         // ---------------------------------------------------------------- where it walks and what it reaches
 
         private static IWorldNavigability WallAt(int x, params int[] doors)

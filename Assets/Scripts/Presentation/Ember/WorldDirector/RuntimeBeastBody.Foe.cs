@@ -16,6 +16,9 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private float _sees; // how far it has turned its head to the player
         private float _fallen = -1f; // from nought to one, less while it is up
         private bool _stood;
+        private float _gathered, _air = -1f; // down on its legs before a leap, and how far through the air
+        private ActorView _view;
+        private ActorCombatFeedbackView _blows;
 
         /// <summary>Whether its body lies on the ground.</summary>
         public bool Lies => IsShown && _fallen >= 1f;
@@ -27,6 +30,18 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             if (Eyes.TryGetValue(kind, out var known) && known != null) return known;
             var glow = new Material(Shader.Find("Sprites/Default")) { name = kind + " eyes", hideFlags = HideFlags.DontSave, color = BeastSculptor.EyesOf(kind), renderQueue = (int)RenderQueue.Transparent + 1 }; // in the dark one sees them first
             return Eyes[kind] = glow;
+        }
+
+        // How far it is stretched out in the air. While it flies its legs do not run.
+        private float Leapt(ref float gone)
+        {
+            if (!_foe) return 0f;
+            if (_view == null) (_view, _blows) = (GetComponent<ActorView>(), GetComponent<ActorCombatFeedbackView>());
+            _gathered = Mathf.MoveTowards(_gathered, _blows != null && _blows.Crouches && (_view == null || _view.Flight < 0f) ? 1f : 0f, Time.deltaTime * 4f);
+            _air = _view != null ? _view.Flight : -1f;
+            if (_air < 0f) return 0f;
+            gone = 0f;
+            return Mathf.Sin(Mathf.PI * Mathf.Clamp01(_air));
         }
 
         /// <summary>True when it has fallen and does nothing any more.</summary>
@@ -106,8 +121,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private void Float()
         {
             float time = Time.time + _odd, trails = Mathf.Clamp01(_speed / 2.5f);
-            _bones[BeastSculptor.Back].localPosition = _body.Joints[BeastSculptor.Back] + Vector3.up * (0.05f + 0.045f * Mathf.Sin(time * 1.4f));
-            _bones[BeastSculptor.Back].localRotation = Quaternion.Euler(3f + 9f * trails + 1.5f * Mathf.Sin(time * 0.9f), 0f, 2.5f * Mathf.Sin(time * 0.7f));
+            _bones[BeastSculptor.Back].localPosition = _body.Joints[BeastSculptor.Back] + Vector3.up * (0.05f + 0.045f * Mathf.Sin(time * 1.4f) - 0.12f * _gathered);
+            _bones[BeastSculptor.Back].localRotation = Quaternion.Euler(3f + 9f * trails + 1.5f * Mathf.Sin(time * 0.9f) - 16f * _gathered + (_air >= 0f ? 34f * Mathf.Sin(Mathf.PI * _air) : 0f), 0f, 2.5f * Mathf.Sin(time * 0.7f)); // it draws back before it sweeps in
             _bones[BeastSculptor.Neck].localRotation = Quaternion.Euler(4f * Mathf.Sin(time * 0.8f), _sees * 0.8f, 5f * Mathf.Sin(time * 0.6f));
             for (int leg = 0; leg < _body.Soles.Length; leg++)
             {

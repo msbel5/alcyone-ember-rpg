@@ -176,6 +176,23 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             else PlayerRoutes.Note(line);
         }
 
+        // ── the menu ─────────────────────────────────────────────────────────────
+
+        protected static bool InTheMenu => SceneManager.GetActiveScene().name == "MainMenu";
+
+        protected static IEnumerator ToTheMenu()
+        {
+            if (Application.isEditor) Assume.That(System.Environment.GetCommandLineArgs(), Has.Member("--ember-forge-off").And.Member("--ember-text-off"), "this scene would open the real models");
+            SceneManager.LoadScene("MainMenu");
+            yield return Until(() => InTheMenu && Shows("Resume"), "the main menu");
+            PlayerRoutes.Picture("menu");
+        }
+
+        // The wizard's own buttons. An older panel still lies under it. A card has its words in labels.
+        protected static Button Choice(string part, int which = 0) => Screen2D.Q("CharCreationRedesign").Query<Button>().ToList()
+            .Where(b => Drawn(b) && b.enabledInHierarchy && b.Query<TextElement>().ToList().Any(t => t.text != null && t.text.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0))
+            .ElementAtOrDefault(which);
+
         // ── the world ────────────────────────────────────────────────────────────
 
         protected IEnumerator NewAdventure(uint seed = 7u, string start = "crossroads", string classId = "warrior", bool shortAdventure = true)

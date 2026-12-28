@@ -16,6 +16,10 @@ namespace EmberCrpg.Simulation.World
         /// <summary>The Warden of the short adventure. A prepared player needs one to two minutes (LiveFightRulesTests).</summary>
         public const int WardenHealth = 180;
 
+        /// <summary>The Warden of the large world once the copper is read. Whoever comes to it has three delves and their swords
+        /// behind them (WardenDuelTests).</summary>
+        public const int LastWardenHealth = 300;
+
         public static bool IsDelve(WorldState world, ulong site)
         {
             if (world?.Overland == null) return false;
@@ -114,11 +118,22 @@ namespace EmberCrpg.Simulation.World
             return true;
         }
 
+        /// <summary>The seal has fallen shut again, and the key lies where it lay the first time.</summary>
+        public static void ShutAgain(WorldState world, ulong site)
+        {
+            var state = Touch(world, site);
+            state.DoorOpen = state.KeyTaken = false;
+        }
+
+        /// <summary>It is open without a key, and nothing will shut it.</summary>
+        public static void OpenForGood(WorldState world, ulong site) => Touch(world, site).DoorOpen = true;
+
         /// <summary>What the closed seal tells somebody without a key or an oath. Nothing the story needs dies with
         /// the people who know it: the stone names the way out, and it gives the reading when no sage lives.</summary>
         public static string ReadSeal(WorldState world, ulong site, bool sageLives)
         {
             var quest = world?.MainQuest;
+            if (Quest.LastWatch.Waits(world, site)) return Quest.LastWatch.BeforeTheSeal(world, site);
             if (quest == null || !world.IsShortAdventure || site != quest.FinalDelveId)
                 return "Locked. Somewhere in these halls lies its key.";
             if (quest.Act == 1)

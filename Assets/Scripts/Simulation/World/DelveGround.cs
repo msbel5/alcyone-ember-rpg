@@ -108,6 +108,11 @@ namespace EmberCrpg.Simulation.World
 
         public (float X, float Z) Warden => AtTheBack(2.8f, 1.8f);
 
+        /// <summary>What holds up the roof of the last room, with a way past it on either side. A rush stops at it, and nobody sees
+        /// through it. The short adventure has its duel without one.</summary>
+        public (float X, float Z) Pillar => Middle(Last);
+        public const float PillarWidth = 1.2f;
+
         public (float X, float Z) Key
         {
             get
@@ -158,6 +163,14 @@ namespace EmberCrpg.Simulation.World
             return centre.Translate((int)Math.Round(town.X), (int)Math.Round(town.Z));
         }
 
+        /// <summary>Whether that cell lies in the last room itself and not in the way to it.</summary>
+        public bool IsInLast(GridPosition centre, GridPosition cell)
+        {
+            float x = cell.X - centre.X, z = cell.Y - centre.Y;
+            var middle = Middle(Last);
+            return Math.Abs(x * _uz - z * _ux - middle.X) <= Last.Width / 2f && Math.Abs(x * _ux + z * _uz - middle.Z) <= Last.Height / 2f;
+        }
+
         /// <summary>Everything round the floor is solid, the things that stand on it too, and the seal while it is shut.</summary>
         public void BlockWalls(GridPosition centre, BlockedCellSet cells, bool sealOpen, bool chestInFirstRoom)
         {
@@ -167,6 +180,7 @@ namespace EmberCrpg.Simulation.World
             things.UnionWith(CellsIn(Key, 0.45f, 0.45f));
             things.IntersectWith(floor);
             floor.ExceptWith(things);
+            if (!chestInFirstRoom) floor.ExceptWith(CellsIn(Pillar, PillarWidth / 2f + 0.35f, PillarWidth / 2f + 0.35f)); // as high as the walls
             foreach (var cell in floor)
                 for (int z = -1; z <= 1; z++)
                     for (int x = -1; x <= 1; x++)

@@ -37,11 +37,15 @@ namespace EmberCrpg.Simulation.Interaction
     {
         private const string Door = @"\b(?:door|doorway)\b", Window = @"\b(?:windows?|shutters?|panes?|glass|casement)\b", Chest = @"\b(?:chest|crate|trunk|coffer|strongbox)\b",
             Seat = @"\b(?:bench|seat|chair|stool)\b", Bed = @"\b(?:bed|cot|mattress)\b", Well = @"\b(?:from|at|of|by) the (?:\w+ )?well\b", Table = @"\b(?:table|counter)\b",
-            Crop = @"\b(?:wheat|grain|corn|crops?|fields?|sheaf|sheaves|stalks?)\b";
+            Seal = @"\b(?:seal|sealed door|sealed stone)\b", Crop = @"\b(?:wheat|grain|corn|crops?|fields?|sheaf|sheaves|stalks?)\b";
 
         // In this order: "take a seat" is no theft, and "break down the door" breaks no window.
         private static readonly (string Verb, Deed Deed, FixtureKind Thing, string Needs)[] Rows =
         {
+            (@"(?:leave|give|lay|offer|put)\b.*\b(?:part of my (?:own )?life|some of my (?:own )?life|my (?:own )?life(?: force)?)\b", Deed.Give, FixtureKind.Seal, null),
+            (@"(?:unlock|open)\b", Deed.Unlock, FixtureKind.Seal, Seal),
+            (@"(?:use|try|turn|put)\b.*\bkey\b.*\b(?:on|in|to|into)\b", Deed.Unlock, FixtureKind.Seal, Seal),
+            (@"(?:look|examine|inspect|check|study|listen)\b", Deed.Look, FixtureKind.Seal, Seal),
             (@"(?:pet|stroke|pat|scratch|caress|cuddle)\b", Deed.Pet, FixtureKind.Animal, @"\b(?:cat|kitty|kitten|goat|deer|rat|animal|beast)\b"),
             (@"(?:lead|bring|take|lure|fetch|drive|guide)\b", Deed.Lead, FixtureKind.Animal, @"\b(?:goat|animal|beast)\b"),
             (@"(?:reap|harvest|mow|scythe|cut|gather|bring in)\b", Deed.Reap, FixtureKind.Crop, Crop),

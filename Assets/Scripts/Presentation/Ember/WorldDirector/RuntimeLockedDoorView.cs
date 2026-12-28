@@ -7,6 +7,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     /// F20: the boss room's locked door — a slab across the connector. Approach with the Tarnished
     /// Key in your pack (≤2.6m) and the lock CONSUMES it: the slab grinds upward and the way to the
     /// Warden is open. Approach without it and the HUD tells you (once per approach) what's missing.
+    /// The last seal of the large world waits for a choice: it is a thing with a page, and nobody opens it by coming near.
     /// </summary>
     public sealed class RuntimeLockedDoorView : MonoBehaviour
     {
@@ -17,6 +18,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private bool _lockedLineSaid;
         private float _nextPoll;
         private float _openProgress;
+        private RuntimeThing _choice;
 
         private void Update()
         {
@@ -42,6 +44,17 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 }
             }
             if (_player == null || !(EmberDomainAdapterLocator.Current is DomainSimulationAdapter adapter)) return;
+            if (adapter.SealWaits)
+            {
+                if (_choice == null) _choice = RuntimeThing.Attach(gameObject, EmberCrpg.Simulation.Interaction.SealRules.IdOf(adapter.CurrentSettlementKey));
+            }
+            else if (_choice != null) // it was made here and now
+            {
+                Destroy(_choice);
+                _choice = null;
+                Opens();
+                return;
+            }
             if (adapter.DelveDoorOpen)
             {
                 transform.localPosition += Vector3.up * 2.6f; // opened on an earlier visit
@@ -58,18 +71,20 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             }
             if (sqr > ReachMeters * ReachMeters) return;
 
-            if (adapter.TryOpenDelveDoor())
-            {
-                _open = true;
-                FindFirstObjectByType<EmberCrpg.Presentation.Ember.Views.EmberGeneratedActorSpawner>()?.SpawnMissingNearbyActors(); // behind the stone, before it lifts
-                RuntimeAudioDirector.PlayDoorCreak(transform.position);
-            }
+            if (!adapter.SealWaits && adapter.TryOpenDelveDoor()) Opens();
             else if (!_lockedLineSaid)
             {
                 _lockedLineSaid = true;
                 adapter.ReadDelveSeal();
-                Debug.Log("[Door] locked, no key in the pack.");
+                Debug.Log("[Door] shut.");
             }
+        }
+
+        private void Opens()
+        {
+            _open = true;
+            FindFirstObjectByType<EmberCrpg.Presentation.Ember.Views.EmberGeneratedActorSpawner>()?.SpawnMissingNearbyActors(); // behind the stone, before it lifts
+            RuntimeAudioDirector.PlayDoorCreak(transform.position);
         }
     }
 }

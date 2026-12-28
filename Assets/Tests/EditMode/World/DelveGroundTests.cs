@@ -4,6 +4,7 @@ using System.Linq;
 using EmberCrpg.Domain.Actors;
 using EmberCrpg.Domain.Core;
 using EmberCrpg.Domain.World;
+using EmberCrpg.Simulation.Combat;
 using EmberCrpg.Simulation.World;
 using NUnit.Framework;
 
@@ -79,7 +80,33 @@ namespace EmberCrpg.Tests.EditMode.World
                 Assert.That(open, Has.Member(warden), $"{seed}: the seal opens the last room");
                 Assert.That(CanBeUsed(open, ground, chest, 2.4f), Is.True, $"{seed}: chest once the seal is open");
                 foreach (var room in ground.Layout.Rooms)
-                    Assert.That(open, Has.Member(ground.Cell(Centre, ground.Middle(room))), $"{seed}: room {room.Id}");
+                    Assert.That(open.Contains(ground.Cell(Centre, ground.Middle(room))), Is.EqualTo(shortAdventure || room != ground.Last), $"{seed}: room {room.Id}, and the pillar in the last one");
+            }
+        }
+
+        /// <summary>FRP-48: a cover in the last room of the large world, with a way past it on either side, and a room that knows its own cells.</summary>
+        [Test]
+        public void ThePillar_HidesWhoIsBehindIt_AndLeavesTwoWays()
+        {
+            var world = new WorldFactory().Create(roomSeed: 7);
+            foreach (uint seed in Seeds())
+            {
+                var ground = DelveGround.For(seed);
+                world.Blocked.Clear();
+                ground.BlockWalls(Centre, world.Blocked, sealOpen: true, chestInFirstRoom: false);
+                var open = Reachable(world.Blocked);
+                var middle = ground.Middle(ground.Last);
+                float wide = ground.Last.Width / 2f - 1.3f, deep = ground.Last.Height / 2f - 1.3f;
+                foreach (var (x, z) in new[] { (wide, deep), (-wide, deep), (wide, -deep), (-wide, -deep) })
+                    Assert.That(open, Has.Member(ground.Cell(Centre, (middle.X + x, middle.Z + z))), $"{seed}: a corner nobody comes to");
+                var stone = ground.Cell(Centre, middle);
+                Assert.That(Sight.Clear(world.NavView, stone.Translate(-2, 0), stone.Translate(2, 0)), Is.False, $"{seed}: seen through the pillar");
+                Assert.That(FoeLeap.TryLine(world.NavView, stone.Translate(0, -2), stone.Translate(0, 2), _ => false, out _), Is.False, $"{seed}: a rush through the pillar");
+                bool Rush((float X, float Z) from, (float X, float Z) to) => FoeLeap.TryLine(world.NavView, ground.Cell(Centre, (middle.X + from.X, middle.Z + from.Z)), ground.Cell(Centre, (middle.X + to.X, middle.Z + to.Z)), _ => false, out _);
+                int lanes = new[] { Rush((wide, -2.2f), (wide, 2.2f)), Rush((-wide, -2.2f), (-wide, 2.2f)), Rush((-2.2f, deep), (2.2f, deep)), Rush((-2.2f, -deep), (2.2f, -deep)) }.Count(free => free);
+                Assert.That(lanes, Is.GreaterThanOrEqualTo(2), $"{seed}: beside it there is room for a rush");
+                Assert.That(ground.IsInLast(Centre, ground.Cell(Centre, ground.Warden)), Is.True, $"{seed}");
+                foreach (var passage in ground.Passages) Assert.That(ground.IsInLast(Centre, ground.Cell(Centre, (passage.X, passage.Z))), Is.False, $"{seed}: corridor {passage.Id}");
             }
         }
 

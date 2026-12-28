@@ -136,6 +136,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 known.Add("missing|lost|caravan|kin|friend|captives?|find", _world.MainQuest.ReturnedHome
                     ? $"Your {MissingKin} {LostName} is home again."
                     : $"{LostName}, your {MissingKin}, went below with the last caravan. {Missing.Others} are missing too.");
+            if (!_world.IsShortAdventure && _world.MainQuest.Act == 3)
+                known.Add("wardens?|copper|embers?|seal|line|without (?:a )?(?:fight|blood)|other way|peace", EmberCrpg.Simulation.Quest.LastWatch.WhatIsKnown(_world, FinalDelveName()));
             if (_world.MainQuest.OfferedPact && !_world.MainQuest.KeptPact)
                 known.Add("nights?|watch|oath|lantern|owe", $"You gave your word to keep one night of watch for every life that comes back. Say their names at the sealed door of {FinalDelveName()}.");
             if (EmberCrpg.Simulation.Quest.NightWatch.IsOwed(_world)) known.Add("nights?|watch|oath|owe|debt|guard", WatchInWords());

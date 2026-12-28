@@ -144,6 +144,7 @@ public DungeonRoomSaveData[] dungeonRooms;
         public bool mainQuestHeardWitness;
         public bool mainQuestOfferedPact;
         public bool mainQuestKeptPact;
+        public int mainQuestLifeGiven;
         public bool mainQuestReturnedHome;
         public bool mainQuestUnlockedDoor; // read-only since v3: delveSites carries the door
         public int mainQuestAct;

@@ -37,6 +37,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         }
 
         private TownPlan _town; // the place the player is in
+        private EmberCrpg.Simulation.World.DelveGround _delve; // its rooms, when it is one that lies under the ground
 
         /// <summary>
         /// The place the player is in becomes solid: people there walk round the walls the scene is built from,
@@ -52,6 +53,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             _world.Blocked.Clear();
             if (Ground is { } land) _world.Blocked.Plant(cell => EmberCrpg.Simulation.WorldDirector.Woods.IsTrunk(land, cell), BillboardOrigin(), WoodsReach);
             _town = null;
+            _delve = null;
             _wokenAt = null;
             int forgotten = EmberCrpg.Simulation.Living.TownFolk.Forget(_world, CurrentSettlementOrStart);
             if (forgotten > 0) UnityEngine.Debug.Log($"[folk] {forgotten} went back to their towns unmet, {FolkAbout()} are remembered.");
@@ -61,8 +63,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 var plan = TownPlan.Of(_world.Overland, CurrentSettlementOrStart) ?? TownPlan.At(_world.Overland, ResolvePlayerOverlandTile());
                 plan?.BlockWalls(BillboardOrigin(), _world.Blocked);
                 if (plan?.Layout.Grown != null) _world.Blocked.Ways = new WayFields(_world.Blocked, BillboardOrigin(), (int)plan.Layout.GroundRadius + 14);
-                if (plan?.Kind == EmberCrpg.Domain.Overland.SettlementKind.Dungeon)
-                    EmberCrpg.Simulation.World.DelveGround.For(plan.Seed).BlockWalls(BillboardOrigin(), _world.Blocked, DelveDoorOpen, _world.IsShortAdventure);
+                _delve = plan?.Kind == EmberCrpg.Domain.Overland.SettlementKind.Dungeon ? EmberCrpg.Simulation.World.DelveGround.For(plan.Seed) : null;
+                _delve?.BlockWalls(BillboardOrigin(), _world.Blocked, DelveDoorOpen, _world.IsShortAdventure);
                 _town = plan;
                 if (Town != null) EmberCrpg.Simulation.Interaction.TownThings.HangDoors(Town, _world.Blocked);
                 EmberCrpg.Simulation.Interaction.ComfortRules.StandUp(_world); // whoever comes here or loads is on their feet

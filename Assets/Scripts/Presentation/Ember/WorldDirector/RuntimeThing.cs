@@ -45,7 +45,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         public override void Use()
         {
             var verb = Game.OfferOf(Id).Verb;
-            if (verb == Deed.Put || verb == Deed.Look && Id.Kind == FixtureKind.Chest) ShowMore(); // one chooses there
+            if (verb == Deed.Put || verb == Deed.Look && (Id.Kind == FixtureKind.Chest || Id.Kind == FixtureKind.Seal)) ShowMore(); // one chooses there
             else Do(new DeedCommand(verb, Id));
         }
 

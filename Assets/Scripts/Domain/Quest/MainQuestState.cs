@@ -55,6 +55,19 @@ namespace EmberCrpg.Domain.Quest
             return true;
         }
 
+        /// <summary>The health that stayed in the stone of the last door, for good. 0 for whoever fought, and before the end.</summary>
+        public int LifeGiven;
+
+        /// <summary>The peaceful end of the large world. Somebody has told what the copper left out, and the price is paid.</summary>
+        public bool TryLeaveLife(ulong settlement, int health)
+        {
+            if (Act != 3 || !HeardWitness || health < 1 || settlement == 0 || settlement != FinalDelveId) return false;
+            LifeGiven = health;
+            KeptPact = true;
+            Act = 4;
+            return true;
+        }
+
         public bool TryReturnHome(ulong settlement, ulong home)
         {
             if (Act != 4 || ReturnedHome || home == 0 || settlement != home || settlement == FinalDelveId)

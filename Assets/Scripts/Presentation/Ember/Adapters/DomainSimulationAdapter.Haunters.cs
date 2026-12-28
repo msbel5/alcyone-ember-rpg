@@ -161,7 +161,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 // F29: health from the bestiary row; the boss keeps its 2× rule on top. The Warden of the short
                 // adventure is its one great fight and has its own measured health.
                 int healthMax = !boss ? entry.HealthMax
-                    : _world.IsShortAdventure ? EmberCrpg.Simulation.World.DelveSiteRules.WardenHealth : entry.HealthMax * 2;
+                    : _world.IsShortAdventure ? EmberCrpg.Simulation.World.DelveSiteRules.WardenHealth
+                    : EmberCrpg.Simulation.Quest.LastWatch.IsAt(_world, here.Value) ? EmberCrpg.Simulation.World.DelveSiteRules.LastWardenHealth : entry.HealthMax * 2;
                 var vitals = new ActorVitals(
                     new VitalStat(healthMax, healthMax), baseVitals.Fatigue, baseVitals.Mana);
                 var actor = new ActorRecord(
@@ -191,9 +192,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 created += CreateDweller(k, spots[k], entry, entry.DisplayPrefix + settlementName, boss: false);
             }
             // In the short adventure nobody stands behind the seal until a key has turned in it: whoever keeps the
-            // oath meets no Warden at all.
-            if (bossSpot.HasValue && (!_world.IsShortAdventure ||
-                (_world.MainQuest.Act == 3 && !_world.MainQuest.OfferedPact && DelveDoorOpen)))
+            // oath meets no Warden at all. One that was laid to rest does not come back either.
+            if (bossSpot.HasValue && (!_world.IsShortAdventure ? !(_world.MainQuest.KeptPact && here.Value == _world.MainQuest.FinalDelveId)
+                : _world.MainQuest.Act == 3 && !_world.MainQuest.OfferedPact && DelveDoorOpen))
             {
                 // The boss keeps its Warden NAME (quests + proofs bind it by that) but wears the
                 // archetype's apex TYPE — the "şef-varyantı": a great wolf in the cave, a wisp in
