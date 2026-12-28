@@ -17,6 +17,9 @@ namespace EmberCrpg.Simulation.Inventory
     /// </summary>
     public static class ShopRules
     {
+        /// <summary>The counter of this person, wherever it stands, or null.</summary>
+        public static Shop OfKeeper(WorldState world, ActorId keeper) => world.Shops.Find(shop => shop.Keeper.Equals(keeper));
+
         public static Shop Find(WorldState world, ulong town, ActorId keeper) => world.Shops.Find(shop => shop.Town == town && shop.Keeper.Equals(keeper));
 
         /// <summary>The counter of this trader. The first time it is opened with what somebody of that trade carries.</summary>
