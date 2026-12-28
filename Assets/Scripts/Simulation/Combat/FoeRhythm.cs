@@ -5,7 +5,7 @@ namespace EmberCrpg.Simulation.Combat
     public enum FoeBeat { None, DrawsBack, Springs, Lands }
 
     /// <summary>How a foe goes for somebody.</summary>
-    public enum FoeMove { Strike, Leap }
+    public enum FoeMove { Strike, Leap, Bite, Web, Touch }
 
     /// <summary>
     /// The beat of one foe's blows: it draws back, the blow lands, it recovers. Drawing back is the player's
@@ -22,8 +22,22 @@ namespace EmberCrpg.Simulation.Combat
         /// <summary>It has left the ground.</summary>
         public bool InTheAir { get; private set; }
         public FoeMove Move { get; private set; }
+        // One hit binds briefly. Reapplication refreshes, never stacks.
+        public float WebSeconds { get; private set; }
+        public void Snare() => WebSeconds = 1.4f;
+        public float SecondsToContact { get; private set; }
+        public float Progress => !DrawnBack ? 1f :
+            Math.Max(0f, 1f - (_wait + (Move == FoeMove.Leap && !InTheAir ? FoeLeap.Flight : 0f)) / SecondsToContact);
         /// <summary>It has struck and is not ready again.</summary>
         public bool Recovers => !DrawnBack && _wait > 0f;
+
+        public static FoeMove MoveFor(string role) => role switch
+        {
+            "monster_spider" => FoeMove.Web,
+            "monster_wolf" => FoeMove.Bite,
+            "monster_ghost" => FoeMove.Touch,
+            _ => FoeMove.Strike
+        };
 
         public static float Windup(bool warden) => warden ? 1.1f : 0.6f;
         public static float Recovery(bool warden) => warden ? 2.2f : 1.8f;
@@ -38,8 +52,11 @@ namespace EmberCrpg.Simulation.Combat
         /// <summary><see cref="FoeBeat.Lands"/> says when, not whether: the caller measures the reach again.</summary>
         public FoeBeat Tick(float elapsed, bool inReach, bool warden, FoeMove move = FoeMove.Strike)
         {
+            if (elapsed <= 0f) return FoeBeat.None;
+            WebSeconds = Math.Max(0f, WebSeconds - elapsed);
             _wait -= elapsed;
-            if (_wait > 0f) return FoeBeat.None;
+            // Rounding at exact frame boundaries should not add a whole frame at just one refresh rate.
+            if (_wait > 0.000001f) return FoeBeat.None;
             if (DrawnBack && Move == FoeMove.Leap && !InTheAir)
             {
                 InTheAir = true;
@@ -60,6 +77,7 @@ namespace EmberCrpg.Simulation.Combat
             DrawnBack = true;
             Move = move;
             _wait = move == FoeMove.Leap ? FoeLeap.Crouch : Windup(warden); // the whole of it, however long the frame was
+            SecondsToContact = _wait + (move == FoeMove.Leap ? FoeLeap.Flight : 0f);
             return FoeBeat.DrawsBack;
         }
     }

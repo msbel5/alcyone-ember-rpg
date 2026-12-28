@@ -182,6 +182,8 @@ namespace EmberCrpg.Presentation.Ember.Camera
 
             Vector3 targetInput = (transform.forward * vertical + transform.right * horizontal).normalized;
             float targetSpeed = _baseSpeed * (isSprinting ? _sprintMultiplier : 1f);
+            if (EmberCrpg.Presentation.Ember.WorldDirector.WorldCombatFeedbackFeed.WebSeconds > 0f)
+                targetSpeed *= 0.5f;
             // Wind Step quickens the stride, on top of a sprint.
             if (EmberCrpg.Presentation.Ember.WorldDirector.RuntimeSpellFxMirror.HasteIsOn)
                 targetSpeed *= 1.5f;

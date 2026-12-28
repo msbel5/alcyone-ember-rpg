@@ -464,7 +464,14 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             if (WorldCombatFeedbackFeed.WindupStamp != _windupSeen)
             {
                 _windupSeen = WorldCombatFeedbackFeed.WindupStamp;
-                PlayAt(originId: 3, RuntimeAudioForge.Windup, 0.7f, priority: 4, PlaceOf(WorldCombatFeedbackFeed.WindupId));
+                var cue = WorldCombatFeedbackFeed.Attack switch
+                {
+                    Simulation.Combat.FoeMove.Web => RuntimeAudioForge.Swing,
+                    Simulation.Combat.FoeMove.Touch => RuntimeAudioForge.Ward,
+                    Simulation.Combat.FoeMove.Bite => RuntimeAudioForge.Hurt,
+                    _ => RuntimeAudioForge.Windup
+                };
+                PlayAt(originId: 3, cue, 0.7f, priority: 4, PlaceOf(WorldCombatFeedbackFeed.WindupId));
             }
             if (WorldCombatFeedbackFeed.FoeBlowStamp != _foeBlowSeen)
             {

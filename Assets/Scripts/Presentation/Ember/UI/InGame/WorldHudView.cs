@@ -303,7 +303,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                     : foe == Blow.Warded ? "WARDED" : foe == Blow.Miss ? "IT MISSES YOU" : "YOU STEPPED CLEAR";
                 color = foe == Blow.Hit ? EmberGlow : foe == Blow.Blocked || foe == Blow.Warded ? Gold : ParchDim;
             }
-            else if (WorldCombatFeedbackFeed.WindupId != 0UL) { word = "IT DRAWS BACK"; color = Amber; }
+            else if (WorldCombatFeedbackFeed.WindupId != 0UL) { word = EmberCrpg.Presentation.Ember.Views.BeastAttackPose.Warning(WorldCombatFeedbackFeed.Attack); color = Amber; }
             else if (d.Guarding) word = "GUARD UP";
             SetLine(_foeBlow, d.ScreenOpen ? null : word);
             _foeBlow.style.color = color;

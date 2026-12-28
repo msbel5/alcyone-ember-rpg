@@ -130,10 +130,15 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             _foeClock = now;
             var foe = WorldEncounterEnemy();
             var player = _world?.Actors?.FirstByRole(ActorRole.Player);
-            if (foe == null || !foe.IsAlive || player == null || !player.IsAlive || _world.Events == null) return;
+            if (foe == null || !foe.IsAlive || player == null || !player.IsAlive || _world.Events == null)
+            {
+                if (_foeRhythm.DrawnBack || _foeRhythm.WebSeconds > 0f) EndEncounter();
+                return;
+            }
+            var species = FoeRhythm.MoveFor(ResolveGeneratedSpriteRole(foe));
 
             var at = PlayerCombatPosition(player);
-            bool inReach = HostilePursuit.InReach(_world.NavView, foe.Position, at), leaps = Leaps(foe);
+            bool inReach = HostilePursuit.InReach(_world.NavView, foe.Position, at), leaps = Leaps(foe) || (species == FoeMove.Bite && foe.Vitals.Health.Max >= 20);
             var lands = foe.Position;
             bool leapsNow = leaps && (_leapsNext || !inReach) && FoeLeap.TryLine(_world.NavView, foe.Position, at, NoLanding, out lands);
             _outOfReachFor = inReach || leapsNow ? 0f : _outOfReachFor + elapsed;
@@ -158,12 +163,21 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 return;
             }
             bool warden = IsWarden(foe.Id);
-            switch (_foeRhythm.Tick(elapsed, inReach || leapsNow, warden, leapsNow ? FoeMove.Leap : FoeMove.Strike))
+            var move = _foeRhythm.DrawnBack ? _foeRhythm.Move :
+                leapsNow ? FoeMove.Leap : species;
+            bool canCast = move == FoeMove.Web && foe.Position.ChebyshevDistanceTo(at) <= 4
+                && Sight.Clear(_world.NavView, foe.Position, at);
+            var beat = _foeRhythm.Tick(elapsed, inReach || leapsNow || canCast, warden, move);
+            WorldCombatFeedbackFeed.WebSeconds = _foeRhythm.WebSeconds;
+            if (_foeRhythm.DrawnBack) WorldCombatFeedbackFeed.AdvanceWindup(_foeRhythm.Progress);
+            switch (beat)
             {
                 case FoeBeat.DrawsBack:
                     _lostItsFooting = false;
                     _landsAt = lands;
-                    WorldCombatFeedbackFeed.RaiseWindup(foe.Id.Value);
+                    if (move == FoeMove.Web) _landsAt = at;
+                    WorldCombatFeedbackFeed.RaiseWindup(foe.Id.Value, _foeRhythm.Move, player.Id.Value,
+                        SpotOf(foe.Position), SpotOf(at), _foeRhythm.SecondsToContact);
                     if (_foeRhythm.Move != FoeMove.Leap) break;
                     _leapsFrom = foe.Position;
                     WorldCombatFeedbackFeed.RaiseCrouch(foe.Id.Value, SpotOf(_leapsFrom), SpotOf(lands), FoeLeap.Crouch + FoeLeap.Flight);
@@ -171,6 +185,15 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     break;
                 case FoeBeat.Springs:
                     WorldCombatFeedbackFeed.RaiseLeap(foe.Id.Value, SpotOf(_landsAt), FoeLeap.Flight);
+                    break;
+                case FoeBeat.Lands when _foeRhythm.Move == FoeMove.Web:
+                    WorldCombatFeedbackFeed.RaiseEnemyStrike(foe.Id.Value);
+                    if (canCast && at.Equals(_landsAt)) StrikePlayer(foe, player, foe.BaseDamage / 2);
+                    else
+                    {
+                        WorldCombatFeedbackFeed.RaiseFoeBlow(Blow.OutOfReach);
+                        LogCombat("The web misses you.");
+                    }
                     break;
                 case FoeBeat.Lands when _foeRhythm.Move == FoeMove.Leap:
                     WorldCombatFeedbackFeed.RaiseEnemyStrike(foe.Id.Value);
@@ -220,6 +243,13 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var seen = blow.Blocked ? Blow.Blocked : !blow.Hit ? Blow.Miss
                 : blow.Damage > 0 ? Blow.Hit : warded > 0 ? Blow.Warded : Blow.Blocked;
             WorldCombatFeedbackFeed.RaiseFoeBlow(seen, blow.Damage);
+            if (seen == Blow.Hit && _foeRhythm.Move == FoeMove.Web)
+            {
+                _foeRhythm.Snare();
+                WorldCombatFeedbackFeed.WebSeconds = _foeRhythm.WebSeconds;
+                LogCombat($"The web hits for {blow.Damage}. Your stride is slowed for a moment.");
+                return;
+            }
             string line = $"{foe.Name} misses you.";
             if (seen == Blow.Hit) line = $"{foe.Name} hits your {BodyWord(blow.Part, "flesh")} for {blow.Damage}." + (warded > 0 ? $" Your ward takes {warded}." : "");
             else if (seen == Blow.Warded) line = $"Your ward takes all of {foe.Name}'s blow.";

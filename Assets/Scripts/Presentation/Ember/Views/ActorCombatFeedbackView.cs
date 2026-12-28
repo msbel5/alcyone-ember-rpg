@@ -44,6 +44,9 @@ namespace EmberCrpg.Presentation.Ember.Views
         }
 
         /// <summary>It gathers itself for a leap.</summary>
+        public BeastAttackPose AttackPose { get; private set; }
+        private LineRenderer _silk;
+
         internal bool Crouches => WorldCombatFeedbackFeed.WindupId == _actorId && WorldCombatFeedbackFeed.Crouch.Id == _actorId;
 
         // Metres from the middle of the place, as everybody's cell is counted.
@@ -98,12 +101,34 @@ namespace EmberCrpg.Presentation.Ember.Views
             }
             _drawnBack = Mathf.MoveTowards(_drawnBack, WorldCombatFeedbackFeed.WindupId == _actorId ? 1f : 0f, Time.deltaTime * 5f);
 
+            bool preparing = WorldCombatFeedbackFeed.WindupId == _actorId;
+            AttackPose = preparing
+                ? new BeastAttackPose(WorldCombatFeedbackFeed.Attack, WorldCombatFeedbackFeed.AttackProgress)
+                : default;
+            if (preparing && AttackPose.Move == Simulation.Combat.FoeMove.Web)
+            {
+                if (_silk == null)
+                {
+                    var strand = new GameObject("Silk");
+                    strand.transform.SetParent(transform, false);
+                    _silk = strand.AddComponent<LineRenderer>();
+                    _silk.sharedMaterial = WorldDirector.RuntimeMaterialPalette.Solid(new Color(.84f, .93f, .96f));
+                    _silk.positionCount = 2;
+                    _silk.startWidth = .035f;
+                    _silk.endWidth = .012f;
+                }
+                var start = transform.position + Vector3.up * .32f;
+                _silk.enabled = true;
+                _silk.SetPosition(0, start);
+                _silk.SetPosition(1, Vector3.Lerp(start, Spot(WorldCombatFeedbackFeed.AttackTo) + Vector3.up * .55f, AttackPose.Cast));
+            }
+            else if (_silk != null) _silk.enabled = false;
             if (_sprite == null) return;
             _sprite.color = now < _flashUntil ? Struck : Color.Lerp(_baseColor, AboutToStrike, _drawnBack);
 
             // Only the child board moves (the sync owns the root), and only on top of what ActorView wrote
             // this frame. A sleeper's pose belongs to the sleep.
-            float toward = now < _lungeUntil ? 0.35f : -0.25f * _drawnBack;
+            float toward = now < _lungeUntil ? 0.35f : AttackPose.Stretch * .3f - .25f * _drawnBack;
             float aside = now < _swayUntil ? 0.3f * Mathf.Sin((_swayUntil - now) / SwaySeconds * Mathf.PI) : 0f;
             var cam = UnityEngine.Camera.main; // fully-qualified: Ember.Camera namespace shadows the type
             if ((toward == 0f && aside == 0f) || cam == null || (_actorView != null && _actorView.ExternalPoseOverride)) return;

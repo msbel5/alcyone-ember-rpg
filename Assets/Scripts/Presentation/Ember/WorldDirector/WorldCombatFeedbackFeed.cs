@@ -1,3 +1,5 @@
+using EmberCrpg.Simulation.Combat;
+
 namespace EmberCrpg.Presentation.Ember.WorldDirector
 {
     /// <summary>How a blow ended, as the player sees and hears it.</summary>
@@ -36,14 +38,39 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         public static ulong WindupId { get; private set; }
         public static int WindupStamp { get; private set; }
 
-        public static void RaiseWindup(ulong attackerActorId)
+        // One windup stamp and one locked line in scene metres, shared by both body renderers.
+        public static FoeMove Attack { get; private set; }
+        public static ulong AttackTarget { get; private set; }
+        public static (float X, float Z) AttackFrom { get; private set; }
+        public static (float X, float Z) AttackTo { get; private set; }
+        public static float AttackSeconds { get; private set; }
+        public static float AttackProgress { get; private set; }
+
+        public static void RaiseWindup(ulong attackerActorId, FoeMove move = FoeMove.Strike, ulong target = 0UL,
+            (float X, float Z) from = default, (float X, float Z) to = default, float seconds = 0.6f)
         {
+            Attack = move;
+            AttackTarget = target;
+            AttackFrom = from;
+            AttackTo = to;
+            AttackSeconds = seconds;
+            AttackProgress = 0f;
             WindupId = attackerActorId;
             WindupStamp++;
             Crouch = default; // a leap says so right after
         }
 
-        public static void CalmDown() => WindupId = 0UL;
+        public static void AdvanceWindup(float progress) => AttackProgress = progress;
+
+        public static float WebSeconds { get; internal set; }
+
+        public static void CalmDown()
+        {
+            WindupId = AttackTarget = 0UL;
+            WebSeconds = AttackProgress = AttackSeconds = 0f;
+            Attack = FoeMove.Strike;
+            Crouch = default;
+        }
 
         /// <summary>Who crouches for a leap, from where, where it will come down, both in metres from the middle of the place, and how
         /// long that takes from now on.</summary>
@@ -72,7 +99,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         public static void RaiseEnemyStrike(ulong attackerActorId)
         {
-            CalmDown();
+            WindupId = 0UL;
+            AttackProgress = 1f;
             EnemyStrikeId = attackerActorId;
             EnemyStrikeStamp++;
         }

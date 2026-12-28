@@ -83,6 +83,19 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             float gone = way.magnitude < 2f ? way.magnitude : 0f; // further than that it was set down, not walking
             if (_foe && Fight(eye.transform, gone)) return;
             Walk(gone / _size);
+            if (_foe && _blows != null)
+            {
+                var motion = _blows.AttackPose;
+                if (_drawn.sharedMesh.blendShapeCount > 0)
+                    _drawn.SetBlendShapeWeight(0, (motion.Move == Simulation.Combat.FoeMove.Touch ? motion.Stretch : motion.Gather) * 100f);
+                if (_kind == "spider")
+                    for (int i = 0; i < _body.Soles.Length; i++)
+                    {
+                        int hip = BeastSculptor.FirstLeg + i * 2;
+                        if (_body.Joints[hip].z > 0f)
+                            _bones[hip].localRotation *= Quaternion.Euler(-28f * motion.Gather, 0f, 0f);
+                    }
+            }
         }
 
         // ----- Made once for all of its kind, and coloured once for all who wear that coat
@@ -152,6 +165,9 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                     mesh.SetTriangles(Enumerable.Range(0, body.Triangles.Length).Where(i => body.Stuff[body.Triangles[i]] == 3 == (part == 1)).Select(i => body.Triangles[i]).ToArray(), part);
             }
             mesh.bindposes = body.Joints.Select(joint => Matrix4x4.Translate(-joint)).ToArray();
+            if (kind == "ghost" || kind == "wolf")
+                mesh.AddBlendShapeFrame("Attack", 100f,
+                    body.Points.Select(point => kind == "ghost" ? BeastAttackPose.Sleeve(point) : BeastAttackPose.Jaw(point)).ToArray(), null, null);
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             return mesh;

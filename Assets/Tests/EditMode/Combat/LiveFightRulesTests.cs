@@ -19,6 +19,42 @@ namespace EmberCrpg.Tests.EditMode.Combat
     /// <summary>FRP-17: the rhythm of a foe, where it walks, how far it reaches, and what one blow does.</summary>
     public sealed class LiveFightRulesTests
     {
+        [TestCase(15)]
+        [TestCase(30)]
+        [TestCase(60)]
+        public void EachSpeciesKeepsOneTelegraphAndOneContactWhileFramesVary(int fps)
+        {
+            foreach (var move in new[] { FoeMove.Bite, FoeMove.Web, FoeMove.Touch, FoeMove.Leap })
+            {
+                var rhythm = new FoeRhythm();
+                float frame = 1f / fps;
+                Assert.That(rhythm.Tick(frame, true, false, move), Is.EqualTo(FoeBeat.DrawsBack));
+                float delay = rhythm.SecondsToContact;
+                int hits = 0;
+                for (int i = 1; i <= 2 * fps; i++)
+                {
+                    Assert.That(rhythm.Tick(0, true, false), Is.EqualTo(FoeBeat.None));
+                    if (rhythm.Tick(frame, false, false) != FoeBeat.Lands) continue;
+                    Assert.That(rhythm.Move, Is.EqualTo(move));
+                    Assert.That(Math.Abs(delay - i * frame) <= frame + .00001f, Is.True);
+                    hits++;
+                }
+                Assert.That(hits, Is.EqualTo(1));
+            }
+        }
+
+        [Test]
+        public void WebDoesNotAccumulateOrExpireDuringPause()
+        {
+            var rhythm = new FoeRhythm();
+            rhythm.Snare();
+            rhythm.Snare();
+            rhythm.Tick(0f, false, false);
+            Assert.That(rhythm.WebSeconds, Is.EqualTo(1.4f));
+            rhythm.Tick(1.41f, false, false);
+            Assert.That(rhythm.WebSeconds, Is.EqualTo(0f));
+        }
+
         private static readonly CombatActionResolver Blows = new CombatActionResolver(new CombatHitRollService(), new CombatDamageService());
 
         private static CombatActionDef Swing => new CombatActionDef(new CombatActionId("melee_swing"), 0, "hit", "damage", "swing");
