@@ -79,9 +79,11 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 while (Rig == before || Rig == null || Game == null)
                 {
                     Assert.That(Time.realtimeSinceStartup - since, Is.LessThan(150f), "the road to " + name + ": " + Everything);
-                    if (Game?.ReadRoad() is { } scene && Shows(scene.Choices[scene.Choices.Count - 1].Label)) yield return Click(scene.Choices[scene.Choices.Count - 1].Label);
-                    else if (Shows("1 · GO ON")) yield return Click("1 · GO ON"); // the line below speaks of going on as well
-                    else if (Shows("TO ARMS")) yield return Click("TO ARMS");
+                    // The map hint can also say "go on" before the road choices are drawn.
+                    string answer = Game?.ReadRoad() is { } scene
+                        ? $"{scene.Choices.Count} · {scene.Choices[scene.Choices.Count - 1].Label}"
+                        : Shows("1 · TO ARMS") ? "1 · TO ARMS" : "1 · GO ON";
+                    if (Shows(answer)) yield return Click(answer);
                     yield return Frames(3);
                 }
                 yield return TheWorldStands();
