@@ -50,8 +50,7 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
         // Existing explicit 0/1 preferences keep their meaning. Automatic never requires an inference device.
         public enum HumanDetail { Light, Sculpted, Auto }
         public static HumanDetail People = (HumanDetail)Mathf.Clamp(PlayerPrefs.GetInt(PeopleKey, 2), 0, 2);
-        public static bool CanDrawPeople => SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null
-            && SystemInfo.graphicsShaderLevel >= 35 && SystemInfo.graphicsMemorySize >= 1024 && SystemInfo.systemMemorySize >= 4096;
+        public static bool CanDrawPeople => PeopleBudget.Ready;
         public static bool PeopleInTheRound
         {
             get => People == HumanDetail.Sculpted || People == HumanDetail.Auto && CanDrawPeople;

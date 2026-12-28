@@ -32,7 +32,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         private static readonly CompanionSystem Party = new CompanionSystem();
 
         private FoeRhythm _foeRhythm = new FoeRhythm();
-        private GridPosition _leapsFrom, _landsAt; // of the leap that has begun
+        private GridPosition _leapsFrom, _landsAt, _aimedAt; // of the leap that has begun
         private bool _lostItsFooting, _leapsNext, _leapTold;
         private float _foeClock, _outOfReachFor, _nextHostileAiAt, _nextPartyBlowAt;
         private ActorId _shownFoeId; // whose health the HUD shows: the one struck last, else the one who fights back
@@ -55,7 +55,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
         private bool NoLanding(GridPosition cell)
         {
-            if (!IsItsGround(cell)) return true;
+            // Only the Warden is confined to the last chamber. Wolves can meet the party outdoors.
+            if (IsWarden(_worldEncounterId) && (_delve == null || !IsItsGround(cell))) return true;
             foreach (var somebody in _world.Actors.Records)
                 if (somebody.IsAlive && somebody.Role != ActorRole.Player && somebody.Position.Equals(cell)) return true;
             return false;
@@ -65,6 +66,14 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         {
             var foe = WorldEncounterEnemy();
             return foe != null && foe.IsAlive && foe.Position.ChebyshevDistanceTo(player) <= HostilePursuit.AggroCells;
+        }
+
+        internal void LeaveCombatScene()
+        {
+            EndEncounter();
+            _foeClock = 0;
+            _nextHostileAiAt = _nextPartyBlowAt = 0;
+            PlayerGuards = false;
         }
 
         private void EndEncounter()
@@ -138,10 +147,14 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var species = FoeRhythm.MoveFor(ResolveGeneratedSpriteRole(foe));
 
             var at = PlayerCombatPosition(player);
-            bool inReach = HostilePursuit.InReach(_world.NavView, foe.Position, at), leaps = Leaps(foe) || (species == FoeMove.Bite && foe.Vitals.Health.Max >= 20);
+            bool warden = IsWarden(foe.Id);
+            bool inReach = HostilePursuit.InReach(_world.NavView, foe.Position, at);
+            bool leaps = Leaps(foe) || (!warden && species == FoeMove.Bite && foe.Vitals.Health.Max >= 20);
+            bool webRange = species == FoeMove.Web && foe.Position.Floor == at.Floor &&
+                foe.Position.ChebyshevDistanceTo(at) <= 4 && Sight.Clear(_world.NavView, foe.Position, at);
             var lands = foe.Position;
             bool leapsNow = leaps && (_leapsNext || !inReach) && FoeLeap.TryLine(_world.NavView, foe.Position, at, NoLanding, out lands);
-            _outOfReachFor = inReach || leapsNow ? 0f : _outOfReachFor + elapsed;
+            _outOfReachFor = inReach || leapsNow || webRange ? 0f : _outOfReachFor + elapsed;
             if (_outOfReachFor > LostInterestSeconds || foe.Position.ChebyshevDistanceTo(at) > HostilePursuit.SightCells)
             {
                 EndEncounter();
@@ -162,11 +175,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 WorldCombatFeedbackFeed.RaiseLeap(foe.Id.Value, SpotOf(back), FoeLeap.Flight);
                 return;
             }
-            bool warden = IsWarden(foe.Id);
             var move = _foeRhythm.DrawnBack ? _foeRhythm.Move :
                 leapsNow ? FoeMove.Leap : species;
-            bool canCast = move == FoeMove.Web && foe.Position.ChebyshevDistanceTo(at) <= 4
-                && Sight.Clear(_world.NavView, foe.Position, at);
+            bool canCast = move == FoeMove.Web && webRange;
             var beat = _foeRhythm.Tick(elapsed, inReach || leapsNow || canCast, warden, move);
             WorldCombatFeedbackFeed.WebSeconds = _foeRhythm.WebSeconds;
             if (_foeRhythm.DrawnBack) WorldCombatFeedbackFeed.AdvanceWindup(_foeRhythm.Progress);
@@ -174,6 +185,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             {
                 case FoeBeat.DrawsBack:
                     _lostItsFooting = false;
+                    _aimedAt = at;
                     _landsAt = lands;
                     if (move == FoeMove.Web) _landsAt = at;
                     WorldCombatFeedbackFeed.RaiseWindup(foe.Id.Value, _foeRhythm.Move, player.Id.Value,
@@ -197,6 +209,17 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                     break;
                 case FoeBeat.Lands when _foeRhythm.Move == FoeMove.Leap:
                     WorldCombatFeedbackFeed.RaiseEnemyStrike(foe.Id.Value);
+                    // Revalidate the same lane if a door shut or another fighter stepped into it.
+                    if (!FoeLeap.TryLine(_world.NavView, _leapsFrom, _aimedAt, NoLanding, out var stillFree)
+                        || !stillFree.Equals(_landsAt))
+                    {
+                        _leapsNext = false;
+                        _lostItsFooting = true;
+                        _foeRhythm.Stumble(FoeLeap.Stumble);
+                        WorldCombatFeedbackFeed.RaiseFoeBlow(Blow.OutOfReach);
+                        LogCombat($"{foe.Name} stops short of an obstruction.");
+                        break;
+                    }
                     foe.MoveTo(_landsAt);
                     _leapsNext = false;
                     if (FoeLeap.Catches(SpotOf(_leapsFrom), SpotOf(_landsAt), _bodyMetres ?? SpotOf(at)) && Sight.Clear(_world.NavView, _landsAt, at))
@@ -212,7 +235,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 case FoeBeat.Lands:
                     WorldCombatFeedbackFeed.RaiseEnemyStrike(foe.Id.Value);
                     _leapsNext = true;
-                    if (inReach) StrikePlayer(foe, player, foe.BaseDamage / 2);
+                    if (inReach && (_foeRhythm.Move != FoeMove.Touch || FoeRhythm.FacesTarget(foe.Position, _aimedAt, at)))
+                        StrikePlayer(foe, player, foe.BaseDamage / 2);
                     else
                     {
                         WorldCombatFeedbackFeed.RaiseFoeBlow(Blow.OutOfReach);

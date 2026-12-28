@@ -120,7 +120,10 @@ namespace EmberCrpg.Presentation.Ember.Views
                 var start = transform.position + Vector3.up * .32f;
                 _silk.enabled = true;
                 _silk.SetPosition(0, start);
-                _silk.SetPosition(1, Vector3.Lerp(start, Spot(WorldCombatFeedbackFeed.AttackTo) + Vector3.up * .55f, AttackPose.Cast));
+                var tip = Vector3.Lerp(start, Spot(WorldCombatFeedbackFeed.AttackTo) + Vector3.up * .55f, AttackPose.Cast);
+                if (Physics.Linecast(start, tip, out var hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
+                    !hit.transform.IsChildOf(transform)) tip = hit.point;
+                _silk.SetPosition(1, tip);
             }
             else if (_silk != null) _silk.enabled = false;
             if (_sprite == null) return;

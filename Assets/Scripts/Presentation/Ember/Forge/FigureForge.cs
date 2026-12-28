@@ -111,7 +111,12 @@ namespace EmberCrpg.Presentation.Ember.Forge
         private static Sculpture Read(Job job, out string path)
         {
             using var sha = SHA256.Create();
-            var print = sha.ComputeHash(MemoryMarshal.AsBytes(job.Dots.AsSpan()).ToArray());
+            // Pixel-identical files may have different dimensions, facing or rig recipes.
+            var recipe = System.Text.Encoding.UTF8.GetBytes($"figure-v2/{job.Width}/{job.Height}/{job.Figure}/{FigureLooks.TurnedOf(job.Figure):R}/");
+            var pixels = MemoryMarshal.AsBytes(job.Dots.AsSpan()).ToArray();
+            sha.TransformBlock(pixels, 0, pixels.Length, pixels, 0);
+            sha.TransformFinalBlock(recipe, 0, recipe.Length);
+            var print = sha.Hash;
             path = Path.Combine(job.Folder, BitConverter.ToString(print, 0, 12).Replace("-", string.Empty) + ".body");
             if (!File.Exists(path)) return null;
             try

@@ -19,6 +19,14 @@ namespace EmberCrpg.Tests.EditMode.Combat
     /// <summary>FRP-17: the rhythm of a foe, where it walks, how far it reaches, and what one blow does.</summary>
     public sealed class LiveFightRulesTests
     {
+        [Test]
+        public void TouchCannotFollowATargetBehindTheGhost()
+        {
+            var here = new GridPosition(4, 4);
+            Assert.That(FoeRhythm.FacesTarget(here, new GridPosition(5, 4), new GridPosition(5, 5)), Is.True);
+            Assert.That(FoeRhythm.FacesTarget(here, new GridPosition(5, 4), new GridPosition(3, 4)), Is.False);
+        }
+
         [TestCase(15)]
         [TestCase(30)]
         [TestCase(60)]

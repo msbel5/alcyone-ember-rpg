@@ -109,6 +109,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             _last = transform.position;
             if (way.magnitude > 2f) way = Vector3.zero; // it was set down there, it did not walk
             if (!shown) return;
+            if (_drawn.isVisible) PeopleBudget.Seen();
             if (_dyed != _picture.color)
             {
                 _dyed = _picture.color;

@@ -150,7 +150,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             _footer.style.flexShrink = 0;
             _backBtn = GhostButton("← back", () => OnBack?.Invoke());
             _footer.Add(_backBtn);
-            _nextBtn = new Button(() => _primaryAction?.Invoke());
+            _nextBtn = new StepButton(() => _primaryAction?.Invoke());
             StyleCta(_nextBtn);
             _footer.Add(_nextBtn);
             _container.Add(_footer);
@@ -215,6 +215,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
                 SetCtaEnabled(nextEnabled);
             }
 
+            if (_keyboardButton != null) _keyboardButton.style.backgroundColor = _oldTint;
             _body.Clear();
             _keyboardButton = null;
             return _body;
@@ -269,7 +270,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             foreach (var name in new[] { "Ash-Born Commander", "Cinder Vey", "Mora of the Red Road" })
             {
                 bool sel = string.Equals(currentName, name, StringComparison.Ordinal);
-                var chip = new Button(() => { field.value = name; }) { text = name };
+                var chip = new StepButton(() => { field.value = name; }) { text = name };
                 StyleChip(chip, sel);
                 chips.Add(chip);
             }
@@ -359,7 +360,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
                 bool sel = selectedIndex == i;
                 var col4 = StatColor(stat);
 
-                var card = new Button(() => onSelect?.Invoke(idx));
+                var card = new StepButton(() => onSelect?.Invoke(idx));
                 ResetButton(card);
                 // 4 per row: width 25% minus the 12px gaps (3 gaps / 4 cols = 9px each)
                 card.style.width = Length.Percent(24.1f);   // 4 cols, 1.2% gaps → sums to 100%
@@ -468,7 +469,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             }
             col.Add(grid);
 
-            var roll2 = new Button(() => onRollAgain?.Invoke()) { text = "Roll Again" };
+            var roll2 = new StepButton(() => onRollAgain?.Invoke()) { text = "Roll Again" };
             ResetButton(roll2);
             roll2.style.marginTop = 24;
             roll2.style.fontSize = 13; roll2.style.color = ParchDim; ApplyFont(roll2, Sans);
@@ -508,7 +509,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             for (int i = 0; i < classes.Count; i++)
             {
                 int idx = i; var (name, best, rec) = classes[i]; bool sel = selClass == i;
-                var btn = new Button(() => onClass?.Invoke(idx)); ResetButton(btn);
+                var btn = new StepButton(() => onClass?.Invoke(idx)); ResetButton(btn);
                 ListRow(btn, sel, 10);
                 var nm = Text(name + (rec ? " (Rec.)" : ""), Sans, 15, sel ? Parch : ParchDim, FontStyle.Bold);
                 btn.Add(nm);
@@ -527,7 +528,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             for (int i = 0; i < aligns.Count; i++)
             {
                 int idx = i; bool sel = selAlign == i;
-                var btn = new Button(() => onAlign?.Invoke(idx)); ResetButton(btn);
+                var btn = new StepButton(() => onAlign?.Invoke(idx)); ResetButton(btn);
                 ListRow(btn, sel, 10);
                 btn.Add(Text(aligns[i], Sans, 14, sel ? Parch : ParchDim));
                 alignScroll.Add(btn);
@@ -554,7 +555,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
                 int idx = i; var (name, attr) = skills[i];
                 bool sel = selSkills.Contains(i);
                 bool maxed = count >= 5 && !sel;
-                var btn = new Button(() => { if (!maxed) onSkill?.Invoke(idx); }); ResetButton(btn);
+                var btn = new StepButton(() => { if (!maxed) onSkill?.Invoke(idx); }); ResetButton(btn);
                 btn.style.width = Length.Percent(100); btn.style.marginBottom = 4;
                 btn.style.backgroundColor = sel ? GA(0.11f) : DA(0.5f);
                 Border(btn, sel ? Amber : PA(0.11f), sel ? 2 : 1); Radius(btn, 8);
@@ -620,7 +621,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
 
             if (ready)
             {
-                var reroll = new Button(() => onReroll?.Invoke())
+                var reroll = new StepButton(() => onReroll?.Invoke())
                 { text = "Reroll Portrait" };   // unlimited rerolls
                 ResetButton(reroll);
                 reroll.style.marginTop = 14;
@@ -764,7 +765,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             // Begin Your Story — full CTA (replaces footer)
             var ctaWrap = Row(); ctaWrap.style.justifyContent = Justify.Center;
             ctaWrap.style.paddingTop = 16; ctaWrap.style.paddingBottom = 28; ctaWrap.style.flexShrink = 0;
-            var begin = new Button(() => onBegin?.Invoke()) { text = "BEGIN YOUR STORY" };
+            var begin = new StepButton(() => onBegin?.Invoke()) { text = "BEGIN YOUR STORY" };
             ResetButton(begin);
             begin.style.fontSize = 18; begin.style.color = Ink; ApplyFont(begin, Serif);
             begin.style.unityFontStyleAndWeight = FontStyle.Bold; begin.style.letterSpacing = 4f;
@@ -779,7 +780,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
         // ── shared element builders ───────────────────────────────────────────────────────────────────────────
         private VisualElement ChoiceTile(string letter, string text, bool selected, Action onClick, float gapBelow)
         {
-            var btn = new Button(() => onClick?.Invoke()); ResetButton(btn);
+            var btn = new StepButton(() => onClick?.Invoke()); ResetButton(btn);
             btn.style.width = Length.Percent(100); btn.style.marginBottom = gapBelow;
             btn.style.flexDirection = FlexDirection.Row; btn.style.alignItems = Align.Center;
             btn.style.paddingTop = 14; btn.style.paddingBottom = 14;
@@ -912,7 +913,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
 
         private Button GhostButton(string text, Action onClick)
         {
-            var b = new Button(onClick) { text = text }; ResetButton(b);
+            var b = new StepButton(onClick) { text = text }; ResetButton(b);
             b.style.fontSize = 14; b.style.color = WA(0.32f); ApplyFont(b, Sans);
             b.style.letterSpacing = 0.6f;
             b.style.paddingTop = 8; b.style.paddingBottom = 8;

@@ -125,8 +125,16 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             KeyControl[] away = null;
             KeyControl round = null;
             int left = 2, blows = WorldCombatFeedbackFeed.MyBlowStamp, foes = WorldCombatFeedbackFeed.FoeBlowStamp, felled = WorldCombatFeedbackFeed.FelledStamp;
+            float nextReading = 15f;
             while (Hero.IsAlive && calm < 1f)
             {
+                if (Time.time - began > nextReading)
+                {
+                    nextReading += 30f;
+                    var closest = Threat();
+                    Note($"Fight {Time.time - began:F0}s. Free {Free}, player {Rig.position}, target {closest?.transform.position}, " +
+                        $"aim {UnderTheCrosshair()?.DomainActorId.Value}, windup {WorldCombatFeedbackFeed.WindupId}, swings {tally.Swings}");
+                }
                 if (Time.time - began > 400f) Assert.Fail($"a fight without an end: {tally}. {Game.CombatHud.LastEventLine}");
                 if (InGameUiController.ActiveOpeningDismiss != null) break; // the last page of the story lies over it
                 if (!Free)

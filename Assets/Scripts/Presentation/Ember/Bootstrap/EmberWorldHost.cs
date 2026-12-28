@@ -211,7 +211,11 @@ namespace EmberCrpg.Presentation.Ember.Bootstrap
             EmberCrpg.Presentation.Ember.WorldDirector.ScreenRequestSignal.Consume();
             EmberCrpg.Presentation.Ember.WorldDirector.RuntimeSpellFxMirror.RecallRequested = false;
             if (ReferenceEquals(EmberDomainAdapterLocator.Current, _adapter))
+            {
+                if (_adapter is EmberCrpg.Presentation.Ember.Adapters.DomainSimulationAdapter game)
+                    game.LeaveCombatScene();
                 EmberDomainAdapterLocator.Clear();
+            }
         }
 
 

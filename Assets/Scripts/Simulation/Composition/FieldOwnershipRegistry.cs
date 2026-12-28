@@ -30,11 +30,11 @@ namespace EmberCrpg.Simulation.Composition
             // FRP-16: a dweller of an older save moves to where its room is now.
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Haunters.cs", 149, "known.MoveTo(grid);"),
             // FRP-17: the live fight steps faster than the clock of the world.
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 116, "if (!next.Equals(hostile.Position)) hostile.MoveTo(next);"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 160, "foe.MoveTo(back); // away with one bound, and the next one comes at the player"), // FRP-48: the last Warden bounds back for room
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 200, "foe.MoveTo(_landsAt);"), // FRP-48: and comes down where the lane it had chosen ends
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 369, "if (step.Moved) friend.MoveTo(step.Position);"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 423, "dweller.MoveTo(dweller.Home);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 125, "if (!next.Equals(hostile.Position)) hostile.MoveTo(next);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 173, "foe.MoveTo(back); // away with one bound, and the next one comes at the player"), // FRP-48: the last Warden bounds back for room
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 223, "foe.MoveTo(_landsAt);"), // FRP-48: and comes down where the lane it had chosen ends
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 393, "if (step.Moved) friend.MoveTo(step.Position);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 447, "dweller.MoveTo(dweller.Home);"),
             // FRP-36: whoever the party meets is taken to the roadside, runs if struck, and is home when the way has taken its time.
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Road.cs", 167, "who.MoveTo(who.Position.Translate(dx == 0 && dy == 0 ? 1 : Math.Sign(dx), Math.Sign(dy)));"),
             Callsite("Assets/Scripts/Simulation/Overland/Wayfarers.cs", 50, "who.MoveTo(cell);"),

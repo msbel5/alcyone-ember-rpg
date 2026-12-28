@@ -6,7 +6,15 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
 {
     public sealed partial class CharCreationToolkitView
     {
-        private bool _heldEnter, _heldEscape, _sending;
+        // UI Toolkit may queue a synthetic submit after the focused control has been removed.
+        // Pointer and keyboard share one delegate, with no second submit to land on a new page.
+        private sealed class StepButton : Button
+        {
+            public readonly System.Action Choose;
+            public StepButton(System.Action choose) : base(choose) => Choose = choose;
+        }
+
+        private bool _heldEnter, _heldEscape;
         private int _submitted = -1;
         private Button _keyboardButton;
         private StyleColor _oldTint;
@@ -22,7 +30,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
         private void FilterSubmit(NavigationSubmitEvent evt)
         {
             // The input system may also deliver a submit event for the same physical key.
-            if (!_sending && (_heldEnter || _submitted == Time.frameCount)) evt.StopImmediatePropagation();
+            if (_heldEnter || _submitted == Time.frameCount) evt.StopImmediatePropagation();
         }
 
         private void ReadKey(KeyDownEvent e)
@@ -48,19 +56,15 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
                 if (_heldEnter || _submitted == Time.frameCount) return;
                 _heldEnter = true;
                 _submitted = Time.frameCount;
-                var target = current as Button ?? current?.GetFirstAncestorOfType<Button>();
-                if (target == null)
-                    target = _footer.style.display.value != DisplayStyle.None && _nextBtn.enabledInHierarchy
-                        ? _nextBtn : _body.Query<Button>().Where(Usable).First();
-                if (target == null || !Usable(target)) return;
-                _sending = true;
-                try
+                var target = current as StepButton ?? current?.GetFirstAncestorOfType<StepButton>();
+                if (target != null)
                 {
-                    using var submit = NavigationSubmitEvent.GetPooled();
-                    submit.target = target;
-                    target.SendEvent(submit);
+                    if (Usable(target)) target.Choose();
                 }
-                finally { _sending = false; }
+                else if (_footer.style.display.value != DisplayStyle.None && _nextBtn.enabledInHierarchy)
+                    _primaryAction?.Invoke();
+                else if (_footer.style.display.value == DisplayStyle.None || _stepTitle.text == "Trials of Character")
+                    _body.Query<StepButton>().Where(Usable).First()?.Choose();
                 return;
             }
             bool previous = code is KeyCode.LeftArrow or KeyCode.UpArrow || code == KeyCode.Tab && e.shiftKey;

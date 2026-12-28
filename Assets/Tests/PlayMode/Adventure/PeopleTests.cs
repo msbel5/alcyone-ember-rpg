@@ -84,7 +84,11 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                         near = distance < (near ? 26 : 22);
                         Assert.That(one.Body.IsShown && !one.Picture.enabled, Is.True, art);
                         Assert.That(one.Body.Detailed, Is.EqualTo(near), art + " at " + distance);
-                        if (distance == 2) PlayerRoutes.Picture(art + "-fitted");
+                        if (distance == 2)
+                        {
+                            PlayerRoutes.Picture(art + "-fitted");
+                            yield return Frames(2); // capture before switching to the light setting
+                        }
                     }
                     RuntimePlayerSettings.People = RuntimePlayerSettings.HumanDetail.Light;
                     yield return Frames(3);

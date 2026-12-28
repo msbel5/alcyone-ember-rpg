@@ -1,4 +1,5 @@
 using System;
+using EmberCrpg.Domain.Actors;
 
 namespace EmberCrpg.Simulation.Combat
 {
@@ -38,6 +39,10 @@ namespace EmberCrpg.Simulation.Combat
             "monster_ghost" => FoeMove.Touch,
             _ => FoeMove.Strike
         };
+
+        public static bool FacesTarget(GridPosition origin, GridPosition aimed, GridPosition now)
+            => now.Floor == origin.Floor && (aimed.X - origin.X) * (now.X - origin.X)
+                + (aimed.Y - origin.Y) * (now.Y - origin.Y) >= 0;
 
         public static float Windup(bool warden) => warden ? 1.1f : 0.6f;
         public static float Recovery(bool warden) => warden ? 2.2f : 1.8f;
