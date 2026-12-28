@@ -18,13 +18,13 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
     /// <summary>People in the round, whom the model of this computer makes out of their own pictures. Where it is not installed the pictures stay, and that is all there is to see.</summary>
     public sealed class PeopleTests : SceneDriver
     {
-        private bool _before;
+        private RuntimePlayerSettings.HumanDetail _before;
 
         [SetUp]
-        public void Remember() => _before = RuntimePlayerSettings.PeopleInTheRound;
+        public void Remember() => _before = RuntimePlayerSettings.People;
 
         [TearDown]
-        public void PutBack() => RuntimePlayerSettings.PeopleInTheRound = _before;
+        public void PutBack() => RuntimePlayerSettings.People = _before;
 
         private sealed class Person
         {
@@ -64,6 +64,39 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             }
         }
 
+        [UnityTest]
+        public IEnumerator ReadyBodies_KeepIdentityAcrossDistancesAndSwitchBackToLight()
+        {
+            yield return NewAdventure();
+            if (!RuntimePlayerSettings.CanDrawPeople) Assert.Ignore("Requires a drawing device.");
+            var eye = UnityEngine.Camera.main.transform;
+            RuntimePlayerSettings.People = RuntimePlayerSettings.HumanDetail.Auto;
+            foreach (string art in new[] { "art_guard_watchman", "art_innkeeper", "npc_blacksmith" })
+            {
+                var one = Put(art, eye.position + eye.forward * 2);
+                try
+                {
+                    bool near = false;
+                    foreach (int distance in new[] { 2, 8, 21, 24, 27, 24, 21, 8, 2 })
+                    {
+                        one.Root.transform.position = eye.position + eye.forward * distance - Vector3.up * 1.45f;
+                        yield return Frames(3);
+                        near = distance < (near ? 26 : 22);
+                        Assert.That(one.Body.IsShown && !one.Picture.enabled, Is.True, art);
+                        Assert.That(one.Body.Detailed, Is.EqualTo(near), art + " at " + distance);
+                        if (distance == 2) PlayerRoutes.Picture(art + "-fitted");
+                    }
+                    RuntimePlayerSettings.People = RuntimePlayerSettings.HumanDetail.Light;
+                    yield return Frames(3);
+                    Assert.That(one.Picture.enabled && !one.Body.IsShown, Is.True);
+                    RuntimePlayerSettings.People = RuntimePlayerSettings.HumanDetail.Auto;
+                    yield return Frames(3);
+                    Assert.That(one.Body.IsShown && !one.Picture.enabled, Is.True);
+                }
+                finally { Object.Destroy(one.Root); }
+            }
+        }
+
         private static void NeedsTheModel()
         {
             if (!FigureForge.HasModel || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("the model for bodies in the round is not here");
@@ -71,14 +104,14 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
 
         [UnityTest]
         [UnityPlatform(RuntimePlatform.WindowsEditor)]
-        public IEnumerator WithoutTheirModel_ThePicturesStay()
+        public IEnumerator WithoutTheirModel_TheFittedBodiesStay()
         {
             yield return NewAdventure();
             if (FigureForge.HasModel) Assert.Ignore("it is here");
             RuntimePlayerSettings.PeopleInTheRound = true;
             var one = Put("art_scholar_clerk", Floor(Rig.position + Rig.forward * 3f));
             yield return Frames(30);
-            Assert.That((one.Body.IsShown, one.Picture.enabled), Is.EqualTo((false, true)));
+            Assert.That((one.Body.IsShown, one.Picture.enabled, one.Body.FromForge), Is.EqualTo((true, false, false)));
             Object.Destroy(one.Root);
         }
 
@@ -96,7 +129,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             PlayerRoutes.Picture(figure + "-0-picture");
             RuntimePlayerSettings.PeopleInTheRound = true;
             float asked = Time.realtimeSinceStartup;
-            yield return Soon(() => one.Body.IsShown, "the body", 90f);
+            yield return Soon(() => one.Body.FromForge, "the forged body", 90f);
             Note($"{figure} has {one.Body.Faces} faces and stood there {Time.realtimeSinceStartup - asked:0.0} s after it was asked for");
             Assert.That(one.Picture.enabled, Is.False);
 
@@ -150,9 +183,9 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
 
             // From afar the picture stands for it, and the switch takes the body back at once.
             one.Root.transform.position = Floor(eye.position + eye.forward * 30f);
-            yield return Until(() => !one.Body.IsShown && one.Picture.enabled, "the picture to stand for it", 300);
+            yield return Until(() => one.Body.IsShown && !one.Body.Detailed && !one.Picture.enabled, "the distant 3D body", 300);
             one.Root.transform.position = middle;
-            yield return Until(() => one.Body.IsShown, "the body again", 300);
+            yield return Until(() => one.Body.FromForge, "the body again", 300);
             RuntimePlayerSettings.PeopleInTheRound = false;
             yield return Frames(3);
             Assert.That((one.Body.IsShown, one.Picture.enabled), Is.EqualTo((false, true)));

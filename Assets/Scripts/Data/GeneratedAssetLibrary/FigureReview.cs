@@ -26,6 +26,7 @@ namespace EmberCrpg.Data.GeneratedAssets
             ["npc_bandit"] = "a dagger and a staff that nobody holds",
             ["art_blacksmith"] = "a hammer in the air",
             ["art_bard"] = "an electric guitar",
+            ["art_ghost"] = "use the shrouded apparition instead",
             ["art_beast_quadruped"] = "a pale man, where a wolf is meant",
         };
 

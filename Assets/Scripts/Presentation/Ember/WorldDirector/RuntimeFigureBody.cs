@@ -16,7 +16,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     /// where it always was, and the body goes along with the picture. As long as there is no body the picture stays.
     /// </summary>
     [DefaultExecutionOrder(60)] // after everybody who moves the picture
-    public sealed class RuntimeFigureBody : MonoBehaviour
+    public sealed partial class RuntimeFigureBody : MonoBehaviour
     {
         private const float Near = 22f, Far = 26f;
         private const float Painted = 1.2f; // the painter gave them shadows already, and the sun of the world gives them its own
@@ -27,6 +27,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         {
             public Task<Sculpture> Work;
             public Sculpture Body;
+            public int FaceCount;
             public Vector3[] Joints, Soles, Ankles;
             public Mesh Shape;
             public Material Cloth;
@@ -44,15 +45,21 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private Renderer _drawn;
         private MaterialPropertyBlock _dye;
         private Color _dyed = Color.clear;
-        private Vector3 _last, _heading, _goal, _found;
+        private Vector3 _last, _heading, _goal;
         private readonly Vector3[] _goals = new Vector3[2]; // of the ankles
-        private Vector2 _asked = Vector2.positiveInfinity;
         private float _tall, _stride, _speed, _goes, _drop, _look, _odd;
 
         public bool IsShown => _stand != null && _stand.gameObject.activeSelf;
-        public int Faces => IsShown ? _made.Body.Faces.Length / 3 : 0;
+        public int Faces => IsShown ? _made.FaceCount : 0;
+        public bool Detailed => IsShown && _fine;
+        public bool FromForge => IsShown && _made.Body != null;
+        private bool _fine;
+        private Views.ActorView _actor;
+        private int _lanternHand = -1;
+        private int _lastGrasp;
+        private float _sit, _work;
         /// <summary>Whether one sees its legs. Under a robe only the hem sways.</summary>
-        public bool Strides => IsShown && _made.Body.Strides;
+        public bool Strides => IsShown && (_made.Body?.Strides ?? true);
         /// <summary>The way it looks.</summary>
         public Vector3 Heading => _heading;
         /// <summary>Where that foot is now, the left or the right, for whoever wants to know whether it slides.</summary>
@@ -67,6 +74,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         public static void On(GameObject person, SpriteRenderer picture, string figure, float tall, bool foe)
         {
             var body = person.AddComponent<RuntimeFigureBody>();
+            body._actor = person.GetComponent<Views.ActorView>();
             (body._picture, body._name, body._tall, body._foe) = (picture, figure, tall, foe);
             (body._last, body._dye, body._odd) = (person.transform.position, new MaterialPropertyBlock(), UnityEngine.Random.value * 90f);
             body._heading = body._goal = Quaternion.Euler(0f, UnityEngine.Random.value * 360f, 0f) * Vector3.forward; // not all of them the same way before their first step
@@ -78,13 +86,10 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         {
             at = default;
             if (!IsShown) return false;
-            if (_asked != spot)
-            {
-                var paper = _picture.sprite.rect;
-                int corner = FigureSculptor.CornerAt(_made.Body, new System.Numerics.Vector2(_picture.sprite.pivot.x + spot.x * paper.height, (0.5f + spot.y) * paper.height), paper.width, paper.height);
-                (_asked, _found) = (spot, Of(_made.Body.Points[corner]) - _made.Joints[Sculpture.Trunk]);
-            }
-            at = _bones[Sculpture.Trunk].TransformPoint(_found);
+            _lanternHand = spot.x < 0f ? 0 : 1;
+            _lastGrasp = Time.frameCount;
+            int elbow = Sculpture.FirstArm + 2 * _lanternHand + 1;
+            at = _bones[elbow].TransformPoint(Of(FigureSculptor.ArmJoint(_lanternHand, 2)) - _made.Joints[elbow]);
             return true;
         }
 
@@ -92,7 +97,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         {
             var eye = UnityEngine.Camera.main;
             float away = eye != null ? Vector3.Distance(eye.transform.position, transform.position) : float.MaxValue;
-            bool shown = RuntimePlayerSettings.PeopleInTheRound && !_failed && away < (IsShown ? Far : Near) && IsMade();
+            _fine = away < (_fine ? Far : Near);
+            bool shown = eye != null && RuntimePlayerSettings.PeopleInTheRound && IsMade();
             if (shown != IsShown)
             {
                 _stand.gameObject.SetActive(shown);
@@ -119,31 +125,58 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             _stand.SetPositionAndRotation(new Vector3(at.x, transform.position.y, at.z), Quaternion.LookRotation(_heading));
             _stand.localScale = Vector3.one * _tall;
             Walk(way.magnitude / _tall);
+            Pose();
         }
 
         // ----- Made once for everybody who has the same picture
 
         private bool IsMade()
         {
-            try
+            if (_picture == null || _picture.sprite == null) return false;
+            if (string.IsNullOrEmpty(_name)) _name = "traveller";
+            Made next = null;
+            if (_fine && !_failed && RuntimePlayerSettings.People == RuntimePlayerSettings.HumanDetail.Sculpted)
             {
-                var picture = _picture.sprite != null ? _picture.sprite.texture : null;
-                if (picture == null || string.IsNullOrEmpty(_name)) return false;
-                if (!All.TryGetValue(picture, out _made)) All.Add(picture, _made = new Made { Work = FigureForge.Of(_name, picture) });
-                if (!_made.Work.IsCompleted) return false;
-                if (_made.Shape == null) Finish(_name, _made);
-                if (_stand != null) return true;
-                _bones = RuntimeBeastBody.Rig(transform, _made.Shape, _made.Cloth, _made.Joints, Sculpture.FirstLeg);
+                try
+                {
+                    var picture = _picture.sprite.texture;
+                    if (!All.TryGetValue(picture, out var cached))
+                        All.Add(picture, cached = new Made { Work = FigureForge.Of(_name, picture) });
+                    if (cached.Work.IsCompleted)
+                    {
+                        if (cached.Shape == null) Finish(_name, cached);
+                        next = cached;
+                    }
+                }
+                catch (Exception e)
+                {
+                    _failed = true;
+                    EmberLog.For("Figures").Info($"using fitted body figure:{_name} reason:{e.GetBaseException().GetType().Name}");
+                }
+            }
+            next ??= Tailor(_name, _fine);
+            if (next == _made && _stand != null) return true;
+            _made = next;
+            if (_stand == null)
+            {
+                _bones = RuntimeBeastBody.Rig(transform, next.Shape, next.Cloth, next.Joints, Sculpture.FirstLeg);
                 _stand = _bones[0].parent;
                 _drawn = _stand.GetComponent<Renderer>();
-                return true;
             }
-            catch (Exception e)
+            else
             {
-                _failed = true; // the picture is as good
-                EmberLog.For("Figures").Info($"picture stays figure:{_name} because:{(e is AggregateException all ? all.InnerException : e)?.GetType().Name}");
-                return false;
+                // Same skeleton at both distances. Keep attached props and the current stride.
+                var skin = (SkinnedMeshRenderer)_drawn;
+                skin.sharedMesh = next.Shape;
+                skin.sharedMaterial = next.Cloth;
+                for (int i = 0; i < _bones.Length; i++)
+                {
+                    int parent = i >= Sculpture.FirstLeg && i % 2 == 1 ? i - 1 : 0;
+                    _bones[i].localPosition = next.Joints[i] - (i == 0 ? Vector3.zero : next.Joints[parent]);
+                }
+                skin.localBounds = new Bounds(next.Shape.bounds.center - next.Joints[0], next.Shape.bounds.size * 1.5f);
             }
+            return true;
         }
 
         private static Vector3 Of(System.Numerics.Vector3 spot) => new Vector3(spot.X, spot.Y, spot.Z);
@@ -163,8 +196,21 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             cloth.Compress(highQuality: false);
             cloth.Apply(updateMipmaps: false, makeNoLongerReadable: true);
             body.Cloth = null; // the card has it
-            made.Cloth = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard")) { name = cloth.name, mainTexture = cloth, hideFlags = HideFlags.DontSave };
-            if (made.Cloth.HasProperty("_Smoothness")) made.Cloth.SetFloat("_Smoothness", 0.06f);
+            made.Cloth = ClothOf(cloth);
+            made.FaceCount = body.Faces.Length / 3;
+            BuildShape(name, made);
+        }
+
+        private static Material ClothOf(Texture2D cloth)
+        {
+            var material = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard")) { name = cloth.name, mainTexture = cloth, hideFlags = HideFlags.DontSave };
+            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.06f);
+            return material;
+        }
+
+        private static void BuildShape(string name, Made made)
+        {
+            var body = made.Body;
 
             made.Shape = new Mesh
             {
@@ -195,6 +241,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         private void Lie(Transform picture)
         {
+            SetProps(null);
+            _sit = _work = 0f;
             // On its back, with the head where the picture has it.
             float size = _picture.sprite.bounds.size.y * picture.lossyScale.y;
             _stand.localScale = Vector3.one * size;
@@ -208,7 +256,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private void Walk(float gone)
         {
             _speed = Mathf.Lerp(_speed, gone * _tall / Mathf.Max(0.001f, Time.deltaTime), 1f - Mathf.Exp(-8f * Time.deltaTime));
-            bool strides = _made.Body.Strides;
+            bool strides = Strides;
             float runs = Mathf.Clamp01((_speed - 1.6f) / 1.8f), stands = Mathf.Lerp(0.6f, 0.42f, runs), reach = strides ? Reach : HemReach; // who runs is in the air for longer
             _stride += gone / (reach / stands);
             _goes = Mathf.MoveTowards(_goes, gone > 0.0001f ? 1f : 0f, Time.deltaTime * 6f);

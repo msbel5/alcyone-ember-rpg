@@ -67,10 +67,13 @@ namespace EmberCrpg.Simulation.Forge
 
         /// <summary>How tall a figure stands, in metres from its soles to the top of its hat. Painters fill their paper, so the eyes and not
         /// the pictures are what is brought to one height. The same person is always as tall.</summary>
+        public static float EyeHeightFraction(string figure)
+            => 1f - (figure != null && Eyes.TryGetValue(figure, out float under) ? under : BareHeaded) / 100f;
+
         public static float HeightOf(string figure, int seed)
         {
             float eyes = EyesUp - (Of(figure).Person.Contains("woman") ? WomanLess : 0f) + Differs * (EmberCrpg.Domain.Core.Fnv1a.Fold32(unchecked((uint)seed), "height") % 201u / 100f - 1f);
-            return eyes / (1f - (figure != null && Eyes.TryGetValue(figure, out float under) ? under : BareHeaded) / 100f);
+            return eyes / EyeHeightFraction(figure);
         }
 
         // How many degrees the painter let a figure look past the one who looks at it, to the right of the picture. Whoever is not named looks straight ahead.

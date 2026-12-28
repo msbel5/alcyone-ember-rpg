@@ -13,7 +13,7 @@ namespace EmberCrpg.Simulation.Generation
         // is a positive token. Avoid "sprite"/"game sprite"/"character sheet" vocabulary (those correlate
         // with turnaround/design SHEETS in SDXL's training data) and avoid all "no X" phrases (CLIP reads
         // "no second person" as the tokens "second person"). Pure constructive single-figure framing only.
-        public const string EmberNpcSpriteHeader = EmberStyleHeader + ", retro dark-fantasy CRPG, a single lone individual, one person standing alone, full body shown head to boots, facing forward, centered by itself, plain neutral studio backdrop, even soft lighting, consistent ember-lit palette";
+        public const string EmberNpcSpriteHeader = EmberStyleHeader + ", retro dark-fantasy CRPG, a single lone individual, one person standing alone, full body shown head to boots, facing forward at eye level, both boots fully visible and apart, empty hands held clear of the torso, centered by itself, flat contrasting studio backdrop, even soft lighting, consistent ember-lit palette";
         public const string EmberFloorHeader = "dark-fantasy retro fantasy material sample, seamless tileable floor material swatch, albedo only, flat diffuse color, top-down orthographic, evenly lit, no cast shadows, no baked lighting, no central subject";
         public const string EmberWallHeader = "dark-fantasy retro fantasy material sample, seamless tileable wall material swatch, albedo only, flat diffuse color, fronto-parallel orthographic, evenly lit, no cast shadows, no baked lighting, no central subject";
         public const string EmberNegativeFooter = "no text, no watermark, no border, no UI elements, no signature, no logo";

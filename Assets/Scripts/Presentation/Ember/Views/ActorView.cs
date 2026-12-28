@@ -124,8 +124,8 @@ namespace EmberCrpg.Presentation.Ember.Views
             return null;
         }
 
-        private void OnEnable() => Shown.Add(this);
-        private void OnDisable() => Shown.Remove(this);
+        private void OnEnable() { Shown.Add(this); PersonalSpace.Invalidate(); }
+        private void OnDisable() { Shown.Remove(this); PersonalSpace.Invalidate(); }
 
         /// <summary>Whether this figure stands in that doorway, or its next steps lead through it. Going by does not count.</summary>
         public bool PassesThrough(Vector3 doorway, Vector3 outward)
@@ -179,6 +179,7 @@ namespace EmberCrpg.Presentation.Ember.Views
 
         /// <summary>The bed or mat its person sleeps in, or null.</summary>
         public Berth Bed => _target.Bed;
+        internal string ActionKind => _target.ActionKind;
         public bool HasFallen => _target.Fallen;
 
         /// <param name="land">Knows the way between two cells. Null in a scene without a plan.</param>
@@ -186,6 +187,7 @@ namespace EmberCrpg.Presentation.Ember.Views
         public void SetTarget(ActorViewState state, IWorldViewReadModel land = null, bool hoursWentBy = false)
         {
             _land = land;
+            if (state.Fallen != _target.Fallen || state.Bed != _target.Bed || hoursWentBy) PersonalSpace.Invalidate();
             if (!_hasTarget || state.WorldPosition != _target.WorldPosition || state.Bed != _target.Bed) SetOut(state.WorldPosition, hoursWentBy);
             if (state.Fallen) _way.Clear();
             _target = state;
@@ -206,6 +208,7 @@ namespace EmberCrpg.Presentation.Ember.Views
         /// <summary>The scene was moved under everybody. The figure keeps its place among the others.</summary>
         public void MoveWith(Vector3 by)
         {
+            PersonalSpace.Invalidate();
             var flat = new Vector3(by.x, 0f, by.z); // spots lie on the ground plane, only the floor has a height
             _feet += flat;
             _lookedRoundAt += flat;

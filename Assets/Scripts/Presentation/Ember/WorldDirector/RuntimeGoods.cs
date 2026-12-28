@@ -36,6 +36,9 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         private static readonly Dictionary<string, Part[]> Kinds = new Dictionary<string, Part[]>
         {
+            ["held_cup"] = new[] { Turned(0,0,0,0x946543,0,.032f,.08f,.043f,.095f,.044f), Box(.05f,.025f,0,.024f,.05f,.015f,0xC69C61) },
+            ["held_hammer"] = new[] { Box(0,-.07f,0,.025f,.28f,.025f,0x774529), Box(0,.17f,0,.057f,.06f,.16f,0x555B62) },
+            ["meal_stool"] = new[] { Turned(0,0,0,0x634027,0,.14f,.04f,.14f,.07f,.046f,.39f,.046f,.4f,.15f,.45f,.15f) },
             ["wheat_flour"] = new[] { Sack(0xE6DCC2) },
             ["wheat"] = new[] { Sack(0xC9A65A) },
             ["salt"] = new[] { Turned(0f, 0f, 0f, 0x8A6B4A, 0f, 0.07f, 0.06f, 0.08f, 0.09f, 0.08f), Turned(0f, 0.085f, 0f, 0xF4F4F0, 0f, 0.072f, 0.035f, 0.02f) },

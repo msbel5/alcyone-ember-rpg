@@ -47,8 +47,16 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
         public static float PortraitTimeoutSeconds = PlayerPrefs.GetFloat(PortraitKey, 120f);
         /// <summary>FRP-42: goats with a body in the round instead of a drawn figure.</summary>
         public static bool AnimalsInTheRound = PlayerPrefs.GetInt(RoundKey, 1) != 0;
-        /// <summary>Being tried out: people with a body in the round, which this computer makes out of their pictures.</summary>
-        public static bool PeopleInTheRound = PlayerPrefs.GetInt(PeopleKey, 0) != 0;
+        // Existing explicit 0/1 preferences keep their meaning. Automatic never requires an inference device.
+        public enum HumanDetail { Light, Sculpted, Auto }
+        public static HumanDetail People = (HumanDetail)Mathf.Clamp(PlayerPrefs.GetInt(PeopleKey, 2), 0, 2);
+        public static bool CanDrawPeople => SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null
+            && SystemInfo.graphicsShaderLevel >= 35 && SystemInfo.graphicsMemorySize >= 1024 && SystemInfo.systemMemorySize >= 4096;
+        public static bool PeopleInTheRound
+        {
+            get => People == HumanDetail.Sculpted || People == HumanDetail.Auto && CanDrawPeople;
+            set => People = value ? HumanDetail.Sculpted : HumanDetail.Light;
+        }
 
         public static void Save()
         {
@@ -65,7 +73,7 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
             PlayerPrefs.SetInt(AtmosphereKey, Atmosphere ? 1 : 0);
             PlayerPrefs.SetFloat(PortraitKey, PortraitTimeoutSeconds);
             PlayerPrefs.SetInt(RoundKey, AnimalsInTheRound ? 1 : 0);
-            PlayerPrefs.SetInt(PeopleKey, PeopleInTheRound ? 1 : 0);
+            PlayerPrefs.SetInt(PeopleKey, (int)People);
             PlayerPrefs.SetInt(MicrophoneKey, Microphone ? 1 : 0);
             PlayerPrefs.SetString(MicrophoneDeviceKey, MicrophoneDevice ?? string.Empty);
             PlayerPrefs.Save();

@@ -72,9 +72,19 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
             });
             Toggle(mount, "Animals in the round", -456f, RuntimePlayerSettings.AnimalsInTheRound,
                 v => { RuntimePlayerSettings.AnimalsInTheRound = v; RuntimePlayerSettings.Save(); });
-            Toggle(mount, "People in the round", -500f, RuntimePlayerSettings.PeopleInTheRound,
-                v => { RuntimePlayerSettings.PeopleInTheRound = v; RuntimePlayerSettings.Save(); });
-            Label(mount, "being tried out: " + FigureForge.State, new Vector2(480f, -500f), 440f, EmberPalette.ParchmentDim, 15f);
+            string PeopleText() => RuntimePlayerSettings.People switch
+            {
+                RuntimePlayerSettings.HumanDetail.Auto => RuntimePlayerSettings.CanDrawPeople ? "People · Auto (3D)" : "People · Auto (light)",
+                RuntimePlayerSettings.HumanDetail.Sculpted => FigureForge.HasModel ? "People · 3D + local Forge" : "People · 3D",
+                _ => "People · Lightweight"
+            };
+            TextMeshProUGUI people = null;
+            people = Button(mount, PeopleText(), new Vector2(340f, -500f), 420f, () =>
+            {
+                RuntimePlayerSettings.People = (RuntimePlayerSettings.HumanDetail)(((int)RuntimePlayerSettings.People + 2) % 3);
+                RuntimePlayerSettings.Save();
+                people.text = PeopleText();
+            });
 
             // Nothing is asked of the system before the player asks for it: the list of devices is read when the button is pressed.
             Toggle(mount, Audio.SpeechRecognizer.Available ? $"Microphone, only while {Inputs.EmberKeys.Name("speak")} is held" : "Microphone (nothing here understands speech)", -544f, RuntimePlayerSettings.Microphone,

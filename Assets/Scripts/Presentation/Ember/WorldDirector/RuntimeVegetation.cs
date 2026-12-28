@@ -39,6 +39,14 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                     var (y, wide, high, turn) = Tiers[i];
                     Box(corners, normals, faces[i == 0 ? 0 : 1 + (int)((tree.Seed >> 14) & 1)], foot + Vector3.up * y * tall, new Vector3(wide * tree.Scale, high * tall, wide * tree.Scale) / 2f, Quaternion.Euler(0f, yaw + turn, 0f));
                 }
+                // Branches live in the same batch and never change the navigable trunk.
+                for (int limb = 0; limb < 3; limb++)
+                {
+                    var direction = Quaternion.Euler(0f, yaw + limb * 120f, 0f);
+                    var fork = foot + Vector3.up * (2.45f * tall + limb * .15f) + direction * Vector3.right * .34f;
+                    Box(corners, normals, faces[0], fork, new Vector3(.5f, .07f, .07f),
+                        direction * Quaternion.Euler(0, 0, 35));
+                }
                 var trunk = root.AddComponent<CapsuleCollider>();
                 trunk.radius = tree.TrunkRadius;
                 trunk.height = 2.6f * tall + 1f; // it goes on under the ground, so that nobody slips over its foot

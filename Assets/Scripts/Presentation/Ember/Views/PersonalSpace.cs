@@ -13,31 +13,26 @@ namespace EmberCrpg.Presentation.Ember.Views
         public const float Shoulders = 0.75f;
         /// <summary>As far as anybody leaves their way for it. The next cell may be a wall.</summary>
         public const float Farthest = 0.5f;
-        private const float Ahead = 1.2f; // seconds, in which one can step half of it aside
-        private const float Back = 0.25f;
+        internal const float Ahead = 1.2f; // seconds, in which one can step half of it aside
+        private static readonly CrowdFrame Street = new CrowdFrame();
+        private static int _frame = -1;
+
+        internal static void Invalidate() => _frame = -1;
 
         /// <summary>Where this figure wants to stand, measured from its way, so that nobody is in its space now or in a moment.</summary>
         /// <param name="aside">Where it stands already.</param>
         public static Vector3 Apart(ActorView self, Vector3 feet, Vector3 aside, Vector3 pace)
         {
-            var at = feet + Vector3.MoveTowards(aside, Vector3.zero, Back); // nobody there: back to the middle of the way
-            if (Yield(self, ref at, pace, 0f)) at = feet + aside;
-            for (int round = 0; round < 2; round++) Yield(self, ref at, pace, 0.5f);
-            return Vector3.ClampMagnitude(at - feet, Farthest);
-        }
-
-        private static bool Yield(ActorView self, ref Vector3 at, Vector3 pace, float share)
-        {
-            bool met = false;
-            foreach (var other in ActorView.Shown)
+            // One pose per neighbour for this frame, regardless of which actor Unity updates first.
+            if (_frame != Time.frameCount)
             {
-                if (other == self || other.Bed != null || other.HasFallen || Mathf.Abs(other.transform.position.y - self.transform.position.y) > 1f) continue;
-                var way = Step(at - other.transform.position, pace, other.Pace, self.GetInstanceID(), other.GetInstanceID());
-                if (way == Vector3.zero) continue;
-                met = true;
-                at += way * share;
+                _frame = Time.frameCount;
+                Street.Clear();
+                foreach (var view in ActorView.Shown)
+                    if (view.Bed == null && !view.HasFallen)
+                        Street.Add(view.DomainActorId.Value, view.GetInstanceID(), view.transform.position, view.Pace);
             }
-            return met;
+            return Street.Apart(self.GetInstanceID(), self.transform.position.y, feet, aside, pace);
         }
 
         /// <summary>The whole step that would keep the two apart, or none when they do not meet.</summary>

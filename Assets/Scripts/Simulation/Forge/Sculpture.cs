@@ -14,8 +14,8 @@ namespace EmberCrpg.Simulation.Forge
     {
         /// <summary>Dots along each side of its cloth.</summary>
         public const int Size = 1024;
-        public const int Trunk = 0, Head = 1, FirstLeg = 2; // each leg has two: hip and knee
-        private const int Made = 0x31465245; // another one whenever they are made in another way, so that the old ones are made anew
+        public const int Trunk = 0, Head = 1, FirstLeg = 2, FirstArm = 6; // paired hips/knees, then shoulders/elbows
+        private const int Made = 0x32465245; // earlier caches had no arms
 
         public Vector3[] Points, Normals;
         /// <summary>Where each corner lies on the cloth, from nought to one and from below.</summary>

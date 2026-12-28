@@ -13,6 +13,24 @@ namespace EmberCrpg.Simulation.Forge
     {
         private const float Hip = 0.5f, FromTheMiddle = 0.055f, Ankle = 0.04f, Knee = 0.52f, Neck = 0.86f;
 
+        /// <summary>Shoulder, elbow and grasp point, in the same space for both the painted and the fitted mesh.</summary>
+        public static Vector3 ArmJoint(int side, int joint)
+            => new Vector3((side == 0 ? -1f : 1f) * (0.12f + 0.013f * joint), 0.795f - 0.165f * joint, 0f);
+
+        // A staff beside the body must not start swinging. Look for a sleeve all the way from the shoulder to the wrist.
+        private static bool HasSleeve(Vector3[] points, int side)
+        {
+            int strips = 0;
+            foreach (var at in points)
+            {
+                float x = side == 0 ? -at.X : at.X;
+                if (x < 0.126f || x > 0.185f || MathF.Abs(at.Z) > 0.085f || at.Y < 0.5f || at.Y >= 0.75f) continue;
+                strips |= 1 << (int)((at.Y - 0.5f) * 20f);
+                if (strips == 31) return true;
+            }
+            return false;
+        }
+
         private static void GiveBones(Work work, Sculpture body)
         {
             // Whatever is solid from the hip down, piece by piece.
@@ -42,13 +60,31 @@ namespace EmberCrpg.Simulation.Forge
             body.Soles = new[] { new Vector3(left.X, 0f, left.Z), new Vector3(right.X, 0f, right.Z) };
             var hips = new[] { new Vector3(middle.X - FromTheMiddle, Hip, middle.Z), new Vector3(middle.X + FromTheMiddle, Hip, middle.Z) };
             var ankles = body.Soles.Select(sole => sole + new Vector3(0f, Ankle, 0f)).ToArray();
-            body.Joints = new[] { new Vector3(0f, Hip, 0f), new Vector3(0f, Neck, 0f), hips[0], Vector3.Lerp(hips[0], ankles[0], Knee), hips[1], Vector3.Lerp(hips[1], ankles[1], Knee) };
+            body.Joints = new[]
+            {
+                new Vector3(0f, Hip, 0f), new Vector3(0f, Neck, 0f), hips[0], Vector3.Lerp(hips[0], ankles[0], Knee),
+                hips[1], Vector3.Lerp(hips[1], ankles[1], Knee), ArmJoint(0, 0), ArmJoint(0, 1), ArmJoint(1, 0), ArmJoint(1, 1),
+            };
+            bool leftSleeve = HasSleeve(body.Points, 0), rightSleeve = HasSleeve(body.Points, 1);
 
             int count = body.Points.Length;
             (body.Bones, body.Shares) = (new Vector4[count], new Vector4[count]);
             for (int i = 0; i < count; i++)
             {
                 var at = body.Points[i];
+                if ((at.X < 0 ? leftSleeve : rightSleeve) && at.Y >= 0.41f && at.Y < 0.84f)
+                {
+                    float x = MathF.Abs(at.X);
+                    float sleeve = Soft(0.099f, 0.125f, x) * Soft(0.41f, 0.447f, at.Y) * Soft(0.84f, 0.78f, at.Y);
+                    if (sleeve > 0f && x < 0.205f && MathF.Abs(at.Z) < 0.115f)
+                    {
+                        int arm = Sculpture.FirstArm + (at.X < 0f ? 0 : 2);
+                        float lower = Soft(0.66f, 0.60f, at.Y);
+                        body.Bones[i] = new Vector4(arm, arm + 1, Sculpture.Trunk, 0f);
+                        body.Shares[i] = new Vector4(sleeve * (1f - lower), sleeve * lower, 1f - sleeve, 0f);
+                        continue;
+                    }
+                }
                 if (at.Y > Hip + 0.05f || !IsLeg(work.At[work.Corners[i]], legs))
                 {
                     float head = Soft(Neck - 0.025f, Neck + 0.025f, at.Y);
