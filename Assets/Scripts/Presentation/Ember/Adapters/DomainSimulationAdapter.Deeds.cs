@@ -74,9 +74,14 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         {
             var confirmBed = _confirmBed;
             _confirmBed = null;
-            if (wish.Verb == Deed.Sleep && wish.Agreed && (confirmBed == null || !_bedRequest.Target.Equals(wish.Target)))
-                return new DeedResult(false, "expired", "Ask for the room again.");
             var at = Hands;
+            // Ownership, occupancy and reach still explain a refusal even without a valid room quote.
+            if (wish.Verb == Deed.Sleep && wish.Agreed && (confirmBed == null || !_bedRequest.Target.Equals(wish.Target)))
+            {
+                var verdict = DeedRules.Judge(at, wish);
+                return verdict.Possible ? new DeedResult(false, "expired", "Ask for the room again.")
+                    : new DeedResult(false, verdict.Reason, verdict.Refusal);
+            }
             var result = at == null ? new DeedResult(false, "nowhere", "There is nothing like that out here.") : DeedRules.Do(at, wish);
             if (result.Done && wish.Target.Kind == FixtureKind.Door) DoorIsHeard(at, wish);
             if (result.Done && wish.Target.Kind == FixtureKind.Crop) PublishFieldMirror(); // the bed is bare now, and not with the next minute

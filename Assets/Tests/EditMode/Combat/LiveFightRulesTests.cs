@@ -20,6 +20,15 @@ namespace EmberCrpg.Tests.EditMode.Combat
     public sealed class LiveFightRulesTests
     {
         [Test]
+        public void TheWatchReachesTheReadersHouseInAGrownTownButNotTheRoad()
+        {
+            Assert.That(HostilePursuit.InTown(60, 70f, false), Is.True);
+            Assert.That(HostilePursuit.InTown(71, 70f, false), Is.False);
+            Assert.That(HostilePursuit.InTown(30, 0, false), Is.True);
+            Assert.That(HostilePursuit.InTown(1, 70f, true), Is.False);
+        }
+
+        [Test]
         public void TouchCannotFollowATargetBehindTheGhost()
         {
             var here = new GridPosition(4, 4);

@@ -104,7 +104,9 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             var at = PlayerCombatPosition(player);
             var nav = _world.NavView;
             var here = CurrentSettlementOrStart;
-            bool abroad = _world.OpenLand != null, guardedGround = !abroad && at.ChebyshevDistanceTo(BillboardOrigin()) <= 30;
+            bool abroad = _world.OpenLand != null;
+            bool guardedGround = HostilePursuit.InTown(at.ChebyshevDistanceTo(BillboardOrigin()),
+                _town?.Layout.GroundRadius ?? 0f, abroad);
             for (int i = 0; i < _world.NpcSeeds.Count; i++)
             {
                 var seed = _world.NpcSeeds[i];
@@ -114,7 +116,8 @@ namespace EmberCrpg.Presentation.Ember.Adapters
                 bool bound = hostile.Id.Equals(_worldEncounterId);
                 if (bound && _foeRhythm.DrawnBack) continue;
                 bool guard = seed.Role == NpcRole.Guard;
-                bool pinned = !guard && hostile.Home.Equals(hostile.DayAnchor); // the schedule leaves lair dwellers alone
+                // A townsman can live and work in the same house. That does not make it a monster lair.
+                bool pinned = !guard && _delve != null && hostile.Home.Equals(hostile.DayAnchor);
                 bool hunts = bound
                     || (guard ? hostile.Position.ChebyshevDistanceTo(at) <= HostilePursuit.SightCells
                         : (pinned || !guardedGround) && HostilePursuit.Sees(nav, hostile.Position, at));

@@ -7,6 +7,10 @@ namespace EmberCrpg.Simulation.Living
     /// neither sees nor strikes through a wall.</summary>
     public static class HostilePursuit
     {
+        // Keep the original watch radius for old plans. New neighbourhoods can extend well beyond it.
+        public static bool InTown(int distance, float radius, bool openLand)
+            => !openLand && distance <= System.Math.Max(30f, radius);
+
         public const int SightCells = 18;
         public const int AggroCells = 3;
         /// <summary>How far a dweller follows from its post. The Warden's ground is its vault.</summary>
