@@ -52,7 +52,8 @@ namespace EmberCrpg.Simulation.Forge
                 catch (Exception ex)
                 {
                     _log("[SingleFigureGate] " + request.RequestId + " matte_refine_failed " + ex.GetType().Name + ": " + ex.Message);
-                    return generated;
+                    // Uncut background would become solid geometry in TripoSR.
+                    return AssetGenerationResult.Failed(request.RequestId, "single_figure_matte_failed");
                 }
 
                 bestAttempt = ChooseBest(bestAttempt, refined);

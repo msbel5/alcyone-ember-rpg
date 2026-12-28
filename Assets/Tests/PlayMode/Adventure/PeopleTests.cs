@@ -34,7 +34,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         }
 
         // Somebody for the camera alone, put together as those who live in the town are.
-        private static Person Put(string figure, Vector3 spot)
+        private static Person Put(string figure, Vector3 spot, bool needsPainting = false)
         {
             var one = new Person { Root = new GameObject("Shown " + figure) };
             one.Root.transform.position = spot;
@@ -48,7 +48,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             board.transform.localScale = Vector3.one * (tall / one.Picture.sprite.bounds.size.y);
             RuntimeFigureLight.On(one.Picture, one.Root.transform);
             board.AddComponent<CameraFacingBillboard>();
-            RuntimeFigureBody.On(one.Root, one.Picture, figure, tall, foe: false);
+            RuntimeFigureBody.On(one.Root, one.Picture, figure, tall, foe: false, needsPainting: needsPainting);
             one.Body = one.Root.GetComponent<RuntimeFigureBody>();
             return one;
         }
@@ -64,29 +64,95 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             }
         }
 
+        // No town or other paintings compete for the model. Run once cold and again from disk.
+        [UnityTest]
+        public IEnumerator Auto_SpriteUntilItsOwnLocalBodyArrives([Values("art_merchant_pedlar", "art_blacksmith")] string art)
+        {
+            if (!InTheMenu) yield return ToTheMenu();
+            // SceneDriver removes the previous models between routes, even if the menu was already open.
+            ForgeRuntimeHelpers.EnsureForgeBootstrap();
+            yield return Until(() => ForgeLocator.AssetForge != null, "local model bootstrap");
+            yield return Frames(3);
+            NeedsTheModel();
+            var eye = UnityEngine.Camera.main;
+            var created = eye == null;
+            if (created)
+            {
+                eye = new GameObject("Figure test eye").AddComponent<UnityEngine.Camera>();
+                eye.tag = "MainCamera";
+            }
+            var before = RuntimePlayerSettings.People;
+            bool sketch = art == "art_blacksmith";
+            var one = Put(art, eye.transform.position + eye.transform.forward * 3f, sketch);
+            try
+            {
+                RuntimePlayerSettings.People = RuntimePlayerSettings.HumanDetail.Auto;
+                Assert.That(RuntimePlayerSettings.PeopleInTheRound, Is.True);
+                var original = one.Picture.sprite;
+                int pending = 0;
+                float since = Time.realtimeSinceStartup;
+                while (!one.Body.IsShown)
+                {
+                    Assert.That(one.Picture.enabled && one.Picture.sprite != null, Is.True, "sprite disappeared while waiting");
+                    Assert.That(Time.realtimeSinceStartup - since, Is.LessThan(300f), FigureForge.State);
+                    pending++;
+                    yield return null;
+                }
+                Assert.That(one.Body.FromForge && !one.Picture.enabled, Is.True);
+                Assert.That(one.Body.Faces, Is.GreaterThan(0));
+                var source = one.Picture.sprite;
+                if (sketch)
+                {
+                    Assert.That(source.name, Is.EqualTo("npc_local_" + art));
+                    var pixels = source.texture.GetPixels32();
+                    Assert.That(pixels.Any(pixel => pixel.a < 10), Is.True, "the background was not removed");
+                    Assert.That(pixels.Any(pixel => pixel.a > 160), Is.True, "the figure is missing");
+                }
+                else Assert.That(source, Is.SameAs(original));
+                Note($"Auto {art}, source {source.name}, {pending} waiting frames, {one.Body.Faces} faces");
+                RuntimePlayerSettings.People = RuntimePlayerSettings.HumanDetail.Light;
+                yield return Frames(3);
+                Assert.That(one.Picture.enabled && !one.Body.IsShown, Is.True);
+                Assert.That(one.Picture.sprite, Is.SameAs(source));
+                RuntimePlayerSettings.People = RuntimePlayerSettings.HumanDetail.Auto;
+                yield return Frames(3);
+                Assert.That(one.Body.FromForge && !one.Picture.enabled, Is.True);
+            }
+            finally
+            {
+                RuntimePlayerSettings.People = before;
+                Object.Destroy(one.Root);
+                if (created && eye != null) Object.Destroy(eye.gameObject);
+            }
+        }
+
         [UnityTest]
         public IEnumerator ReadyBodies_KeepIdentityAcrossDistancesAndSwitchBackToLight()
         {
             yield return NewAdventure();
+            NeedsTheModel();
             if (!RuntimePlayerSettings.CanDrawPeople) Assert.Ignore("Requires a drawing device.");
             var eye = UnityEngine.Camera.main.transform;
             RuntimePlayerSettings.People = RuntimePlayerSettings.HumanDetail.Auto;
-            foreach (string art in new[] { "art_guard_watchman", "art_innkeeper", "npc_blacksmith" })
+            foreach (string art in new[] { "art_guard_watchman", "art_innkeeper_hostess", "art_merchant_pedlar" })
             {
                 var one = Put(art, eye.position + eye.forward * 2);
                 try
                 {
+                    var source = one.Picture.sprite;
+                    yield return Soon(() => one.Body.FromForge, "Auto should sculpt " + art, 180f);
                     bool near = false;
                     foreach (int distance in new[] { 2, 8, 21, 24, 27, 24, 21, 8, 2 })
                     {
                         one.Root.transform.position = eye.position + eye.forward * distance - Vector3.up * 1.45f;
                         yield return Frames(3);
                         near = distance < (near ? 26 : 22);
-                        Assert.That(one.Body.IsShown && !one.Picture.enabled, Is.True, art);
+                        Assert.That(one.Body.FromForge && !one.Picture.enabled, Is.True, art);
+                        Assert.That(one.Picture.sprite, Is.SameAs(source));
                         Assert.That(one.Body.Detailed, Is.EqualTo(near), art + " at " + distance);
                         if (distance == 2)
                         {
-                            PlayerRoutes.Picture(art + "-fitted");
+                            PlayerRoutes.Picture(art + "-forged");
                             yield return Frames(2); // capture before switching to the light setting
                         }
                     }
@@ -107,16 +173,21 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         }
 
         [UnityTest]
-        [UnityPlatform(RuntimePlatform.WindowsEditor)]
-        public IEnumerator WithoutTheirModel_TheFittedBodiesStay()
+        public IEnumerator WithoutTheirModel_TheSourceSpriteStays()
         {
             yield return NewAdventure();
             if (FigureForge.HasModel) Assert.Ignore("it is here");
             RuntimePlayerSettings.PeopleInTheRound = true;
             var one = Put("art_scholar_clerk", Floor(Rig.position + Rig.forward * 3f));
-            yield return Frames(30);
-            Assert.That((one.Body.IsShown, one.Picture.enabled, one.Body.FromForge), Is.EqualTo((true, false, false)));
-            Object.Destroy(one.Root);
+            try
+            {
+                var source = one.Picture.sprite;
+                yield return Frames(30);
+                Assert.That((one.Body.IsShown, one.Picture.enabled, one.Body.FromForge), Is.EqualTo((false, true, false)));
+                Assert.That(one.Picture.sprite, Is.SameAs(source));
+                Assert.That(one.Root.transform.Find("Body"), Is.Null);
+            }
+            finally { Object.Destroy(one.Root); }
         }
 
         [UnityTest]

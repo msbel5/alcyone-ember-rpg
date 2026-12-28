@@ -13,11 +13,14 @@ namespace EmberCrpg.Presentation.Ember.Forge
     /// </summary>
     public static class EmberForgeFactory
     {
+        internal static bool UseCuda => !System.Array.Exists(System.Environment.GetCommandLineArgs(),
+            arg => arg == "--ember-pictures-cpu") && HasCudaRuntimeArtifacts();
+
         public static LocalPictureForge BuildForge(string sdxlRoot, string sd15Root)
         {
             var room = new PictureRoom(new UnityResourceProbe());
             var models = new List<(string, IAssetForge)>();
-            if (HasCudaRuntimeArtifacts())
+            if (UseCuda)
             {
                 AddCudaProviderDirectoryToPath();
                 models.Add(("SDXL Turbo on the graphics card", BuildSdxlForge(sdxlRoot, OnnxExecutionProviderPreference.PreferCuda, room)));

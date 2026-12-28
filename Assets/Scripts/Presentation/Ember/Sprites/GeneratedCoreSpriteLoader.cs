@@ -83,7 +83,7 @@ namespace EmberCrpg.Presentation.Ember.Sprites
                 : GeneratedCoreAssetStore.NormalizeKey(id);
         }
 
-        private static Sprite LoadSprite(string path, string key, bool cutOut)
+        internal static Sprite LoadSprite(string path, string key, bool cutOut)
         {
             try
             {

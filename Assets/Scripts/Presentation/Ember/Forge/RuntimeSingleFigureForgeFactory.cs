@@ -22,7 +22,7 @@ namespace EmberCrpg.Presentation.Ember.Forge
             if (serializedForge == null) throw new ArgumentNullException(nameof(serializedForge));
             if (string.IsNullOrWhiteSpace(modelRoot)) throw new ArgumentException("Model root is required.", nameof(modelRoot));
 
-            var matte = new OnnxImageMatteService(modelRoot);
+            var matte = new OnnxImageMatteService(modelRoot, OnnxExecutionProviderPreference.CpuOnly, allowUserModel: true);
             var gate = new ConnectedComponentSingleFigureGate(
                 AlphaThreshold,
                 MinimumLargeComponentPixels,

@@ -9,8 +9,7 @@ using Microsoft.ML.OnnxRuntime;
 namespace EmberCrpg.Simulation.Forge
 {
     /// <summary>
-    /// Cuts one figure out of a generated picture. The model is optional: without its file every call throws and
-    /// the picture stays as it was drawn. Nothing is downloaded. Whoever regenerates sprites puts the file there.
+    /// Cuts one figure out of a generated picture. Use only weights already on the computer.
     /// </summary>
     public sealed class OnnxImageMatteService : IImageMatteService, IDisposable
     {
@@ -31,10 +30,18 @@ namespace EmberCrpg.Simulation.Forge
         private bool _initialised;
         private Exception _initializationError;
 
-        public OnnxImageMatteService(string modelRoot, OnnxExecutionProviderPreference providerPreference = OnnxExecutionProviderPreference.PreferCuda)
+        public bool Installed => File.Exists(_modelPath) && new FileInfo(_modelPath).Length == ModelBytes;
+
+        public OnnxImageMatteService(string modelRoot, OnnxExecutionProviderPreference providerPreference = OnnxExecutionProviderPreference.PreferCuda,
+            bool allowUserModel = false)
         {
             if (string.IsNullOrWhiteSpace(modelRoot)) throw new ArgumentException("Model root is required.", nameof(modelRoot));
             _modelPath = ModelManifest.ResolvePath(modelRoot, ModelPath);
+            if (allowUserModel && !Installed)
+            {
+                var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                if (!string.IsNullOrEmpty(home)) _modelPath = Path.Combine(home, ".u2net", "u2net.onnx");
+            }
             _sessionFactory = new OnnxSessionFactory(providerPreference);
         }
 
@@ -51,7 +58,9 @@ namespace EmberCrpg.Simulation.Forge
             var input = BuildInput(rgba, width, height);
             lock (_gate)
             {
-                using (var outputs = _session.Run(new[] { _sessionFactory.CreateFloatInput(_session, "images", input, new[] { 1, 3, ModelInputSize, ModelInputSize }) }))
+                // U²-Net exports use either images/d0 or input.1 and numbered outputs.
+                string inputName = OnnxSessionFactory.ResolveInputName(_session, "images");
+                using (var outputs = _session.Run(new[] { _sessionFactory.CreateFloatInput(_session, inputName, input, new[] { 1, 3, ModelInputSize, ModelInputSize }) }))
                 {
                     return new MatteResult(width, height, ResizeToSource(NormalizeMask(OnnxSessionFactory.ReadFloatTensor(outputs, "d0")), width, height));
                 }
@@ -88,8 +97,7 @@ namespace EmberCrpg.Simulation.Forge
                     _initializationError = defineMissing;
                     throw defineMissing;
 #else
-                    var file = new FileInfo(_modelPath);
-                    if (!file.Exists || file.Length != ModelBytes)
+                    if (!Installed)
                         throw new FileNotFoundException("The cut-out model is not installed: " + ModelPath);
                     _session = _sessionFactory.CreateSession(_modelPath);
                     _initialised = true;

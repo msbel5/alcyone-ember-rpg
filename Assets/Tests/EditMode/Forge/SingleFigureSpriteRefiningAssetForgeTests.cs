@@ -55,6 +55,19 @@ namespace EmberCrpg.Tests.EditMode.Forge
         }
 
         [Test]
+        public async Task MissingMatte_NeverReturnsAnUncutBody()
+        {
+            var refiner = new SingleFigureSpriteRefiner(new SequenceForge(new byte[] { 1 }),
+                new SequenceMatteService(), new ConnectedComponentSingleFigureGate(1, 4, 0.7f, 0.42f, 2),
+                new PassthroughCodec(new SpriteImageFrame(8, 8, SolidRgba(8, 8, 100))),
+                new SingleFigureRefinementOptions(1, 1, 1, 4, 0.7f), NpcOnly, _ => { });
+
+            var result = await refiner.GenerateAsync(Request("npc_local_smith", 99), CancellationToken.None);
+            Assert.That(result.Success, Is.False);
+            Assert.That(result.FailureReason, Is.EqualTo("single_figure_matte_failed"));
+        }
+
+        [Test]
         public async Task Refiner_StopsAtFirstAcceptedAttempt()
         {
             var forge = new SequenceForge(new byte[] { 1 }, new byte[] { 2 });

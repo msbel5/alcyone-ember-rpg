@@ -26,7 +26,7 @@ namespace EmberCrpg.Presentation.Ember.Forge
             public readonly TaskCompletionSource<Sculpture> Made = new TaskCompletionSource<Sculpture>(TaskCreationOptions.RunContinuationsAsynchronously);
         }
 
-        private static readonly Dictionary<Texture2D, Task<Sculpture>> Known = new Dictionary<Texture2D, Task<Sculpture>>();
+        internal static int Generation { get; private set; }
         private static readonly Queue<Job> Line = new Queue<Job>();
         private static readonly EmberLogger Log = EmberLog.For("Figures");
         private static volatile Func<OnnxFigureModel> _open; // null without its files
@@ -52,7 +52,9 @@ namespace EmberCrpg.Presentation.Ember.Forge
 
         internal static void Use(string root)
         {
-            bool card = EmberForgeFactory.HasCudaRuntimeArtifacts();
+            Generation++;
+            _ends = false;
+            bool card = EmberForgeFactory.UseCuda;
             if (card) EmberForgeFactory.AddCudaProviderDirectoryToPath();
             _open = File.Exists(ModelManifest.ResolvePath(root, OnnxFigureModel.Large)) ? () => new OnnxFigureModel(root, card ? new PictureRoom(new UnityResourceProbe()) : null) : (Func<OnnxFigureModel>)null;
             Application.quitting -= End;
@@ -64,9 +66,7 @@ namespace EmberCrpg.Presentation.Ember.Forge
         /// <summary>The body of the figure in that picture, as soon as there is one. The task fails where none can be made.</summary>
         public static Task<Sculpture> Of(string figure, Texture2D picture)
         {
-            if (Known.TryGetValue(picture, out var known)) return known;
             var job = new Job { Figure = figure, Folder = Path.Combine(Application.persistentDataPath, "forge-cache", "figures"), Dots = picture.GetPixels32(), Width = picture.width, Height = picture.height };
-            Known.Add(picture, job.Made.Task);
             lock (Line)
             {
                 Line.Enqueue(job);
@@ -122,7 +122,9 @@ namespace EmberCrpg.Presentation.Ember.Forge
             try
             {
                 using var file = File.OpenRead(path);
-                return Sculpture.Read(file);
+                var body = Sculpture.Read(file);
+                Log.Info($"body loaded figure:{job.Figure} faces:{body.Faces.Length / 3}");
+                return body;
             }
             catch (Exception e) when (e is IOException || e is InvalidDataException)
             {

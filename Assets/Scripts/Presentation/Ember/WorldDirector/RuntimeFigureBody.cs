@@ -27,18 +27,19 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         {
             public Task<Sculpture> Work;
             public Sculpture Body;
-            public int FaceCount;
+            public int FaceCount, Generation;
             public Vector3[] Joints, Soles, Ankles;
             public Mesh Shape;
             public Material Cloth;
             public float Back; // how far it reaches behind its middle, where it would lie on a bed
         }
 
-        private static readonly Dictionary<Texture2D, Made> All = new Dictionary<Texture2D, Made>();
+        private static readonly Dictionary<(Texture2D, string), Made> All = new();
 
         private string _name;
         private SpriteRenderer _picture;
-        private bool _foe, _failed;
+        private bool _foe, _failed, _needsPainting;
+        private int _generation;
         private Made _made;
         private Transform _stand;
         private Transform[] _bones;
@@ -59,7 +60,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private int _lastGrasp;
         private float _sit, _work;
         /// <summary>Whether one sees its legs. Under a robe only the hem sways.</summary>
-        public bool Strides => IsShown && (_made.Body?.Strides ?? true);
+        public bool Strides => IsShown && _made.Body.Strides;
         /// <summary>The way it looks.</summary>
         public Vector3 Heading => _heading;
         /// <summary>Where that foot is now, the left or the right, for whoever wants to know whether it slides.</summary>
@@ -71,10 +72,10 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         /// <param name="figure">The file name of the picture.</param>
         /// <param name="tall">In metres, as the picture stands there.</param>
-        public static void On(GameObject person, SpriteRenderer picture, string figure, float tall, bool foe)
+        public static void On(GameObject person, SpriteRenderer picture, string figure, float tall, bool foe, bool needsPainting = false)
         {
             var body = person.AddComponent<RuntimeFigureBody>();
-            body._actor = person.GetComponent<Views.ActorView>();
+            body._needsPainting = needsPainting;
             (body._picture, body._name, body._tall, body._foe) = (picture, figure, tall, foe);
             (body._last, body._dye, body._odd) = (person.transform.position, new MaterialPropertyBlock(), UnityEngine.Random.value * 90f);
             body._heading = body._goal = Quaternion.Euler(0f, UnityEngine.Random.value * 360f, 0f) * Vector3.forward; // not all of them the same way before their first step
@@ -98,7 +99,8 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var eye = UnityEngine.Camera.main;
             float away = eye != null ? Vector3.Distance(eye.transform.position, transform.position) : float.MaxValue;
             _fine = away < (_fine ? Far : Near);
-            bool shown = eye != null && RuntimePlayerSettings.PeopleInTheRound && IsMade();
+            if (_needsPainting && eye != null) TryPainting();
+            bool shown = eye != null && !_needsPainting && RuntimePlayerSettings.PeopleInTheRound && IsMade();
             if (shown != IsShown)
             {
                 _stand.gameObject.SetActive(shown);
@@ -131,53 +133,51 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         // ----- Made once for everybody who has the same picture
 
+        // Older art without generation metadata remains a sketch until the local painter accepts a full figure.
+        private void TryPainting()
+        {
+            var painted = LocalFigureSprites.Look(_name, _fine && RuntimePlayerSettings.PeopleInTheRound);
+            if (painted == null) return;
+            _picture.sprite = painted;
+            _picture.transform.localScale = Vector3.one * (_tall / painted.bounds.size.y);
+            _needsPainting = false;
+        }
+
         private bool IsMade()
         {
-            if (_picture == null || _picture.sprite == null) return false;
-            if (string.IsNullOrEmpty(_name)) _name = "traveller";
-            Made next = null;
-            if (_fine && !_failed && RuntimePlayerSettings.People == RuntimePlayerSettings.HumanDetail.Sculpted)
+            // Only commission nearby people. Once ready, the very same rig follows them out of town.
+            if (_stand != null) return true;
+            if (!_fine || _picture == null || _picture.sprite == null || string.IsNullOrEmpty(_name)) return false;
+            if (_generation != FigureForge.Generation)
             {
-                try
-                {
-                    var picture = _picture.sprite.texture;
-                    if (!All.TryGetValue(picture, out var cached))
-                        All.Add(picture, cached = new Made { Work = FigureForge.Of(_name, picture) });
-                    if (cached.Work.IsCompleted)
-                    {
-                        if (cached.Shape == null) Finish(_name, cached);
-                        next = cached;
-                    }
-                }
-                catch (Exception e)
-                {
-                    _failed = true;
-                    EmberLog.For("Figures").Info($"using fitted body figure:{_name} reason:{e.GetBaseException().GetType().Name}");
-                }
+                _generation = FigureForge.Generation;
+                _failed = false; // a local model pack may have been installed while the game was open
             }
-            next ??= Tailor(_name, _fine);
-            if (next == _made && _stand != null) return true;
-            _made = next;
-            if (_stand == null)
+            if (_failed) return false;
+            try
             {
+                var picture = _picture.sprite.texture;
+                // A newly painted sprite faces forward even if its library sketch was turned.
+                string source = picture.name.StartsWith("npc_local_", StringComparison.Ordinal) ? picture.name : _name;
+                var key = (picture, source);
+                if (!All.TryGetValue(key, out var next) || next.Work.IsFaulted && next.Generation != _generation)
+                    All[key] = next = new Made { Work = FigureForge.Of(source, picture), Generation = _generation };
+                if (!next.Work.IsCompleted) return false;
+                if (next.Shape == null) Finish(_name, next);
+
                 _bones = RuntimeBeastBody.Rig(transform, next.Shape, next.Cloth, next.Joints, Sculpture.FirstLeg);
+                _made = next;
                 _stand = _bones[0].parent;
                 _drawn = _stand.GetComponent<Renderer>();
+                _actor = GetComponent<Views.ActorView>();
+                return true;
             }
-            else
+            catch (Exception e)
             {
-                // Same skeleton at both distances. Keep attached props and the current stride.
-                var skin = (SkinnedMeshRenderer)_drawn;
-                skin.sharedMesh = next.Shape;
-                skin.sharedMaterial = next.Cloth;
-                for (int i = 0; i < _bones.Length; i++)
-                {
-                    int parent = i >= Sculpture.FirstLeg && i % 2 == 1 ? i - 1 : 0;
-                    _bones[i].localPosition = next.Joints[i] - (i == 0 ? Vector3.zero : next.Joints[parent]);
-                }
-                skin.localBounds = new Bounds(next.Shape.bounds.center - next.Joints[0], next.Shape.bounds.size * 1.5f);
+                _failed = true;
+                EmberLog.For("Figures").Info($"keeping sprite figure:{_name} reason:{e.GetBaseException().GetType().Name}");
+                return false;
             }
-            return true;
         }
 
         private static Vector3 Of(System.Numerics.Vector3 spot) => new Vector3(spot.X, spot.Y, spot.Z);

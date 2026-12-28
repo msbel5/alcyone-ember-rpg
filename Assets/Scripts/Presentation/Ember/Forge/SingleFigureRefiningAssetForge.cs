@@ -19,6 +19,8 @@ namespace EmberCrpg.Presentation.Ember.Forge
             _refiner = new SingleFigureSpriteRefiner(_inner, _matteService, gate, new OnnxPngSpriteImageCodec(), options, shouldRefine, log);
         }
 
+        internal bool CanCutOut => _matteService is not OnnxImageMatteService model || model.Installed;
+
         public bool IsAvailable() => _inner.IsAvailable();
 
         public Task<AssetGenerationResult> GenerateAsync(AssetGenerationRequest request, CancellationToken cancellationToken)

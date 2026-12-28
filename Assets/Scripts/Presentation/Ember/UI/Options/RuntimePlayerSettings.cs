@@ -47,7 +47,7 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
         public static float PortraitTimeoutSeconds = PlayerPrefs.GetFloat(PortraitKey, 120f);
         /// <summary>FRP-42: goats with a body in the round instead of a drawn figure.</summary>
         public static bool AnimalsInTheRound = PlayerPrefs.GetInt(RoundKey, 1) != 0;
-        // Existing explicit 0/1 preferences keep their meaning. Automatic never requires an inference device.
+        // Existing explicit 0/1 preferences keep their meaning. Auto keeps the painted sprite until local reconstruction succeeds.
         public enum HumanDetail { Light, Sculpted, Auto }
         public static HumanDetail People = (HumanDetail)Mathf.Clamp(PlayerPrefs.GetInt(PeopleKey, 2), 0, 2);
         public static bool CanDrawPeople => PeopleBudget.Ready;

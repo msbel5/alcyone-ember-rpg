@@ -74,8 +74,8 @@ namespace EmberCrpg.Presentation.Ember.UI.Options
                 v => { RuntimePlayerSettings.AnimalsInTheRound = v; RuntimePlayerSettings.Save(); });
             string PeopleText() => RuntimePlayerSettings.People switch
             {
-                RuntimePlayerSettings.HumanDetail.Auto => RuntimePlayerSettings.CanDrawPeople ? "People · Auto (3D)" : $"People · Light ({PeopleBudget.Reason})",
-                RuntimePlayerSettings.HumanDetail.Sculpted => FigureForge.HasModel ? "People · 3D + local Forge" : "People · 3D",
+                RuntimePlayerSettings.HumanDetail.Auto => RuntimePlayerSettings.CanDrawPeople ? (FigureForge.HasModel ? "People · Auto (local Forge)" : "People · Auto (sprites/cache)") : $"People · Light ({PeopleBudget.Reason})",
+                RuntimePlayerSettings.HumanDetail.Sculpted => FigureForge.HasModel ? "People · 3D + local Forge" : "People · Sprites/cache",
                 _ => "People · Lightweight"
             };
             TextMeshProUGUI people = null;

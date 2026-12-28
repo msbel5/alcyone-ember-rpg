@@ -19,8 +19,11 @@ namespace EmberCrpg.Presentation.Ember.Forge
 
         public Task<AssetGenerationResult> GenerateAsync(AssetGenerationRequest request, CancellationToken cancellationToken)
         {
-            return _manager.GenerateAsync(request,
-                request != null && request.IsAwaited ? AssetForgePriority.PlayerFacing : AssetForgePriority.Background, cancellationToken);
+            // Full-body requests can progress while walking, behind portraits and ahead of scenery.
+            var priority = request?.IsAwaited == true ? AssetForgePriority.PlayerFacing
+                : request?.RequestId.StartsWith("npc_local_", StringComparison.Ordinal) == true ? AssetForgePriority.Nearby
+                : AssetForgePriority.Background;
+            return _manager.GenerateAsync(request, priority, cancellationToken);
         }
 
         public void CancelAll() => _manager.CancelAll();
