@@ -12,6 +12,28 @@ namespace EmberCrpg.Tests.EditMode.Presentation
     public sealed class JournalSourceTests
     {
         [Test]
+        public void OpeningIsSavedOnceAndOldWorldEventsArePagedWithoutLiveSecrets()
+        {
+            var world = new WorldFactory().Create(roomSeed: 1);
+            world.OpeningHistory = new[] { "The first river", "The second age" };
+            for (int year = 1; year <= 7; year++)
+                world.Chronicle.Add(new Domain.Worldgen.WorldHistoryEvent(year, Domain.Worldgen.WorldHistoryKind.Famine, "Home", "Harvest " + year));
+            world.Chronicle.Add(new Domain.Worldgen.WorldHistoryEvent(8, Domain.Worldgen.WorldHistoryKind.FigureAssassinated, "Secret", "Hidden actor"));
+            var saved = EmberCrpg.Data.Save.WorldSaveMapper.ToData(world);
+            var restored = EmberCrpg.Data.Save.WorldSaveMapper.ToWorld(saved, new WorldFactory().Create(roomSeed: 1));
+            var history = new EmberCrpg.Presentation.Ember.UI.InGame.Screens.HistoryPages(new DomainSimulationAdapter(restored));
+            history.Local = false;
+            history.Filter();
+            Assert.That(history.Count, Is.EqualTo(7));
+            StringAssert.Contains("Harvest 7", string.Join(" ", history.Lines()));
+            history.Turn(true);
+            Assert.That(history.Offset, Is.EqualTo(5));
+            history.Opening = true;
+            history.Filter();
+            Assert.That(string.Join("/", history.Lines()), Is.EqualTo("The first river/The second age"));
+        }
+
+        [Test]
         public void UnavailableAdapter_DoesNotFabricateJournalChapter()
         {
             var adapter = new UnavailableSimulationAdapter();

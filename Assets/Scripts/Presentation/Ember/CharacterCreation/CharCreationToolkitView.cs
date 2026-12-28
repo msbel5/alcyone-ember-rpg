@@ -14,7 +14,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
     /// tokens exactly; Jost/Spectral fonts are loaded from Resources/Fonts. The controller
     /// (<see cref="CharacterCreationController"/>) drives it with real catalog data + state via the Render* methods.
     /// </summary>
-    public sealed class CharCreationToolkitView
+    public sealed partial class CharCreationToolkitView
     {
         public const int TotalSteps = 11;
 
@@ -162,7 +162,10 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             _backdrop.style.backgroundColor = VoidWarm;
             root?.Add(_backdrop);
             root?.Add(_container);
-            root?.RegisterCallback<GeometryChangedEvent>(_ => FitStage());
+            root?.RegisterCallback<GeometryChangedEvent>(FitOnResize);
+            root?.RegisterCallback<KeyDownEvent>(ReadKey, TrickleDown.TrickleDown);
+            root?.RegisterCallback<KeyUpEvent>(ReleaseKey, TrickleDown.TrickleDown);
+            root?.RegisterCallback<NavigationSubmitEvent>(FilterSubmit, TrickleDown.TrickleDown);
             FitStage();
             SetVisible(false);
         }
@@ -185,6 +188,10 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
 
         public void Remove()
         {
+            _root?.UnregisterCallback<GeometryChangedEvent>(FitOnResize);
+            _root?.UnregisterCallback<KeyDownEvent>(ReadKey, TrickleDown.TrickleDown);
+            _root?.UnregisterCallback<KeyUpEvent>(ReleaseKey, TrickleDown.TrickleDown);
+            _root?.UnregisterCallback<NavigationSubmitEvent>(FilterSubmit, TrickleDown.TrickleDown);
             _backdrop.RemoveFromHierarchy();
             _container.RemoveFromHierarchy();
         }
@@ -209,6 +216,7 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             }
 
             _body.Clear();
+            _keyboardButton = null;
             return _body;
         }
 

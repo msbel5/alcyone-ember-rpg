@@ -26,6 +26,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
         {
             if (_world.Events == null) _world.Events = new WorldEventLog(); // for what happens from now on
             _world.Chronicle = new List<WorldHistoryEvent>(generated.History);
+            _world.OpeningHistory = System.Array.Empty<string>();
         }
 
         private void MovePlayerToStartingSettlement()

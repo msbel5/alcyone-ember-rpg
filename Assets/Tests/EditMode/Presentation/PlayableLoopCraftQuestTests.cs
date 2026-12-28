@@ -134,6 +134,26 @@ namespace EmberCrpg.Tests.EditMode.Presentation
         // F26: the tavern sells sleep — 5 gold buys a full refill and 8 hours; an empty purse buys
         // nothing. The temple mends health for 8 gold.
         [Test]
+        public void Tavern_AnOfferBuysAtMostOneNightAndACancelledOfferBuysNothing()
+        {
+            var adapter = AdventureStage.Begin(out var world);
+            AdventureStage.StepInto(adapter, world, AdventureStage.PlanOf(adapter, world).Tavern);
+            world.PlayerGold = 25;
+            StringAssert.Contains("Wake", adapter.OfferBed(out var once));
+            StringAssert.Contains("sleep 8 hours", once());
+            var morning = world.Time.TotalMinutes;
+            once();
+            adapter.OfferBed(out var cancelled);
+            adapter.DeclineBed();
+            cancelled();
+            Assert.That(world.Time.TotalMinutes, Is.EqualTo(morning));
+            Assert.That(world.PlayerGold, Is.EqualTo(20));
+            adapter.OfferBed(out var next);
+            StringAssert.Contains("sleep 8 hours", next());
+            Assert.That(world.PlayerGold, Is.EqualTo(15));
+        }
+
+        [Test]
         public void Tavern_SleepRefillsVitals_ForFiveGold_AndEightHours()
         {
             var adapter = AdventureStage.Begin(out var world);

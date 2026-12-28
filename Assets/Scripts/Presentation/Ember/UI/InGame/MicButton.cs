@@ -17,7 +17,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         private readonly Label _label;
         private readonly TextField _field;
         private readonly float _height;
-        private int _letters; // that the key to speak has written since it went down
+        private (string Text, int Cursor, int Selection)? _draft;
         private int _quietUntil = -1; // the last frame in which it writes none
 
         public MicButton(TextField field, float height)
@@ -38,12 +38,14 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
             _label.pickingMode = PickingMode.Ignore;
             RegisterCallback<PointerDownEvent>(evt =>
             {
+                if (evt.button != 0 || _quietUntil == Held || VoiceInput.State != EarState.Quiet) return;
                 this.CapturePointer(evt.pointerId);
                 VoiceInput.Begin(Take);
                 Show();
             });
             RegisterCallback<PointerUpEvent>(evt =>
             {
+                if (evt.button != 0 || !this.HasPointerCapture(evt.pointerId)) return;
                 this.ReleasePointer(evt.pointerId);
                 VoiceInput.End();
                 Show();
@@ -61,10 +63,12 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         // Tapped, the key to speak writes its letter like any other. Held down it speaks, and Windows goes on typing it.
         private void KeepItsLetterOut(KeyDownEvent evt)
         {
+            if (evt.ctrlKey || evt.altKey || evt.commandKey || !VoiceInput.IsOffered) return;
             string key = EmberKeys.Name("speak");
             if (key.Length != 1 || char.ToUpperInvariant(evt.character) != char.ToUpperInvariant(key[0])) return;
             if (Time.frameCount <= _quietUntil) evt.StopImmediatePropagation();
-            else _letters++;
+            // A letter can replace a selection or be rejected by maxLength. Counting key events loses text.
+            else _draft ??= (_field.value, _field.cursorIndex, _field.selectIndex);
         }
 
         /// <summary>The key to speak is held down. What it wrote before that was plain goes away again.</summary>
@@ -72,11 +76,10 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         {
             if (_quietUntil == Held) return;
             _quietUntil = Held;
-            int from = _field.cursorIndex - _letters;
-            if (_letters > 0 && from >= 0 && _field.cursorIndex <= _field.value.Length)
+            if (_draft is { } draft)
             {
-                _field.value = _field.value.Remove(from, _letters);
-                _field.SelectRange(from, from);
+                _field.value = draft.Text;
+                _field.SelectRange(draft.Cursor, draft.Selection);
             }
             VoiceInput.Begin(Take);
             Show();
@@ -85,7 +88,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         /// <summary>It is up.</summary>
         public void LetGoOfKey()
         {
-            _letters = 0;
+            _draft = null;
             if (_quietUntil != Held) return;
             _quietUntil = Time.frameCount + 2; // one of its letters may still be on the way
             VoiceInput.End();
@@ -95,15 +98,22 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         /// <summary>The words come after what is written already.</summary>
         public void Take(string words)
         {
-            string before = (_field.value ?? string.Empty).TrimEnd();
-            _field.value = before.Length == 0 ? words : before + " " + words;
+            string before = _field.value ?? string.Empty;
+            string next = before.Length == 0 || char.IsWhiteSpace(before[before.Length - 1]) ? before + words : before + " " + words;
+            // An overlong transcript must not truncate the draft or split a surrogate pair.
+            if (_field.maxLength >= 0 && next.Length > _field.maxLength)
+            {
+                VoiceInput.DraftFull();
+                return;
+            }
+            _field.value = next;
             _field.schedule.Execute(() => _field.Focus());
         }
 
         private void Show()
         {
             var state = VoiceInput.State;
-            string text = state == EarState.Listening ? $"● LISTENING {VoiceInput.Seconds:0.0} s" : state == EarState.Working ? "UNDERSTANDING…" : $"HOLD TO SPEAK ({EmberKeys.Name("speak")})";
+            string text = state == EarState.Listening ? $"● LISTENING {VoiceInput.Seconds:0.0} s" : state == EarState.Release ? "LIMIT · RELEASE" : state == EarState.Working ? "UNDERSTANDING…" : $"HOLD TO SPEAK ({EmberKeys.Name("speak")})";
             if (_label.text != text) _label.text = text;
             Border(this, state == EarState.Listening ? Health : GA(0.45f), state == EarState.Listening ? 2 : 1);
             style.backgroundColor = state == EarState.Listening ? Alpha(Health, 0.25f) : Alpha(Panel, 0.55f);

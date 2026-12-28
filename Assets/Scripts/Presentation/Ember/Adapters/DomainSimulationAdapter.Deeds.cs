@@ -67,14 +67,32 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             if (sound is { } heard) WorldDirector.RuntimeAudioDirector.PlayDoor(heard, new UnityEngine.Vector3(door.X, 1.2f, door.Z));
         }
 
+        private System.Func<string> _confirmBed;
+        private DeedCommand _bedRequest;
+
         public DeedResult Do(DeedCommand wish)
         {
+            var confirmBed = _confirmBed;
+            _confirmBed = null;
+            if (wish.Verb == Deed.Sleep && wish.Agreed && (confirmBed == null || !_bedRequest.Target.Equals(wish.Target)))
+                return new DeedResult(false, "expired", "Ask for the room again.");
             var at = Hands;
             var result = at == null ? new DeedResult(false, "nowhere", "There is nothing like that out here.") : DeedRules.Do(at, wish);
             if (result.Done && wish.Target.Kind == FixtureKind.Door) DoorIsHeard(at, wish);
             if (result.Done && wish.Target.Kind == FixtureKind.Crop) PublishFieldMirror(); // the bed is bare now, and not with the next minute
             if (result.Done && wish.Target.Kind == FixtureKind.Seal && wish.Verb != Deed.Look) TheSealIsOpen();
-            if (result.Done && wish.Verb == Deed.Sleep) result = new DeedResult(true, "ok", TrySleepAtTavern());
+            if (wish.Verb == Deed.Sleep && result.Reason == "consent")
+            {
+                _bedRequest = wish;
+                result = new DeedResult(false, "consent", OfferBed(out _confirmBed));
+            }
+            else if (result.Done && wish.Verb == Deed.Sleep)
+            {
+                long before = _world.Time.TotalMinutes;
+                var answer = confirmBed?.Invoke() ?? "Ask for the room again.";
+                bool slept = _world.Time.TotalMinutes > before;
+                result = new DeedResult(slept, slept ? "ok" : "declined", answer);
+            }
             DeedLog.Info($"action={wish.Verb} actor={at?.Actor.Id.Value ?? 0} target={wish.Target} item={wish.Item.Value} quantity={wish.Quantity} "
                 + $"result={(result.Done ? "done" : "denied")} reason={result.Reason} crime={result.Crime} tick={_world.Time.TotalMinutes}");
             LogCombat(result.Text);

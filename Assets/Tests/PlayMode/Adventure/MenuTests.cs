@@ -13,6 +13,34 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
     /// <summary>FRP-02 and FRP-27: the main menu works without a model and without a save, and leads back into the same world.</summary>
     public sealed class MenuTests : SceneDriver
     {
+        [UnityTest]
+        public IEnumerator CreationKeys_EnterOnce_EscapeAndKeepTheName()
+        {
+            yield return ToTheMenu();
+            yield return Click("New Game  ·  The Missing");
+            yield return Until(() => Shows("STEP 1 / 11"), "the first step", 3600);
+            yield return Frames(6);
+            var field = Screen2D.Q<TextField>();
+            field.value = "Ash";
+            field.Focus();
+            yield return Frames(2);
+            var page = Screen2D.Q("CharCreationRedesign");
+            void Down(KeyCode code)
+            {
+                using var key = KeyDownEvent.GetPooled((char)0, code, EventModifiers.None);
+                key.target = page;
+                page.SendEvent(key);
+            }
+            Down(KeyCode.Return);
+            Down(KeyCode.Return);
+            yield return Frames(6);
+            Assert.That(Shows("STEP 2 / 11"), Is.True, "one advance");
+            Down(KeyCode.Escape);
+            yield return Frames(6);
+            Assert.That(Shows("STEP 1 / 11"), Is.True);
+            Assert.That(Screen2D.Q<TextField>().value, Is.EqualTo("Ash"));
+        }
+
         /// <summary>CHAR-01 the way a player goes: the menu, back to it from the first step, eleven steps with one step back, the
         /// world, C, a save and a load.</summary>
         [UnityTest]

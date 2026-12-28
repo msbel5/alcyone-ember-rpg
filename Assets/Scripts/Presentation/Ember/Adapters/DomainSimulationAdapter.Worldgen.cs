@@ -103,6 +103,7 @@ namespace EmberCrpg.Presentation.Ember.Adapters
             if (intent == null || _world.Actors == null || !_world.Actors.TryFirstByRole(ActorRole.Player, out var player) || player == null)
                 return;
 
+            _world.OpeningHistory = intent.OpeningHistory ?? System.Array.Empty<string>();
             var playerName = intent.PlayerName;
             var klass = CharacterCreationCatalog.GetClass(intent.CharacterClassId);
             var sign = CharacterCreationCatalog.GetBirthsign(intent.BirthsignId);

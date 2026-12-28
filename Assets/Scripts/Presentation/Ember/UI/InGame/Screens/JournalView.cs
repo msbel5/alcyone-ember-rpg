@@ -7,12 +7,12 @@ using static EmberCrpg.Presentation.Ember.UI.InGame.IgDesign;
 
 namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
 {
-    public sealed class JournalView
+    public sealed partial class JournalView
     {
         private readonly VisualElement _overlay;
         private readonly VisualElement _body;
 
-        public JournalView(VisualElement stageCanvas, Action onClose)
+        public JournalView(VisualElement stageCanvas, Action onClose, HistoryPages past = null, Action showMap = null)
         {
             _overlay = IgModal.Build("Journal", false, () => { Close(); onClose?.Invoke(); }, out var content);
             content.style.flexDirection = FlexDirection.Column;
@@ -20,8 +20,10 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             content.style.paddingLeft = 28; content.style.paddingRight = 28;
             _body = content;
 
+            _past = past;
+            _showMap = showMap;
             var chapters = IgJournalData.Chapters ?? Array.Empty<JournalChapterData>();
-            if (chapters.Length == 0)
+            if (chapters.Length == 0 && _past == null)
             {
                 content.Add(EmptyState(
                     IgJournalData.EmptyTitle,
@@ -32,7 +34,8 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
             }
 
             stageCanvas.Add(_overlay);
-            Show(chapters, Mathf.Clamp(IgJournalData.CurrentChapter, 0, chapters.Length - 1));
+            Show(chapters, past?.Active == true || chapters.Length == 0 ? chapters.Length :
+                Mathf.Clamp(IgJournalData.CurrentChapter, 0, chapters.Length - 1));
         }
 
         public void Close() { _overlay?.RemoveFromHierarchy(); }
@@ -58,8 +61,16 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
                 ApplyFont(tab, Serif);
                 tabs.Add(tab);
             }
+            if (_past != null)
+            {
+                _past.Active = index == chapters.Length;
+                var history = HistoryButton("World History", () => Show(chapters, chapters.Length));
+                history.style.color = _past.Active ? Gold : ParchDim;
+                tabs.Add(history);
+            }
             _body.Add(tabs);
-            _body.Add(BuildEntries(chapters[index]));
+            if (_past?.Active == true) Page();
+            else _body.Add(BuildEntries(chapters[index]));
         }
 
         private static ScrollView BuildEntries(JournalChapterData chapter)

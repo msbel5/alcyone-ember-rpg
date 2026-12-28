@@ -66,7 +66,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         public override void Use()
         {
-            Game?.LogCombat(Game.TrySleepAtTavern());
+            if (Game != null) ScreenRequestSignal.Request("inn-room");
             RuntimeAudioDirector.PlayUiClick();
         }
     }

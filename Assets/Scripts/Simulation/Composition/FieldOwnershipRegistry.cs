@@ -31,10 +31,10 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Haunters.cs", 149, "known.MoveTo(grid);"),
             // FRP-17: the live fight steps faster than the clock of the world.
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 116, "if (!next.Equals(hostile.Position)) hostile.MoveTo(next);"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 155, "foe.MoveTo(back); // away with one bound, and the next one comes at the player"), // FRP-48: the last Warden bounds back for room
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 177, "foe.MoveTo(_landsAt);"), // FRP-48: and comes down where the lane it had chosen ends
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 339, "if (step.Moved) friend.MoveTo(step.Position);"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 393, "dweller.MoveTo(dweller.Home);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 160, "foe.MoveTo(back); // away with one bound, and the next one comes at the player"), // FRP-48: the last Warden bounds back for room
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 200, "foe.MoveTo(_landsAt);"), // FRP-48: and comes down where the lane it had chosen ends
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 369, "if (step.Moved) friend.MoveTo(step.Position);"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Fight.cs", 423, "dweller.MoveTo(dweller.Home);"),
             // FRP-36: whoever the party meets is taken to the roadside, runs if struck, and is home when the way has taken its time.
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Road.cs", 167, "who.MoveTo(who.Position.Translate(dx == 0 && dy == 0 ? 1 : Math.Sign(dx), Math.Sign(dy)));"),
             Callsite("Assets/Scripts/Simulation/Overland/Wayfarers.cs", 50, "who.MoveTo(cell);"),
@@ -46,7 +46,7 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 537, "player.MoveTo(new EmberCrpg.Domain.Actors.GridPosition(target.Position.X + 1, target.Position.Y));"),
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 864, "target.MoveTo(new EmberCrpg.Domain.Actors.GridPosition(castFrom.X + 3, castFrom.Y));"),
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 893, "actor.MoveTo(new EmberCrpg.Domain.Actors.GridPosition(center.X + (posted - 1) * 2, center.Y));"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Player.cs", 35, "player.MoveTo(CenterOfSite(SettlementSiteId(StartingSettlement)));"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Player.cs", 36, "player.MoveTo(CenterOfSite(SettlementSiteId(StartingSettlement)));"),
             Callsite("Assets/Scripts/Simulation/Living/ScheduleSystem.cs", 75, "actor.MoveTo(next);"),
             // FRP-05: the people of a town move into its houses once, before the player sees it.
             Callsite("Assets/Scripts/Simulation/Living/TownHousing.cs", 142, "actor.MoveTo(old);"),
@@ -82,8 +82,8 @@ namespace EmberCrpg.Simulation.Composition
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Travel.cs", 532, "friend.ApplyVitals(EmberCrpg.Simulation.World.PlayerRestService.RestedVitals(friend.Vitals, hoursSlept));"),
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 246, "player.ApplyVitals(new EmberCrpg.Domain.Actors.ActorVitals("),
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 384, "dummy.ApplyVitals(new EmberCrpg.Domain.Actors.ActorVitals("),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Services.cs", 37, "player.ApplyVitals(new ActorVitals(player.Vitals.Health.Refill(), player.Vitals.Fatigue.Refill(), player.Vitals.Mana.Refill()));"),
-            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Services.cs", 54, "player.ApplyVitals(player.Vitals.WithHealth(player.Vitals.Health.Refill()));"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Services.cs", 66, "player.ApplyVitals(new ActorVitals(player.Vitals.Health.Refill(), player.Vitals.Fatigue.Refill(), player.Vitals.Mana.Refill()));"),
+            Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Services.cs", 83, "player.ApplyVitals(player.Vitals.WithHealth(player.Vitals.Health.Refill()));"),
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 850, "player.ApplyVitals(player.Vitals.WithMana(new VitalStat(40, 40)));"),
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.WorldEncounter.cs", 865, "target.ApplyVitals(target.Vitals.WithHealth(target.Vitals.Health.Restore(target.Vitals.Health.Max)));"),
             Callsite("Assets/Scripts/Simulation/Combat/CombatActionResolver.cs", 65, "attacker.ApplyVitals(attacker.Vitals.WithFatigue(attacker.Vitals.Fatigue.Damage(action.StaminaCost)));"),
@@ -143,12 +143,12 @@ namespace EmberCrpg.Simulation.Composition
         {
             Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.Economy.cs", 72, "stockpile.Add(entry.itemTag, entry.count);"),
             Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.Economy.cs", 74, "stockpiles.Add(stockpile);"),
-            Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.cs", 331, "world.Stockpiles = ToStockpiles(data.stockpiles);"),
+            Callsite("Assets/Scripts/Data/Save/SliceJson/WorldSaveMapper.cs", 332, "world.Stockpiles = ToStockpiles(data.stockpiles);"),
             Callsite("Assets/Scripts/Domain/Process/StockpileRecipeInventory.cs", 25, "return _pile.Remove(itemTag, quantity) == quantity;"),
             Callsite("Assets/Scripts/Domain/Process/StockpileRecipeInventory.cs", 33, "_pile.Add(itemTag, quantity);"),
             Callsite("Assets/Scripts/Domain/World/WorldState.cs", 53, "public List<StockpileComponent> Stockpiles = new List<StockpileComponent>();"),
             Callsite("Assets/Scripts/Domain/World/WorldState.cs", 96, "Stockpiles ??= new List<StockpileComponent>();"),
-            Callsite("Assets/Scripts/Domain/World/WorldState.cs", 371, "Stockpiles = other.Stockpiles;"),
+            Callsite("Assets/Scripts/Domain/World/WorldState.cs", 372, "Stockpiles = other.Stockpiles;"),
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 190, "larder.Add(\"wheat\", 150 * (facts?.Provision ?? 100) / 100);"),
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 191, "if (facts != null && EmberCrpg.Simulation.World.TownTrade.GoodsOf(facts) is var own && own != \"wheat\") larder.Add(own, 40);"),
             Callsite("Assets/Scripts/Presentation/Ember/Adapters/DomainSimulationAdapter.Worldgen.Hydration.cs", 192, "_world.Stockpiles.Add(larder);"),

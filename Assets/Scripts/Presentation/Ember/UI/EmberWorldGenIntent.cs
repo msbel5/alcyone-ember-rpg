@@ -15,6 +15,7 @@ namespace EmberCrpg.Presentation.Ember.UI
         public static EmberWorldGenIntent Pending { get; set; }
         public static bool ShortAdventureSelected { get; set; }
         public bool IsShortAdventure { get; set; }
+        public string[] OpeningHistory { get; set; }
 
         // Session-durable copy of the player's approved portrait PNG. Stamped at the worldgen-launch
         // handoff and intentionally NOT cleared when Pending is consumed/nulled by the host after
@@ -150,7 +151,7 @@ namespace EmberCrpg.Presentation.Ember.UI
                 WorldSeed,
                 PortraitSeed,
                 answerChoiceIds,
-                PortraitJson) { IsShortAdventure = IsShortAdventure, PortraitPng = PortraitPng };
+                PortraitJson) { IsShortAdventure = IsShortAdventure, PortraitPng = PortraitPng, OpeningHistory = OpeningHistory };
         }
 
         public EmberWorldGenIntent WithPortraitJson(string portraitJson)
@@ -169,7 +170,7 @@ namespace EmberCrpg.Presentation.Ember.UI
                 WorldSeed,
                 PortraitSeed,
                 AnswerChoiceIds,
-                portraitJson) { IsShortAdventure = IsShortAdventure, PortraitPng = PortraitPng };
+                portraitJson) { IsShortAdventure = IsShortAdventure, PortraitPng = PortraitPng, OpeningHistory = OpeningHistory };
         }
     }
 }

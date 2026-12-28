@@ -230,6 +230,7 @@ inventory = ToInventoryData(world.PlayerInventory),
                 familyMoves = ToFamilyMoveData(world.FamilyMoves),
                 lostLines = (world.LostLines ?? new List<LostLine>()).Select(row => new LostLineSaveData { wagon = row.Wagon, day = row.Day }).ToArray(),
                 chronicle = ToPastData(world.Chronicle),
+                openingHistory = world.OpeningHistory,
                 playerKnownSpellIds = (world.PlayerKnownSpellIds ?? new List<string>()).ToArray(),
                 playerKnownSpellIdsAuthored = world.PlayerKnownSpellIds != null, // B20
                 playerGold = world.PlayerGold,
@@ -488,6 +489,7 @@ world.Items = ToItemStore(data.itemRecords);
             world.FamilyMoves = ToFamilyMoves(data.familyMoves);
             world.LostLines = (data.lostLines ?? Array.Empty<LostLineSaveData>()).Where(row => row != null && row.wagon != 0UL).Select(row => new LostLine { Wagon = row.wagon, Day = row.day }).ToList();
             world.Chronicle = ToPast(data.chronicle);
+            world.OpeningHistory = data.openingHistory ?? System.Array.Empty<string>();
             world.Camp = data.inCamp ? new GridPosition(data.campX, data.campY) : (GridPosition?)null;
             world.OpenLand = data.inOpenLand ? new GridPosition(data.openLandX, data.openLandY) : (GridPosition?)null;
             world.Journey = ToJourney(data.journey);

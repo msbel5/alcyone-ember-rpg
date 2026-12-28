@@ -547,6 +547,13 @@ namespace EmberCrpg.Presentation.Ember.Adapters
 
         private ulong _mapPointsTo;
 
+        public bool PointToStart()
+        {
+            if (_world.Overland == null || !_world.Overland.TryGetSettlement(StartingSettlement, out _)) return false;
+            _mapPointsTo = StartingSettlement.Value;
+            return true;
+        }
+
         /// <summary>The place the map opens at because it was spoken of. Asked once.</summary>
         public ulong TakeMapPoint()
         {

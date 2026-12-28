@@ -22,6 +22,25 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame.Screens
         private readonly Button _wait;
         private int _minutes;
 
+        public static void ConfirmRoom(VisualElement stage, Action close, DomainSimulationAdapter inn)
+        {
+            var overlay = IgModal.Build("Stay at the inn", false, close, out var content);
+            var terms = inn.OfferBed(out var confirm);
+            content.style.alignItems = Align.Center;
+            content.style.justifyContent = Justify.Center;
+            content.Add(Said(terms, Parch, 18));
+            content.Add(Plain("RENT FOR ONE NIGHT", () =>
+            {
+                var line = confirm();
+                close();
+                inn.LogCombat(line);
+                HudNotice.Show(line);
+            }, true));
+            content.Add(Plain("LEAVE", close, true));
+            overlay.RegisterCallback<DetachFromPanelEvent>(_ => inn.DeclineBed());
+            stage.Add(overlay);
+        }
+
         public WaitView(VisualElement stage, Action onClose, WaitPage page, Action<int> onWait, Action onSleep)
         {
             (_page, _onWait, _onSleep) = (page, onWait, onSleep);

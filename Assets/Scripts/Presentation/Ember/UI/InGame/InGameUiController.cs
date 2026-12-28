@@ -45,6 +45,7 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
         private CombatView _activeCombat;
         private DeathView _activeDeath;
         private WaitView _activeWait;
+        private HistoryPages _history;
         private string _activeScreenId;              // the id OpenScreen was called with; its own key closes it again
         private bool _backToPause;                   // opened from the pause menu, so Esc and ✕ return there
         private bool _oraclePending;
@@ -449,9 +450,20 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
                     new SpellbookView(c, StepBack, book?.KnownSpells, CastFromBook, book == null ? null : book.AssignSpell,
                         book == null ? null : book.ReadSpells, book == null ? null : book.SpellChance);
                     break;
+                case "inn-room":
+                    if (EmberDomainAdapterLocator.Current is DomainSimulationAdapter inn)
+                        WaitView.ConfirmRoom(c, StepBack, inn);
+                    break;
                 case "journal":
                     RefreshLiveJournal();
-                    new JournalView(c, StepBack);
+                    var chronicler = EmberDomainAdapterLocator.Current as DomainSimulationAdapter;
+                    if (chronicler == null) _history = null;
+                    else if (_history == null || !_history.BelongsTo(chronicler))
+                        _history = new HistoryPages(chronicler);
+                    new JournalView(c, StepBack, _history, () =>
+                    {
+                        if (chronicler?.PointToStart() == true) OpenScreen("worldmap");
+                    });
                     break;
                 case "worldmap":
                     new WorldMapView(c, StepBack, EmberDomainAdapterLocator.Current as DomainSimulationAdapter, FastTravelAction, ResumeJourneyAction);
@@ -617,21 +629,30 @@ namespace EmberCrpg.Presentation.Ember.UI.InGame
 
         private const float HeldNotTapped = 0.4f; // Windows begins to repeat a letter no sooner than this
         private float _speakSince;
+        private MicButton _speakTarget;
 
         // The key to speak. In the world it opens the line and listens at once. On a page one can write on it is held a
         // moment first, because there it is a letter too.
         private void HoldToSpeak()
         {
-            if (!EmberInput.Held("speak")) MicButton.Shown?.LetGoOfKey();
+            if (!EmberInput.Held("speak"))
+            {
+                _speakTarget = null;
+                MicButton.Shown?.LetGoOfKey();
+            }
             else if (_timeSkipRunning || _deathScreenShown || !EmberCrpg.Presentation.Ember.Audio.VoiceInput.IsOffered) return;
             else if (EmberInput.Pressed("speak"))
             {
+                var keys = UnityEngine.InputSystem.Keyboard.current;
+                if (keys != null && (keys.ctrlKey.isPressed || keys.altKey.isPressed || keys.leftMetaKey.isPressed
+                    || keys.rightMetaKey.isPressed || keys.imeSelected.isPressed)) return;
                 _speakSince = Time.unscaledTime;
-                if (IsAnyOpen()) return;
-                OpenScreen("say");
-                MicButton.Shown?.HoldKey();
+                bool typing = IsAnyOpen();
+                if (!typing) OpenScreen("say");
+                _speakTarget = MicButton.Shown;
+                if (!typing) _speakTarget?.HoldKey();
             }
-            else if (Time.unscaledTime - _speakSince > HeldNotTapped) MicButton.Shown?.HoldKey();
+            else if (_speakTarget == MicButton.Shown && Time.unscaledTime - _speakSince > HeldNotTapped) _speakTarget?.HoldKey();
         }
 
         private void ConsulDm() => OpenScreen("consul");

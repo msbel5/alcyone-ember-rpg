@@ -131,6 +131,12 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
 
         public void Configure(uint seed, string llmJson)
         {
+            StopAllCoroutines();
+            _planetObserver = null;
+            _planetGenTask = null;
+            _planetRevealBuilt = _launchQueued = false;
+            _redesignView?.Remove();
+            _redesignView = null;
             _portraitGenSerial++;
             StopPortraitUpgrade();
             PlayerPortraitHandoff.Restore(null);
@@ -194,6 +200,13 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
 
         public void Continue()
         {
+            if (_launchQueued || _storyLaunched) return;
+            if (_step == CreationStep.DossierLaunch && Application.isPlaying && _planetGenTask != null && !_planetGenTask.IsCompleted)
+            {
+                _launchQueued = true;
+                StartCoroutine(LaunchWhenReady());
+                return;
+            }
             if (_step == CreationStep.WorldHistoryReveal) _historySkipped = true; // whoever goes on has seen enough
             if (!CanAdvance) return;
 
@@ -213,6 +226,14 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
 
         public void Back()
         {
+            if (_storyLaunched && Application.isPlaying) return;
+            _launchQueued = false;
+            if (_step == CreationStep.PersonalityQuestions && _questionIndex > 0)
+            {
+                _questionIndex--;
+                Render();
+                return;
+            }
             if (_step == CreationStep.Complete)
             {
                 _step = CreationStep.DossierLaunch;

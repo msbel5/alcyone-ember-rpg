@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.Audio
 {
-    public enum EarState { Quiet, Listening, Working }
+    public enum EarState { Quiet, Listening, Working, Release }
 
     /// <summary>Where the sound comes from. The tests have one that needs no microphone.</summary>
     public interface IEar
@@ -45,6 +45,7 @@ namespace EmberCrpg.Presentation.Ember.Audio
         public static float Seconds => State == EarState.Listening ? Time.unscaledTime - _self._since : 0f;
         /// <summary>What went wrong last, in words for the player, or null.</summary>
         public static string Problem { get; private set; }
+        internal static void DraftFull() => Problem = "The words do not fit. Shorten the draft and try again.";
 
         private EarState _state;
         private IEar _ear;
@@ -58,7 +59,7 @@ namespace EmberCrpg.Presentation.Ember.Audio
         {
             Problem = !RuntimePlayerSettings.Microphone ? "The microphone is switched off. Audio & Display has the switch."
                 : !SpeechRecognizer.Available ? "There is nothing here to understand speech with. You can write instead." : null;
-            if (Problem != null || State != EarState.Quiet || heard == null) return false;
+            if (Problem != null || State != EarState.Quiet || heard == null || !HasFocus()) return false;
             if (_self == null) _self = new GameObject("VoiceInput").AddComponent<VoiceInput>(); // it ends with the scene
             var ear = NewEar();
             Problem = ear.Open(RuntimePlayerSettings.MicrophoneDevice, Longest);
@@ -74,7 +75,12 @@ namespace EmberCrpg.Presentation.Ember.Audio
         /// <summary>The key was let go: what was said is made into words.</summary>
         public static void End()
         {
+            if (State != EarState.Listening && State != EarState.Release) return;
+            if (!HasFocus()) { Cancel("It stopped listening when you left the window."); return; }
             if (State == EarState.Listening) _self.Understand();
+            else if (_self._work == null) _self.Rest();
+            else _self._state = EarState.Working;
+            SpeechDirector.GiveWay(false);
         }
 
         /// <summary>Forgets what was heard. For a second thought, another page, another window and a device that is gone.</summary>
@@ -82,6 +88,7 @@ namespace EmberCrpg.Presentation.Ember.Audio
         {
             if (_self == null || _self._state == EarState.Quiet) return;
             if (_self._state == EarState.Listening) Wipe(_self.Shut());
+            if (_self._state != EarState.Working) SpeechDirector.GiveWay(false, discard: true);
             _self._stop?.Cancel();
             _self.Rest();
             Problem = because;
@@ -93,7 +100,6 @@ namespace EmberCrpg.Presentation.Ember.Audio
             var sound = _ear.Close();
             _ear = null;
             AudioListener.volume = _volume;
-            SpeechDirector.GiveWay(false);
             return sound;
         }
 
@@ -132,16 +138,25 @@ namespace EmberCrpg.Presentation.Ember.Audio
             {
                 try { return await SpeechRecognizer.Transcribe(sound, hint, stop).ConfigureAwait(false); }
                 finally { Wipe(sound); }
-            }, stop);
+            }); // the finally must wipe the samples even if cancelled before the task starts
         }
 
         private void Update()
         {
+            if (_state != EarState.Quiet && (!HasFocus() || !RuntimePlayerSettings.Microphone))
+            {
+                Cancel("It stopped listening when you left the window or switched the microphone off.");
+                return;
+            }
             if (_state == EarState.Listening)
             {
-                if (!HasFocus()) Cancel("It stopped listening when you left the window.");
+                if (Seconds >= Longest)
+                {
+                    // Stop the device now. Neither playback nor a draft may resume until physical release.
+                    Understand();
+                    _state = EarState.Release;
+                }
                 else if (!_ear.Alive) Cancel("The microphone is gone.");
-                else if (Seconds >= Longest) Understand();
             }
             if (_state != EarState.Working || _work == null || !_work.IsCompleted) return;
             string words = _work.Status == TaskStatus.RanToCompletion ? _work.Result : null;

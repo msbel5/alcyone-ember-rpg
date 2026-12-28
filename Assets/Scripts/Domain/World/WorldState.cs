@@ -322,6 +322,7 @@ namespace EmberCrpg.Domain.World
         /// from before it was kept: then the facts say it.</summary>
         public int OverlandRules;
         /// <summary>What happened before the game began, by years. The log of events holds only what happened since.</summary>
+        public string[] OpeningHistory = System.Array.Empty<string>();
         public List<EmberCrpg.Domain.Worldgen.WorldHistoryEvent> Chronicle = new List<EmberCrpg.Domain.Worldgen.WorldHistoryEvent>();
         /// <summary>What was put down somewhere and lies there.</summary>
         public List<LooseItem> LooseItems = new List<LooseItem>();
@@ -425,6 +426,7 @@ namespace EmberCrpg.Domain.World
             Wayfarers = other.Wayfarers;
             TownFacts = other.TownFacts;
             OverlandRules = other.OverlandRules;
+            OpeningHistory = other.OpeningHistory;
             Chronicle = other.Chronicle;
             PlayerSpellCooldowns = other.PlayerSpellCooldowns;
             PlayerShieldBuffs = other.PlayerShieldBuffs;

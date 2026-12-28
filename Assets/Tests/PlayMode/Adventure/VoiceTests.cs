@@ -101,6 +101,34 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         }
 
         [UnityTest]
+        public IEnumerator HoldingX_PreservesAFullOrSelectedDraft()
+        {
+            if (!SpeechRecognizer.Available) Assert.Ignore("No recognizer installed");
+            yield return NewAdventure();
+            RuntimePlayerSettings.Microphone = true;
+            yield return Tap(Keys.yKey);
+            yield return Until(() => IsOpen, "say");
+            var field = Line;
+            const string words = "Çığ 🐾";
+            field.maxLength = words.Length;
+            foreach (int end in new[] { words.Length, 1 })
+            {
+                field.value = words;
+                field.Focus();
+                field.SelectRange(words.Length, end);
+                yield return Frames(4);
+                Press(Keys.xKey);
+                yield return Types(field, 'x', 2);
+                yield return Until(() => VoiceInput.State == EarState.Listening, "fake microphone");
+                Assert.That(field.value, Is.EqualTo(words));
+                VoiceInput.Cancel();
+                Release(Keys.xKey);
+                yield return Frames(6);
+                Assert.That(field.value, Is.EqualTo(words));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SwitchedOff_NothingListens_AndWritingDoesTheSame()
         {
             yield return NewAdventure();

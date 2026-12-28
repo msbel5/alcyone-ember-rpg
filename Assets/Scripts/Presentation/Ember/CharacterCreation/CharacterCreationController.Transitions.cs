@@ -74,9 +74,22 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
 
         private Coroutine _reveal;
 
+        private bool _launchQueued;
+
+        // Keep the dossier responsive while shaping the world. Back revokes the pending launch.
+        private IEnumerator LaunchWhenReady()
+        {
+            var task = _planetGenTask;
+            while (_launchQueued && task == _planetGenTask && !task.IsCompleted) yield return null;
+            if (!_launchQueued || task != _planetGenTask || _step != CreationStep.DossierLaunch) yield break;
+            _launchQueued = false;
+            Continue();
+        }
+
         public void BeginYourStory()
         {
             if (_step != CreationStep.DossierLaunch && _step != CreationStep.Complete) return;
+            if (_storyLaunched) return;
             _storyLaunched = true;
             // Faster than the world: only the finished one says which seed it has.
             if (!_planetRevealBuilt && _planetGenTask != null) System.Threading.Tasks.Task.WaitAny(_planetGenTask);
@@ -108,7 +121,8 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
                 _seed,
                 _activePortraitSeed ?? _seed,
                 _answerChoiceIds.ToArray(),
-                PortraitJson) { IsShortAdventure = EmberWorldGenIntent.ShortAdventureSelected };
+                PortraitJson) { IsShortAdventure = EmberWorldGenIntent.ShortAdventureSelected,
+                    OpeningHistory = _historyTimeline.ToArray() };
             // Carry the approved portrait image (real forge face if it landed, else the deterministic
             // swatch) into gameplay so the Character screen shows it instead of the "C" glyph fallback.
             if (!PlayerPortraitHandoff.CopyCurrentToPending() && _characterPortraitTexture != null)
@@ -244,7 +258,8 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
                 _planetObserver = new EmberCrpg.Presentation.Ember.Worldgen.StreamingPlanetObserver();
                 uint seed = _seed;
                 string start = _fateStart;
-                _planetGenTask = System.Threading.Tasks.Task.Run(() => Shape(seed, parameters, start, _planetObserver));
+                var observer = _planetObserver; // a superseded job never receives its replacement's queue
+                _planetGenTask = System.Threading.Tasks.Task.Run(() => Shape(seed, parameters, start, observer));
             }
             catch (Exception ex)
             {

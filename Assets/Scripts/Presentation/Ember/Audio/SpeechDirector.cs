@@ -27,6 +27,7 @@ namespace EmberCrpg.Presentation.Ember.Audio
         /// <summary>The person of this conversation: their voice comes FROM their figure.</summary>
         public static void SetSpeaker(ulong voiceKey, bool? woman, Transform anchor)
         {
+            if (_anchorKey != 0 && _anchorKey != voiceKey) VoiceInput.Cancel();
             _anchorKey = voiceKey;
             _anchorWoman = woman;
             _anchorTransform = anchor;
@@ -35,6 +36,7 @@ namespace EmberCrpg.Presentation.Ember.Audio
         /// <summary>LIVE BUG ('konusmadan cikinca tts durmuyor'): the conversation is OVER - nobody says another word.</summary>
         public static void StopConversationSpeech()
         {
+            VoiceInput.Cancel();
             _speaker = _anchorKey = 0;
             _anchorTransform = null;
             Hush();
@@ -50,10 +52,10 @@ namespace EmberCrpg.Presentation.Ember.Audio
 
         /// <summary>The player speaks into the microphone, so nobody else does. Whoever was speaking breaks off and does not begin
         /// again, and what is answered meanwhile is said when the player has finished.</summary>
-        public static void GiveWay(bool toThePlayer)
+        public static void GiveWay(bool toThePlayer, bool discard = false)
         {
             _givesWay = toThePlayer;
-            if (toThePlayer) { Silence(); return; }
+            if (toThePlayer || discard) { Silence(); return; }
             foreach (var words in Held) words();
             Held.Clear();
         }
