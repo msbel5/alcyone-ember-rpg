@@ -126,6 +126,111 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             }
         }
 
+        // Visual QA only. Both columns are live frames of the same renderer in the same town.
+        private static IEnumerator Pair(RuntimeFigureBody body, SpriteRenderer picture, string label)
+        {
+            var source = picture.sprite;
+            var eye = UnityEngine.Camera.main;
+            var sprite = RuntimePlayerSettings.HumanDetail.Light;
+            var auto = RuntimePlayerSettings.HumanDetail.Auto;
+            const int width = 384;
+            int height = Mathf.Min(Screen.height, 740);
+            var result = new Texture2D(width * 2, height, TextureFormat.RGB24, false);
+            try
+            {
+                for (int side = 0; side < 2; side++)
+                {
+                    RuntimePlayerSettings.People = side == 0 ? sprite : auto;
+                    yield return Frames(5);
+                    Assert.That(body.FromForge, Is.EqualTo(side == 1));
+                    Assert.That(picture.enabled, Is.EqualTo(side == 0));
+                    Assert.That(picture.sprite, Is.SameAs(source));
+                    yield return new WaitForEndOfFrame();
+                    Vector3 middle = eye.WorldToScreenPoint(body.transform.position + Vector3.up * .93f);
+                    Assert.That(middle.z, Is.GreaterThan(0));
+                    int x = Mathf.Clamp(Mathf.RoundToInt(middle.x) - width / 2, 0, Screen.width - width);
+                    int y = Mathf.Clamp(Mathf.RoundToInt(middle.y) - height / 2, 0, Screen.height - height);
+                    result.ReadPixels(new Rect(x, y, width, height), width * side, 0, false);
+                }
+                result.Apply(false);
+                // A minimized player can return an all-black framebuffer even on a passing route.
+                var pixels = result.GetPixels32();
+                for (int side = 0; side < 2; side++)
+                {
+                    int lit = 0, changed = 0;
+                    for (int y = 0; y < height; y += 8)
+                        for (int x = 0; x < width; x += 8)
+                        {
+                            int i = 2 * width * y + x + side * width;
+                            var c = pixels[i];
+                            if (c.r + c.g + c.b > 60) lit++;
+                            if (!c.Equals(pixels[side * width])) changed++;
+                        }
+                    Assert.That(Mathf.Min(lit, changed), Is.GreaterThan(100), label + " empty framebuffer");
+                }
+                string folder = System.Environment.GetCommandLineArgs().SkipWhile(a => a != "--ember-play-out").Skip(1).First();
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, label + ".png"), result.EncodeToPNG());
+                Note($"Comparison {label} from {source.name}, {body.Faces} triangles, id {body.GetInstanceID()}");
+            }
+            finally
+            {
+                Object.Destroy(result);
+                RuntimePlayerSettings.People = auto;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator LocalForge_InTownVisualCheck()
+        {
+            if (Application.isEditor || Application.isBatchMode) Assert.Ignore("Needs the windowed test player.");
+            RuntimePlayerSettings.People = RuntimePlayerSettings.HumanDetail.Light;
+            yield return NewAdventure();
+            ForgeRuntimeHelpers.EnsureForgeBootstrap();
+            yield return Until(() => ForgeLocator.AssetForge != null, "Forge");
+            NeedsTheModel();
+            var eye = UnityEngine.Camera.main.transform;
+            Vector3 at = Floor(Rig.position + Rig.forward * 2.2f);
+            yield return LookAt(at + Vector3.up * .93f);
+            foreach (string art in new[] { "art_merchant_pedlar", "art_blacksmith", "art_guard_watchman", "art_scholar_reader" })
+            {
+                var one = Put(art, at, art == "art_blacksmith");
+                try
+                {
+                    RuntimePlayerSettings.People = RuntimePlayerSettings.HumanDetail.Auto;
+                    yield return Soon(() => one.Body.FromForge, "the local figure " + art, 250f);
+                    yield return Frames(32);
+                    yield return Pair(one.Body, one.Picture, art);
+                    if (art == "art_merchant_pedlar")
+                    {
+                        PlayerRoutes.Picture("merchant-front");
+                        yield return Frames(4);
+                        for (int i = 0; i < 30; i++)
+                        {
+                            one.Root.transform.position = Floor(at + eye.right * (i * .042f) + Rig.forward * .45f);
+                            yield return null;
+                            if (i == 18) PlayerRoutes.Picture("merchant-walking");
+                        }
+                    }
+                }
+                finally { Object.Destroy(one.Root); }
+                yield return Frames(3);
+            }
+
+            // Also check a resident made by the production spawner, with no test substitution.
+            var resident = ActorView.Shown.Where(v => v != null && v.TryGetComponent<RuntimeFigureBody>(out var b) && b.FromForge)
+                .OrderBy(v => Apart(v.transform.position, Rig.position)).First();
+            yield return WalkTo(resident.transform.position, 2.25f);
+            // Meet their eyes first so that they have time to turn in response to the player.
+            yield return LookAt(resident.transform.position + Vector3.up * 1.55f);
+            yield return Frames(45);
+            yield return LookAt(resident.transform.position + Vector3.up * .93f);
+            Note("resident facing dot " + Vector3.Dot(resident.GetComponent<RuntimeFigureBody>().Heading,
+                (Rig.position - resident.transform.position).normalized));
+            yield return Pair(resident.GetComponent<RuntimeFigureBody>(), resident.GetComponentsInChildren<SpriteRenderer>(true).First(r => r.name == "Billboard"), "town-resident");
+            PlayerRoutes.Picture("resident-world");
+            yield return Frames(5);
+        }
+
         [UnityTest]
         public IEnumerator ReadyBodies_KeepIdentityAcrossDistancesAndSwitchBackToLight()
         {
