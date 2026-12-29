@@ -106,6 +106,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
     }
 
     /// <summary>The lantern of the guard who has the watch tonight. It hangs from the fist in their picture, whichever way that turns.</summary>
+    [DefaultExecutionOrder(70)] // after RuntimeFigureBody has posed the hand
     public sealed class RuntimeWatchLantern : MonoBehaviour
     {
         private const float Pause = 1f, Ring = 0.262f, LightAt = 1.35f; // from the foot of a lantern to its ring, and how high a light has to be so as not to burn a hole into the ground
@@ -122,6 +123,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         private ActorId _guard;
         private SpriteRenderer _picture;
+        private Sprite _source;
         private Vector2 _fist;
         private GameObject _lantern;
         private Transform _light;
@@ -131,13 +133,17 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         {
             var watch = figure.AddComponent<RuntimeWatchLantern>();
             (watch.Look, watch._picture, watch._guard) = (look, picture, guard);
-            watch._fist = Fists.TryGetValue(look, out var known) ? known : new Vector2(0.16f, -0.05f); // at the hip
+            watch._source = picture.sprite;
+            watch._fist = Fists.TryGetValue(look, out var known) ? known : Hip;
         }
 
+        private static readonly Vector2 Hip = new Vector2(0.16f, -0.05f);
         private float High => _picture.bounds.center.y + _fist.y * _picture.bounds.size.y;
 
         private void LateUpdate()
         {
+            // A new local painting does not inherit the old watchman's raised staff.
+            if (_picture.sprite != _source) _fist = Hip;
             if (Time.time >= _next && EmberDomainAdapterLocator.Current is DomainSimulationAdapter game)
             {
                 _next = Time.time + Pause;
@@ -161,7 +167,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var to = eye.transform.position - transform.position;
             to.y = 0f;
             to = to.sqrMagnitude > 0.01f ? to.normalized : Vector3.forward;
-            // The picture turns its right to the left of whoever looks at it. A body in the round has a fist of its own.
+            // Fist offsets use the source picture's right. A posed body supplies its own hand.
             if (TryGetComponent<RuntimeFigureBody>(out var round) && round.TryFind(_fist, out var fist))
             {
                 fist.y -= Ring;
@@ -169,7 +175,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             }
             else
             {
-                fist = transform.position + Vector3.Cross(Vector3.up, to) * (_fist.x * _picture.bounds.size.y) + to * 0.09f;
+                fist = transform.position + Vector3.Cross(to, Vector3.up) * (_fist.x * _picture.bounds.size.y) + to * 0.09f;
                 fist.y = High - Ring;
             }
             _lantern.transform.position = fist;

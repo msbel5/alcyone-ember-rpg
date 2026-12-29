@@ -79,6 +79,10 @@ namespace EmberCrpg.Simulation.Forge
                 if (work.Painted[a] && work.Painted[b] && work.Painted[c]) continue;
                 var way = Vector3.Cross(work.Upright[b] - work.Upright[a], work.Upright[c] - work.Upright[a]);
                 way /= way.Length() + 1e-12f;
+                // One hidden corner near the eye socket must not send the whole cheek to the side atlas.
+                if (way.X > .08f && work.Upright[a].Z > .81f &&
+                    (work.Painted[a] ? 1 : 0) + (work.Painted[b] ? 1 : 0) + (work.Painted[c] ? 1 : 0) >= 2 &&
+                    Solid(work, (work.Seen[a] + work.Seen[b] + work.Seen[c]) / 3f) > 127) continue;
                 piece[face] = MathF.Abs(way.Y) <= Math.Max(-way.X, 0.15f) * 1.1f ? Back : way.Y > 0f ? Right : Left;
             }
             return piece;

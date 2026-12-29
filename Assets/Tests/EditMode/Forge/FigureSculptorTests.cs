@@ -163,6 +163,50 @@ namespace EmberCrpg.Tests.EditMode.Forge
             }
         }
 
+        [TestCase(1)]
+        [TestCase(-1)]
+        public void ThinStaff_ContinuesBelowTheModelGrip_OnThePaintedSide(int side)
+        {
+            var model = Man();
+            var grip = new Vector3(0f, side * .32f, .30f);
+            model.Add(new Vector3(0f, side * .1f, .34f), grip, .05f, .04f, Blue);
+            var original = new Limbs();
+            original.AddRange(model);
+            original.Add(grip, new Vector3(0f, grip.Y, -.54f), .006f, .006f, Green);
+            var (dots, width, height) = original.Painted();
+            var body = FigureSculptor.Sculpt(dots, width, height, 0, _ => model);
+            using var file = new MemoryStream();
+            body.Write(file);
+            file.Position = 0;
+            body = Sculpture.Read(file);
+            var shaft = Enumerable.Range(0, body.Points.Length)
+                .Where(i => body.Points[i].X * side < -.21f && body.Points[i].Y < .66f).ToArray();
+            Assert.That(shaft.Length, Is.GreaterThan(100));
+            var ink = Enumerable.Range(0, width * height).Where(i => dots[4 * i + 3] > 127).ToArray();
+            float tip = (float)(ink.Where(i => dots[4 * i + 1] > dots[4 * i] * 2).Min() / width - ink.Min() / width)
+                / (ink.Max() / width - ink.Min() / width + 1);
+            Assert.That(shaft.Min(i => body.Points[i].Y), Is.EqualTo(tip).Within(.01f));
+            for (int i = 2; i < 13; i++)
+                Assert.That(shaft.Any(j => MathF.Abs(body.Points[j].Y - i * .05f) < .025f), $"missing shaft at {i}");
+            Assert.That(shaft.All(i => ShareOf(body, i, b => b >= Sculpture.FirstLeg && b < Sculpture.FirstArm) == 0f));
+            Assert.That(shaft.Average(i => Vector3.Distance(ColourOf(body, i), Green)), Is.LessThan(.15f));
+            Assert.That(shaft.Max(i => body.Points[i].Z) - shaft.Min(i => body.Points[i].Z), Is.GreaterThan(.004f));
+        }
+
+        [Test]
+        public void Eyes_KeepTheirRowAcrossTheBrowAndTheBridgeOfTheNose()
+        {
+            var model = Man();
+            model.Add(new Vector3(.07f, 0f, .5f), new Vector3(.14f, 0f, .5f), .02f, .015f, Skin);
+            var body = Made(model);
+            var offsets = Enumerable.Range(0, body.Points.Length)
+                .Where(i => body.Points[i].Y > .88f && body.Points[i].Y < .96f &&
+                    body.Normals[i].Z > .45f && body.Flat[i].X < .5f)
+                .Select(i => (body.Flat[i].Y * Sculpture.Size - 6f) / (Sculpture.Size - 12f) - body.Points[i].Y).ToArray();
+            Assert.That(offsets.Length, Is.GreaterThan(15));
+            Assert.That(offsets.Max() - offsets.Min(), Is.LessThan(.002f));
+        }
+
         [Test]
         public void ARobe_HasNoKnees()
         {

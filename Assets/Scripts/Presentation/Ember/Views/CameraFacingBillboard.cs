@@ -13,6 +13,9 @@ namespace EmberCrpg.Presentation.Ember.Views
 
         private Transform _cameraTransform;
 
+        // SpriteRenderer shows its painted face along -Z. Other billboards keep their existing +Z convention.
+        public bool PreservePictureSide { get; set; }
+
         private void LateUpdate()
         {
             if (_cameraTransform == null)
@@ -28,7 +31,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             if (toCamera.sqrMagnitude <= 0.0001f)
                 return;
 
-            transform.rotation = Quaternion.LookRotation(toCamera.normalized, Vector3.up);
+            transform.rotation = Quaternion.LookRotation(PreservePictureSide ? -toCamera : toCamera, Vector3.up);
         }
     }
 }

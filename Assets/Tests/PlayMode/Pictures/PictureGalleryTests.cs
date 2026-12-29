@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using EmberCrpg.Domain.Forge;
@@ -98,6 +99,59 @@ namespace EmberCrpg.Tests.PlayMode.Pictures
         }
 
         private string[] OnDisk => Directory.Exists(_folder) ? Directory.GetFiles(_folder, "*.png", SearchOption.AllDirectories) : new string[0];
+
+        [UnityTest]
+        public IEnumerator Lightweight_ReusesLocalFigure_AndOnlyRefreshesTheUnfinishedPortrait()
+        {
+            // An isolated cache and unique figure keep the player's drawings out of this test.
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
+            var figures = typeof(ForgeLocator).Assembly.GetType("EmberCrpg.Presentation.Ember.Forge.LocalFigureSprites", true);
+            string name = "test_" + Guid.NewGuid().ToString("N");
+            var request = (AssetGenerationRequest)figures.GetMethod("RequestFor", flags).Invoke(null, new object[] { name });
+            var disk = new AssetForgeCache(Path.Combine(_folder, "local-figures"));
+            disk.Write(request, new AssetGenerationResult(request.RequestId, Png(12), "image/png", 1, true, ""));
+            var lookup = figures.GetMethod("Look", flags);
+            Sprite Street() => (Sprite)lookup.Invoke(null, new object[] { name, false, _folder });
+
+            var painted = Face(17);
+            Look(painted);
+            yield return Until(() => _painter.Asked.Count == 1, "the portrait");
+            _painter.Paints(0, Png(8));
+            yield return Until(() => Look(painted).State == PictureState.Painted, "the finished portrait");
+            var finished = Look(painted).Picture;
+            _painter.Ready = false;
+            var waiting = Face(18);
+            int sketches = 0;
+            Sprite body = null;
+            Sprite Sketch()
+            {
+                sketches++;
+                var source = body == null ? Texture2D.whiteTexture : body.texture;
+                return Sprite.Create(source, new Rect(0, 0, 2, 2), Vector2.zero);
+            }
+
+            try
+            {
+                var initial = _gallery.Look(waiting, Sketch).Picture;
+                yield return Until(() => (body = Street()) != null, "the saved street figure without a model");
+                var updated = _gallery.Look(waiting, Sketch).Picture;
+                Assert.That(updated, Is.Not.SameAs(initial));
+                Assert.That(updated.texture, Is.SameAs(body.texture));
+                for (int i = 0; i < 30; ++i)
+                {
+                    Assert.That(Street(), Is.SameAs(body));
+                    Assert.That(_gallery.Look(waiting, Sketch).Picture, Is.SameAs(updated));
+                    Assert.That(_gallery.Look(painted, Sketch).Picture, Is.SameAs(finished));
+                }
+                Assert.That(sketches, Is.EqualTo(2));
+                Assert.That(_painter.Asked.Count, Is.EqualTo(1), "only the first portrait requested paint");
+            }
+            finally
+            {
+                ((IDictionary)figures.GetField("Pictures", flags).GetValue(null)).Remove(name);
+                if (body != null) { Object.Destroy(body.texture); Object.Destroy(body); }
+            }
+        }
 
         [UnityTest]
         public IEnumerator APicture_IsAskedForOnce_AndTheNextVisitFindsItOnTheDisk()

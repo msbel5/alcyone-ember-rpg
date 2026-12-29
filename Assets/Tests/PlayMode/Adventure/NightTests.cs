@@ -136,7 +136,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         }
 
         /// <summary>The owner's finding of 26 December: the guard's lamp hung in the air beside his knee. The numbers are where the fist
-        /// is in each picture, in parts of its height: aside, on the left of whoever looks, and up from the foot.</summary>
+        /// is in each source picture, in parts of its height: to the viewer's right and up from the foot.</summary>
         [UnityTest]
         public IEnumerator TheLamp_HangsFromTheFist_WhicheverGuardHasTheWatch([Values("art_guard_watchman", "art_knight")] string look)
         {
@@ -157,9 +157,9 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Frames(3);
             var frame = figure.Find("Billboard").GetComponent<SpriteRenderer>().bounds;
             var ring = figure.Find("WatchLantern").position + Vector3.up * 0.26f;
-            var left = Vector3.Cross(Vector3.up, (Rig.position - figure.position).normalized);
+            var right = Vector3.Cross((Rig.position - figure.position).normalized, Vector3.up).normalized;
             Assert.That((ring.y - frame.min.y) / frame.size.y, Is.EqualTo(look == "art_knight" ? 0.455f : 0.84f).Within(0.03f), "up");
-            Assert.That(Vector3.Dot(ring - figure.position, left) / frame.size.y, Is.EqualTo(look == "art_knight" ? 0.157f : 0.168f).Within(0.04f), "aside");
+            Assert.That(Vector3.Dot(ring - figure.position, right) / frame.size.y, Is.EqualTo(look == "art_knight" ? 0.157f : 0.168f).Within(0.04f), "aside");
         }
 
         private static float Bright(Component figure) => figure.GetComponentInChildren<RuntimeFigureLight>().Shade.grayscale;

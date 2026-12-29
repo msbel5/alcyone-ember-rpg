@@ -191,7 +191,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             var eye = UnityEngine.Camera.main.transform;
             Vector3 at = Floor(Rig.position + Rig.forward * 2.2f);
             yield return LookAt(at + Vector3.up * .93f);
-            foreach (string art in new[] { "art_merchant_pedlar", "art_blacksmith", "art_guard_watchman", "art_scholar_reader" })
+            foreach (string art in new[] { "art_merchant_pedlar", "art_blacksmith", "art_guard_watchman", "art_scholar_reader", "npc_artisan" })
             {
                 var one = Put(art, at, art == "art_blacksmith");
                 try
@@ -199,6 +199,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                     RuntimePlayerSettings.People = RuntimePlayerSettings.HumanDetail.Auto;
                     yield return Soon(() => one.Body.FromForge, "the local figure " + art, 250f);
                     yield return Frames(32);
+                    Assert.That(one.Root.GetComponentInChildren<SkinnedMeshRenderer>().sharedMaterial.shader.name,
+                        Is.EqualTo("Ember/PaintedFigure"), "missing or unsupported player shader");
                     yield return Pair(one.Body, one.Picture, art);
                     if (art == "art_merchant_pedlar")
                     {

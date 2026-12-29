@@ -34,6 +34,7 @@ namespace EmberCrpg.Presentation.Ember.Sprites
             public Sprite Sketch, Painting;
             public PictureState State;
             public long LastLook;
+            public int FigureRevision = -1;
         }
 
         private readonly Dictionary<string, Entry> _entries = new Dictionary<string, Entry>();
@@ -52,11 +53,24 @@ namespace EmberCrpg.Presentation.Ember.Sprites
         {
             if (!_entries.TryGetValue(request.RequestId, out var entry))
             {
-                _entries.Add(request.RequestId, entry = new Entry { Sketch = sketch?.Invoke() });
+                _entries.Add(request.RequestId, entry = new Entry());
                 _ = LoadAsync(request, entry, true);
             }
             else if (entry.State == PictureState.NoModel && Painter() != null)
                 _ = LoadAsync(request, entry, false); // a model arrived while the screen was open
+            if (entry.Painting == null && sketch != null && (entry.FigureRevision < 0 ||
+                request.Subject == AssetSubjectKind.Npc && entry.FigureRevision != LocalFigureSprites.Revision))
+            {
+                // A street figure can finish after the conversation opens. Resolve this speaker
+                // again only on a publication, without making another portrait request.
+                var next = sketch();
+                entry.FigureRevision = LocalFigureSprites.Revision;
+                if (next != null && next != entry.Sketch)
+                {
+                    if (entry.Sketch != null) Object.Destroy(entry.Sketch);
+                    entry.Sketch = next;
+                }
+            }
             entry.LastLook = ++_looks;
             return (entry.Painting != null ? entry.Painting : entry.Sketch, entry.State);
         }

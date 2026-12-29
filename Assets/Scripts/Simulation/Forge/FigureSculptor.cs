@@ -60,11 +60,12 @@ namespace EmberCrpg.Simulation.Forge
             Net(gap, work.At, work.Faces);
             if (work.Faces.Count == 0) throw new InvalidOperationException("The model sees nothing in this picture.");
             Smooth(work.At, work.Faces, 3);
-            LayPictureOn(work);
             StandUp(work);
+            LayPictureOn(work);
             var body = new Sculpture();
             Dress(work, shape, body);
             GiveBones(work, body);
+            MendHeldItems(work, body);
             return body;
         }
 
@@ -117,7 +118,21 @@ namespace EmberCrpg.Simulation.Forge
             work.Seen = new[] { Laid(more.X, low.X, work.Low.X), Laid(more.Y, 0.5f, 0.5f), Laid(more.Y, low.X, work.Low.X), Laid(more.Y, high.X, work.High.X) }
                 .OrderByDescending(way => way.Count(at => Solid(work, at) > 127)).First();
 
-            const int Rough = 160;
+            // Perspective from the model camera stretches the eyes over the nose and brow.
+            // Register the painted face in the upright frame, retaining the original head volume.
+            float height = work.High.Y - work.Low.Y;
+            float centre = Middle(work.Upright.Select((at, i) => (at, i))
+                .Where(v => v.at.Z > .86f && MathF.Abs(v.at.Y) < .13f)
+                .Select(v => work.Seen[v.i].X - v.at.Y * height));
+            for (int i = 0; i < work.At.Count; i++)
+            {
+                var at = work.Upright[i];
+                float blend = Soft(.79f, .86f, at.Z) * Soft(.16f, .10f, MathF.Abs(at.Y));
+                var level = new Vector2(centre, work.Low.Y) + new Vector2(at.Y, at.Z) * height;
+                work.Seen[i] = Vector2.Lerp(work.Seen[i], level, blend);
+            }
+
+            const int Rough = 320;
             var front = new float[Rough * Rough];
             Array.Fill(front, -9f);
             int Cell(Vector2 seen) => Math.Clamp((int)(seen.Y * Rough), 1, Rough - 2) * Rough + Math.Clamp((int)(seen.X * Rough), 1, Rough - 2);
@@ -128,7 +143,8 @@ namespace EmberCrpg.Simulation.Forge
                     front[cell] = Math.Max(front[cell], work.At[i].X);
                 }
             var normals = NormalsOf(work.At, work.Faces);
-            work.Facing = work.At.Select((at, i) => Vector3.Dot(normals[i], Vector3.Normalize(new Vector3(Eye, 0f, 0f) - at))).ToArray();
+            work.Facing = work.At.Select((at, i) =>
+                work.Upright[i].Z > .84f ? work.Normals[i].X : Vector3.Dot(normals[i], Vector3.Normalize(new Vector3(Eye, 0f, 0f) - at))).ToArray();
             work.Painted = work.At.Select((at, i) => work.Facing[i] > 0.13f && at.X > front[Cell(work.Seen[i])] - 0.07f && Solid(work, work.Seen[i]) > 127).ToArray();
         }
 

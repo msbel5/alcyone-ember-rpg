@@ -112,7 +112,7 @@ namespace EmberCrpg.Presentation.Ember.Forge
         {
             using var sha = SHA256.Create();
             // Pixel-identical files may have different dimensions, facing or rig recipes.
-            var recipe = System.Text.Encoding.UTF8.GetBytes($"figure-v2/{job.Width}/{job.Height}/{job.Figure}/{FigureLooks.TurnedOf(job.Figure):R}/");
+            var recipe = System.Text.Encoding.UTF8.GetBytes($"figure-v7/{job.Width}/{job.Height}/{job.Figure}/{FigureLooks.TurnedOf(job.Figure):R}/");
             var pixels = MemoryMarshal.AsBytes(job.Dots.AsSpan()).ToArray();
             sha.TransformBlock(pixels, 0, pixels.Length, pixels, 0);
             sha.TransformFinalBlock(recipe, 0, recipe.Length);

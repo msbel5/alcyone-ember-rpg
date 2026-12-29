@@ -36,7 +36,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 }
                 int shoulder = Sculpture.FirstArm + 2 * side;
                 float arm = (side == 0 ? 1f : -1f) * 26f * Mathf.Cos(_stride * 2f * Mathf.PI) * _goes;
-                float elbow = -6f - 20f * _goes;
+                float elbow = -26f * _goes;
                 if (carrying && side == _lanternHand) (arm, elbow) = (-23f, -32f);
                 else if (side == 1)
                 {
@@ -44,7 +44,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                     elbow -= _work * (8f + 52f * stroke) + _sit * (44f + 55f * stroke);
                 }
                 else arm -= 50f * _sit;
-                _bones[shoulder].localRotation = Quaternion.Euler(arm, 0, side == 0 ? -4 : 4);
+                _bones[shoulder].localRotation = Quaternion.Euler(arm, 0, (side == 0 ? -4 : 4) * _goes);
                 _bones[shoulder + 1].localRotation = Quaternion.Euler(elbow, 0, 0);
             }
             SetProps(carrying ? null : eating ? "held_cup" : working ? "held_hammer" : null);
