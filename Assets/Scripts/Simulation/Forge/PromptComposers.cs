@@ -26,7 +26,12 @@ namespace EmberCrpg.Simulation.Forge
         /// <summary>SDXL Turbo is made to paint without guidance; with it a face comes out burnt. Only a full figure, taller
         /// than wide, needs its negative words, against two people in one picture.</summary>
         public static float TurboGuidance(AssetGenerationRequest request)
-            => request.Subject == AssetSubjectKind.Npc && request.Height > request.Width ? 3f : 0f;
+        {
+            if (request.Subject != AssetSubjectKind.Npc || request.Height <= request.Width) return 0f;
+            // Heavy guidance clips the whites of small eyes. Keep the negative prompt
+            // active for full figures, without changing the portrait or library recipes.
+            return request.RequestId?.StartsWith("npc_local_", StringComparison.Ordinal) == true ? 1.6f : 3f;
+        }
 
         public static AssetGenerationRequest NpcPortrait(NpcSeedRecord npc, WorldProfile profile)
         {

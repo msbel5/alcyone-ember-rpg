@@ -163,9 +163,10 @@ namespace EmberCrpg.Tests.EditMode.Forge
             }
         }
 
-        [TestCase(1)]
-        [TestCase(-1)]
-        public void ThinStaff_ContinuesBelowTheModelGrip_OnThePaintedSide(int side)
+        [TestCase(1, false)]
+        [TestCase(-1, false)]
+        [TestCase(-1, true)]
+        public void ThinStaff_ContinuesBelowTheModelGrip_OnThePaintedSide(int side, bool partialShaft)
         {
             var model = Man();
             var grip = new Vector3(0f, side * .32f, .30f);
@@ -173,6 +174,7 @@ namespace EmberCrpg.Tests.EditMode.Forge
             var original = new Limbs();
             original.AddRange(model);
             original.Add(grip, new Vector3(0f, grip.Y, -.54f), .006f, .006f, Green);
+            if (partialShaft) model.Add(grip, new Vector3(0f, grip.Y, -.34f), .014f, .012f, Green);
             var (dots, width, height) = original.Painted();
             var body = FigureSculptor.Sculpt(dots, width, height, 0, _ => model);
             using var file = new MemoryStream();

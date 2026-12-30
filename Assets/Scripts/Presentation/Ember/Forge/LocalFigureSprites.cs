@@ -26,6 +26,9 @@ namespace EmberCrpg.Presentation.Ember.Forge
 
         internal static int Revision { get; private set; }
 
+        internal static bool Pending(string name) =>
+            !string.IsNullOrEmpty(name) && Pictures.TryGetValue(name, out var entry) && entry.Busy;
+
         internal static Sprite Look(string name, bool commission, string folder = null)
         {
             if (string.IsNullOrEmpty(name)) return null;
@@ -43,11 +46,15 @@ namespace EmberCrpg.Presentation.Ember.Forge
             return entry.Picture;
         }
 
-        private static AssetGenerationRequest RequestFor(string name)
+        private static AssetGenerationRequest RequestFor(string name) => FigureRequest(name, legacy: false);
+
+        private static AssetGenerationRequest FigureRequest(string name, bool legacy)
         {
             var (person, clothes) = FigureLooks.Of(name);
-            return PromptComposers.Of("npc_local_" + name, AssetKind.NpcBillboard,
-                $"one {person} wearing {clothes}, standing alone, head to boots, both feet visible, hands apart, oil painting",
+            string description = legacy
+                ? $"one {person} wearing {clothes}, standing alone, head to boots, both feet visible, hands apart, oil painting"
+                : $"one {person}, facing forward, clear eyes, softly lit face, wearing {clothes}, standing alone, head to boots, both feet visible, hands apart, detailed oil painting";
+            return PromptComposers.Of("npc_local_" + name, AssetKind.NpcBillboard, description,
                 WorldStyle.DarkFantasyGrim, WorldGenre.Survival, "", Convert.ToUInt32(PromptHash.Sha256(name).Substring(0, 8), 16),
                 PromptComposers.BaseNegative + ", cropped, multiple people, extra limbs, side view, back view");
         }
@@ -60,7 +67,17 @@ namespace EmberCrpg.Presentation.Ember.Forge
                 var request = RequestFor(name);
                 // Keep approved cut-outs separate from older unmasked image results.
                 var cache = new AssetForgeCache(System.IO.Path.Combine(folder ?? Application.persistentDataPath, "local-figures"));
-                bool stored = checkDisk && await Task.Run(() => cache.TryRead(request, out _), end);
+                // A changed prompt must not replace the face of someone already in a saved world.
+                string path = cache.PathFor(request);
+                bool stored = false;
+                if (checkDisk)
+                {
+                    var previous = FigureRequest(name, legacy: true);
+                    string existing = await Task.Run(() => cache.TryRead(request, out _) ? path :
+                        cache.TryRead(previous, out _) ? cache.PathFor(previous) : null, end);
+                    stored = existing != null;
+                    path = existing ?? path;
+                }
                 end.ThrowIfCancellationRequested();
                 if (!stored)
                 {
@@ -80,7 +97,7 @@ namespace EmberCrpg.Presentation.Ember.Forge
                     await Task.Run(() => cache.Write(request, result), end);
                 }
                 end.ThrowIfCancellationRequested();
-                entry.Picture = GeneratedCoreSpriteLoader.LoadSprite(cache.PathFor(request), request.RequestId, true);
+                entry.Picture = GeneratedCoreSpriteLoader.LoadSprite(path, request.RequestId, true);
                 if (entry.Picture != null)
                 {
                     Revision++;

@@ -14,6 +14,7 @@ Shader "Ember/PaintedFigure"
         {
             Tags { "LightMode"="UniversalForwardOnly" }
             HLSLPROGRAM
+            #pragma target 3.0
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_fog
@@ -31,13 +32,17 @@ Shader "Ember/PaintedFigure"
                 float2 uv : TEXCOORD0;
                 half shade : TEXCOORD1;
                 half fog : TEXCOORD2;
+                half face : TEXCOORD3;
             };
 
-            View Vert(float4 positionOS : POSITION, float3 normal : NORMAL, float2 uv : TEXCOORD0)
+            View Vert(float4 positionOS : POSITION, float3 normal : NORMAL, float2 uv : TEXCOORD0, half4 detail : COLOR)
             {
                 View o;
                 o.position = TransformObjectToHClip(positionOS.xyz);
                 o.uv = uv;
+                // Only the painted face needs the finer mip. Fade to the ordinary
+                // filter before small details can shimmer while walking past.
+                o.face = detail.r * (1.0h - smoothstep(2.6h, 5.0h, o.position.w));
                 o.fog = ComputeFogFactor(o.position.z);
                 // The sprite already contains painted shadows. RuntimeFigureLight supplies
                 // the same occluded sky and lamplight in both modes. Add only the relief.
@@ -49,7 +54,7 @@ Shader "Ember/PaintedFigure"
 
             half4 Frag(View i) : SV_Target
             {
-                half3 paint = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb;
+                half3 paint = SAMPLE_TEXTURE2D_BIAS(_BaseMap, sampler_BaseMap, i.uv, -0.85h * i.face).rgb;
                 return half4(MixFog(paint * _BaseColor.rgb * i.shade, i.fog), 1.0h);
             }
             ENDHLSL

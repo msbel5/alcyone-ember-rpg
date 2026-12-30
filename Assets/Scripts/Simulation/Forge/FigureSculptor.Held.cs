@@ -86,7 +86,11 @@ namespace EmberCrpg.Simulation.Forge
                 }
             }
             int grip = raised ? lower : upper;
-            if (grip < 0 || body.Points[grip].Y < .28f) return;
+            if (grip < 0) return;
+            // A long shaft can meet the boot below a missing section. The first point
+            // above that gap is not the grip. Find its upper end near the actual hand.
+            bool staff = !raised && line.Count > height * .18f && start + line.Count >= height * .40f;
+            if (!staff && body.Points[grip].Y < .28f) return;
             Vector2 Stroke(int y) => line[Math.Clamp(y, 0, line.Count - 1)];
             var anchor = work.Upright[work.Corners[grip]];
             Vector3 Tip(int y, int origin) => new Vector3(anchor.X, anchor.Y + (Stroke(y).X - Stroke(origin).X) / height, (float)(start + y) / height);
@@ -96,8 +100,25 @@ namespace EmberCrpg.Simulation.Forge
             var top = upper >= 0 ? work.Upright[work.Corners[upper]] : Tip(hi, lo);
             if (hi <= lo || top.Z <= foot.Z || MathF.Abs(foot.X - top.X) > .09f) return;
 
+            if (staff)
+            {
+                for (int row = line.Count + pad / 2; row > hi; row--)
+                {
+                    if (nearest[row + pad] < 0) continue;
+                    grip = nearest[row + pad];
+                    break;
+                }
+                // Do not let the boot swing a piece of the shaft on every step.
+                for (int i = 0; i < work.Corners.Count; i++)
+                {
+                    int row = (int)MathF.Round(body.Points[i].Y * height) - start;
+                    if (row < -pad || row > line.Count || Distance(i, row) > .019f * height) continue;
+                    body.Bones[i] = body.Bones[grip];
+                    body.Shares[i] = body.Shares[grip];
+                }
+            }
             // A hanging pouch must follow the same hand as the cord, including across UV seams.
-            if (lower >= 0 && !raised)
+            else if (lower >= 0 && !raised)
             {
                 for (int i = 0; i < work.Corners.Count; i++)
                 {

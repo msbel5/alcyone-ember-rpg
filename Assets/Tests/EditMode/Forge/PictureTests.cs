@@ -230,6 +230,9 @@ namespace EmberCrpg.Tests.EditMode.Forge
             Assert.That(Guided(AssetKind.Portrait), Is.Zero, "a guided face comes out burnt");
             Assert.That(Guided(AssetKind.StoryScene), Is.Zero);
             Assert.That(Guided(AssetKind.NpcBillboard), Is.GreaterThan(1f));
+            var local = PromptComposers.Of("npc_local_guard", AssetKind.NpcBillboard, "a guard", default, default, "", 1);
+            Assert.That(PromptComposers.TurboGuidance(local), Is.GreaterThan(1f).And.LessThan(Guided(AssetKind.NpcBillboard)),
+                "the local figure needs its negative prompt without burning out its eyes");
         }
 
         [Test]

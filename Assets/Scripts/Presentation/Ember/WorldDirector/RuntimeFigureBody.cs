@@ -40,7 +40,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private SpriteRenderer _picture;
         private RuntimeFigureLight _light;
         private Color _reflected;
-        private bool _foe, _failed, _needsPainting;
+        private bool _foe, _failed, _needsPainting, _canCommission;
         private int _generation;
         private Made _made;
         private Transform _stand;
@@ -78,7 +78,10 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         {
             if (picture.TryGetComponent<Views.CameraFacingBillboard>(out var facing)) facing.PreservePictureSide = true;
             var body = person.AddComponent<RuntimeFigureBody>();
-            body._needsPainting = needsPainting;
+            // The library lookup can return a sketch before the disk read completes.
+            // Do not sculpt it while the actual painting is still on its way.
+            body._canCommission = needsPainting;
+            body._needsPainting = needsPainting || LocalFigureSprites.Pending(figure);
             body._light = picture.GetComponent<RuntimeFigureLight>();
             (body._picture, body._name, body._tall, body._foe) = (picture, figure, tall, foe);
             (body._last, body._dye, body._odd) = (person.transform.position, new MaterialPropertyBlock(), UnityEngine.Random.value * 90f);
@@ -152,8 +155,12 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         // Older art without generation metadata remains a sketch until the local painter accepts a full figure.
         private void TryPainting()
         {
-            var painted = LocalFigureSprites.Look(_name, _fine && RuntimePlayerSettings.PeopleInTheRound);
-            if (painted == null) return;
+            var painted = LocalFigureSprites.Look(_name, _canCommission && _fine && RuntimePlayerSettings.PeopleInTheRound);
+            if (painted == null)
+            {
+                _needsPainting = _canCommission || LocalFigureSprites.Pending(_name);
+                return;
+            }
             _picture.sprite = painted;
             _picture.transform.localScale = Vector3.one * (_tall / painted.bounds.size.y);
             _needsPainting = false;
@@ -224,10 +231,15 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         {
             var body = made.Body;
 
+            // Mark the face in the bind pose, so the filter follows the head even when seated.
+            var detail = new Color32[body.Points.Length];
+            for (int i = 0; i < detail.Length; i++)
+                if (body.Flat[i].X < .5f)
+                    detail[i].r = (byte)(255f * Mathf.InverseLerp(.78f, .86f, body.Points[i].Y));
             made.Shape = new Mesh
             {
                 name = name + " body", hideFlags = HideFlags.DontSave, vertices = body.Points.Select(Of).ToArray(), normals = body.Normals.Select(Of).ToArray(),
-                uv = body.Flat.Select(on => new Vector2(on.X, on.Y)).ToArray(), triangles = body.Faces, bindposes = made.Joints.Select(joint => Matrix4x4.Translate(-joint)).ToArray(),
+                colors32 = detail, uv = body.Flat.Select(on => new Vector2(on.X, on.Y)).ToArray(), triangles = body.Faces, bindposes = made.Joints.Select(joint => Matrix4x4.Translate(-joint)).ToArray(),
                 boneWeights = body.Bones.Zip(body.Shares, (bone, share) => new BoneWeight
                 {
                     boneIndex0 = (int)bone.X, boneIndex1 = (int)bone.Y, boneIndex2 = (int)bone.Z, boneIndex3 = (int)bone.W, weight0 = share.X, weight1 = share.Y, weight2 = share.Z, weight3 = share.W,

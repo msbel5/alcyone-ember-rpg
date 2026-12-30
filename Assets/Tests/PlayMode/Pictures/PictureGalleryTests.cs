@@ -11,6 +11,7 @@ using EmberCrpg.Domain.Worldgen;
 using EmberCrpg.Presentation.Ember.CharacterCreation;
 using EmberCrpg.Presentation.Ember.Forge;
 using EmberCrpg.Presentation.Ember.Sprites;
+using EmberCrpg.Presentation.Ember.WorldDirector;
 using EmberCrpg.Presentation.Ember.UI;
 using EmberCrpg.Simulation.Forge;
 using EmberCrpg.Tests.PlayMode.Support;
@@ -99,6 +100,47 @@ namespace EmberCrpg.Tests.PlayMode.Pictures
         }
 
         private string[] OnDisk => Directory.Exists(_folder) ? Directory.GetFiles(_folder, "*.png", SearchOption.AllDirectories) : new string[0];
+
+        [UnityTest]
+        public IEnumerator LegacyPainting_ReplacesTheLibrarySketch_EvenIfDiskFinishesAfterSpawn()
+        {
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
+            var figures = typeof(ForgeLocator).Assembly.GetType("EmberCrpg.Presentation.Ember.Forge.LocalFigureSprites", true);
+            string name = "legacy_" + Guid.NewGuid().ToString("N");
+            var request = (AssetGenerationRequest)figures.GetMethod("FigureRequest", flags).Invoke(null, new object[] { name, true });
+            var disk = new AssetForgeCache(Path.Combine(_folder, "local-figures"));
+            disk.Write(request, new AssetGenerationResult(request.RequestId, Png(12), "image/png", 1, true, ""));
+            var actor = new GameObject("Slow library read");
+            var picture = actor.AddComponent<SpriteRenderer>();
+            var sketch = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 2, 2), Vector2.zero);
+            try
+            {
+                var ready = (Sprite)figures.GetMethod("Look", flags).Invoke(null, new object[] { name, false, _folder });
+                picture.sprite = ready != null ? ready : sketch;
+                RuntimeFigureBody.On(actor, picture, name, 1.8f, false);
+                var body = actor.GetComponent<RuntimeFigureBody>();
+                var refresh = typeof(RuntimeFigureBody).GetMethod("TryPainting", BindingFlags.NonPublic | BindingFlags.Instance);
+                var pending = typeof(RuntimeFigureBody).GetField("_needsPainting", BindingFlags.NonPublic | BindingFlags.Instance);
+                yield return Until(() =>
+                {
+                    if ((bool)pending.GetValue(body)) refresh.Invoke(body, null);
+                    return picture.sprite != sketch;
+                }, "the original painting");
+                Assert.That(picture.sprite.name, Is.EqualTo(request.RequestId));
+                Assert.That(_painter.Asked, Is.Empty);
+            }
+            finally
+            {
+                ((IDictionary)figures.GetField("Pictures", flags).GetValue(null)).Remove(name);
+                if (picture.sprite != null && picture.sprite != sketch)
+                {
+                    Object.Destroy(picture.sprite.texture);
+                    Object.Destroy(picture.sprite);
+                }
+                Object.Destroy(sketch);
+                Object.Destroy(actor);
+            }
+        }
 
         [UnityTest]
         public IEnumerator Lightweight_ReusesLocalFigure_AndOnlyRefreshesTheUnfinishedPortrait()

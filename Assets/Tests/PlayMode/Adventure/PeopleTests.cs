@@ -64,6 +64,19 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             }
         }
 
+        private static readonly string[] Subjects = { "art_merchant_pedlar", "art_blacksmith", "art_guard_watchman", "art_scholar_reader", "npc_artisan" };
+        private static bool LocalPaintings => System.Environment.GetCommandLineArgs().Contains("--ember-play-local-paintings");
+
+        // Commission one figure at a time in the menu. The in-town route can then use
+        // the same five sources without competing for VRAM or blocking world playback.
+        [UnityTest]
+        public IEnumerator LocalForge_PaintAndSculptFive()
+        {
+            if (!LocalPaintings) Assert.Ignore("Explicit GPU test with a local painting pack.");
+            foreach (var art in Subjects)
+                yield return Auto_SpriteUntilItsOwnLocalBodyArrives(art);
+        }
+
         // No town or other paintings compete for the model. Run once cold and again from disk.
         [UnityTest]
         public IEnumerator Auto_SpriteUntilItsOwnLocalBodyArrives([Values("art_merchant_pedlar", "art_blacksmith")] string art)
@@ -82,7 +95,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 eye.tag = "MainCamera";
             }
             var before = RuntimePlayerSettings.People;
-            bool sketch = art == "art_blacksmith";
+            bool sketch = LocalPaintings || art == "art_blacksmith";
             var one = Put(art, eye.transform.position + eye.transform.forward * 3f, sketch);
             try
             {
@@ -191,16 +204,20 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             var eye = UnityEngine.Camera.main.transform;
             Vector3 at = Floor(Rig.position + Rig.forward * 2.2f);
             yield return LookAt(at + Vector3.up * .93f);
-            foreach (string art in new[] { "art_merchant_pedlar", "art_blacksmith", "art_guard_watchman", "art_scholar_reader", "npc_artisan" })
+            foreach (string art in Subjects)
             {
-                var one = Put(art, at, art == "art_blacksmith");
+                var one = Put(art, at, LocalPaintings || art == "art_blacksmith");
                 try
                 {
                     RuntimePlayerSettings.People = RuntimePlayerSettings.HumanDetail.Auto;
                     yield return Soon(() => one.Body.FromForge, "the local figure " + art, 250f);
                     yield return Frames(32);
-                    Assert.That(one.Root.GetComponentInChildren<SkinnedMeshRenderer>().sharedMaterial.shader.name,
-                        Is.EqualTo("Ember/PaintedFigure"), "missing or unsupported player shader");
+                    var renderer = one.Root.GetComponentInChildren<SkinnedMeshRenderer>();
+                    Assert.That(renderer.sharedMaterial.shader.name, Is.EqualTo("Ember/PaintedFigure"), "missing or unsupported player shader");
+                    var detail = renderer.sharedMesh.colors32;
+                    Assert.That(detail.Any(pixel => pixel.r == 255) && detail.Any(pixel => pixel.r == 0),
+                        Is.True, "the face and the rest of the figure must use different filtering");
+                    if (LocalPaintings) Assert.That(one.Picture.sprite.name, Is.EqualTo("npc_local_" + art));
                     yield return Pair(one.Body, one.Picture, art);
                     if (art == "art_merchant_pedlar")
                     {
