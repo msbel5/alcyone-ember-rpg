@@ -15,11 +15,11 @@ Ember'in amacı, birlikte masaüstü FRP oynayacak bir grup bulamayan kişiye ke
 - **Üretim** · Karakter, portre, görsel kimlik, konuşma ve kabul edilmiş kişisel hikâye AI desteği alır. Yerel metin ve görsele alternatif olarak iki kanal da oyuncunun kendi hesabıyla uzaktan çalışır. Oyuncu karma kurulum seçebilir.
 - **Kapsam** · Aynı Unity reposu. Yeni motor, sıfırdan oyun, başka oyunun varlıklarını kopyalama, zorunlu abonelik, geniş dünya silme, pazarlama kampanyası ve otomatik yayın kapsamda yok.
 
-## Altıncı devir ve sıradaki iş
+## Son durum
 
-[İnceleme](REVIEW-06.md) · [Claude'a görev](CLAUDE-HANDOFF.md) · [Altıncı devir](CODEX-HANDOFF-06.md) · [Teslim](TESLIM-27-ARALIK-2.md) · [Kabul](53-proof-and-performance.md)
+[Resimler ve gövdeler](DEVAM-09.md) · [Yerel Forge kararı](DEVAM-08.md) · [FRP-46–53 teslimi](TESLIM-46-53.md) · [Açık kabuller](CODEX-HANDOFF-07.md) · [Altıncı inceleme](REVIEW-06.md)
 
-**Birleşim bekliyor.** frp-32-37 dalındaki 74825910 sürümünde kişisel yedek kaybı doğrulandı. İlk iş [FRP-46](46-safe-save-ownership.md). Sonraki kontroller ölü sayılan kayıp av hedefi (47A) ve kaybolan konuşmacının sesi (52, UI6-05). Düzeltmeleri ayrı yerel commit'lerde teslim et.
+**FRP-46–53 ve yerel Forge'dan 3B kişiler yerel `main` dalında birleşti.** Uzak depoya gönderilmedi. Kalanlar: açık kabullerdeki insan onayları ve [DEVAM-09](DEVAM-09.md) sonundaki liste.
 
 Kasaba ihtiyaçları ve ücretli iş (47), savaş veya önceki kararlara bağlı bedelli Warden sonu (48), suçta ilk tepki ve izler (49), destekli cihazlarda herkes için varsayılan 3B görünüm ve isteğe bağlı hafif kip (50), düşman hareketleri (51), klavye, geçmiş, X ve uyku (52). Her aşamada 53. Önceki [inceleme](REVIEW-04.md), [teslim](TESLIM-38-45.md), [beşinci devir](CODEX-HANDOFF-05.md) ve [3B maliyet tahminleri](FORGE-04.md) tarihsel bağlamdır.
 
