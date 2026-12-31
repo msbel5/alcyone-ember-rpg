@@ -38,6 +38,11 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 Assert.That(picture.bounds.min.y - view.transform.position.y, Is.EqualTo(0f).Within(0.09f), $"{view.name} stands on their soles"); // a step lifts them a little
                 Assert.That(picture.bounds.size.y, Is.InRange(1.6f, 2f), $"{view.name}, with whatever is on their head");
                 var shadow = view.GetComponentInChildren<RuntimeFigureShadow>();
+                if (view.GetComponent<RuntimeFigureBody>() is { IsShown: true }) // a body in the round throws its own
+                {
+                    Assert.That((shadow.IsThrown, view.GetComponentInChildren<SkinnedMeshRenderer>().shadowCastingMode), Is.EqualTo((false, ShadowCastingMode.On)), view.name);
+                    continue;
+                }
                 var drawn = shadow.GetComponent<MeshRenderer>();
                 Assert.That((shadow.IsThrown, drawn.shadowCastingMode), Is.EqualTo((true, ShadowCastingMode.ShadowsOnly)), view.name);
                 Assert.That(Mathf.Abs(Vector3.Dot(shadow.transform.forward, Vector3.ProjectOnPlane(-sun.transform.forward, Vector3.up).normalized)), Is.GreaterThan(0.99f), "it looks to the sun, wherever the player stands");

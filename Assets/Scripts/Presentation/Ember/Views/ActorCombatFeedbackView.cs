@@ -43,10 +43,11 @@ namespace EmberCrpg.Presentation.Ember.Views
             _leapSeen = WorldCombatFeedbackFeed.LeapStamp;
         }
 
-        /// <summary>It gathers itself for a leap.</summary>
+        /// <summary>How far it is with its bite, its web or its touch.</summary>
         public BeastAttackPose AttackPose { get; private set; }
         private LineRenderer _silk;
 
+        /// <summary>It gathers itself for a leap.</summary>
         internal bool Crouches => WorldCombatFeedbackFeed.WindupId == _actorId && WorldCombatFeedbackFeed.Crouch.Id == _actorId;
 
         // Metres from the middle of the place, as everybody's cell is counted.

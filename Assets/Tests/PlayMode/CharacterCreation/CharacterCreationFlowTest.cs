@@ -2,7 +2,9 @@ using EmberCrpg.Presentation.Ember.CharacterCreation;
 using EmberCrpg.Tests.PlayMode.Support;
 using EmberCrpg.Ui.Foundation;
 using NUnit.Framework;
+using System.Collections;
 using System.Linq;
+using UnityEngine.TestTools;
 
 namespace EmberCrpg.Tests.PlayMode.CharacterCreation
 {
@@ -18,8 +20,8 @@ namespace EmberCrpg.Tests.PlayMode.CharacterCreation
         [TearDown]
         public void TearDown() => UiSurfaceLocator.Clear();
 
-        [Test]
-        public void ControllerRunsImmersiveSixStepFlow()
+        [UnityTest]
+        public IEnumerator ControllerRunsImmersiveSixStepFlow()
         {
             var controller = CharacterCreationController.CreateForTests(42u, "{ invalid json }");
 
@@ -78,6 +80,8 @@ namespace EmberCrpg.Tests.PlayMode.CharacterCreation
             Assert.That(controller.CanAdvance, Is.True);
             controller.Continue();
 
+            // The world may still be on its way. The page stays open meanwhile, and goes on by itself.
+            for (float since = UnityEngine.Time.realtimeSinceStartup; controller.CurrentStep != CharacterCreationController.CreationStep.Complete && UnityEngine.Time.realtimeSinceStartup - since < 60f;) yield return null;
             Assert.That(controller.CurrentStep, Is.EqualTo(CharacterCreationController.CreationStep.Complete));
             controller.RerollPortrait();
             controller.RerollPortrait();

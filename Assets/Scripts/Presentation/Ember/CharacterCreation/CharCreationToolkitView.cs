@@ -765,7 +765,14 @@ namespace EmberCrpg.Presentation.Ember.CharacterCreation
             // Begin Your Story — full CTA (replaces footer)
             var ctaWrap = Row(); ctaWrap.style.justifyContent = Justify.Center;
             ctaWrap.style.paddingTop = 16; ctaWrap.style.paddingBottom = 28; ctaWrap.style.flexShrink = 0;
-            var begin = new StepButton(() => onBegin?.Invoke()) { text = "BEGIN YOUR STORY" };
+            StepButton begin = null;
+            begin = new StepButton(() =>
+            {
+                onBegin?.Invoke();
+                // Until the world is ready the page stays, and Back still works. It says so.
+                begin.text = "THE WORLD IS TAKING SHAPE …";
+                begin.SetEnabled(false);
+            }) { text = "BEGIN YOUR STORY" };
             ResetButton(begin);
             begin.style.fontSize = 18; begin.style.color = Ink; ApplyFont(begin, Serif);
             begin.style.unityFontStyleAndWeight = FontStyle.Bold; begin.style.letterSpacing = 4f;

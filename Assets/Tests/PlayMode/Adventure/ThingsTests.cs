@@ -345,6 +345,12 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             }
             yield return Until(() => EmberPlayerInteractRaycaster.Prompt.Contains("gold"), "the offer, not " + EmberPlayerInteractRaycaster.Prompt);
             yield return Tap(Keys.eKey);
+            if (where == "inn") // a night is offered first, with its price
+            {
+                yield return Until(() => Shows("RENT FOR ONE NIGHT"), "the offer of the room");
+                Assert.That(World.PlayerGold, Is.EqualTo(before.Gold), "nothing is paid by asking");
+                yield return Click("RENT FOR ONE NIGHT");
+            }
             yield return Until(() => World.PlayerGold < before.Gold, "the coin to change hands");
             yield return Frames(30);
             Assert.That(before.Gold - World.PlayerGold, Is.EqualTo(where == "temple" ? 8 : 5));

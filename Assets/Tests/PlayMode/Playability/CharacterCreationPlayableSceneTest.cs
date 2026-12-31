@@ -25,9 +25,10 @@ namespace EmberCrpg.Tests.PlayMode.Playability
 
             DriveToDossier(controller);
             controller.Continue();
+            float deadline = Time.realtimeSinceStartup + 90f;
+            while (!LoadingScreen.IsVisibleLoading() && Time.realtimeSinceStartup < deadline) yield return null; // the world is shaped first
             Assert.That(LoadingScreen.IsVisibleLoading(), Is.True);
 
-            float deadline = Time.realtimeSinceStartup + 90f;
             while ((SceneManager.GetActiveScene().name != "GeneratedWorld" || GameObject.Find("PlayerRig") == null)
                 && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("GeneratedWorld"));

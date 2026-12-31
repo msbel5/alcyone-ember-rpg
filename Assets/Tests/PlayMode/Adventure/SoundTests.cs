@@ -86,15 +86,17 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             // They have to leave the world: a figure that is only switched off by hand is switched on again as soon as the next
             // minute is drawn, now and then before the voice has looked for it (Codex, 28 December, once in three runs).
             var gone = World.Actors.Get(merchant);
+            void Draw() => Object.FindFirstObjectByType<EmberCrpg.Presentation.Ember.Bootstrap.EmberWorldHost>().ProjectWorldViewsNow();
             void LeaveTheWorld()
             {
                 World.Actors.Remove(merchant);
-                Object.FindFirstObjectByType<EmberCrpg.Presentation.Ember.Bootstrap.EmberWorldHost>().ProjectWorldViewsNow();
+                Draw();
             }
             LeaveTheWorld();
             yield return Frames(3);
             yield return Silence("they were gone");
             World.Actors.Add(gone);
+            Draw(); // or nobody is there to talk to before the next minute
             if (!Free) yield return Tap(Keys.escapeKey);
             yield return Until(() => Free, "the talk to end");
 
@@ -106,6 +108,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return Frames(3);
             yield return Silence("they were gone before their voice was there");
             World.Actors.Add(gone);
+            Draw(); // or nobody is there to talk to before the next minute
             if (!Free) yield return Tap(Keys.escapeKey);
             yield return Until(() => Free, "the talk to end");
 

@@ -39,6 +39,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
     public abstract class SceneDriver : InputTestFixture
     {
         private const string World3D = "GeneratedWorld";
+        private static readonly string[] Places = { World3D, "MainMenu", "CharacterCreation" };
         private const float DegreesPerPixel = 0.2f;
 
         /// <summary>The hands are the real keyboard and mouse. With --ember-play-virtual a window can also be played without them.</summary>
@@ -125,8 +126,9 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
 
         public override void TearDown()
         {
+            // Also a menu a route ended in: a page that is still open takes the next route's keys for its own.
             for (int i = 0; i < SceneManager.sceneCount; i++)
-                if (SceneManager.GetSceneAt(i).name == World3D)
+                if (Places.Contains(SceneManager.GetSceneAt(i).name))
                     foreach (var root in SceneManager.GetSceneAt(i).GetRootGameObjects()) Object.DestroyImmediate(root);
             StopTheModels();
             EmberWorldContinuity.Clear();
