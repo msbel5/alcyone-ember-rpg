@@ -188,7 +188,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             {
                 var picture = _picture.sprite.texture;
                 // A newly painted sprite faces forward even if its library sketch was turned.
-                string source = picture.name.StartsWith("npc_local_", StringComparison.Ordinal) ? picture.name : _name;
+                string source = LocalFigureSprites.IsPainted(picture) ? picture.name : _name;
                 var key = (picture, source);
                 if (!All.TryGetValue(key, out var next) || next.Work.IsFaulted && next.Generation != _generation)
                     All[key] = next = new Made { Work = FigureForge.Of(source, picture, LocalFigureSprites.FaceOf(picture)), Generation = _generation };

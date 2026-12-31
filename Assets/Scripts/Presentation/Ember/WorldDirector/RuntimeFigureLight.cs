@@ -123,8 +123,6 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         private ActorId _guard;
         private SpriteRenderer _picture;
-        private Sprite _source;
-        private Vector2 _fist;
         private GameObject _lantern;
         private Transform _light;
         private float _next;
@@ -133,17 +131,15 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         {
             var watch = figure.AddComponent<RuntimeWatchLantern>();
             (watch.Look, watch._picture, watch._guard) = (look, picture, guard);
-            watch._source = picture.sprite;
-            watch._fist = Fists.TryGetValue(look, out var known) ? known : Hip;
         }
 
         private static readonly Vector2 Hip = new Vector2(0.16f, -0.05f);
-        private float High => _picture.bounds.center.y + _fist.y * _picture.bounds.size.y;
+        // Whoever was painted anew has the arms at the sides, and not on the staff of the old picture.
+        private Vector2 Fist => !Forge.LocalFigureSprites.IsPainted(_picture.sprite) && Fists.TryGetValue(Look, out var known) ? known : Hip;
+        private float High => _picture.bounds.center.y + Fist.y * _picture.bounds.size.y;
 
         private void LateUpdate()
         {
-            // A new local painting does not inherit the old watchman's raised staff.
-            if (_picture.sprite != _source) _fist = Hip;
             if (Time.time >= _next && EmberDomainAdapterLocator.Current is DomainSimulationAdapter game)
             {
                 _next = Time.time + Pause;
@@ -168,14 +164,14 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             to.y = 0f;
             to = to.sqrMagnitude > 0.01f ? to.normalized : Vector3.forward;
             // Fist offsets use the source picture's right. A posed body supplies its own hand.
-            if (TryGetComponent<RuntimeFigureBody>(out var round) && round.TryFind(_fist, out var fist))
+            if (TryGetComponent<RuntimeFigureBody>(out var round) && round.TryFind(Fist, out var fist))
             {
                 fist.y -= Ring;
                 _light.position = new Vector3(fist.x, transform.position.y + LightAt, fist.z) + round.Heading * 0.6f; // a hand's breadth from the chest it would burn a hole into that as well
             }
             else
             {
-                fist = transform.position + Vector3.Cross(to, Vector3.up) * (_fist.x * _picture.bounds.size.y) + to * 0.09f;
+                fist = transform.position + Vector3.Cross(to, Vector3.up) * (Fist.x * _picture.bounds.size.y) + to * 0.09f;
                 fist.y = High - Ring;
             }
             _lantern.transform.position = fist;

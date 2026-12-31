@@ -56,6 +56,11 @@ namespace EmberCrpg.Presentation.Ember.Forge
             return entry.Picture;
         }
 
+        private const string Painted = "npc_local_";
+
+        /// <summary>Whether this picture was painted here, and is not the one of the library with another pose.</summary>
+        internal static bool IsPainted(UnityEngine.Object picture) => picture != null && picture.name.StartsWith(Painted, StringComparison.Ordinal);
+
         /// <summary>The head of that painting as it was painted larger, row by row from below. Null without one.</summary>
         internal static byte[] FaceOf(Texture2D painting) => painting != null && Faces.TryGetValue(painting, out var face) ? face : null;
 
@@ -69,7 +74,7 @@ namespace EmberCrpg.Presentation.Ember.Forge
             string words = $"full-body oil painting from head to boots of one {person}, wearing {clothes}{(longCloth ? "" : ", wool trousers")} and laced leather boots, standing straight facing the viewer, "
                 + $"arms relaxed at the sides, open empty hands{(longCloth ? ", hem above the boots" : "")}, soft even light, plain pale grey background, dark fantasy";
             var shape = ImageGenKindTemplate.For(AssetKind.NpcBillboard);
-            return new AssetGenerationRequest("npc_local_" + name, AssetSubjectKind.Npc, WorldStyle.DarkFantasyGrim, WorldGenre.Survival, "", PromptHash.Sha256(words), shape.Width, shape.Height,
+            return new AssetGenerationRequest(Painted + name, AssetSubjectKind.Npc, WorldStyle.DarkFantasyGrim, WorldGenre.Survival, "", PromptHash.Sha256(words), shape.Width, shape.Height,
                 Convert.ToUInt32(PromptHash.Sha256(name).Substring(0, 8), 16), words,
                 "portrait, close-up, text, watermark, frame, border, blurry, deformed, extra limbs, multiple people, cropped, side view, back view, holding, weapon, staff, cane, train, flowing cloth, wind, hands on hips, black shadows, scenery, landscape", steps: 4);
         }

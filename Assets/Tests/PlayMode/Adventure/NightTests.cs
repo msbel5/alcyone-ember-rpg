@@ -155,8 +155,25 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             yield return LookAt(figure.position + Vector3.up * 1.1f);
             PlayerRoutes.Picture("night-lamp-" + look);
             yield return Frames(3);
-            var frame = figure.Find("Billboard").GetComponent<SpriteRenderer>().bounds;
+            var picture = figure.Find("Billboard").GetComponent<SpriteRenderer>();
+            var frame = picture.bounds;
             var ring = figure.Find("WatchLantern").position + Vector3.up * 0.26f;
+            if (figure.GetComponent<RuntimeFigureBody>() is { IsShown: true }) // it holds the lamp in its own hand, wherever it looks
+            {
+                var skin = figure.GetComponentInChildren<SkinnedMeshRenderer>();
+                var now = new Mesh();
+                skin.BakeMesh(now, useScale: true);
+                float near = now.vertices.Min(spot => Vector3.Distance(skin.transform.TransformPoint(spot), ring));
+                Object.Destroy(now);
+                Note($"the ring is {near * 100f:0.0} cm from the skin, {(ring.y - frame.min.y) / frame.size.y:0.00} up");
+                Assert.That(near, Is.LessThan(0.1f), "corners of the skin lie three centimetres apart, and a fist is as thick");
+                yield break;
+            }
+            if (picture.sprite.name.StartsWith("npc_local_")) // painted anew, with the arms at the sides
+            {
+                Assert.That((ring.y - frame.min.y) / frame.size.y, Is.EqualTo(0.45f).Within(0.03f), "up");
+                yield break;
+            }
             var right = Vector3.Cross((Rig.position - figure.position).normalized, Vector3.up).normalized;
             Assert.That((ring.y - frame.min.y) / frame.size.y, Is.EqualTo(look == "art_knight" ? 0.455f : 0.84f).Within(0.03f), "up");
             Assert.That(Vector3.Dot(ring - figure.position, right) / frame.size.y, Is.EqualTo(look == "art_knight" ? 0.157f : 0.168f).Within(0.04f), "aside");
