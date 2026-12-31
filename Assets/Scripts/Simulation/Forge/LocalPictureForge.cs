@@ -15,7 +15,7 @@ namespace EmberCrpg.Simulation.Forge
     /// next one for the rest of the session; after a success a failed picture is only a failed picture.
     /// Used by one request at a time (see <see cref="GenerationManager"/>).
     /// </summary>
-    public sealed class LocalPictureForge : IAssetForge
+    public sealed class LocalPictureForge : IAssetForge, ISeriesForge
     {
         private readonly IReadOnlyList<(string Name, IAssetForge Forge)> _models;
         private readonly PictureRoom _room;
@@ -35,6 +35,9 @@ namespace EmberCrpg.Simulation.Forge
 
         public bool IsAvailable() => _models.Skip(_current).Any(model => model.Forge.IsAvailable());
 
+        /// <summary>Whether the first of its models still draws, and none was passed over for good.</summary>
+        public bool IsOnItsFirst => _current == 0;
+
         /// <summary>Whether the next picture may be begun. Asks the card and opens nothing. A model the card is too small for
         /// is passed over for good, any other one waits.</summary>
         public bool HasRoom()
@@ -44,6 +47,7 @@ namespace EmberCrpg.Simulation.Forge
                 int index = Pick();
                 var parts = (_models[index].Forge as IGraphicsLoad)?.Parts;
                 if (_room == null || parts == null || parts.Count == 0) { _waits = null; return true; }
+                if (PictureRoom.Turn.CurrentCount == 0) return false; // our own figure model is at it. That is over in a moment, and no reason to tell anybody
                 var (fits, ever, why) = _room.For(parts);
                 if (fits) { _waits = null; return true; }
                 if (!ever && index < _models.Count - 1)
@@ -70,16 +74,20 @@ namespace EmberCrpg.Simulation.Forge
         }
 
         public async Task<AssetGenerationResult> GenerateAsync(AssetGenerationRequest request, CancellationToken cancellationToken)
+            => (await GenerateAsync(new[] { request }, cancellationToken).ConfigureAwait(false))[0];
+
+        public async Task<AssetGenerationResult[]> GenerateAsync(IReadOnlyList<AssetGenerationRequest> requests, CancellationToken cancellationToken)
         {
             while (true)
             {
                 int index = Pick();
                 var (name, forge) = _models[index];
-                AssetGenerationResult result;
+                var results = new AssetGenerationResult[requests.Count];
                 _drawing = true;
                 try
                 {
-                    result = await forge.GenerateAsync(request, cancellationToken).ConfigureAwait(false);
+                    if (forge is ISeriesForge row) results = await row.GenerateAsync(requests, cancellationToken).ConfigureAwait(false);
+                    else for (int i = 0; i < results.Length; i++) results[i] = await forge.GenerateAsync(requests[i], cancellationToken).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -87,29 +95,30 @@ namespace EmberCrpg.Simulation.Forge
                 }
 
                 var log = EmberLog.For("Pictures");
-                if (result.IsPlaceholder) return result; // no model here at all
-                if (result.FailureReason == PictureRoom.TooLittle)
+                var (first, all) = (results[0], string.Join(", ", requests.Select(request => request.RequestId)));
+                if (first.IsPlaceholder) return results; // no model here at all
+                if (first.FailureReason == PictureRoom.TooLittle)
                 {
                     // The model is well, only its place was taken. It is asked again when there is room.
                     _room?.Pause();
                     HasRoom();
-                    log.Info($"{name} put {request.RequestId} off: {_waits}.");
-                    return result;
+                    log.Info($"{name} put {all} off: {_waits}.");
+                    return results;
                 }
-                if (result.Success)
+                if (first.Success)
                 {
                     _failure = null;
-                    _made++;
-                    _lastMilliseconds = result.GenerationTimeMs;
+                    _made += results.Length;
+                    _lastMilliseconds = first.GenerationTimeMs;
                     log.Info(FormattableString.Invariant(
-                        $"{name} drew {request.RequestId} in {result.GenerationTimeMs / 1000.0:0.0} s, memory {ProcessMemory.MegaBytes()} MB"));
-                    return new AssetGenerationResult(result.RequestId, result.ImageBytes, result.MimeType,
-                        result.GenerationTimeMs, true, string.Empty, source: name);
+                        $"{name} drew {all} in {first.GenerationTimeMs * results.Length / 1000.0:0.0} s, memory {ProcessMemory.MegaBytes()} MB"));
+                    return results.Select(result => new AssetGenerationResult(result.RequestId, result.ImageBytes, result.MimeType,
+                        result.GenerationTimeMs, result.Success, result.FailureReason, source: name)).ToArray();
                 }
 
-                _failure = result.FailureReason;
-                log.Warn(name + " could not draw " + request.RequestId + ": " + _failure);
-                if (_made > 0 || !_models.Skip(index + 1).Any(model => model.Forge.IsAvailable())) return result;
+                _failure = first.FailureReason;
+                log.Warn(name + " could not draw " + all + ": " + _failure);
+                if (_made > 0 || !_models.Skip(index + 1).Any(model => model.Forge.IsAvailable())) return results;
                 _current = index + 1;
             }
         }

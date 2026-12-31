@@ -121,6 +121,57 @@ namespace EmberCrpg.Tests.EditMode.Forge
             Assert.That(room.For(Part(5000)).Ever, Is.True);
         }
 
+        /// <summary>Found in the game: the figure model was opened while the painter drew. Its gigabyte counted as the painter's, and nobody was painted any more.</summary>
+        [Test]
+        public void WhatAnotherProgramTookMeanwhile_IsNotHeldAgainstAPartForEver()
+        {
+            var card = new Card(8192, budget: 8019, used: 1400);
+            var room = new PictureRoom(card) { PatienceSeconds = 0.3f };
+            var network = new PicturePart("network", 4898, 1250);
+            card.Used = 1400 + 4898 + 1250 + 1000;
+            room.Learn(network, 1400);
+            card.Used = 1400;
+            Assert.That(room.For(network).Fits, Is.False);
+            Thread.Sleep(400);
+            Assert.That(room.For(network).Fits, Is.True, "it is tried again with what it is known to take");
+
+            var small = new PicturePart("small", 1000, 200);
+            card.Used = 6000;
+            room.LearnTooLittle(small); // that is no guess
+            Assert.That(room.For(small).Fits, Is.False);
+            Thread.Sleep(400);
+            Assert.That(room.For(small).Fits, Is.False);
+        }
+
+        [Test]
+        public void WhileTheFigureModelIsAtIt_ThePainterHoldsBack_AndSaysNothing()
+        {
+            var forge = Forge(new Card(8000, budget: 7600, used: 900), new Painter(5000));
+            PictureRoom.Turn.Wait();
+            try { Assert.That((forge.HasRoom(), forge.Status().Stage), Is.EqualTo((false, ModelStage.Installed))); }
+            finally { PictureRoom.Turn.Release(); }
+            Assert.That(forge.HasRoom(), Is.True);
+        }
+
+        /// <summary>Found in the game: 6523 MB were free, 6532 were asked for with the margin, and two people were never painted.</summary>
+        [Test]
+        public void WhereOnlyTheMarginIsMissing_ItWaitsAWhile_AndNotForEver()
+        {
+            var card = new Card(8192, budget: 8019, used: 1496); // 6523 free
+            var room = new PictureRoom(card) { PatienceSeconds = 0.3f };
+            PicturePart network = new PicturePart("network", 4898, 1250), words = new PicturePart("words", 2650, 250);
+            Assert.That(room.For(words).Fits, Is.True);
+            Assert.That(room.For(words, network).Fits, Is.False, "the place on screen comes first");
+            Thread.Sleep(400);
+            Assert.That(room.For(words, network).Fits, Is.True);
+            Assert.That(room.For(words).Fits && room.For(network).Fits, Is.True, "the same picture opens one part after the other");
+
+            card.Used = 2400; // now the network itself has no room
+            Assert.That(room.For(network).Fits, Is.False);
+            Thread.Sleep(400);
+            Assert.That(room.For(network).Fits, Is.False, "that is never waived");
+        }
+
         private static LocalPictureForge Forge(Card card, Painter painter)
             => new LocalPictureForge(new[] { ("card", (IAssetForge)painter), ("processor", (IAssetForge)new Painter(0)) }, new PictureRoom(card));
 

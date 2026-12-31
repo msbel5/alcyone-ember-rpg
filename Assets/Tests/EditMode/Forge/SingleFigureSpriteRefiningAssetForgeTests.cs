@@ -54,6 +54,61 @@ namespace EmberCrpg.Tests.EditMode.Forge
             Assert.That(result.TouchesFrameEdge, Is.False);
         }
 
+        // A figure of 40 by 100 in a frame of 60 by 100: head, trunk and two legs. What lies beyond the frame is cut off.
+        [TestCase(0, 0, false, TestName = "The soles stand on the lower edge")]
+        [TestCase(0, -12, true, TestName = "The shins end at the lower edge")]
+        [TestCase(0, 6, true, TestName = "The hat is cut off")]
+        [TestCase(17, 0, true, TestName = "An arm is cut off")]
+        public void ConnectedComponentGate_KnowsAWholeFigureFromACutOne(int aside, int raised, bool cut)
+        {
+            bool Figure(int x, int y) => y >= 4 && y < 20 && x >= 24 && x < 36 || y >= 20 && y < 60 && x >= 14 && x < 46 // head and trunk
+                || y >= 60 && y < 96 && (x >= 18 && x < 25 || x >= 35 && x < 42) // legs
+                || y >= 96 && y < 98 && (x >= 18 && x < 27 || x >= 33 && x < 42) || y >= 98 && y < 100 && (x >= 20 && x < 23 || x >= 37 && x < 40); // boots, and the soles they stand on
+            var gate = new ConnectedComponentSingleFigureGate(1, 4, 0.7f, 0.42f, 2);
+            var result = gate.Evaluate(new MatteResult(60, 100, BuildAlpha(60, 100, (x, y) => Figure(x - aside, y + raised) ? (byte)255 : (byte)0)));
+            Assert.That(result.IsSingleFigure, Is.True);
+            Assert.That(result.TouchesFrameEdge, Is.EqualTo(cut));
+        }
+
+        [Test]
+        public async Task OfSeveralCandidates_TheBestIsKept_AndTheyAreAskedForTogether()
+        {
+            var forge = new TogetherForge(3);
+            var options = new SingleFigureRefinementOptions(6, 1, 1, 4, 0.7f, candidates: 3, judge: (rgba, width, height) => width);
+            byte[] Bar(int wide) => BuildAlpha(12, 12, (x, y) => x >= 2 && x < 2 + wide && y >= 1 && y <= 9 ? (byte)255 : (byte)0);
+            var refiner = new SingleFigureSpriteRefiner(forge, new SequenceMatteService(new MatteResult(12, 12, Bar(2)), new MatteResult(12, 12, Bar(5)), new MatteResult(12, 12, Bar(3))),
+                new ConnectedComponentSingleFigureGate(1, 4, 0.7f, 0.42f, 2), new FixedSizeCodec(12), options, _ => true, null);
+            var result = await refiner.GenerateAsync(new AssetGenerationRequest("npc_x", AssetSubjectKind.Npc, default, default, "", "hash", 12, 12, 40, "p", "n"), CancellationToken.None);
+            Assert.That(result.Success, Is.True);
+            Assert.That(result.ImageBytes[0], Is.EqualTo(5 + 2), "the widest one, with a dot of air on both sides");
+            Assert.That(forge.Seeds, Is.EquivalentTo(new uint[] { 40, 41, 42 }));
+        }
+
+        // Answers nobody before all of them have asked.
+        private sealed class TogetherForge : IAssetForge
+        {
+            public readonly System.Collections.Generic.List<uint> Seeds = new System.Collections.Generic.List<uint>();
+            private readonly TaskCompletionSource<bool> _all = new TaskCompletionSource<bool>();
+            private readonly int _count;
+            public TogetherForge(int count) => _count = count;
+            public bool IsAvailable() => true;
+
+            public async Task<AssetGenerationResult> GenerateAsync(AssetGenerationRequest request, CancellationToken end)
+            {
+                lock (Seeds) { Seeds.Add(request.Seed); if (Seeds.Count == _count) _all.SetResult(true); }
+                await _all.Task;
+                return new AssetGenerationResult(request.RequestId, new byte[] { 1 }, "image/png", 1, true, "");
+            }
+        }
+
+        private sealed class FixedSizeCodec : ISpriteImageCodec
+        {
+            private readonly int _side;
+            public FixedSizeCodec(int side) => _side = side;
+            public SpriteImageFrame Decode(byte[] bytes) => new SpriteImageFrame(_side, _side, new byte[_side * _side * 4]);
+            public byte[] Encode(SpriteImageFrame frame) => new[] { (byte)frame.Width };
+        }
+
         [Test]
         public async Task MissingMatte_NeverReturnsAnUncutBody()
         {

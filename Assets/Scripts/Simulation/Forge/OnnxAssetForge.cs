@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using EmberCrpg.Domain.Forge;
@@ -20,7 +21,14 @@ namespace EmberCrpg.Simulation.Forge
         PreferCuda = 1,
     }
 
-    public sealed class OnnxAssetForge : IAssetForge, IGraphicsLoad, IDisposable
+    /// <summary>A painter that opens its models once for a whole row of pictures. That is what takes the time.</summary>
+    public interface ISeriesForge
+    {
+        /// <returns>One result for each request, in their order.</returns>
+        Task<AssetGenerationResult[]> GenerateAsync(IReadOnlyList<AssetGenerationRequest> requests, CancellationToken cancellationToken);
+    }
+
+    public sealed class OnnxAssetForge : IAssetForge, ISeriesForge, IGraphicsLoad, IDisposable
     {
         public const string TextEncoderKey = "text_encoder";
         public const string TextEncoder2Key = "text_encoder_2";
@@ -29,7 +37,7 @@ namespace EmberCrpg.Simulation.Forge
         public const string TokenizerVocabKey = "tokenizer_vocab";
         public const string TokenizerMergesKey = "tokenizer_merges";
 
-        // Two painters would open the same gigabytes twice: an old one may still draw while a new one is set up.
+        // Two painters would open the same gigabytes twice: an old one may still draw while a new one is set up. On the card it is everybody's turn.
         private static readonly SemaphoreSlim OneAtATime = new SemaphoreSlim(1);
 
         private readonly OnnxModelBundle _models;
@@ -101,38 +109,30 @@ namespace EmberCrpg.Simulation.Forge
             return !PlaceholderMode && _pipeline.ProbeAvailability(out error);
         }
 
-        public Task<AssetGenerationResult> GenerateAsync(AssetGenerationRequest request, CancellationToken cancellationToken)
-        {
-            if (request == null) throw new ArgumentNullException(nameof(request));
+        public async Task<AssetGenerationResult> GenerateAsync(AssetGenerationRequest request, CancellationToken cancellationToken)
+            => (await GenerateAsync(new[] { request ?? throw new ArgumentNullException(nameof(request)) }, cancellationToken).ConfigureAwait(false))[0];
 
+        public Task<AssetGenerationResult[]> GenerateAsync(IReadOnlyList<AssetGenerationRequest> requests, CancellationToken cancellationToken)
+        {
             return Task.Run(async () =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var stopwatch = Stopwatch.StartNew();
                 EnsureInitialised();
-
+                // EMB-042: mark provenance — these bytes are a fallback, not a real generation.
                 if (PlaceholderMode)
-                {
-                    var bytes = PlaceholderPng(request);
-                    stopwatch.Stop();
-                    return new AssetGenerationResult(
-                        request.RequestId,
-                        bytes,
-                        "image/png",
-                        stopwatch.ElapsedMilliseconds,
-                        true,
-                        LastInitError,
-                        isPlaceholder: true); // EMB-042: mark provenance — these bytes are a fallback, not a real generation.
-                }
+                    return requests.Select(request => new AssetGenerationResult(request.RequestId, PlaceholderPng(request), "image/png",
+                        stopwatch.ElapsedMilliseconds, true, LastInitError, isPlaceholder: true)).ToArray();
 
                 try
                 {
-                    byte[] pngBytes;
-                    await OneAtATime.WaitAsync(cancellationToken).ConfigureAwait(false);
-                    try { pngBytes = await _pipeline.RunAsync(request, cancellationToken).ConfigureAwait(false); }
-                    finally { OneAtATime.Release(); }
-                    stopwatch.Stop();
-                    return new AssetGenerationResult(request.RequestId, pngBytes, "image/png", stopwatch.ElapsedMilliseconds, true, string.Empty);
+                    byte[][] pictures;
+                    var turn = UsesCuda ? PictureRoom.Turn : OneAtATime;
+                    await turn.WaitAsync(cancellationToken).ConfigureAwait(false);
+                    try { pictures = await _pipeline.RunAsync(requests, cancellationToken).ConfigureAwait(false); }
+                    finally { turn.Release(); }
+                    long each = stopwatch.ElapsedMilliseconds / requests.Count;
+                    return requests.Select((request, i) => new AssetGenerationResult(request.RequestId, pictures[i], "image/png", each, true, string.Empty)).ToArray();
                 }
                 catch (OperationCanceledException)
                 {
@@ -140,13 +140,12 @@ namespace EmberCrpg.Simulation.Forge
                 }
                 catch (Exception ex)
                 {
-                    stopwatch.Stop();
                     if (!(ex is InsufficientMemoryException) && OnnxSessionFactory.IsOutOfRoom(ex)) _sessions.LearnTooLittle();
                     var reason = OnnxSessionFactory.IsOutOfRoom(ex) ? PictureRoom.TooLittle
                         : Flavor == OnnxDiffusionFlavor.SdxlTurbo && OnnxSessionFactory.IsCudaProviderFailure(ex)
                         ? "sdxl_requires_cuda"
                         : "onnx_inference_failed:" + ex.GetType().Name;
-                    return new AssetGenerationResult(request.RequestId, null, "image/png", stopwatch.ElapsedMilliseconds, false, reason);
+                    return requests.Select(request => new AssetGenerationResult(request.RequestId, null, "image/png", stopwatch.ElapsedMilliseconds, false, reason)).ToArray();
                 }
             }, cancellationToken);
         }
@@ -193,7 +192,7 @@ namespace EmberCrpg.Simulation.Forge
 
     internal interface IDiffusionPipeline
     {
-        Task<byte[]> RunAsync(AssetGenerationRequest request, CancellationToken cancellationToken);
+        Task<byte[][]> RunAsync(IReadOnlyList<AssetGenerationRequest> requests, CancellationToken cancellationToken);
         bool ProbeAvailability(out string error);
     }
 
@@ -221,6 +220,7 @@ namespace EmberCrpg.Simulation.Forge
         public string TextEncoder2 { get; }
         public string Unet { get; }
         public string VaeDecoder { get; }
+        public string VaeEncoder => DeriveSiblingModel(VaeDecoder, "vae_encoder");
         public string TokenizerVocab { get; }
         public string TokenizerMerges { get; }
         public string TokenizerConfig { get; }
@@ -277,7 +277,11 @@ namespace EmberCrpg.Simulation.Forge
                 Part(Unet, flavor == OnnxDiffusionFlavor.SdxlTurbo ? 700L : 2400L),
                 Part(VaeDecoder, 950L),
             };
-            if (flavor == OnnxDiffusionFlavor.SdxlTurbo) parts.Add(Part(TextEncoder2, 250L));
+            if (flavor == OnnxDiffusionFlavor.SdxlTurbo)
+            {
+                parts.Add(Part(TextEncoder2, 250L));
+                parts.Add(Part(VaeEncoder, 950L));
+            }
             return _parts = parts;
         }
 

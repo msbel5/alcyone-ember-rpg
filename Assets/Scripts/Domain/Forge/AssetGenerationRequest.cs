@@ -27,7 +27,9 @@ namespace EmberCrpg.Domain.Forge
             string negativePrompt,
             int timeoutSeconds = 300,
             string modelHint = "",
-            int steps = 1)
+            int steps = 1,
+            byte[] over = null,
+            float anew = 0f)
         {
             if (string.IsNullOrWhiteSpace(requestId)) throw new ArgumentException("RequestId is required.", nameof(requestId));
             if (string.IsNullOrWhiteSpace(promptHash)) throw new ArgumentException("PromptHash is required.", nameof(promptHash));
@@ -49,6 +51,9 @@ namespace EmberCrpg.Domain.Forge
             TimeoutSeconds = timeoutSeconds;
             ModelHint = modelHint ?? string.Empty;
             Steps = steps < 1 ? 1 : steps;
+            if (over != null && over.Length != width * height * 4) throw new ArgumentException("The picture has another size.", nameof(over));
+            Over = over;
+            Anew = over == null ? 1f : Math.Clamp(anew, 0f, 1f);
         }
 
         public string RequestId { get; }
@@ -74,6 +79,16 @@ namespace EmberCrpg.Domain.Forge
         /// <summary>Diffusion fidelity steps — a CONFIG VARIABLE (default 1), not a hardcoded constant.
         /// The pipeline honours this; set it per AssetKind via ImageGenKindTemplate / ImageGenSpec.Steps.</summary>
         public int Steps { get; }
+
+        /// <summary>A picture that is painted over: red, green, blue and solid, row by row from above. Null for a new one.</summary>
+        public byte[] Over { get; }
+
+        /// <summary>How much of it is painted anew, from nought to one.</summary>
+        public float Anew { get; }
+
+        /// <summary>The same with another seed or in another size.</summary>
+        public AssetGenerationRequest With(uint seed, int width, int height) => new AssetGenerationRequest(RequestId, Subject, Style, Genre, MoodKeyword, PromptHash,
+            width, height, seed, Prompt, NegativePrompt, TimeoutSeconds, ModelHint, Steps, width == Width && height == Height ? Over : null, Anew);
     }
 }
 

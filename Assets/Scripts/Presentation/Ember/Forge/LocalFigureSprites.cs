@@ -11,8 +11,8 @@ using UnityEngine;
 
 namespace EmberCrpg.Presentation.Ember.Forge
 {
-    // Only library sketches with no model provenance need a new painting. The local queue cuts
-    // out a single full body. A portrait, a placeholder, or a remote provider cannot enter this path.
+    // Sketches of the library need a new painting, and its finished pictures get one where the good painter is at home. The
+    // local queue cuts out a single full body. A portrait, a placeholder, or a remote provider cannot enter this path.
     internal static class LocalFigureSprites
     {
         private sealed class Entry
@@ -25,6 +25,16 @@ namespace EmberCrpg.Presentation.Ember.Forge
         private static readonly Dictionary<string, Entry> Pictures = new();
 
         internal static int Revision { get; private set; }
+
+        /// <summary>Whether SDXL Turbo paints people here on the graphics card. They look better than those of the library.</summary>
+        internal static bool HasFinePainter => ForgeLocator.AssetForge is SingleFigureRefiningAssetForge && IsFine();
+
+        /// <summary>Set by whoever starts the models of this computer.</summary>
+        internal static Func<bool> IsFine { get; set; } = () => false;
+
+        /// <summary>It was tried with the models of today, and nobody came of it.</summary>
+        internal static bool GaveUp(string name) =>
+            !string.IsNullOrEmpty(name) && Pictures.TryGetValue(name, out var entry) && !entry.Busy && entry.Picture == null && entry.Generation == FigureForge.Generation;
 
         internal static bool Pending(string name) =>
             !string.IsNullOrEmpty(name) && Pictures.TryGetValue(name, out var entry) && entry.Busy;
@@ -46,17 +56,22 @@ namespace EmberCrpg.Presentation.Ember.Forge
             return entry.Picture;
         }
 
-        private static AssetGenerationRequest RequestFor(string name) => FigureRequest(name, legacy: false);
+        /// <summary>The head of that painting as it was painted larger, row by row from below. Null without one.</summary>
+        internal static byte[] FaceOf(Texture2D painting) => painting != null && Faces.TryGetValue(painting, out var face) ? face : null;
 
-        private static AssetGenerationRequest FigureRequest(string name, bool legacy)
+        private static readonly Dictionary<Texture2D, byte[]> Faces = new();
+
+        private static AssetGenerationRequest FigureRequest(string name)
         {
             var (person, clothes) = FigureLooks.Of(name);
-            string description = legacy
-                ? $"one {person} wearing {clothes}, standing alone, head to boots, both feet visible, hands apart, oil painting"
-                : $"one {person}, facing forward, clear eyes, softly lit face, wearing {clothes}, standing alone, head to boots, both feet visible, hands apart, detailed oil painting";
-            return PromptComposers.Of("npc_local_" + name, AssetKind.NpcBillboard, description,
-                WorldStyle.DarkFantasyGrim, WorldGenre.Survival, "", Convert.ToUInt32(PromptHash.Sha256(name).Substring(0, 8), 16),
-                PromptComposers.BaseNegative + ", cropped, multiple people, extra limbs, side view, back view");
+            // Where nobody names legs and boots the painter ends at the knees. The text model reads 77 pieces of words and not one more.
+            bool longCloth = clothes.Contains("robe") || clothes.Contains("gown") || clothes.Contains("dress");
+            string words = $"full-body oil painting from head to boots of one {person}, wearing {clothes}{(longCloth ? "" : ", wool trousers")} and laced leather boots, standing straight facing the viewer, "
+                + $"arms relaxed at the sides, open empty hands{(longCloth ? ", hem above the boots" : "")}, soft even light, plain pale grey background, dark fantasy";
+            var shape = ImageGenKindTemplate.For(AssetKind.NpcBillboard);
+            return new AssetGenerationRequest("npc_local_" + name, AssetSubjectKind.Npc, WorldStyle.DarkFantasyGrim, WorldGenre.Survival, "", PromptHash.Sha256(words), shape.Width, shape.Height,
+                Convert.ToUInt32(PromptHash.Sha256(name).Substring(0, 8), 16), words,
+                "portrait, close-up, text, watermark, frame, border, blurry, deformed, extra limbs, multiple people, cropped, side view, back view, holding, weapon, staff, cane, train, flowing cloth, wind, hands on hips, black shadows, scenery, landscape", steps: 4);
         }
 
         private static async Task Paint(string name, Entry entry, SingleFigureRefiningAssetForge painter,
@@ -64,20 +79,10 @@ namespace EmberCrpg.Presentation.Ember.Forge
         {
             try
             {
-                var request = RequestFor(name);
+                var request = FigureRequest(name);
                 // Keep approved cut-outs separate from older unmasked image results.
                 var cache = new AssetForgeCache(System.IO.Path.Combine(folder ?? Application.persistentDataPath, "local-figures"));
-                // A changed prompt must not replace the face of someone already in a saved world.
-                string path = cache.PathFor(request);
-                bool stored = false;
-                if (checkDisk)
-                {
-                    var previous = FigureRequest(name, legacy: true);
-                    string existing = await Task.Run(() => cache.TryRead(request, out _) ? path :
-                        cache.TryRead(previous, out _) ? cache.PathFor(previous) : null, end);
-                    stored = existing != null;
-                    path = existing ?? path;
-                }
+                bool stored = checkDisk && await Task.Run(() => cache.TryRead(request, out _), end);
                 end.ThrowIfCancellationRequested();
                 if (!stored)
                 {
@@ -94,14 +99,21 @@ namespace EmberCrpg.Presentation.Ember.Forge
                         EmberLog.For("Figures").Info($"keeping sketch figure:{name} reason:painting rejected");
                         return;
                     }
-                    await Task.Run(() => cache.Write(request, result), end);
+                    await Task.Run(async () =>
+                    {
+                        var (figure, large) = await FigureFace.Finish(painter, request, result, end).ConfigureAwait(false);
+                        if (large != null) cache.WriteBeside(request, "face", large);
+                        cache.Write(request, figure);
+                    }, end);
                 }
                 end.ThrowIfCancellationRequested();
-                entry.Picture = GeneratedCoreSpriteLoader.LoadSprite(path, request.RequestId, true);
+                byte[] face = await Task.Run(() => FromBelow(cache.ReadBeside(request, "face")), end);
+                entry.Picture = GeneratedCoreSpriteLoader.LoadSprite(cache.PathFor(request), request.RequestId, true);
                 if (entry.Picture != null)
                 {
+                    if (face != null) Faces[entry.Picture.texture] = face;
                     Revision++;
-                    EmberLog.For("Figures").Info($"local sprite figure:{name} cached:{stored}");
+                    EmberLog.For("Figures").Info($"local sprite figure:{name} cached:{stored} face:{face != null}");
                 }
             }
             catch (OperationCanceledException) { }
@@ -110,6 +122,17 @@ namespace EmberCrpg.Presentation.Ember.Forge
                 EmberLog.For("Figures").Info($"keeping sketch figure:{name} reason:{e.GetBaseException().GetType().Name}");
             }
             finally { entry.Busy = false; }
+        }
+
+        private static byte[] FromBelow(byte[] png)
+        {
+            if (png == null) return null;
+            var frame = new OnnxPngSpriteImageCodec().Decode(png);
+            if (frame.Width != FigureFace.Side || frame.Height != FigureFace.Side) return null;
+            var rows = new byte[frame.Rgba.Length];
+            int row = frame.Width * 4;
+            for (int y = 0; y < frame.Height; y++) Buffer.BlockCopy(frame.Rgba, y * row, rows, (frame.Height - 1 - y) * row, row);
+            return rows;
         }
     }
 }

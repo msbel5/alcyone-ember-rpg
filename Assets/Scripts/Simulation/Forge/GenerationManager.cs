@@ -16,6 +16,9 @@ namespace EmberCrpg.Simulation.Forge
         /// <summary>Decoration beyond this many waiting pictures is refused. Its owner may ask again later.</summary>
         public const int MaxWaitingBackground = 16;
 
+        // Three people with three tries each. More at once would be quicker still, but a portrait somebody waits for has to wait for all of them.
+        private const int RowOfNearby = 9;
+
         private readonly IAssetForge _forge;
         private readonly IResourceProbe _resourceProbe;
         private readonly Func<bool> _holdBackground, _hasRoom;
@@ -117,46 +120,67 @@ namespace EmberCrpg.Simulation.Forge
         {
             while (true)
             {
-                Job job;
+                var jobs = new List<Job>();
                 try
                 {
-                    var request = await _queue.DequeueAsync(_closed.Token, _holdBackground, _hasRoom).ConfigureAwait(false);
-                    lock (_gate)
-                    {
-                        if (!_jobs.TryGetValue(KeyOf(request), out job) || job.Running) continue;
-                        job.Running = true;
-                    }
+                    Start(await _queue.DequeueAsync(_closed.Token, _holdBackground, _hasRoom).ConfigureAwait(false), jobs);
+                    if (jobs.Count > 0 && jobs[0].Priority == AssetForgePriority.Nearby && _forge is ISeriesForge)
+                        foreach (var request in _queue.TakeMore(AssetForgePriority.Nearby, RowOfNearby - 1)) Start(request, jobs);
                 }
                 catch (OperationCanceledException)
                 {
                     return;
                 }
+                if (jobs.Count == 0) continue;
 
-                AssetGenerationResult result = null;
+                AssetGenerationResult[] results = null;
                 Exception failure = null;
-                try
+                // It is stopped when nobody wants any of them.
+                int wanted = jobs.Count;
+                using (var stop = new CancellationTokenSource())
                 {
-                    result = await _forge.GenerateAsync(ApplyResourceGuard(job.Request), job.Stop.Token).ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    failure = ex;
-                }
-
-                if (failure == null && result?.FailureReason == PictureRoom.TooLittle && _hasRoom != null)
-                {
-                    lock (_gate)
+                    var asks = jobs.Select(job => job.Stop.Token.Register(() => { if (Interlocked.Decrement(ref wanted) == 0) stop.Cancel(); })).ToList();
+                    try
                     {
-                        job.Running = false; // whoever waits for it goes on waiting
-                        if (_jobs.ContainsKey(job.Key)) _ = _queue.EnqueueAsync(job.Request, job.Priority, job.Stop.Token);
+                        var requests = jobs.Select(job => ApplyResourceGuard(job.Request)).ToList();
+                        results = jobs.Count > 1 ? await ((ISeriesForge)_forge).GenerateAsync(requests, stop.Token).ConfigureAwait(false)
+                            : new[] { await _forge.GenerateAsync(requests[0], stop.Token).ConfigureAwait(false) };
                     }
-                    continue;
+                    catch (Exception ex)
+                    {
+                        failure = ex;
+                    }
+                    foreach (var ask in asks) ask.Dispose();
                 }
 
-                lock (_gate) Forget(job);
-                if (failure == null) job.Done.TrySetResult(result);
-                else if (failure is OperationCanceledException) job.Done.TrySetCanceled();
-                else job.Done.TrySetException(failure);
+                for (int i = 0; i < jobs.Count; i++)
+                {
+                    var job = jobs[i];
+                    if (failure == null && results[i]?.FailureReason == PictureRoom.TooLittle && _hasRoom != null)
+                    {
+                        lock (_gate)
+                        {
+                            job.Running = false; // whoever waits for it goes on waiting
+                            if (_jobs.ContainsKey(job.Key)) _ = _queue.EnqueueAsync(job.Request, job.Priority, job.Stop.Token);
+                        }
+                        continue;
+                    }
+                    lock (_gate) Forget(job);
+                    if (failure == null) job.Done.TrySetResult(results[i]);
+                    else if (failure is OperationCanceledException) job.Done.TrySetCanceled();
+                    else job.Done.TrySetException(failure);
+                }
+            }
+        }
+
+        // A hurried request stands in the queue twice. Whoever comes second finds it running or gone.
+        private void Start(AssetGenerationRequest request, List<Job> jobs)
+        {
+            lock (_gate)
+            {
+                if (!_jobs.TryGetValue(KeyOf(request), out var job) || job.Running) return;
+                job.Running = true;
+                jobs.Add(job);
             }
         }
 
@@ -182,21 +206,7 @@ namespace EmberCrpg.Simulation.Forge
             }
 
             // Resource guard decision: downscale heavy requests before forge execution to reduce OOM risk.
-            return new AssetGenerationRequest(
-                requestId: request.RequestId,
-                subject: request.Subject,
-                style: request.Style,
-                genre: request.Genre,
-                moodKeyword: request.MoodKeyword,
-                promptHash: request.PromptHash,
-                width: 512,
-                height: 512,
-                seed: request.Seed,
-                prompt: request.Prompt,
-                negativePrompt: request.NegativePrompt,
-                timeoutSeconds: request.TimeoutSeconds,
-                modelHint: request.ModelHint,
-                steps: request.Steps);
+            return request.With(request.Seed, 512, 512);
         }
 
         private static long EstimateRequiredVideoMemoryMb(int width, int height)

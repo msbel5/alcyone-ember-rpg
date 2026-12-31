@@ -78,5 +78,26 @@ namespace EmberCrpg.Simulation.Forge
                 await Task.Delay(200, cancellationToken).ConfigureAwait(false);
             }
         }
+
+        /// <summary>Whoever else waits just as urgently, to be painted in one go with the first. What is only painted over comes before what is
+        /// begun: somebody who lacks nothing but the face is nearly there.</summary>
+        public List<AssetGenerationRequest> TakeMore(AssetForgePriority priority, int most)
+        {
+            var more = new List<AssetGenerationRequest>();
+            lock (_gate)
+            {
+                var waiting = new List<AssetGenerationRequest>(_queues[(int)priority]);
+                while (more.Count < most && waiting.Count > 0 && _items.Wait(0))
+                {
+                    int next = Math.Max(0, waiting.FindIndex(request => request.Over != null));
+                    more.Add(waiting[next]);
+                    waiting.RemoveAt(next);
+                    _count--;
+                    _slots.Release();
+                }
+                _queues[(int)priority] = new Queue<AssetGenerationRequest>(waiting);
+            }
+            return more;
+        }
     }
 }

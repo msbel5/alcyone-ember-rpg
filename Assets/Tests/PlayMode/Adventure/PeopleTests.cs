@@ -34,7 +34,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         }
 
         // Somebody for the camera alone, put together as those who live in the town are.
-        private static Person Put(string figure, Vector3 spot, bool needsPainting = false)
+        private static Person Put(string figure, Vector3 spot, bool needsPainting = false, bool willDo = false)
         {
             var one = new Person { Root = new GameObject("Shown " + figure) };
             one.Root.transform.position = spot;
@@ -48,7 +48,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             board.transform.localScale = Vector3.one * (tall / one.Picture.sprite.bounds.size.y);
             RuntimeFigureLight.On(one.Picture, one.Root.transform);
             board.AddComponent<CameraFacingBillboard>();
-            RuntimeFigureBody.On(one.Root, one.Picture, figure, tall, foe: false, needsPainting: needsPainting);
+            RuntimeFigureBody.On(one.Root, one.Picture, figure, tall, foe: false, needsPainting: needsPainting, willDo: willDo);
             one.Body = one.Root.GetComponent<RuntimeFigureBody>();
             return one;
         }
@@ -64,28 +64,57 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             }
         }
 
+        // SceneDriver takes the models away between routes, even where the menu was already open. Whoever lives in a town asks for a painter as the town is built.
+        private IEnumerator ThePainterComes()
+        {
+            if (!InTheMenu) yield return ToTheMenu();
+            ForgeRuntimeHelpers.EnsureForgeBootstrap();
+            yield return Until(() => ForgeLocator.AssetForge != null, "local model bootstrap");
+            yield return Frames(3);
+        }
+
         private static readonly string[] Subjects = { "art_merchant_pedlar", "art_blacksmith", "art_guard_watchman", "art_scholar_reader", "npc_artisan" };
         private static bool LocalPaintings => System.Environment.GetCommandLineArgs().Contains("--ember-play-local-paintings");
 
-        // Commission one figure at a time in the menu. The in-town route can then use
-        // the same five sources without competing for VRAM or blocking world playback.
+        // All five are asked for in the menu at once, as a street does it. So the painter opens its models once for several of them. The route
+        // through the town can then use the same five without competing for the graphics card.
         [UnityTest]
         public IEnumerator LocalForge_PaintAndSculptFive()
         {
             if (!LocalPaintings) Assert.Ignore("Explicit GPU test with a local painting pack.");
-            foreach (var art in Subjects)
-                yield return Auto_SpriteUntilItsOwnLocalBodyArrives(art);
+            yield return ThePainterComes();
+            NeedsTheModel();
+            RuntimePlayerSettings.People = RuntimePlayerSettings.HumanDetail.Auto;
+            var eye = UnityEngine.Camera.main;
+            bool created = eye == null;
+            if (created) (eye = new GameObject("Figure test eye").AddComponent<UnityEngine.Camera>()).tag = "MainCamera";
+            float asked = Time.realtimeSinceStartup;
+            var all = Subjects.Select((art, i) => Put(art, eye.transform.position + eye.transform.forward * 4f + eye.transform.right * (i - 2f), needsPainting: true)).ToList();
+            try
+            {
+                for (int done = 0; done < all.Count;)
+                {
+                    Assert.That(all.All(one => one.Body.IsShown || one.Picture.enabled && one.Picture.sprite != null), Is.True, "there is always something to see");
+                    Assert.That(Time.realtimeSinceStartup - asked, Is.LessThan(600f), FigureForge.State);
+                    yield return null;
+                    int now = all.Count(one => one.Body.IsShown);
+                    if (now > done) Note($"{now} of {all.Count} in the round after {Time.realtimeSinceStartup - asked:0.0} s");
+                    done = now;
+                }
+                Assert.That(all.All(one => one.Body.FromForge && one.Picture.sprite.name.StartsWith("npc_local_")), Is.True);
+            }
+            finally
+            {
+                foreach (var one in all) Object.Destroy(one.Root);
+                if (created) Object.Destroy(eye.gameObject);
+            }
         }
 
         // No town or other paintings compete for the model. Run once cold and again from disk.
         [UnityTest]
         public IEnumerator Auto_SpriteUntilItsOwnLocalBodyArrives([Values("art_merchant_pedlar", "art_blacksmith")] string art)
         {
-            if (!InTheMenu) yield return ToTheMenu();
-            // SceneDriver removes the previous models between routes, even if the menu was already open.
-            ForgeRuntimeHelpers.EnsureForgeBootstrap();
-            yield return Until(() => ForgeLocator.AssetForge != null, "local model bootstrap");
-            yield return Frames(3);
+            yield return ThePainterComes();
             NeedsTheModel();
             var eye = UnityEngine.Camera.main;
             var created = eye == null;
@@ -214,9 +243,9 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                     yield return Frames(32);
                     var renderer = one.Root.GetComponentInChildren<SkinnedMeshRenderer>();
                     Assert.That(renderer.sharedMaterial.shader.name, Is.EqualTo("Ember/PaintedFigure"), "missing or unsupported player shader");
-                    var detail = renderer.sharedMesh.colors32;
-                    Assert.That(detail.Any(pixel => pixel.r == 255) && detail.Any(pixel => pixel.r == 0),
-                        Is.True, "the face and the rest of the figure must use different filtering");
+                    var cloth = (Texture2D)renderer.sharedMaterial.mainTexture;
+                    Assert.That((cloth.width, cloth.height, cloth.format), Is.EqualTo((Sculpture.Wide, Sculpture.High, TextureFormat.DXT1)));
+                    Assert.That(cloth.mipmapCount, Is.GreaterThan(8), "from afar it is drawn from a smaller copy");
                     if (LocalPaintings) Assert.That(one.Picture.sprite.name, Is.EqualTo("npc_local_" + art));
                     yield return Pair(one.Body, one.Picture, art);
                     if (art == "art_merchant_pedlar")
@@ -314,6 +343,25 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             finally { Object.Destroy(one.Root); }
         }
 
+        /// <summary>Nobody waits for a better picture where nobody paints one. In the player it is run with --ember-pictures-cpu.</summary>
+        [UnityTest]
+        public IEnumerator WithoutTheGoodPainter_ThePictureOfTheLibraryGetsTheBody()
+        {
+            yield return ThePainterComes();
+            yield return NewAdventure();
+            NeedsTheModel();
+            if (Object.FindFirstObjectByType<ForgeBootstrap>().PictureStatus.Model.StartsWith("SDXL")) Assert.Ignore("it is here");
+            RuntimePlayerSettings.PeopleInTheRound = true;
+            var one = Put("art_scholar_clerk", Floor(Rig.position + Rig.forward * 3f), needsPainting: true, willDo: true);
+            try
+            {
+                var source = one.Picture.sprite;
+                yield return Soon(() => one.Body.IsShown, "its body", 120f);
+                Assert.That(one.Picture.sprite, Is.SameAs(source));
+            }
+            finally { Object.Destroy(one.Root); }
+        }
+
         [UnityTest]
         public IEnumerator AFigure_GetsABodyOutOfItsPicture_ThatWalksAndLies([Values("art_guard_watchman", "art_scholar_reader", "art_blacksmith")] string figure)
         {
@@ -391,10 +439,60 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             Object.Destroy(one.Root);
         }
 
-        /// <summary>Everybody who has a picture in a row, for the eye, and how long it takes to make them all.</summary>
+        /// <summary>Forty people who walk before the camera, then a hundred, against the same people as pictures. The numbers are for the notes. In the
+        /// round none of the slower pictures takes longer than thirty in a second allow.</summary>
+        [UnityTest]
+        public IEnumerator ACrowdInTheRound_IsDrawnInTime()
+        {
+            if (Application.isEditor || Application.isBatchMode) Assert.Ignore("Needs the windowed test player.");
+            yield return NewAdventure();
+            NeedsTheModel();
+            int sync = QualitySettings.vSyncCount;
+            QualitySettings.vSyncCount = 0;
+            var names = new[] { "art_bard", "art_beggar_fixed", "art_farmer_field", "art_guard_watchman", "art_innkeeper_cook", "art_knight", "art_merchant_broker", "art_noble_elder", "art_sage", "art_scholar_clerk" };
+            var all = new List<Person>();
+            Vector3 ahead = Rig.forward, right = Rig.right, from = Rig.position;
+            try
+            {
+                foreach (int count in new[] { 40, 100 })
+                {
+                    for (int i = all.Count; i < count; i++) all.Add(Put(names[i % names.Length], Floor(from + ahead * (5f + i / 10 * 1.5f) + right * ((i % 10 - 4.5f) * 1.1f))));
+                    var middles = all.Select(one => one.Root.transform.position).ToList();
+                    foreach (var kind in new[] { RuntimePlayerSettings.HumanDetail.Light, RuntimePlayerSettings.HumanDetail.Sculpted })
+                    {
+                        RuntimePlayerSettings.People = kind;
+                        bool round = kind == RuntimePlayerSettings.HumanDetail.Sculpted;
+                        yield return Soon(() => all.All(one => one.Body.IsShown == round), "everybody " + kind, 240f);
+                        var times = new List<float>();
+                        for (int frame = 0; frame < 360; frame++)
+                        {
+                            for (int i = 0; i < all.Count; i++) all[i].Root.transform.position = middles[i] + Quaternion.Euler(0f, frame * 3f + i * 37f, 0f) * Vector3.forward * 0.5f;
+                            float began = Time.realtimeSinceStartup;
+                            yield return null;
+                            if (frame >= 60) times.Add((Time.realtimeSinceStartup - began) * 1000f);
+                        }
+                        times.Sort();
+                        Note($"{count} people {(round ? "in the round" : "as pictures")}: {times.Average():0.0} ms a picture, the slower ones {times[(int)(times.Count * 0.95f)]:0.0} ms, {(round ? all.Sum(one => one.Body.Faces) : 0)} faces, "
+                            + $"graphics memory {UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver() >> 20} MB");
+                        if (round) PlayerRoutes.Picture("crowd-" + count);
+                        yield return Frames(3);
+                        if (round) Assert.That(times[(int)(times.Count * 0.95f)], Is.LessThan(33.4f));
+                    }
+                }
+            }
+            finally
+            {
+                foreach (var one in all) Object.Destroy(one.Root);
+                QualitySettings.vSyncCount = sync;
+            }
+        }
+
+        /// <summary>Everybody who has a picture in a row, for the eye, and how long it takes to make them all. With --ember-play-local-paintings
+        /// they are painted anew before.</summary>
         [UnityTest]
         public IEnumerator EverybodyWhoIsPainted_CanBeSeenFromAllSides()
         {
+            yield return ThePainterComes();
             yield return NewAdventure();
             NeedsTheModel();
             RuntimePlayerSettings.PeopleInTheRound = true;
@@ -405,8 +503,8 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
             };
             Vector3 ahead = Rig.forward, right = Rig.right;
             float asked = Time.realtimeSinceStartup;
-            var all = names.Select((name, i) => Put(name, Floor(Rig.position + ahead * (4f + i / 8 * 1.6f) + right * ((i % 8 - 3.5f) * 1.15f)))).ToList();
-            yield return Soon(() => all.All(one => one.Body.IsShown), "all of them", 240f);
+            var all = names.Select((name, i) => Put(name, Floor(Rig.position + ahead * (4f + i / 8 * 1.6f) + right * ((i % 8 - 3.5f) * 1.15f)), LocalPaintings)).ToList();
+            yield return Soon(() => all.All(one => one.Body.IsShown), "all of them", LocalPaintings ? 600f : 240f);
             Note($"{all.Count} bodies stood there {Time.realtimeSinceStartup - asked:0.0} s after they were asked for");
             for (int side = 0; side < 4; side++)
             {
@@ -417,6 +515,7 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
                 }
                 PlayerRoutes.Picture("everybody-" + side);
             }
+            yield return Frames(3); // the last picture is taken when its frame ends
             foreach (var one in all) Object.Destroy(one.Root);
         }
 
@@ -425,14 +524,25 @@ namespace EmberCrpg.Tests.PlayMode.Adventure
         [UnityPlatform(exclude = new[] { RuntimePlatform.WindowsEditor })]
         public IEnumerator TheTown_IsFullOfThem()
         {
+            yield return ThePainterComes();
             yield return NewAdventure();
             NeedsTheModel();
             (int sync, int limit) = (QualitySettings.vSyncCount, Application.targetFrameRate);
-            (QualitySettings.vSyncCount, Application.targetFrameRate) = (0, -1);
             RuntimePlayerSettings.PeopleInTheRound = true;
             RuntimeFigureBody[] Near() => Object.FindObjectsByType<RuntimeFigureBody>(FindObjectsSortMode.None).Where(one => Vector3.Distance(one.transform.position, Rig.position) < 20f).ToArray();
             yield return Until(() => Near().Length > 0, "somebody", 900);
-            yield return Soon(() => Near().All(one => one.IsShown), "a town of bodies", 240f);
+            var worked = new List<float>();
+            float asked = Time.realtimeSinceStartup;
+            float before = asked;
+            yield return Soon(() =>
+            {
+                worked.Add((Time.realtimeSinceStartup - before) * 1000f);
+                before = Time.realtimeSinceStartup;
+                return Near().All(one => one.IsShown);
+            }, "a town of bodies", 400f);
+            worked.Sort();
+            Note($"{Near().Length} people near by in the round after {Time.realtimeSinceStartup - asked:0.0} s. Meanwhile half of {worked.Count} pictures within {worked[worked.Count / 2]:0.0} ms, 95 of 100 within {worked[(int)(worked.Count * 0.95f)]:0.0} ms, {worked.Count(time => time > 34f)} over 34 ms, the slowest {worked[worked.Count - 1]:0} ms");
+            (QualitySettings.vSyncCount, Application.targetFrameRate) = (0, -1); // the painter had the card for itself between the pictures, as in a game
             for (int round = 0; round < 3; round++)
                 foreach (bool bodies in new[] { false, true })
                 {

@@ -1,6 +1,7 @@
 // Why this file is intentionally long: SDXL Turbo inference keeps tokenizer, text encoders, UNet denoising, scheduler, VAE decode, and PNG conversion in one internal pipeline boundary.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using EmberCrpg.Domain.Forge;
@@ -35,6 +36,10 @@ namespace EmberCrpg.Simulation.Forge
 
         private readonly OnnxModelBundle _models;
         private readonly OnnxSessionFactory _sessionFactory;
+#if USE_ONNX_RUNTIME
+        private const int MostKnown = 32; // two thirds of a megabyte each
+        private readonly Dictionary<string, SdxlConditioning> _known = new Dictionary<string, SdxlConditioning>(); // what the text models made of some words
+#endif
 
         public SdxlTurboPipeline(OnnxModelBundle models, OnnxSessionFactory sessionFactory)
         {
@@ -74,79 +79,105 @@ namespace EmberCrpg.Simulation.Forge
 #endif
         }
 
-        public Task<byte[]> RunAsync(AssetGenerationRequest request, CancellationToken cancellationToken)
+        public Task<byte[][]> RunAsync(IReadOnlyList<AssetGenerationRequest> requests, CancellationToken cancellationToken)
         {
 #if !USE_ONNX_RUNTIME
-            return Task.FromException<byte[]>(new InvalidOperationException("onnx_runtime_define_missing"));
+            return Task.FromException<byte[][]>(new InvalidOperationException("onnx_runtime_define_missing"));
 #else
-            return Task.Run(() => Run(request, cancellationToken), cancellationToken);
+            return Task.Run(() => Run(requests, cancellationToken), cancellationToken);
 #endif
         }
 
 #if USE_ONNX_RUNTIME
-        private byte[] Run(AssetGenerationRequest request, CancellationToken cancellationToken)
+        // Opening a model takes many seconds and running it a fraction of one, so each is opened once for all the pictures of a row.
+        private byte[][] Run(IReadOnlyList<AssetGenerationRequest> requests, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-
-            int width = ClampDimension(request.Width);
-            int height = ClampDimension(request.Height);
-            int latentWidth = Math.Max(1, width / 8);
-            int latentHeight = Math.Max(1, height / 8);
-            int latentLength = 4 * latentWidth * latentHeight;
-
-            // Without guidance the negative prompt is dead text. With it the negative is encoded the same way and blended
-            // per Euler step, so its words ("two heads, multiple, extra limbs") steer the sample away from those failures.
-            var cfgGuidance = PromptComposers.TurboGuidance(request);
-            var useCfg = cfgGuidance > 1f;
-
             var tokenizer = ClipBpeTokenizer.LoadFromVocab(_models.TokenizerVocab);
-            int[] Tokens(string text) => ToIntTokens(tokenizer.Tokenize(text, ClipTokenLength, ClipBosId, ClipEosId));
-            var prompts = new List<int[]> { Tokens(request.Prompt) };
-            if (useCfg)
-                prompts.Add(Tokens(string.IsNullOrWhiteSpace(request.NegativePrompt)
+            var texts = new List<string>();
+            int Text(string text)
+            {
+                if (!texts.Contains(text)) texts.Add(text);
+                return texts.IndexOf(text);
+            }
+            var wanted = new int[requests.Count];
+            var unwanted = new int[requests.Count]; // less than nought without guidance: then the negative words are dead text
+            for (int i = 0; i < requests.Count; i++)
+            {
+                wanted[i] = Text(requests[i].Prompt);
+                unwanted[i] = PromptComposers.TurboGuidance(requests[i]) <= 1f ? -1 : Text(string.IsNullOrWhiteSpace(requests[i].NegativePrompt)
                     ? "two heads, multiple people, second person, extra limbs, extra head, deformed, mutated, character sheet, duplicate, group, collage"
-                    : request.NegativePrompt));
+                    : requests[i].NegativePrompt);
+            }
+            // The words of a face are those of its figure, and another try has the same ones. For what is known no text model is opened.
+            var unknown = texts.Where(text => !_known.ContainsKey(text)).ToList();
+            if (unknown.Count > 0)
+            {
+                var made = Encode(unknown.ConvertAll(text => ToIntTokens(tokenizer.Tokenize(text, ClipTokenLength, ClipBosId, ClipEosId))), cancellationToken);
+                if (_known.Count > MostKnown) _known.Clear();
+                for (int i = 0; i < made.Count; i++) _known[unknown[i]] = made[i];
+            }
+            var conditionings = texts.ConvertAll(text => _known.TryGetValue(text, out var known) ? known : null);
+            if (conditionings.Contains(null)) conditionings = Encode(texts.ConvertAll(text => ToIntTokens(tokenizer.Tokenize(text, ClipTokenLength, ClipBosId, ClipEosId))), cancellationToken);
 
-            // Opening a model takes seconds and running it a fraction of one, so each is opened once per picture.
-            var conditionings = Encode(prompts, cancellationToken);
-            var conditioning = conditionings[0];
-            var timeIds = new[] { (float)height, (float)width, 0f, 0f, (float)height, (float)width };
-
-            int steps = request.Steps >= 1 ? request.Steps : DefaultSteps;
-            if (useCfg && steps < 4) steps = 4;   // CFG needs a few denoise steps to take effect
-            BuildEulerSchedule(steps, out var timesteps, out var sigmas);
-            var latents = LatentNoiseSampler.SampleGaussian(request.Seed, latentLength, sigmas[0]);
-
+            var latents = new float[requests.Count][];
+            if (requests.Any(request => request.Over != null))
+                using (var encoder = _sessionFactory.CreateSession(_models.VaeEncoder))
+                {
+                    for (int i = 0; i < requests.Count; i++) if (requests[i].Over != null) latents[i] = EncodePicture(encoder, requests[i]);
+                    _sessionFactory.Learn();
+                }
             cancellationToken.ThrowIfCancellationRequested();
             using (var unet = _sessionFactory.CreateSession(_models.Unet))
             {
-                for (int step = 0; step < steps; step++)
+                for (int i = 0; i < requests.Count; i++)
+                    latents[i] = Denoise(latents[i], unet, requests[i], conditionings[wanted[i]], unwanted[i] < 0 ? null : conditionings[unwanted[i]], cancellationToken);
+                _sessionFactory.Learn();
+            }
+
+            var pictures = new byte[requests.Count][];
+            using (var decoder = _sessionFactory.CreateSession(_models.VaeDecoder))
+            {
+                for (int i = 0; i < pictures.Length; i++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    float sigma = sigmas[step];
-                    var scaled = ScaleLatentsForEulerInput(latents, sigma);
-                    var eps = RunUnet(unet, scaled, latentHeight, latentWidth, timesteps[step], conditioning, timeIds);
-                    if (useCfg)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        var epsUncond = RunUnet(unet, scaled, latentHeight, latentWidth, timesteps[step], conditionings[1], timeIds);
-                        for (int i = 0; i < eps.Length; i++)
-                            eps[i] = epsUncond[i] + (cfgGuidance * (eps[i] - epsUncond[i]));
-                    }
-                    // Euler (epsilon-pred): x_{i+1} = x_i + (sigma_next - sigma) * eps
-                    float dt = sigmas[step + 1] - sigma;
-                    for (int i = 0; i < latents.Length; i++)
-                        latents[i] = latents[i] + (dt * eps[i]);
+                    int width = ClampDimension(requests[i].Width), height = ClampDimension(requests[i].Height);
+                    pictures[i] = OnnxPngEncoder.EncodeRgba(width, height, DecodedNchwToRgba(DecodeLatents(decoder, latents[i], height / 8, width / 8), width, height));
                 }
                 _sessionFactory.Learn();
             }
-            cancellationToken.ThrowIfCancellationRequested();
+            return pictures;
+        }
 
-            for (int i = 0; i < latents.Length; i++)
-                latents[i] /= VaeScale;
-
-            var decoded = DecodeLatents(latents, latentHeight, latentWidth);
-            return OnnxPngEncoder.EncodeRgba(width, height, DecodedNchwToRgba(decoded, width, height));
+        /// <param name="over">What is painted over, or null.</param>
+        private float[] Denoise(float[] over, InferenceSession unet, AssetGenerationRequest request, SdxlConditioning wanted, SdxlConditioning unwanted, CancellationToken cancellationToken)
+        {
+            int width = ClampDimension(request.Width), height = ClampDimension(request.Height), latentWidth = width / 8, latentHeight = height / 8;
+            var timeIds = new[] { (float)height, (float)width, 0f, 0f, (float)height, (float)width };
+            float guidance = PromptComposers.TurboGuidance(request);
+            int steps = request.Steps >= 1 ? request.Steps : DefaultSteps;
+            if (unwanted != null && steps < 4) steps = 4; // it takes a few steps before the negative words tell
+            BuildEulerSchedule(steps, over == null ? 1f : request.Anew, out var timesteps, out var sigmas);
+            var latents = LatentNoiseSampler.SampleGaussian(request.Seed, 4 * latentWidth * latentHeight, sigmas[0]);
+            for (int i = 0; over != null && i < latents.Length; i++) latents[i] += over[i];
+            for (int step = 0; step < steps; step++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                float sigma = sigmas[step];
+                var scaled = ScaleLatentsForEulerInput(latents, sigma);
+                var eps = RunUnet(unet, scaled, latentHeight, latentWidth, timesteps[step], wanted, timeIds);
+                if (unwanted != null)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var away = RunUnet(unet, scaled, latentHeight, latentWidth, timesteps[step], unwanted, timeIds);
+                    for (int i = 0; i < eps.Length; i++) eps[i] = away[i] + guidance * (eps[i] - away[i]);
+                }
+                // Euler (epsilon-pred): x_{i+1} = x_i + (sigma_next - sigma) * eps
+                float dt = sigmas[step + 1] - sigma;
+                for (int i = 0; i < latents.Length; i++) latents[i] += dt * eps[i];
+            }
+            for (int i = 0; i < latents.Length; i++) latents[i] /= VaeScale;
+            return latents;
         }
 
         private List<SdxlConditioning> Encode(List<int[]> prompts, CancellationToken cancellationToken)
@@ -197,18 +228,19 @@ namespace EmberCrpg.Simulation.Forge
             }
         }
 
-        private float[] DecodeLatents(float[] latents, int latentHeight, int latentWidth)
+        private float[] EncodePicture(InferenceSession session, AssetGenerationRequest request)
         {
-            using (var session = _sessionFactory.CreateSession(_models.VaeDecoder))
-            {
-                var inputName = OnnxSessionFactory.ResolveInputName(session, "latent_sample");
-                var input = _sessionFactory.CreateFloatInput(session, inputName, latents, new[] { 1, 4, latentHeight, latentWidth });
-                using (var outputs = session.Run(new[] { input }))
-                {
-                    _sessionFactory.Learn();
-                    return OnnxSessionFactory.ReadFloatTensor(outputs, "sample");
-                }
-            }
+            int count = request.Width * request.Height;
+            var picture = new float[3 * count];
+            for (int i = 0; i < count; i++) for (int c = 0; c < 3; c++) picture[c * count + i] = request.Over[i * 4 + c] / 127.5f - 1f;
+            var input = _sessionFactory.CreateFloatInput(session, OnnxSessionFactory.ResolveInputName(session, "sample"), picture, new[] { 1, 3, request.Height, request.Width });
+            using (var outputs = session.Run(new[] { input })) return Array.ConvertAll(OnnxSessionFactory.ReadFloatTensor(outputs, "latent_sample"), value => value * VaeScale);
+        }
+
+        private float[] DecodeLatents(InferenceSession session, float[] latents, int latentHeight, int latentWidth)
+        {
+            var input = _sessionFactory.CreateFloatInput(session, OnnxSessionFactory.ResolveInputName(session, "latent_sample"), latents, new[] { 1, 4, latentHeight, latentWidth });
+            using (var outputs = session.Run(new[] { input })) return OnnxSessionFactory.ReadFloatTensor(outputs, "sample");
         }
 
         private void ProbeSession(string modelPath)
@@ -225,28 +257,6 @@ namespace EmberCrpg.Simulation.Forge
             for (int i = 0; i < latents.Length; i++)
                 scaled[i] = latents[i] * scale;
             return scaled;
-        }
-
-        // SDXL scaled_linear beta schedule -> per-train-step sigma; pick `steps` timesteps
-        // (linspace 0..T-1, descending) with their sigmas and a terminal 0. Mirrors diffusers
-        // EulerDiscreteScheduler(beta_schedule="scaled_linear", timestep_spacing="linspace").
-        // steps=1 -> timesteps=[999], sigmas=[14.6146, 0] -> the prior single-step behaviour.
-        private static void BuildEulerSchedule(int steps, out float[] timesteps, out float[] sigmas)
-        {
-            var sigmaTable = DpmSolver.NoiseLevels();
-
-            timesteps = new float[steps];
-            sigmas = new float[steps + 1];
-            for (int i = 0; i < steps; i++)
-            {
-                double frac = steps == 1 ? 1.0 : ((steps - 1 - i) / (double)(steps - 1));
-                int t = (int)Math.Round(frac * (TrainTimesteps - 1));
-                if (t < 0) t = 0;
-                else if (t > TrainTimesteps - 1) t = TrainTimesteps - 1;
-                timesteps[i] = t;
-                sigmas[i] = (float)sigmaTable[t];
-            }
-            sigmas[steps] = 0f;
         }
 
         private static int[] ToIntTokens(long[] tokens)
@@ -308,6 +318,25 @@ namespace EmberCrpg.Simulation.Forge
             }
         }
 #endif
+        // SDXL scaled_linear beta schedule -> per-train-step sigma, and a terminal 0. The steps are spread the way SDXL Turbo was distilled for
+        // (timestep_spacing="trailing"): 999, 749, 499, 249 for four of them. Spread evenly down to 0 the last one had no noise left to take away.
+        // steps=1 -> timesteps=[999], sigmas=[14.6146, 0] -> the prior single-step behaviour.
+        /// <param name="anew">How much of a picture is painted anew. With less than one only the later part of the way is gone.</param>
+        internal static void BuildEulerSchedule(int steps, float anew, out float[] timesteps, out float[] sigmas)
+        {
+            var sigmaTable = DpmSolver.NoiseLevels();
+
+            timesteps = new float[steps];
+            sigmas = new float[steps + 1];
+            for (int i = 0; i < steps; i++)
+            {
+                int t = Math.Max(0, (int)Math.Round(TrainTimesteps * anew * (1.0 - i / (double)steps)) - 1);
+                timesteps[i] = t;
+                sigmas[i] = (float)sigmaTable[t];
+            }
+            sigmas[steps] = 0f;
+        }
+
         private static int ClampDimension(int value)
         {
             if (value < 64) return 64;

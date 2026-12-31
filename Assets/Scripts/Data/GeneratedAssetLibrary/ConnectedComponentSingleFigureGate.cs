@@ -51,10 +51,29 @@ namespace EmberCrpg.Data.GeneratedAssets
                 new PixelBounds(analysis.mainBounds.x, analysis.mainBounds.y, analysis.mainBounds.width, analysis.mainBounds.height),
                 analysis.largeComponentCount,
                 upperBodyComponents,
-                analysis.touchesEdge,
+                IsCutOff(matte, analysis.mainBounds, analysis.mainComponentMask),
                 analysis.opaquePixelCount,
                 analysis.mainComponentPixels,
                 analysis.mainComponentMask);
+        }
+
+        // Two soles that stand on the lower edge are whole. Two shins that end there are twice as wide, and a robe is wider still.
+        private const float SolesOnTheEdge = 0.075f;
+
+        // Whether a part of the figure is missing beyond the frame, and not only the ground under its feet.
+        private bool IsCutOff(MatteResult matte, PixelRect bounds, byte[] mainMask)
+        {
+            if (mainMask == null || bounds.height <= 0) return true;
+            bool Solid(int x, int y) => mainMask[y * matte.Width + x] != 0 && matte.SoftAlpha[y * matte.Width + x] >= _threshold;
+            var soles = 0;
+            for (var x = 0; x < matte.Width; x++)
+            {
+                if (Solid(x, 0)) return true;
+                if (Solid(x, matte.Height - 1)) soles++;
+            }
+            for (var y = 0; y < matte.Height; y++)
+                if (Solid(0, y) || Solid(matte.Width - 1, y)) return true;
+            return soles > bounds.height * SolesOnTheEdge;
         }
 
         private int CountTopBandRuns(MatteResult matte, PixelRect bounds, byte[] mainMask)

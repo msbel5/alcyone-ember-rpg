@@ -132,7 +132,7 @@ namespace EmberCrpg.Simulation.Forge
             // Overlap the existing tips slightly so a hairline seam cannot open at a glancing angle.
             if (lower >= 0) foot.Z -= .004f;
             if (upper >= 0) top.Z += .004f;
-            float scale = Math.Min((Size - 2f * Seam) / height, (Half - 2f * Seam) / width);
+            float scale = PaintedScale(new Vector2(width, height));
             (Vector3 Centre, float Radius, Vector2 UV) Ring(int step)
             {
                 float t = (float)step / steps;
@@ -140,7 +140,7 @@ namespace EmberCrpg.Simulation.Forge
                 var stroke = Stroke(y);
                 var centre = Vector3.Lerp(foot, top, t);
                 centre.Y += (stroke.X - Vector2.Lerp(Stroke(lo), Stroke(hi), t).X) / height;
-                var uv = (new Vector2(Seam) + new Vector2(stroke.X, start + y + .5f) * scale) / Size;
+                var uv = (new Vector2(Seam) + new Vector2(stroke.X, start + y + .5f) * scale) / new Vector2(Wide, High);
                 return (work.Out(centre), Math.Clamp(.5f * stroke.Y / height, .0032f, .008f), uv);
             }
             AddShaft(body, grip, steps, raised, Ring);

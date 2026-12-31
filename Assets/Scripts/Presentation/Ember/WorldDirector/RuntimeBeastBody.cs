@@ -185,16 +185,17 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         }
 
         /// <summary>Hangs a body on its bones. The first is the back and carries the others, and every leg has two, a hip and a knee.</summary>
-        internal static Transform[] Rig(Transform on, Mesh shape, Material skin, Vector3[] joints, int firstLeg)
+        /// <param name="chest">The bone that head and arms hang on, or less than nought where all of them hang on the trunk.</param>
+        internal static Transform[] Rig(Transform on, Mesh shape, Material skin, Vector3[] joints, int firstLeg, int chest = -1)
         {
             var stand = new GameObject("Body").transform;
             stand.SetParent(on, worldPositionStays: false);
             var bones = new Transform[joints.Length];
+            for (int i = 0; i < bones.Length; i++) bones[i] = new GameObject("Bone " + i).transform;
             for (int i = 0; i < bones.Length; i++)
             {
-                bool knee = i >= firstLeg && (i - firstLeg) % 2 == 1;
-                int above = knee ? i - 1 : 0;
-                bones[i] = new GameObject("Bone " + i).transform;
+                bool knee = i >= firstLeg && i != chest && (i - firstLeg) % 2 == 1;
+                int above = knee ? i - 1 : chest > 0 && i != chest && (i < firstLeg || i >= firstLeg + 4) ? chest : 0;
                 bones[i].SetParent(i == 0 ? stand : bones[above], worldPositionStays: false);
                 bones[i].localPosition = joints[i] - (i == 0 ? Vector3.zero : joints[above]);
             }

@@ -49,7 +49,7 @@ namespace EmberCrpg.Simulation.Forge
             ["art_merchant_broker"] = ("grey-bearded man", "a black top hat, red neckerchief and long dark coat"),
             ["art_merchant_pedlar"] = ("woman with long dark curls", "a blue shawl and a dark travelling dress"),
             ["art_noble_elder"] = ("stern old nobleman with a full white beard", "a black velvet coat over a plum waistcoat"),
-            ["art_noble_lady"] = ("pale noblewoman with dark hair piled high", "a green velvet gown with gold embroidery"),
+            ["art_noble_lady"] = ("pale noblewoman with dark hair piled high", "a green velvet riding coat with gold embroidery"),
             ["art_priest_abbess"] = ("old woman with a deeply lined face", "a white hooded robe and a long silver chain"),
             ["art_scholar_clerk"] = ("thin young man with round glasses", "a grey cap, grey coat and brown waistcoat"),
             ["art_scholar_reader"] = ("pale young woman with long black braids", "a grey robe with rust-red trim"),

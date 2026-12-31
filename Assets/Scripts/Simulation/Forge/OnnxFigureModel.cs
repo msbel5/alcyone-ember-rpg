@@ -12,8 +12,8 @@ namespace EmberCrpg.Simulation.Forge
 {
     /// <summary>
     /// Sees the room behind a picture: TripoSR, under the MIT licence, taken apart into two files. The large part looks at a picture once,
-    /// on the graphics card where that has room for it. The small one is asked about every spot and works on the processor. Both stay
-    /// open until this is disposed, so that one figure after the other can be made.
+    /// on the graphics card where that has room for it. The small one is asked about every spot and works on the processor. The large one is
+    /// opened for a second and a half to look at all who wait, and closed again, so that the painter has the card in between.
     /// </summary>
     public sealed class OnnxFigureModel : IDisposable
     {
@@ -34,36 +34,41 @@ namespace EmberCrpg.Simulation.Forge
         }
 
 #if USE_ONNX_RUNTIME
-        private InferenceSession _large, _small;
+        private InferenceSession _small;
 
         /// <summary>Throws <see cref="InsufficientMemoryException"/> while the graphics card has no room. Then it may be asked again later.</summary>
-        /// <param name="picture">All red, then all green, then all blue, from nought to one, <see cref="FigureSculptor.Shown"/> dots along each side.</param>
-        public IFigureShape See(float[] picture)
+        /// <param name="whoWaits">Asked as soon as it is its turn on the card. Each picture is all red, then all green, then all blue, from nought to one, <see cref="FigureSculptor.Shown"/> dots along each side.</param>
+        public IFigureShape[] See(Func<IReadOnlyList<float[]>> whoWaits)
         {
+            _small ??= _processor.CreateSession(ModelManifest.ResolvePath(_root, Small));
+            bool opened = false;
+            PictureRoom.Turn.WaitAsync().GetAwaiter().GetResult(); // as the painter waits, so that whoever came first goes first
             try
             {
-                bool first = _large == null;
-                _large ??= _card.CreateSession(ModelManifest.ResolvePath(_root, Large));
-                _small ??= _processor.CreateSession(ModelManifest.ResolvePath(_root, Small));
-                float[] planes;
-                using (var seen = _large.Run(new[] { _card.CreateFloatInput(_large, "picture", picture, new[] { 1, 3, FigureSculptor.Shown, FigureSculptor.Shown }) }))
-                    planes = OnnxSessionFactory.ReadFloatTensor(seen, "planes");
-                if (first) _card.Learn();
-                return new Shape(_small, planes);
+                using var large = _card.CreateSession(ModelManifest.ResolvePath(_root, Large));
+                opened = true;
+                var pictures = whoWaits();
+                var shapes = new IFigureShape[pictures.Count];
+                for (int i = 0; i < shapes.Length; i++)
+                {
+                    using var seen = large.Run(new[] { _card.CreateFloatInput(large, "picture", pictures[i], new[] { 1, 3, FigureSculptor.Shown, FigureSculptor.Shown }) });
+                    shapes[i] = new Shape(_small, OnnxSessionFactory.ReadFloatTensor(seen, "planes"));
+                }
+                _card.Learn();
+                return shapes;
             }
             catch (Exception e) when (OnnxSessionFactory.IsOutOfRoom(e))
             {
-                if (_large != null) _card.LearnTooLittle();
-                Dispose();
+                if (opened) _card.LearnTooLittle();
                 throw e as InsufficientMemoryException ?? new InsufficientMemoryException(PictureRoom.TooLittle);
             }
+            finally { PictureRoom.Turn.Release(); }
         }
 
         public void Dispose()
         {
-            _large?.Dispose();
             _small?.Dispose();
-            (_large, _small) = (null, null);
+            _small = null;
         }
 
         private sealed class Shape : IFigureShape
@@ -89,7 +94,7 @@ namespace EmberCrpg.Simulation.Forge
             }
         }
 #else
-        public IFigureShape See(float[] picture) => throw new InvalidOperationException("onnx_runtime_define_missing");
+        public IFigureShape[] See(Func<IReadOnlyList<float[]>> whoWaits) => throw new InvalidOperationException("onnx_runtime_define_missing");
         public void Dispose() { }
 #endif
     }

@@ -66,6 +66,23 @@ namespace EmberCrpg.Simulation.Forge
             return path;
         }
 
+        /// <summary>A second picture that belongs to the first, such as its head painted larger. It is written before the first one, so whoever finds that finds both.</summary>
+        public void WriteBeside(AssetGenerationRequest request, string what, byte[] png)
+        {
+            Directory.CreateDirectory(_root);
+            Replace(BesideOf(request, what), png);
+        }
+
+        /// <summary>Null where there is none, or only half of one.</summary>
+        public byte[] ReadBeside(AssetGenerationRequest request, string what)
+        {
+            var path = BesideOf(request, what);
+            var bytes = File.Exists(path) ? File.ReadAllBytes(path) : null;
+            return bytes != null && IsWholePng(bytes) ? bytes : null;
+        }
+
+        private string BesideOf(AssetGenerationRequest request, string what) => Path.ChangeExtension(PathFor(request), what + ".png");
+
         private static string NoteFor(string picture) => picture + ".txt";
 
         private static string Read(string[] note, string field)

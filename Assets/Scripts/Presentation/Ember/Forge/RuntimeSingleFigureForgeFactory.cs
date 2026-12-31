@@ -15,7 +15,8 @@ namespace EmberCrpg.Presentation.Ember.Forge
         private const float DominantComponentRatio = 0.7f;
         private const float UpperBodyFraction = 0.42f;
         private const int UpperBodyMinimumPixels = 400;
-        private const int MaxAttempts = 8;
+        private const int MaxAttempts = 9;
+        private const int Candidates = 3; // on the graphics card one more takes two seconds. On the processor it takes a minute
 
         public static SingleFigureRefiningAssetForge WrapNpcBillboards(IAssetForge serializedForge, string modelRoot, Action<string> log = null)
         {
@@ -35,7 +36,9 @@ namespace EmberCrpg.Presentation.Ember.Forge
                 CropPadding,
                 MinimumLargeComponentPixels,
                 DominantComponentRatio,
-                allowBestEffortFallback: false);
+                allowBestEffortFallback: false,
+                candidates: EmberForgeFactory.UseCuda ? Candidates : 1,
+                judge: FigurePose.Score);
 
             return new SingleFigureRefiningAssetForge(
                 serializedForge,

@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using EmberCrpg.Data.GeneratedAssets;
@@ -36,32 +37,39 @@ namespace EmberCrpg.Simulation.Forge
             var stopwatch = Stopwatch.StartNew();
             RefinedAttempt bestAttempt = null;
 
-            for (var attempt = 0; attempt < _options.MaxAttempts; attempt++)
+            for (var attempt = 0; attempt < _options.MaxAttempts; attempt += _options.Candidates)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var attemptRequest = attempt == 0 ? request : Reseed(request, unchecked(request.Seed + (uint)attempt));
-                var generated = await _inner.GenerateAsync(attemptRequest, cancellationToken).ConfigureAwait(false);
-                if (!generated.Success || generated.IsPlaceholder)
-                    return generated;
-
-                RefinedAttempt refined;
-                try
+                // Asked for together, so that the painter opens its models once for all of them.
+                var made = await Task.WhenAll(Enumerable.Range(attempt, Math.Min(_options.Candidates, _options.MaxAttempts - attempt))
+                    .Select(i => _inner.GenerateAsync(i == 0 ? request : request.With(unchecked(request.Seed + (uint)i), request.Width, request.Height), cancellationToken))).ConfigureAwait(false);
+                RefinedAttempt best = null;
+                foreach (var generated in made)
                 {
-                    refined = RefineAttempt(generated);
-                }
-                catch (Exception ex)
-                {
-                    _log("[SingleFigureGate] " + request.RequestId + " matte_refine_failed " + ex.GetType().Name + ": " + ex.Message);
-                    // Uncut background would become solid geometry in TripoSR.
-                    return AssetGenerationResult.Failed(request.RequestId, "single_figure_matte_failed");
-                }
+                    if (!generated.Success || generated.IsPlaceholder)
+                        return generated;
 
-                bestAttempt = ChooseBest(bestAttempt, refined);
-                _log("[SingleFigureGate] " + request.RequestId + " attempt=" + (attempt + 1) + "/" + _options.MaxAttempts + " components=" + refined.Gate.ComponentCount + " upper=" + refined.Gate.UpperBodyComponentCount + " fire=" + (refined.HasFireArtifact ? 1 : 0) + " accepted=" + refined.Accepted);
-                if (!refined.Accepted) continue;
+                    RefinedAttempt refined;
+                    try
+                    {
+                        refined = RefineAttempt(generated);
+                    }
+                    catch (Exception ex)
+                    {
+                        _log("[SingleFigureGate] " + request.RequestId + " matte_refine_failed " + ex.GetType().Name + ": " + ex.Message);
+                        // Uncut background would become solid geometry in TripoSR.
+                        return AssetGenerationResult.Failed(request.RequestId, "single_figure_matte_failed");
+                    }
+
+                    bestAttempt = ChooseBest(bestAttempt, refined);
+                    if (refined.Accepted && (best == null || refined.Score > best.Score)) best = refined;
+                    _log("[SingleFigureGate] " + request.RequestId + " attempt=" + (attempt + 1 + Array.IndexOf(made, generated)) + "/" + _options.MaxAttempts + " components=" + refined.Gate.ComponentCount + " upper=" + refined.Gate.UpperBodyComponentCount + " fire=" + (refined.HasFireArtifact ? 1 : 0)
+                        + " score=" + refined.Score.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " accepted=" + refined.Accepted);
+                }
+                if (best == null) continue;
 
                 stopwatch.Stop();
-                return new AssetGenerationResult(request.RequestId, refined.FinalPng, generated.MimeType, stopwatch.ElapsedMilliseconds, true, string.Empty, source: generated.Source);
+                return new AssetGenerationResult(request.RequestId, best.FinalPng, made[0].MimeType, stopwatch.ElapsedMilliseconds, true, string.Empty, source: made[0].Source);
             }
 
             if (bestAttempt != null && _options.AllowBestEffortFallback)
@@ -84,7 +92,7 @@ namespace EmberCrpg.Simulation.Forge
             var hasFireArtifact = _options.RejectFireArtifacts && HasFireArtifact(frame.Rgba, frame.Width, frame.Height, matte.SoftAlpha, gate.MainComponentMask);
             ApplyAlpha(frame.Rgba, matte.SoftAlpha, gate.MainComponentMask);
             if (gate.Bounds.Width <= 0 || gate.Bounds.Height <= 0)
-                return new RefinedAttempt(gate, generated.ImageBytes, false, hasFireArtifact);
+                return new RefinedAttempt(gate, generated.ImageBytes, false, hasFireArtifact, 0f);
 
             var crop = GeneratedSpriteCropUtility.CropRgba(
                 frame.Width,
@@ -92,7 +100,7 @@ namespace EmberCrpg.Simulation.Forge
                 frame.Rgba,
                 new PixelRect(gate.Bounds.X, gate.Bounds.Y, gate.Bounds.Width, gate.Bounds.Height),
                 _options.CropPadding);
-            return new RefinedAttempt(gate, _codec.Encode(new SpriteImageFrame(crop.Width, crop.Height, crop.Rgba)), gate.IsSingleFigure && !gate.TouchesFrameEdge && !hasFireArtifact, hasFireArtifact);
+            return new RefinedAttempt(gate, _codec.Encode(new SpriteImageFrame(crop.Width, crop.Height, crop.Rgba)), gate.IsSingleFigure && !gate.TouchesFrameEdge && !hasFireArtifact, hasFireArtifact, _options.Judge?.Invoke(crop.Rgba, crop.Width, crop.Height) ?? 0f);
         }
 
         private bool HasFireArtifact(byte[] rgba, int width, int height, byte[] alpha, byte[] mainMask)
@@ -136,39 +144,22 @@ namespace EmberCrpg.Simulation.Forge
             }
         }
 
-        private static AssetGenerationRequest Reseed(AssetGenerationRequest request, uint seed)
-        {
-            return new AssetGenerationRequest(
-                request.RequestId,
-                request.Subject,
-                request.Style,
-                request.Genre,
-                request.MoodKeyword,
-                request.PromptHash,
-                request.Width,
-                request.Height,
-                seed,
-                request.Prompt,
-                request.NegativePrompt,
-                request.TimeoutSeconds,
-                request.ModelHint,
-                request.Steps);
-        }
-
         private sealed class RefinedAttempt
         {
-            public RefinedAttempt(SingleFigureGateResult gate, byte[] finalPng, bool accepted, bool hasFireArtifact)
+            public RefinedAttempt(SingleFigureGateResult gate, byte[] finalPng, bool accepted, bool hasFireArtifact, float score)
             {
                 Gate = gate;
                 FinalPng = finalPng;
                 Accepted = accepted;
                 HasFireArtifact = hasFireArtifact;
+                Score = score;
             }
 
             public SingleFigureGateResult Gate { get; }
             public byte[] FinalPng { get; }
             public bool Accepted { get; }
             public bool HasFireArtifact { get; }
+            public float Score { get; }
         }
     }
 }

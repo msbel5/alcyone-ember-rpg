@@ -214,7 +214,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             billboard.transform.localPosition = new Vector3(0f, tall / 2f, 0f); // its soles are on the ground
 
             var renderer = billboard.AddComponent<SpriteRenderer>();
-            renderer.sprite = ResolvePlaceholderSprite(candidate, out bool needsPainting);
+            renderer.sprite = ResolvePlaceholderSprite(candidate, out bool needsPainting, out bool willDo);
             renderer.sortingOrder = 10;
             FitBillboardToPlayableHeight(billboard.transform, renderer, tall);
             var facing = billboard.AddComponent<CameraFacingBillboard>();
@@ -237,7 +237,7 @@ namespace EmberCrpg.Presentation.Ember.Views
             renderer.color = new Color(tint.R, tint.G, tint.B, renderer.color.a);
             EmberCrpg.Presentation.Ember.WorldDirector.RuntimeFigureLight.On(renderer, root.transform);
             if (turn != null) EmberCrpg.Presentation.Ember.WorldDirector.RuntimeBeastBody.On(root, renderer, turn, beast, 0, size, foe: true);
-            else EmberCrpg.Presentation.Ember.WorldDirector.RuntimeFigureBody.On(root, renderer, figure, tall, hostileRole, needsPainting);
+            else EmberCrpg.Presentation.Ember.WorldDirector.RuntimeFigureBody.On(root, renderer, figure, tall, hostileRole, needsPainting, willDo);
             if (spriteRole.IndexOf("guard", System.StringComparison.OrdinalIgnoreCase) >= 0) EmberCrpg.Presentation.Ember.WorldDirector.RuntimeWatchLantern.On(root, renderer, figure, new EmberCrpg.Domain.Core.ActorId(candidate.Id));
 
             // F10 hit feel: every spawned actor can flash on a landed strike and fall flat on death.
@@ -416,9 +416,9 @@ namespace EmberCrpg.Presentation.Ember.Views
         }
 
         // Normal path: generated AI billboard from Assets/Generated/Core. Last resort: neutral runtime quad.
-        private Sprite ResolvePlaceholderSprite(SpawnableActor candidate, out bool needsPainting)
+        private Sprite ResolvePlaceholderSprite(SpawnableActor candidate, out bool needsPainting, out bool willDo)
         {
-            var generated = ResolveGeneratedSprite(candidate, out needsPainting);
+            var generated = ResolveGeneratedSprite(candidate, out needsPainting, out willDo);
             if (generated != null) return generated;
             // F29: bestiary roles fall back to their generated SILHOUETTE, never the neutral grey —
             // a wolf must read as a wolf even with the forge off (library wins when it exists).
@@ -438,11 +438,13 @@ namespace EmberCrpg.Presentation.Ember.Views
                 ? System.IO.Path.GetFileNameWithoutExtension(string.IsNullOrWhiteSpace(record.spritePath) ? record.relativeAssetPath : record.spritePath)
                 : GeneratedNpcBillboardResolver.BuildFallbackCoreId(role);
 
-        internal static Sprite ResolveGeneratedSprite(SpawnableActor candidate) => ResolveGeneratedSprite(candidate, out _);
+        internal static Sprite ResolveGeneratedSprite(SpawnableActor candidate) => ResolveGeneratedSprite(candidate, out _, out _);
 
-        private static Sprite ResolveGeneratedSprite(SpawnableActor candidate, out bool needsPainting)
+        /// <param name="willDo">Whether the picture of the library is good enough when nobody paints a better one.</param>
+        private static Sprite ResolveGeneratedSprite(SpawnableActor candidate, out bool needsPainting, out bool willDo)
         {
             needsPainting = true;
+            willDo = false;
             var database = GeneratedAssetRuntimeDatabase.Current;
             if (GeneratedNpcBillboardResolver.TryResolveRecord(database, candidate.SpriteRole, candidate.Seed, out var record))
             {
@@ -458,7 +460,8 @@ namespace EmberCrpg.Presentation.Ember.Views
                 if (librarySprite != null)
                 {
                     // Forge library output and offline sprites painted with the same local SD 1.5 pack.
-                    needsPainting = record.modelName is not ("sd15-lcm" or "stable-diffusion-v1-5");
+                    willDo = record.modelName is "sd15-lcm" or "stable-diffusion-v1-5";
+                    needsPainting = !willDo || LocalFigureSprites.HasFinePainter;
                     LogSpriteResolution(candidate.SpriteRole, "library", string.IsNullOrWhiteSpace(record.spritePath) ? record.relativeAssetPath : record.spritePath);
                     return librarySprite;
                 }

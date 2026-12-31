@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace EmberCrpg.Tests.EditMode.Forge
 {
     /// <summary>A body in the round out of one picture. What the model would see is put together here out of a few round limbs, so that everybody knows what has to come out.</summary>
-    public sealed class FigureSculptorTests
+    public sealed partial class FigureSculptorTests
     {
         private static readonly Vector3 Skin = new Vector3(0.8f, 0.6f, 0.5f), Blue = new Vector3(0.2f, 0.3f, 0.8f), Brown = new Vector3(0.5f, 0.35f, 0.2f), Green = new Vector3(0.2f, 0.6f, 0.2f);
 
@@ -89,8 +89,9 @@ namespace EmberCrpg.Tests.EditMode.Forge
 
         private static Vector3 ColourOf(Sculpture body, int corner)
         {
-            int x = Math.Min(Sculpture.Size - 1, (int)(body.Flat[corner].X * Sculpture.Size)), y = Math.Min(Sculpture.Size - 1, (int)(body.Flat[corner].Y * Sculpture.Size)), i = (y * Sculpture.Size + x) * 3;
-            return new Vector3(body.Cloth[i], body.Cloth[i + 1], body.Cloth[i + 2]) / 255f;
+            int x = Math.Min(Sculpture.Wide - 1, (int)(body.Flat[corner].X * Sculpture.Wide)), y = Math.Min(Sculpture.High - 1, (int)(body.Flat[corner].Y * Sculpture.High));
+            var (r, g, b) = BlockPicture.At(body.Cloth, Sculpture.Wide, x, y);
+            return new Vector3(r, g, b) / 255f;
         }
 
         private static float ShareOf(Sculpture body, int corner, Func<int, bool> bone)
@@ -156,10 +157,10 @@ namespace EmberCrpg.Tests.EditMode.Forge
                 var at = body.Points[i];
                 float all = body.Shares[i].X + body.Shares[i].Y + body.Shares[i].Z + body.Shares[i].W;
                 Assert.That(all, Is.EqualTo(1f).Within(0.001f));
-                if (at.X < -0.2f) Assert.That(ShareOf(body, i, bone => bone < Sculpture.FirstLeg), Is.EqualTo(1f).Within(0.001f), $"the staff at {at}");
+                if (at.X < -0.2f) Assert.That(ShareOf(body, i, bone => bone >= Sculpture.FirstLeg && bone < Sculpture.Chest), Is.Zero.Within(0.001f), $"the staff at {at}");
                 else if (at.Y < 0.12f) Assert.That(ShareOf(body, i, bone => bone == (at.X < 0f ? Sculpture.FirstLeg + 1 : Sculpture.FirstLeg + 3)), Is.GreaterThan(0.98f), $"the shin at {at}");
-                else if (at.Y > 0.6f && at.Y < 0.8f) Assert.That(ShareOf(body, i, bone => bone == Sculpture.Trunk), Is.EqualTo(1f).Within(0.001f));
-                else if (at.Y > 0.9f) Assert.That(ShareOf(body, i, bone => bone == Sculpture.Head), Is.EqualTo(1f).Within(0.001f));
+                else if (at.Y > 0.6f && at.Y < 0.75f) Assert.That(ShareOf(body, i, bone => bone == Sculpture.Trunk || bone == Sculpture.Chest), Is.EqualTo(1f).Within(0.001f));
+                else if (at.Y > 0.93f) Assert.That(ShareOf(body, i, bone => bone == Sculpture.Head), Is.EqualTo(1f).Within(0.001f));
             }
         }
 
@@ -204,9 +205,59 @@ namespace EmberCrpg.Tests.EditMode.Forge
             var offsets = Enumerable.Range(0, body.Points.Length)
                 .Where(i => body.Points[i].Y > .88f && body.Points[i].Y < .96f &&
                     body.Normals[i].Z > .45f && body.Flat[i].X < .5f)
-                .Select(i => (body.Flat[i].Y * Sculpture.Size - 6f) / (Sculpture.Size - 12f) - body.Points[i].Y).ToArray();
+                .Select(i => (body.Flat[i].Y * Sculpture.High - 5f) / (Sculpture.High - 10f) - body.Points[i].Y).ToArray();
             Assert.That(offsets.Length, Is.GreaterThan(15));
             Assert.That(offsets.Max() - offsets.Min(), Is.LessThan(.002f));
+        }
+
+        [Test]
+        public void ABody_HasFewFaces_AndNoTwoOfThemShareADotOfItsCloth()
+        {
+            var body = Made(ManWithArms(0.02f));
+            Assert.That(body.Faces.Length / 3, Is.InRange(4000, 9600));
+            var on = new int[Sculpture.Wide * Sculpture.High];
+            int twice = 0, all = 0;
+            for (int face = 0; face < body.Faces.Length; face += 3)
+            {
+                Vector2 At(int k) => body.Flat[body.Faces[face + k]] * new Vector2(Sculpture.Wide, Sculpture.High);
+                Vector2 a = At(0), b = At(1), c = At(2);
+                float size = (b.X - a.X) * (c.Y - a.Y) - (c.X - a.X) * (b.Y - a.Y);
+                if (MathF.Abs(size) < 1e-4f) continue;
+                for (int y = (int)Math.Min(a.Y, Math.Min(b.Y, c.Y)); y <= (int)Math.Max(a.Y, Math.Max(b.Y, c.Y)); y++) for (int x = (int)Math.Min(a.X, Math.Min(b.X, c.X)); x <= (int)Math.Max(a.X, Math.Max(b.X, c.X)); x++)
+                {
+                    float px = x + 0.5f - a.X, py = y + 0.5f - a.Y, two = (px * (c.Y - a.Y) - (c.X - a.X) * py) / size, three = ((b.X - a.X) * py - px * (b.Y - a.Y)) / size;
+                    if (two <= 0.02f || three <= 0.02f || two + three >= 0.98f) continue;
+                    all++;
+                    if (on[y * Sculpture.Wide + x]++ > 0) twice++;
+                }
+            }
+            Assert.That(all, Is.GreaterThan(150000));
+            Assert.That(twice, Is.LessThan(all * 0.01f), "of all dots, where a fold lies over itself");
+        }
+
+        [Test]
+        public void AHeadPaintedLarger_LiesOnTheBodyAsLargeAsItIs()
+        {
+            var model = Man();
+            var (dots, wide, high) = model.Painted();
+            var face = new byte[FigureFace.Side * FigureFace.Side * 4];
+            // Fine stripes, five for each dot of the picture. On the small one there would be nothing left of them.
+            for (int i = 0; i < face.Length; i += 4) (face[i], face[i + 1], face[i + 2], face[i + 3]) = i / 4 % FigureFace.Side / 8 % 2 == 0 ? ((byte)250, (byte)60, (byte)60, (byte)255) : ((byte)40, (byte)40, (byte)220, (byte)255);
+            var body = FigureSculptor.Sculpt(dots, wide, high, 0f, _ => model, face);
+            var head = Enumerable.Range(0, body.Points.Length).Where(i => body.Points[i].Y > 0.88f && body.Points[i].Y < 0.96f && body.Normals[i].Z > 0.8f).ToList();
+            Assert.That(head.Count, Is.GreaterThan(10));
+            Assert.That(head.All(i => body.Flat[i].X > 0.5f), "it has its own place on the cloth");
+            // From one side of the head to the other all of the stripes are there.
+            Vector2 from = body.Flat[head.OrderBy(i => body.Flat[i].X).First()], to = body.Flat[head.OrderBy(i => body.Flat[i].X).Last()];
+            int changes = 0, y = (int)((from.Y + to.Y) / 2f * Sculpture.High);
+            bool? was = null;
+            for (int x = (int)(from.X * Sculpture.Wide); x < (int)(to.X * Sculpture.Wide); x++)
+            {
+                bool red = BlockPicture.At(body.Cloth, Sculpture.Wide, x, y).R > 145;
+                if (was != null && was != red) changes++;
+                was = red;
+            }
+            Assert.That(changes, Is.GreaterThan((to.X - from.X) * Sculpture.Wide / 8f - 3f));
         }
 
         [Test]
@@ -214,7 +265,7 @@ namespace EmberCrpg.Tests.EditMode.Forge
         {
             var body = Made(new Limbs { { new Vector3(0f, 0f, 0.5f), new Vector3(0f, 0f, 0.5f), 0.09f, 0.09f, Skin }, { new Vector3(0f, 0f, 0.4f), new Vector3(0f, 0f, -0.42f), 0.09f, 0.2f, Green } });
             Assert.That(body.Strides, Is.False);
-            Assert.That(Enumerable.Range(0, body.Points.Length).Max(i => ShareOf(body, i, bone => bone >= Sculpture.FirstLeg && (bone - Sculpture.FirstLeg) % 2 == 1)), Is.Zero);
+            Assert.That(Enumerable.Range(0, body.Points.Length).Max(i => ShareOf(body, i, bone => bone >= Sculpture.FirstLeg && bone < Sculpture.Chest && (bone - Sculpture.FirstLeg) % 2 == 1)), Is.Zero);
             Assert.That(body.Soles[1].X - body.Soles[0].X, Is.InRange(0.08f, 0.3f));
         }
 
@@ -247,6 +298,8 @@ namespace EmberCrpg.Tests.EditMode.Forge
             Assert.That(again.Joints, Is.EqualTo(body.Joints));
             Assert.That(again.Soles, Is.EqualTo(body.Soles));
             Assert.That(again.Strides, Is.EqualTo(body.Strides));
+            Assert.That(again.Hands, Is.EqualTo(body.Hands));
+            Assert.That(again.Swings, Is.EqualTo(body.Swings));
             Assert.That(again.Cloth, Is.EqualTo(body.Cloth));
             Assert.That(() => Sculpture.Read(new MemoryStream(file.ToArray().Take((int)file.Length / 2).ToArray())), Throws.InstanceOf<IOException>().Or.InstanceOf<InvalidDataException>());
         }

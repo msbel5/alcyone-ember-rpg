@@ -102,12 +102,12 @@ namespace EmberCrpg.Tests.PlayMode.Pictures
         private string[] OnDisk => Directory.Exists(_folder) ? Directory.GetFiles(_folder, "*.png", SearchOption.AllDirectories) : new string[0];
 
         [UnityTest]
-        public IEnumerator LegacyPainting_ReplacesTheLibrarySketch_EvenIfDiskFinishesAfterSpawn()
+        public IEnumerator AStoredPainting_ReplacesTheLibrarySketch_EvenIfDiskFinishesAfterSpawn()
         {
             const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
             var figures = typeof(ForgeLocator).Assembly.GetType("EmberCrpg.Presentation.Ember.Forge.LocalFigureSprites", true);
-            string name = "legacy_" + Guid.NewGuid().ToString("N");
-            var request = (AssetGenerationRequest)figures.GetMethod("FigureRequest", flags).Invoke(null, new object[] { name, true });
+            string name = "stored_" + Guid.NewGuid().ToString("N");
+            var request = (AssetGenerationRequest)figures.GetMethod("FigureRequest", flags).Invoke(null, new object[] { name });
             var disk = new AssetForgeCache(Path.Combine(_folder, "local-figures"));
             disk.Write(request, new AssetGenerationResult(request.RequestId, Png(12), "image/png", 1, true, ""));
             var actor = new GameObject("Slow library read");
@@ -149,7 +149,7 @@ namespace EmberCrpg.Tests.PlayMode.Pictures
             const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
             var figures = typeof(ForgeLocator).Assembly.GetType("EmberCrpg.Presentation.Ember.Forge.LocalFigureSprites", true);
             string name = "test_" + Guid.NewGuid().ToString("N");
-            var request = (AssetGenerationRequest)figures.GetMethod("RequestFor", flags).Invoke(null, new object[] { name });
+            var request = (AssetGenerationRequest)figures.GetMethod("FigureRequest", flags).Invoke(null, new object[] { name });
             var disk = new AssetForgeCache(Path.Combine(_folder, "local-figures"));
             disk.Write(request, new AssetGenerationResult(request.RequestId, Png(12), "image/png", 1, true, ""));
             var lookup = figures.GetMethod("Look", flags);

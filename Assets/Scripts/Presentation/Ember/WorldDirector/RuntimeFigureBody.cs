@@ -21,13 +21,14 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private const float Near = 22f, Far = 26f;
         // In parts of its height: how far a standing foot goes under the body, how high the other is lifted, and where the ankle is.
         private const float Reach = 0.38f, Lift = 0.05f, HemReach = 0.15f, HemLift = 0.01f, Ankle = 0.04f;
+        private const float Patience = 120f; // seconds
 
         private sealed class Made
         {
             public Task<Sculpture> Work;
             public Sculpture Body;
             public int FaceCount, Generation;
-            public Vector3[] Joints, Soles, Ankles;
+            public Vector3[] Joints, Soles, Ankles, Hands;
             public Mesh Shape;
             public Material Cloth;
             public float PortraitYaw;
@@ -40,7 +41,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private SpriteRenderer _picture;
         private RuntimeFigureLight _light;
         private Color _reflected;
-        private bool _foe, _failed, _needsPainting, _canCommission;
+        private bool _foe, _failed, _needsPainting, _canCommission, _willDo;
         private int _generation;
         private Made _made;
         private Transform _stand;
@@ -50,7 +51,7 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         private Color _dyed = Color.clear;
         private Vector3 _last, _heading, _goal;
         private readonly Vector3[] _goals = new Vector3[2]; // of the ankles
-        private float _liftChin, _tall, _stride, _speed, _goes, _drop, _look, _odd;
+        private float _liftChin, _tall, _stride, _speed, _goes, _drop, _look, _odd, _asked;
 
         public bool IsShown => _stand != null && _stand.gameObject.activeSelf;
         public int Faces => IsShown ? _made.FaceCount : 0;
@@ -74,13 +75,14 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
 
         /// <param name="figure">The file name of the picture.</param>
         /// <param name="tall">In metres, as the picture stands there.</param>
-        public static void On(GameObject person, SpriteRenderer picture, string figure, float tall, bool foe, bool needsPainting = false)
+        /// <param name="willDo">Whether the picture is good enough for a body when nobody paints a better one.</param>
+        public static void On(GameObject person, SpriteRenderer picture, string figure, float tall, bool foe, bool needsPainting = false, bool willDo = false)
         {
             if (picture.TryGetComponent<Views.CameraFacingBillboard>(out var facing)) facing.PreservePictureSide = true;
             var body = person.AddComponent<RuntimeFigureBody>();
             // The library lookup can return a sketch before the disk read completes.
             // Do not sculpt it while the actual painting is still on its way.
-            body._canCommission = needsPainting;
+            (body._canCommission, body._willDo) = (needsPainting, willDo);
             body._needsPainting = needsPainting || LocalFigureSprites.Pending(figure);
             body._light = picture.GetComponent<RuntimeFigureLight>();
             (body._picture, body._name, body._tall, body._foe) = (picture, figure, tall, foe);
@@ -97,15 +99,10 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             // A figure facing us has its local -X on the right of the source picture.
             _lanternHand = spot.x < 0f ? 1 : 0;
             _lastGrasp = Time.frameCount;
-            if (spot.y > 0.3f)
-            {
-                // The watchman's high grasp follows the upright staff, not the swinging low wrist.
-                var grasp = new Vector3(-spot.x, 0.5f + spot.y, 0f);
-                at = _bones[Sculpture.Trunk].TransformPoint(grasp - _made.Joints[Sculpture.Trunk]);
-                return true;
-            }
-            int elbow = Sculpture.FirstArm + 2 * _lanternHand + 1;
-            at = _bones[elbow].TransformPoint(Of(FigureSculptor.ArmJoint(_lanternHand, 2)) - _made.Joints[elbow]);
+            // The watchman's high grasp follows the upright staff, and that goes with the chest.
+            bool raised = spot.y > 0.3f;
+            int bone = raised ? Sculpture.Chest : _made.Body.Swings[_lanternHand] ? Sculpture.FirstArm + 2 * _lanternHand + 1 : Sculpture.Trunk;
+            at = _bones[bone].TransformPoint((raised ? new Vector3(-spot.x, 0.5f + spot.y, 0f) : _made.Hands[_lanternHand]) - _made.Joints[bone]);
             return true;
         }
 
@@ -158,12 +155,22 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var painted = LocalFigureSprites.Look(_name, _canCommission && _fine && RuntimePlayerSettings.PeopleInTheRound);
             if (painted == null)
             {
-                _needsPainting = _canCommission || LocalFigureSprites.Pending(_name);
+                if (!_fine || _asked == 0f) _asked = Time.realtimeSinceStartup;
+                bool enough = _canCommission && _willDo && (LocalFigureSprites.GaveUp(_name) || !LocalFigureSprites.HasFinePainter || StillWaits());
+                _needsPainting = !enough && (_canCommission || LocalFigureSprites.Pending(_name));
                 return;
             }
             _picture.sprite = painted;
             _picture.transform.localScale = Vector3.one * (_tall / painted.bounds.size.y);
             _needsPainting = false;
+        }
+
+        // Another program may hold the graphics card for the whole evening. Then the picture of the library has to do.
+        private bool StillWaits()
+        {
+            if (Time.realtimeSinceStartup - _asked < Patience) return false;
+            _asked = Time.realtimeSinceStartup;
+            return ForgeLocator.PicturesWait?.Invoke() == true;
         }
 
         private bool IsMade()
@@ -184,11 +191,11 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
                 string source = picture.name.StartsWith("npc_local_", StringComparison.Ordinal) ? picture.name : _name;
                 var key = (picture, source);
                 if (!All.TryGetValue(key, out var next) || next.Work.IsFaulted && next.Generation != _generation)
-                    All[key] = next = new Made { Work = FigureForge.Of(source, picture), Generation = _generation };
+                    All[key] = next = new Made { Work = FigureForge.Of(source, picture, LocalFigureSprites.FaceOf(picture)), Generation = _generation };
                 if (!next.Work.IsCompleted) return false;
                 if (next.Shape == null) Finish(source, next);
 
-                _bones = RuntimeBeastBody.Rig(transform, next.Shape, next.Cloth, next.Joints, Sculpture.FirstLeg);
+                _bones = RuntimeBeastBody.Rig(transform, next.Shape, next.Cloth, next.Joints, Sculpture.FirstLeg, Sculpture.Chest);
                 _made = next;
                 _stand = _bones[0].parent;
                 _drawn = _stand.GetComponent<Renderer>();
@@ -211,16 +218,17 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             var body = made.Body = made.Work.Result;
             made.Joints = body.Joints.Select(Of).ToArray();
             made.Soles = body.Soles.Select(Of).ToArray();
+            made.Hands = body.Hands.Select(Of).ToArray();
             made.Ankles = made.Soles.Select(sole => sole + Vector3.up * Ankle).ToArray();
             var behind = body.Points.Where((at, i) => at.Y > 0.4f && at.Y < 0.8f && body.Normals[i].Z < -0.5f).Select(at => -at.Z).OrderBy(far => far).ToList();
             made.Back = behind.Count == 0 ? 0.08f : behind[behind.Count / 2];
 
             var shader = Resources.Load<Shader>("EmberPaintedFigure");
             if (shader == null || !shader.isSupported) throw new InvalidOperationException("Painted figure shader unavailable.");
-            var cloth = new Texture2D(Sculpture.Size, Sculpture.Size, TextureFormat.RGB24, mipChain: true) { name = name + " cloth", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4, hideFlags = HideFlags.DontSave };
-            cloth.SetPixelData(body.Cloth, 0);
-            cloth.mipMapBias = -.45f;
-            cloth.Apply(updateMipmaps: true, makeNoLongerReadable: true);
+            var cloth = new Texture2D(Sculpture.Wide, Sculpture.High, TextureFormat.DXT1, mipChain: true) { name = name + " cloth", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4, hideFlags = HideFlags.DontSave };
+            cloth.LoadRawTextureData(body.Cloth);
+            cloth.mipMapBias = -.35f;
+            cloth.Apply(updateMipmaps: false, makeNoLongerReadable: true);
             body.Cloth = null; // the card has it
             made.Cloth = new Material(shader) { name = cloth.name, mainTexture = cloth, hideFlags = HideFlags.DontSave };
             made.FaceCount = body.Faces.Length / 3;
@@ -231,15 +239,10 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
         {
             var body = made.Body;
 
-            // Mark the face in the bind pose, so the filter follows the head even when seated.
-            var detail = new Color32[body.Points.Length];
-            for (int i = 0; i < detail.Length; i++)
-                if (body.Flat[i].X < .5f)
-                    detail[i].r = (byte)(255f * Mathf.InverseLerp(.78f, .86f, body.Points[i].Y));
             made.Shape = new Mesh
             {
                 name = name + " body", hideFlags = HideFlags.DontSave, vertices = body.Points.Select(Of).ToArray(), normals = body.Normals.Select(Of).ToArray(),
-                colors32 = detail, uv = body.Flat.Select(on => new Vector2(on.X, on.Y)).ToArray(), triangles = body.Faces, bindposes = made.Joints.Select(joint => Matrix4x4.Translate(-joint)).ToArray(),
+                uv = body.Flat.Select(on => new Vector2(on.X, on.Y)).ToArray(), triangles = body.Faces, bindposes = made.Joints.Select(joint => Matrix4x4.Translate(-joint)).ToArray(),
                 boneWeights = body.Bones.Zip(body.Shares, (bone, share) => new BoneWeight
                 {
                     boneIndex0 = (int)bone.X, boneIndex1 = (int)bone.Y, boneIndex2 = (int)bone.Z, boneIndex3 = (int)bone.W, weight0 = share.X, weight1 = share.Y, weight2 = share.Z, weight3 = share.W,
@@ -308,9 +311,11 @@ namespace EmberCrpg.Presentation.Ember.WorldDirector
             _drop = Mathf.MoveTowards(_drop, drop, Time.deltaTime * 0.3f);
 
             float beat = _stride * Mathf.PI * 2f, breath = Mathf.Sin(Time.time * 1.6f + _odd);
+            // The hip goes ahead with its leg, and the shoulders go against it. So whoever has the hands in a coat walks with the arms as well.
             var trunk = _bones[Sculpture.Trunk];
             trunk.localPosition = joints[Sculpture.Trunk] + Vector3.down * _drop;
-            trunk.localRotation = Quaternion.Euler(0.5f * breath + 5f * runs * _goes, 3.5f * Mathf.Sin(beat) * _goes, 1.2f * Mathf.Cos(beat) * _goes);
+            trunk.localRotation = Quaternion.Euler(0.5f * breath + 5f * runs * _goes, 3f * Mathf.Cos(beat) * _goes, 1.2f * Mathf.Sin(beat) * _goes);
+            _bones[Sculpture.Chest].localRotation = Quaternion.Euler(0.4f * breath, -10f * Mathf.Cos(beat) * _goes, 0f);
             _bones[Sculpture.Head].localRotation = Quaternion.Euler(1.2f * breath - _liftChin, _look, 0f);
             for (int leg = 0; leg < 2; leg++)
             {

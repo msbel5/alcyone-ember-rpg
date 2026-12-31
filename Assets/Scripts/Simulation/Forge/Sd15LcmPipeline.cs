@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using EmberCrpg.Domain.Forge;
@@ -52,12 +53,12 @@ namespace EmberCrpg.Simulation.Forge
 #endif
         }
 
-        public Task<byte[]> RunAsync(AssetGenerationRequest request, CancellationToken cancellationToken)
+        public Task<byte[][]> RunAsync(IReadOnlyList<AssetGenerationRequest> requests, CancellationToken cancellationToken)
         {
 #if !USE_ONNX_RUNTIME
-            return Task.FromException<byte[]>(new InvalidOperationException("onnx_runtime_define_missing"));
+            return Task.FromException<byte[][]>(new InvalidOperationException("onnx_runtime_define_missing"));
 #else
-            return Task.Run(() => Run(request, cancellationToken), cancellationToken);
+            return Task.Run(() => requests.Select(request => request.Over == null ? Run(request, cancellationToken) : throw new NotSupportedException("It cannot paint over a picture.")).ToArray(), cancellationToken);
 #endif
         }
 

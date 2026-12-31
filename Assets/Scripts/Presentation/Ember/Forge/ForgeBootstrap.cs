@@ -120,6 +120,8 @@ namespace EmberCrpg.Presentation.Ember.Forge
                     oldForge.Dispose();
                     oldText.Dispose();
                 });
+            var (pictures, fine) = (_pictures, PictureStatus.Model.StartsWith("SDXL", StringComparison.Ordinal));
+            LocalFigureSprites.IsFine = () => fine && pictures.IsOnItsFirst;
             EmberLog.For("Models").Info($"text {TextStatus.Stage}, pictures {PictureStatus.Stage} {PictureStatus.Model}");
         }
 
